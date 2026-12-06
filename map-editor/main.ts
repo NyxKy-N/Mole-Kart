@@ -13,7 +13,7 @@ import {
   trackPlacementView, type PlacedTrackPart, type TrackPlacementLayout,
 } from '../src/assets/TrackPlacementLayout';
 import { animateSolidRampTexture } from '../src/assets/TrackRamps';
-import { ITEM_BOX_MODEL, placementModelName, PLACEMENT_MODEL_LABELS } from '../src/assets/TrackPlacementModels';
+import { isTrackActorPlacement, ITEM_BOX_MODEL, placementModelName, PLACEMENT_MODEL_LABELS } from '../src/assets/TrackPlacementModels';
 import { RaceGraph } from '../src/game/RaceGraph';
 import { createPlacedSolid, placedSolidGeometry } from '../src/game/PlacedModelCollision';
 import type { TrackPlacedSolid } from '../src/types';
@@ -240,7 +240,7 @@ function modelPreview(part: PlacedTrackPart) {
     const model = clone(template);
     model.traverse(object => { object.userData.sharedPlacementGeometry = true; });
     group.add(model);
-    if (!item && part.solid !== false) {
+    if (!item && !isTrackActorPlacement(asset) && part.solid !== false) {
       const body = createPlacedSolid(part.id, template, group.position, group.rotation.y, part.scale ?? 1, pitch, roll);
       if (body) modelSolids.push(body);
     }
@@ -411,10 +411,13 @@ function refresh(save = false, record = true) {
     document.querySelector<HTMLElement>('[data-rotation]')!.hidden = selection.kind === 'item';
     for (const id of ['model-scale-down', 'model-scale-up']) button(id).disabled = readOnly;
     button('model-reset-pose').disabled = readOnly || !(selection.heightOffset || selection.pitch || selection.roll);
-    solidInput.checked = selection.solid !== false;
-    solidInput.disabled = readOnly;
+    const actor = isTrackActorPlacement(selection.asset);
+    solidInput.closest('label')!.hidden = actor;
+    solidInput.checked = !actor && selection.solid !== false;
+    solidInput.disabled = readOnly || actor;
     const body = modelSolids.find(solid => solid.id === selection.id);
-    byId('solid-info').textContent = body ? `碰撞体积 ${body.half.map(size => (size * 2).toFixed(2)).join(' × ')} 米`
+    byId('solid-info').textContent = actor ? '使用生物自身的碰撞和攻击判定。'
+      : body ? `碰撞体积 ${body.half.map(size => (size * 2).toFixed(2)).join(' × ')} 米`
       : solidInput.checked ? '随模型加载并计算碰撞体积。' : '装饰模式，赛车可穿过此模型。';
     button('focus-blocker').hidden = !selectedBlocker;
     button('clear-landing').hidden = !selection.landing;
@@ -793,7 +796,7 @@ button('collision-toggle').addEventListener('click', () => {
 });
 solidInput.addEventListener('change', () => {
   const part = selectedPart();
-  if (part?.kind !== 'model' || layout?.mirrored) return;
+  if (part?.kind !== 'model' || layout?.mirrored || isTrackActorPlacement(part.asset)) return;
   part.solid = solidInput.checked;
   refresh(true);
 });
@@ -824,7 +827,10 @@ function renderMerge() {
     const position = part.anchor.map(value => value.toFixed(1)).join(' / ');
     if (part.kind === 'item') return `${position} · 高度偏移 ${part.heightOffset ?? 0} 米`;
     const rotation = `${position} · ${part.yaw.toFixed(1)}°`;
-    if (part.kind === 'model') return `${rotation} · 比例 ${part.scale ?? 1} · 高度 ${part.heightOffset ?? 0} 米 · 俯仰 ${part.pitch ?? 0}° · 侧倾 ${part.roll ?? 0}° · ${part.solid === false ? '装饰' : '实体'}`;
+    if (part.kind === 'model') {
+      const collision = isTrackActorPlacement(part.asset) ? '生物碰撞' : part.solid === false ? '装饰' : '实体';
+      return `${rotation} · 比例 ${part.scale ?? 1} · 高度 ${part.heightOffset ?? 0} 米 · 俯仰 ${part.pitch ?? 0}° · 侧倾 ${part.roll ?? 0}° · ${collision}`;
+    }
     return `${rotation} · ${part.width} × ${part.length} 米${part.kind === 'ramp' ? ` · 坡高 ${part.rise.toFixed(1)} 米` : ''}`;
   };
   byId('merge-changes').replaceChildren(...changes.map(({ type, part, previous }) => {

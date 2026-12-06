@@ -378,13 +378,13 @@ export class TrackActors {
         animRoot,
         grounding: node.userData.grounding,
         terrainY: node.userData.terrainY,
-        scenicContact: rest.clone(),
+        scenicContact: rest.clone().setY(rest.y - (npc.placementHeightOffset ?? 0)),
         currentState: null,
         hitCooldown: 0,
         ambushCooldown: 0,
         moleJumpDuration,
       };
-      if (!npc.stationary && npc.kind === 'mole' && actions.attack) {
+      if (npc.kind === 'mole' && actions.attack) {
         // Hold mole calmly peeking at t=0 of burrow animation until a racer nears
         actions.attack.reset();
         actions.attack.enabled = true;
@@ -803,12 +803,6 @@ export class TrackActors {
       const { npc, rest, movement, patrol, velocity } = actor;
       if (actor.hitCooldown > 0) actor.hitCooldown = Math.max(0, actor.hitCooldown - dt);
       if (actor.ambushCooldown > 0) actor.ambushCooldown = Math.max(0, actor.ambushCooldown - dt);
-      if (npc.stationary) {
-        this.setCreatureState(actor, 'idle');
-        actor.mixer?.update(dt);
-        this.placeFeet(actor, 1);
-        continue;
-      }
 
       // Find nearest active kart in horizontal + vertical tracking window
       let nearestKart: KartEntity | undefined;
@@ -915,14 +909,16 @@ export class TrackActors {
             ? Math.max(rest.y + hover - movement.hover, ground?.hit ? ground.y + 8 : -Infinity)
             : rest.y + Math.sin(patrolTime * 3.1) * movement.lift;
         } else {
-          const ground = this.collision.raycastRoadColumn(this.tmpVec.x, this.tmpVec.z, npc.pos[1]);
-          let floor = ground.hit && Math.abs(ground.y - npc.pos[1]) <= 1.1 ? ground.y : undefined;
+          const heightOffset = npc.placementHeightOffset ?? 0;
+          const groundY = npc.pos[1] - heightOffset;
+          const ground = this.collision.raycastRoadColumn(this.tmpVec.x, this.tmpVec.z, groundY);
+          let floor = ground.hit && Math.abs(ground.y - groundY) <= 1.1 ? ground.y : undefined;
           if (floor === undefined) {
             const dx = this.tmpVec.x - actor.scenicContact.x, dz = this.tmpVec.z - actor.scenicContact.z;
             if (dx * dx + dz * dz < 0.36) floor = actor.scenicContact.y;
             else {
-              const height = actor.terrainY?.(this.tmpVec, 1.2);
-              if (height !== undefined && Math.abs(height - npc.pos[1]) <= 1.0) {
+              const height = actor.terrainY?.(this.tmpVec.setY(groundY), 1.2);
+              if (height !== undefined && Math.abs(height - groundY) <= 1.0) {
                 actor.scenicContact.set(this.tmpVec.x, height, this.tmpVec.z);
                 floor = height;
               }
@@ -934,7 +930,7 @@ export class TrackActors {
             this.tmpVec.set(...npc.pos);
             velocity.multiplyScalar(Math.exp(-12 * dt));
           } else {
-            this.tmpVec.y = floor + movement.hover;
+            this.tmpVec.y = floor + heightOffset + movement.hover;
           }
         }
 
@@ -961,7 +957,7 @@ export class TrackActors {
         actor.node.position.copy(this.visualScene.worldToLocal(this.tmpVec));
         actor.node.rotation.y = actor.heading;
         const lean = flying ? Math.sin(turn) * -0.2 : 0;
-        actor.node.rotation.z = THREE.MathUtils.lerp(actor.node.rotation.z, lean, blend);
+        actor.node.rotation.z = THREE.MathUtils.lerp(actor.node.rotation.z, (npc.roll ?? 0) * mirror + lean, blend);
 
         if (!actor.mixer) {
           for (const { bone, rest: bind, axis, phase, amplitude, idle } of actor.joints) {

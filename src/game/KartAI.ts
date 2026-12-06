@@ -176,7 +176,7 @@ export class KartAI {
       this.stuckTimer += dt;
       if (this.stuckTimer > 2.4) {
         this.stuckTimer = 0;
-        kart.respawnOnTrack(graph, collision);
+        if (collision) kart.respawnOnTrack(graph, collision);
       }
     } else {
       this.stuckTimer = 0;

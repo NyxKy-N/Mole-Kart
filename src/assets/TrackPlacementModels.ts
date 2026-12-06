@@ -100,6 +100,10 @@ export const PLACEMENT_MODEL_LABELS = new Map(PLACEMENT_MODEL_GROUPS.flatMap(gro
   group.models.map(({ path, label }) => [path, label] as const)));
 export const ITEM_BOX_MODEL = 'props/prop_box';
 
+export function isTrackActorPlacement(asset?: string): boolean {
+  return asset?.startsWith('track-actors/') ?? false;
+}
+
 export function placementModelName(path: string, config?: Pick<GameConfig, 'characters' | 'cars'>) {
   const [category, key] = path.split('/');
   if (category === 'characters') {
@@ -138,7 +142,7 @@ export async function makePlacementModel(path: string, load: (url: string) => Pr
   const entry = extractedById.get(path);
   const gltf = await load(entry ? `assets/tracks/${entry.track}/visual.glb` : `assets/models/${path}.glb`);
   const holder = new THREE.Group();
-  if (path.startsWith('track-actors/')) {
+  if (isTrackActorPlacement(path)) {
     const model = prepareCreature(gltf, path.split('/')[1], false);
     const mixer = new THREE.AnimationMixer(model.model);
     const idle = model.clips.find(clip => /idle/i.test(clip.name)) ?? model.clips[0];

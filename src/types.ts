@@ -363,7 +363,7 @@ export interface TrackStunNpc {
   placedScale?: number;
   pitch?: number;
   roll?: number;
-  stationary?: boolean;
+  placementHeightOffset?: number;
   radius: number;
   height: number;
 }

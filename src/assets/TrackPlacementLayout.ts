@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { TrackMeta, TrackPlacedSolid, TrackTriggerBox } from '../types';
 import { blockedRampApproach, createPlacedSolid, inspectPlacedFlight, MAX_PLACED_JUMP_ARC, PLACEMENT_GRAVITY } from '../game/PlacedModelCollision';
 import { createSolidRampTexture } from './TrackRamps';
-import { PLACEMENT_MODEL_LABELS } from './TrackPlacementModels';
+import { isTrackActorPlacement, PLACEMENT_MODEL_LABELS } from './TrackPlacementModels';
 
 type Point = [number, number, number];
 
@@ -389,8 +389,8 @@ export async function applyTrackPlacementLayout(
     const y = ground.height(x, z, hint, 2);
     if (y === undefined) return;
     const asset = part.asset!;
-    const actor = asset.startsWith('track-actors/');
-    const model = actor && part.solid === false ? undefined : await loadModel(asset);
+    const actor = isTrackActorPlacement(asset);
+    const model = actor ? undefined : await loadModel(asset);
     return { part, actor, model, anchor: new THREE.Vector3(x, y + (part.heightOffset ?? 0), z) };
   }));
   const solids: TrackPlacedSolid[] = [];
@@ -408,7 +408,7 @@ export async function applyTrackPlacementLayout(
     if (actor) {
       (meta.stunNpcs ??= []).push({
         kind: part.asset!.split('/')[1], name: part.id, pos: anchor.toArray(), yaw, pitch, roll,
-        radius: 1.35, height: 2, placedScale: scale, stationary: part.solid !== false || Boolean(part.heightOffset || pitch || roll),
+        radius: 1.35, height: 2, placedScale: scale, placementHeightOffset: part.heightOffset,
       });
     } else if (model) {
       model.traverse(object => { object.userData.sharedPlacementGeometry = true; });

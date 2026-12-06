@@ -145,6 +145,8 @@ export class GameEngine {
   private itemSystem: ItemSystem | null = null;
   private vfx: VfxSystem | null = null;
   private trackActors: TrackActors | null = null;
+  private readonly avoidClawRecovery = (pos: THREE.Vector3): boolean =>
+    this.trackActors?.blocksClawRecoveryAt(pos) ?? false;
   private funMaker: FunMaker | null = null;
   private ghostSystem: GhostSystem | null = null;
   public readonly hitReplay = new HitReplay();
@@ -1736,7 +1738,7 @@ export class GameEngine {
           k.renderYaw = k.yaw;
           k.renderHopOffset = k.hopOffset;
           k.renderGroundNormal.copy(k.groundNormal);
-          k.lastRecoverPos.copy(k.pos);
+          k.resetRecoveryHistory();
           if (this.graph) {
             const sample = this.graph.projectPosition(k.pos.x, k.pos.z, k.pos.y);
             k.currentEdge = sample.edgeIndex;
@@ -2287,10 +2289,10 @@ export class GameEngine {
       !this.waitingForRaceGo &&
       this.introTimer <= 0 &&
       this.countdownTimer <= 0.35 &&
-      this.graph
+      this.graph &&
+      this.collision
     ) {
-      this.getLocalKart()?.respawnOnTrack(this.graph, this.collision ?? undefined, undefined,
-        pos => this.trackActors?.blocksClawRecoveryAt(pos) ?? false);
+      this.getLocalKart()?.respawnOnTrack(this.graph, this.collision, this.avoidClawRecovery);
     }
   }
 
@@ -2703,7 +2705,8 @@ export class GameEngine {
             }
             const previousDriftBoosts = k.driftBoostCount;
             const previousCharge = k.driftLevel;
-            k.update(fixedDt, inp, this.collision, this.graph, totalLaps, this.raceElapsed, this.audio, canMove);
+            k.update(fixedDt, inp, this.collision, this.graph, totalLaps, this.raceElapsed, this.audio, canMove,
+              this.avoidClawRecovery);
             if (canMove && !this.practice && k.controlType === 'local') {
               this.raceTelemetry.update(
                 k.finished ? k.finishTime : this.raceElapsed,

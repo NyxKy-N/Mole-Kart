@@ -21,7 +21,12 @@ import type { TrackCollision } from './TrackCollision';
 
 export type { KartInput };
 
-type RecoveryTarget = { pos: THREE.Vector3; yaw: number; avoid?: (pos: THREE.Vector3) => boolean };
+type RecoveryPosition = { pos: THREE.Vector3; yaw: number };
+type RecoverySample = RecoveryPosition & { time: number; onTrack: boolean };
+type RecoveryHazard = (pos: THREE.Vector3) => boolean;
+
+const RECOVERY_SAMPLE_INTERVAL = 1;
+const RECOVERY_WINDOW = 5;
 
 const _tmpFwd = new THREE.Vector3();
 const _tmpUp = new THREE.Vector3();
@@ -125,7 +130,7 @@ export class KartEntity {
 
   // Status effects (FStateMachine)
   public spinoutTimer = 0;
-  private clawFall?: RecoveryTarget & { elapsed: number };
+  private clawFall?: { elapsed: number; avoid: RecoveryHazard };
   public clawFade = 0;
   public npcStunTimer = 0;
   public launchTimer = 0;
@@ -172,8 +177,12 @@ export class KartEntity {
   public renderGroundNormal = new THREE.Vector3(0, 1, 0);
   public justRespawned = false;
 
-  public lastRecoverPos = new THREE.Vector3();
+  private lastRecoverPos = new THREE.Vector3();
   private lastRecoverYaw = 0;
+  private lastSafeSample?: RecoveryPosition;
+  private recoverySamples: RecoverySample[] = [];
+  private recoveryTime = 0;
+  private nextRecoverySample = 0;
   private boostPadCooldown = 0;
   private jumpPadCooldown = 0;
   private bouncePadCooldown = 0;
@@ -350,9 +359,19 @@ export class KartEntity {
     this.finished = false;
     this.finishTime = 0;
     this.outOfBoundsTimer = 0;
-    this.lastRecoverPos.copy(pos);
-    this.lastRecoverYaw = this.yaw;
+    this.resetRecoveryHistory();
     this.syncVisual(0, 1);
+  }
+
+  public resetRecoveryHistory(): void {
+    this.recoverySamples.length = 0;
+    this.recoveryTime = 0;
+    this.nextRecoverySample = 0;
+    this.lastSafeSample = undefined;
+    if (this.grounded) {
+      this.lastRecoverPos.copy(this.pos);
+      this.lastRecoverYaw = this.yaw;
+    }
   }
 
   public capturePrevState(): void {
@@ -489,9 +508,9 @@ export class KartEntity {
     }
   }
 
-  public startClawFall(avoid: (pos: THREE.Vector3) => boolean): void {
+  public startClawFall(avoid: RecoveryHazard): void {
     if (this.clawFall) return;
-    this.clawFall = { elapsed: 0, pos: this.lastRecoverPos.clone(), yaw: this.lastRecoverYaw, avoid };
+    this.clawFall = { elapsed: 0, avoid };
     this.triggerSpinout(1.05);
     this.grounded = false;
     this.surface = 'air';
@@ -509,6 +528,7 @@ export class KartEntity {
     raceElapsed: number,
     audio: AudioManager,
     canMove: boolean,
+    avoidRecovery?: RecoveryHazard,
   ): void {
     this.capturePrevState();
     if (this.clawFall) {
@@ -517,8 +537,9 @@ export class KartEntity {
       fall.elapsed += fallStep;
       this.clawFade = THREE.MathUtils.smoothstep(fall.elapsed, .32, .78);
       if (fall.elapsed > .48) this.pos.y -= fallStep * (5 + (fall.elapsed - .48) * 35);
+      this.recordRecoveryPosition(dt, collision, fall.avoid);
       if (fall.elapsed >= 1.05) {
-        this.respawnOnTrack(graph, collision, fall);
+        this.respawnOnTrack(graph, collision, fall.avoid);
       }
       return;
     }
@@ -609,10 +630,6 @@ export class KartEntity {
           this.yaw = Math.atan2(route.tangentX, route.tangentZ);
           this.forwardSpeed = Math.min(this.forwardSpeed, this.car.stats.maxSpeed);
           this.vel.set(Math.sin(this.yaw) * this.forwardSpeed, 0, Math.cos(this.yaw) * this.forwardSpeed);
-          if (collision.isClearOfPlacedModels(this.pos)) {
-            this.lastRecoverPos.copy(this.pos);
-            this.lastRecoverYaw = this.yaw;
-          }
           this.jumpPadCooldown = Math.max(this.jumpPadCooldown, 0.35);
           if (this.airTrickPendingBoost) {
             if (!this.finished) this.completedAirTricks++;
@@ -622,6 +639,7 @@ export class KartEntity {
           }
         }
       }
+      this.recordRecoveryPosition(dt, collision, avoidRecovery);
       this.updateProgress(graph, totalLaps, raceElapsed, audio);
       this.wheelSpin += this.forwardSpeed * dt * 2.2;
       return;
@@ -1118,22 +1136,19 @@ export class KartEntity {
         !collision.worldBounds.containsPoint(this.pos) ||
         farLateral);
 
+    this.recordRecoveryPosition(dt, collision, avoidRecovery);
     if (this.flightGraceTimer > 0 || this.mushroomFlight) {
       this.outOfBoundsTimer = 0;
     } else if (this.pos.y < this.lastRecoverPos.y - (graph.hasElevation ? 48 : 14) && !hasRoadBelow) {
-      this.respawnOnTrack(graph, collision);
+      this.respawnOnTrack(graph, collision, avoidRecovery);
     } else if ((dead && !hasRoadBelow) || (!this.grounded && !hasRoadBelow && this.pos.y < this.lastRecoverPos.y - 24)) {
       this.outOfBoundsTimer += dt;
     } else {
       this.outOfBoundsTimer = 0;
-      if (this.grounded && this.surface === 'road' && collision.isClearOfPlacedModels(this.pos)) {
-        this.lastRecoverPos.copy(this.pos);
-        this.lastRecoverYaw = this.yaw;
-      }
     }
 
     if (this.outOfBoundsTimer > 0.15) {
-      this.respawnOnTrack(graph, collision);
+      this.respawnOnTrack(graph, collision, avoidRecovery);
     }
 
     // Race graph progress & lap tracking
@@ -1145,67 +1160,61 @@ export class KartEntity {
     this.wheelSpin += this.forwardSpeed * dt * 2.2;
   }
 
-  public respawnOnTrack(
-    graph: RaceGraph, collision?: TrackCollision, exact?: RecoveryTarget, avoidHazard?: RecoveryTarget['avoid'],
-  ): void {
-    const recovery = exact ?? this.clawFall;
-    const avoid = recovery?.avoid ?? avoidHazard;
-    const reference = recovery?.pos ?? this.lastRecoverPos;
-    const refY = reference.y;
-    const routeS = recovery?.avoid ? graph.projectPosition(reference.x, reference.z, refY).s : this.trackS;
-    const rp = graph.getNearestRecoverPoint(reference, routeS);
-    const target = recovery?.pos.clone() ?? rp.pos.clone();
-    let yaw = recovery?.yaw ?? Math.atan2(rp.forward.x, rp.forward.z);
-    let landedSurface: SurfaceType = 'road';
-    const landedNormal = new THREE.Vector3(0, 1, 0);
-
-    if (collision) {
-      const candidate = new THREE.Vector3();
-      const wallProbe = new THREE.Vector3();
-      const zeroVelocity = new THREE.Vector3();
-      const tryRecover = (cx: number, cz: number, preferredYaw?: number) => {
-        const hit = collision.raycastRoadColumn(cx, cz, refY);
-        if (!hit.hit || hit.normal.y < 0.55 || Math.abs(hit.y - refY) > (graph.hasElevation ? 7 : 12)) return false;
-        candidate.set(cx, hit.y + 0.14, cz);
-        if (avoid?.(candidate) || !collision.isClearOfPlacedModels(candidate) ||
-          collision.resolveWalls(wallProbe.copy(candidate), zeroVelocity, 1.05)) return false;
-        for (const [dx, dz] of [[0.75, 0], [-0.75, 0], [0, 0.75], [0, -0.75]]) {
-          const edge = collision.raycastRoadColumn(cx + dx, cz + dz, hit.y);
-          if (!edge.hit || Math.abs(edge.y - hit.y) > 1.3) return false;
-        }
-        target.copy(candidate);
-        landedSurface = hit.surface;
-        landedNormal.copy(hit.normal);
-        const sample = graph.projectPosition(cx, cz, hit.y);
-        const ahead = graph.getLookaheadTarget(sample.edgeIndex, cx, cz, 11, 0, true);
-        const routeYaw = Math.hypot(ahead.x - cx, ahead.z - cz) > 0.5
-          ? Math.atan2(ahead.x - cx, ahead.z - cz) : Math.atan2(sample.tangentX, sample.tangentZ);
-        yaw = preferredYaw !== undefined && Math.cos(preferredYaw - routeYaw) > 0.45 ? preferredYaw : routeYaw;
-        return true;
-      };
-      const alongRoute = (offset: number) => {
-        const pt = graph.getMainLoopPointAtS(routeS + offset);
-        return [0, -2.5, 2.5, -4.5, 4.5].some(lane =>
-          tryRecover(pt.pos.x + pt.tangentZ * lane, pt.pos.z - pt.tangentX * lane));
-      };
-      let foundHit = !!recovery && !recovery.avoid && tryRecover(reference.x, reference.z, recovery.yaw);
-      if (!foundHit && recovery?.avoid) {
-        foundHit = [-4, -7, -11, -16, -22, -32, -45].some(alongRoute);
-      } else if (!foundHit && this.isPlayer) {
-        foundHit = tryRecover(reference.x, reference.z, this.lastRecoverYaw);
-      }
-      if (!foundHit) foundHit = tryRecover(rp.pos.x, rp.pos.z);
-      if (!foundHit) foundHit = [0, -4, 4, -8, 8, -16, 16, -24, 24, -36, 36, -54, 54, -80, 80].some(alongRoute);
-      for (let distance = 90; !foundHit && distance <= graph.lapLength / 2 + 10; distance += 10) {
-        foundHit = alongRoute(-distance) || alongRoute(distance);
-      }
-      if (!foundHit) return;
+  private recoveryGround(pos: THREE.Vector3, collision: TrackCollision, avoid?: RecoveryHazard) {
+    const hit = collision.raycastRoadColumn(pos.x, pos.z, pos.y);
+    if (!hit.hit || hit.normal.y < 0.55 || Math.abs(hit.y - pos.y) > 0.85) return;
+    const target = pos.clone().setY(hit.y + 0.14);
+    if (avoid?.(target) || !collision.isClearOfPlacedModels(target) ||
+      collision.resolveWalls(target.clone(), new THREE.Vector3(), 1.05)) return;
+    for (const [dx, dz] of [[0.75, 0], [-0.75, 0], [0, 0.75], [0, -0.75]]) {
+      const edge = collision.raycastRoadColumn(pos.x + dx, pos.z + dz, hit.y);
+      if (!edge.hit || Math.abs(edge.y - hit.y) > 1.3) return;
     }
+    return { target, hit };
+  }
 
+  private recordRecoveryPosition(dt: number, collision: TrackCollision, avoid?: RecoveryHazard): void {
+    this.recoveryTime += dt;
+    const onTrack = this.grounded && (this.surface === 'road' || this.surface === 'boost') &&
+      !avoid?.(this.pos) && collision.isClearOfPlacedModels(this.pos);
+    if (onTrack) {
+      this.lastRecoverPos.copy(this.pos);
+      this.lastRecoverYaw = this.yaw;
+    }
+    if (this.recoveryTime + 1e-6 >= this.nextRecoverySample) {
+      this.nextRecoverySample += RECOVERY_SAMPLE_INTERVAL;
+      const sample = { pos: this.pos.clone(), yaw: this.yaw, time: this.recoveryTime, onTrack };
+      sample.onTrack = onTrack && !!this.recoveryGround(sample.pos, collision, avoid);
+      this.recoverySamples.push(sample);
+      if (sample.onTrack) this.lastSafeSample = sample;
+    }
+    while (this.recoverySamples.length &&
+      this.recoveryTime - this.recoverySamples[0].time > RECOVERY_WINDOW + 1e-6) {
+      this.recoverySamples.shift();
+    }
+  }
+
+  public respawnOnTrack(graph: RaceGraph, collision: TrackCollision, avoidHazard?: RecoveryHazard): void {
+    const avoid = this.clawFall?.avoid ?? avoidHazard;
+    const candidates: RecoveryPosition[] = this.recoverySamples.filter(sample => sample.onTrack).reverse();
+    candidates.push({ pos: this.lastRecoverPos, yaw: this.lastRecoverYaw });
+    if (this.lastSafeSample) candidates.push(this.lastSafeSample);
+    for (const candidate of candidates) {
+      const ground = this.recoveryGround(candidate.pos, collision, avoid);
+      if (!ground) continue;
+      this.restoreRecoveryPosition(graph, ground.target, candidate.yaw, ground.hit.surface, ground.hit.normal);
+      return;
+    }
+  }
+
+  private restoreRecoveryPosition(
+    graph: RaceGraph, target: THREE.Vector3, yaw: number, landedSurface: SurfaceType, landedNormal: THREE.Vector3,
+  ): void {
     this.pos.copy(target);
-    this.yaw = yaw;
     this.clawFall = undefined;
     const sample = graph.projectPosition(target.x, target.z, target.y);
+    const routeYaw = Math.atan2(sample.tangentX, sample.tangentZ);
+    this.yaw = Math.cos(yaw - routeYaw) > 0.45 ? yaw : routeYaw;
     this.currentEdge = sample.edgeIndex;
     this.trackS = sample.s;
     this.grounded = true;

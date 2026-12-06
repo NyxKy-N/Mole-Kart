@@ -1,0 +1,75 @@
+import * as THREE from 'three';
+import type { TrackMeta, TrackTriggerBox } from '../types';
+import type { RaceGraph } from './RaceGraph';
+import type { TrackCollision } from './TrackCollision';
+
+export interface PracticeStop {
+  kind: 'start' | 'sector' | 'turn' | 'jump';
+  distance: number;
+  pos: THREE.Vector3;
+  forward: THREE.Vector3;
+}
+
+function stagedApproach(pad: TrackTriggerBox, graph: RaceGraph, collision: TrackCollision): PracticeStop | undefined {
+  const [x, y, z] = pad.pos;
+  const at = graph.projectPosition(x, z, y, true);
+  const heading = new THREE.Vector3(...(pad.forward ?? [at.tangentX, 0, at.tangentZ])).setY(0).normalize();
+  const takeoff = new THREE.Vector3(...pad.pos);
+  for (const offset of [14, 11, 8, 5]) {
+    const pos = takeoff.clone().addScaledVector(heading, -offset);
+    const road = collision.raycastRoadColumn(pos.x, pos.z, y);
+    if (road.hit && Math.abs(road.y - y) < 5) {
+      return { kind: 'jump', distance: at.s, pos: pos.setY(road.y + 0.14), forward: heading };
+    }
+  }
+}
+
+export function getPracticeStops(meta: TrackMeta, graph: RaceGraph, collision: TrackCollision): PracticeStop[] {
+  const stops: PracticeStop[] = [];
+  const distances = [0, ...graph.sectorFractions.map(fraction => graph.lapLength * fraction)];
+  // Follow height from the grid on legacy graphs that contain only XZ waypoints.
+  let height = meta.startGrid[0]?.pos[1] ?? 0;
+  let nextSector = 0;
+  let lastTurn = -100;
+  for (let s = 0; s < graph.lapLength; s += 3) {
+    const { pos, tangentX, tangentZ } = graph.getMainLoopPointAtS(s);
+    const floor = collision.raycastRoadColumn(pos.x, pos.z, graph.hasElevation ? pos.y : height);
+    if (!floor.hit) continue;
+    height = floor.y;
+    const forward = new THREE.Vector3(tangentX, 0, tangentZ);
+    const later = graph.getMainLoopPointAtS(s + 18);
+    let kind: PracticeStop['kind'] | undefined;
+    if (nextSector < distances.length && s >= distances[nextSector]) {
+      kind = nextSector === 0 ? 'start' : 'sector';
+      nextSector++;
+    } else if (s - lastTurn > 45 && stops.filter(stop => stop.kind === 'turn').length < 8 &&
+      tangentX * later.tangentX + tangentZ * later.tangentZ < 0.58) {
+      kind = 'turn';
+      lastTurn = s;
+    }
+    if (kind) stops.push({ kind, distance: s, pos: pos.setY(height + 0.14), forward });
+  }
+  for (const pad of [...meta.jumpPlatforms, ...meta.bouncePads.filter(pad => pad.landing)]) {
+    const stop = stagedApproach(pad, graph, collision);
+    if (stop && !stops.some(item => item.kind === 'jump' && item.pos.distanceToSquared(stop.pos) < 16)) stops.push(stop);
+  }
+  return stops.sort((a, b) => a.distance - b.distance);
+}
+
+export function addPracticeJumpMarkers(group: THREE.Group, meta: TrackMeta): void {
+  const box = (pos: [number, number, number], size: [number, number, number], color: number, yaw = 0) => {
+    const shape = new THREE.BoxGeometry(...size);
+    const edges = new THREE.EdgesGeometry(shape);
+    shape.dispose();
+    const marker = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color, depthTest: false, transparent: true, opacity: 0.85 }));
+    marker.position.set(...pos);
+    marker.rotation.y = yaw;
+    marker.renderOrder = 20;
+    group.add(marker);
+  };
+  for (const pad of [...meta.jumpPlatforms, ...meta.bouncePads.filter(pad => pad.landing)]) {
+    const yaw = pad.footprint && pad.forward ? Math.atan2(pad.forward[0], pad.forward[2]) : 0;
+    box(pad.pos, pad.footprint ? [pad.footprint.width, pad.size[1], pad.footprint.length] : pad.size, 0xffc442, yaw);
+    if (pad.landing) box(pad.landing, [4.5, 1, 4.5], 0x72ff9a);
+  }
+}

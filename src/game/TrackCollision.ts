@@ -207,6 +207,18 @@ export class TrackCollision {
     }
   }
 
+  public createPracticeWireframe(): THREE.Group {
+    const group = new THREE.Group();
+    for (const [mesh, color] of [[this.roadMesh, 0x46c9ff], [this.wallMesh, 0xff776a]] as const) {
+      if (!mesh) continue;
+      const wire = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, 8),
+        new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.62, depthWrite: false }));
+      wire.position.y = 0.035;
+      group.add(wire);
+    }
+    return group;
+  }
+
   sweepMushroomLanding(from: THREE.Vector3, to: THREE.Vector3): GroundHit | null {
     if (!this.mushroomMesh || to.y >= from.y) return null;
     this.tmpRayDir.subVectors(to, from);

@@ -238,6 +238,21 @@ WebRTC 连接通道状态|WebRTC connection status
 主菜单|Main menu
 人物选择|Driver selection
 使用道具|Use item
+赛段与碰撞|Track sections and collision
+赛段|Section
+传送|Jump to section
+碰撞视图|Collision view
+路面|Road
+墙与护栏|Walls and rails
+起跳区|Takeoff zone
+落地区|Landing zone
+起点|Start
+计时分段|Timing split
+弯道|Corner
+起跳前|Jump approach
+金属圈|Rim
+图标|Icon
+高对比|High contrast
 使用道具（上滑前抛，下滑后丢）|Use item (swipe up to throw forward or down to drop)
 切换全屏|Toggle full screen
 刷新个人最佳纪录|New personal record

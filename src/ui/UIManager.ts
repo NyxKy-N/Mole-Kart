@@ -1608,6 +1608,17 @@ export class UIManager {
     this.updateTouchVisibility();
   }
 
+  private populatePracticeStops(): void {
+    const select = document.getElementById('practice-stop') as HTMLSelectElement;
+    const stops = this.engine.getPracticeStops();
+    const labels = { start: '起点', sector: '计时分段', turn: '弯道', jump: '起跳前' };
+    select.replaceChildren(...stops.map((stop, index) =>
+      new Option(`${labels[stop.kind]} · ${Math.round(stop.distance)} m`, String(index))));
+    (document.getElementById('btn-practice-teleport') as HTMLButtonElement).disabled = !stops.length;
+    document.getElementById('btn-practice-collision')?.setAttribute('aria-pressed', 'false');
+    document.getElementById('practice-collision-legend')?.classList.add('hidden');
+  }
+
   private openCharacterSelect(syncFromEdition = true): void {
     const label = this.practiceSelected ? '自由练习' : this.selectedMode === 'prop' ? '道具竞速赛' : '计时挑战赛';
     document.getElementById('char-mode-badge')!.textContent = label;
@@ -2379,6 +2390,7 @@ export class UIManager {
     this.setupMinimapFromEngine();
     this.showScreen('race');
     this.updateTouchVisibility();
+    this.populatePracticeStops();
   }
 
   private bindHudEvents(): void {
@@ -2388,6 +2400,15 @@ export class UIManager {
     document.getElementById('btn-practice-grant')!.onclick = grant;
     document.getElementById('btn-practice-line')!.onclick = event => {
       (event.currentTarget as HTMLButtonElement).setAttribute('aria-pressed', String(this.engine.togglePracticeGuide()));
+    };
+    document.getElementById('btn-practice-teleport')!.onclick = () => {
+      const select = document.getElementById('practice-stop') as HTMLSelectElement;
+      if (select.selectedIndex >= 0) this.engine.teleportPractice(Number(select.value));
+    };
+    document.getElementById('btn-practice-collision')!.onclick = event => {
+      const visible = this.engine.togglePracticeCollision();
+      (event.currentTarget as HTMLButtonElement).setAttribute('aria-pressed', String(visible));
+      document.getElementById('practice-collision-legend')?.classList.toggle('hidden', !visible);
     };
     window.addEventListener('keydown', event => {
       if (event.code === 'KeyV' && !event.repeat && this.screens.race.classList.contains('active') && !panel.classList.contains('hidden')) grant();
@@ -2933,8 +2954,14 @@ export class UIManager {
       el.style.left = `${cfg.x}%`;
       el.style.top = `${cfg.y}%`;
       el.style.setProperty('--tc-scale', String(cfg.scale));
-      el.style.opacity = String(cfg.opacity);
+      this.applyTouchAppearance(el, cfg);
     }
+  }
+
+  private applyTouchAppearance(el: HTMLElement, cfg: TouchLayoutConfig[TouchButtonId]): void {
+    el.style.setProperty('--tc-rim-opacity', String(cfg.rimOpacity ?? cfg.opacity));
+    el.style.setProperty('--tc-icon-opacity', String(cfg.iconOpacity ?? cfg.opacity));
+    el.classList.toggle('tc-high-contrast', cfg.highContrast === true);
   }
 
   private bindLayoutEditorEvents(): void {
@@ -2965,6 +2992,7 @@ export class UIManager {
 
     const scaleIn = document.getElementById('le-scale') as HTMLInputElement | null;
     const opIn = document.getElementById('le-opacity') as HTMLInputElement | null;
+    const iconIn = document.getElementById('le-icon-opacity') as HTMLInputElement;
     scaleIn?.addEventListener('input', () => {
       if (!this.draftLayout) return;
       const val = parseFloat(scaleIn.value);
@@ -2974,8 +3002,20 @@ export class UIManager {
     opIn?.addEventListener('input', () => {
       if (!this.draftLayout) return;
       const val = parseFloat(opIn.value);
-      this.draftLayout[this.selectedBtnId].opacity = val;
+      this.draftLayout[this.selectedBtnId].rimOpacity = val;
       this.syncEditorButtonStyle(this.selectedBtnId);
+    });
+    iconIn.addEventListener('input', () => {
+      if (!this.draftLayout) return;
+      this.draftLayout[this.selectedBtnId].iconOpacity = Number(iconIn.value);
+      this.syncEditorButtonStyle(this.selectedBtnId);
+    });
+    document.getElementById('le-preset-contrast')?.addEventListener('click', () => {
+      if (!this.draftLayout) return;
+      for (const id of TOUCH_BUTTON_IDS) {
+        Object.assign(this.draftLayout[id], { rimOpacity: 1, iconOpacity: 1, highContrast: true });
+      }
+      this.renderLayoutEditorStage();
     });
     document.getElementById('le-preset-default')?.addEventListener('click', () => {
       this.draftLayout = structuredClone(DEFAULT_TOUCH_LAYOUT);
@@ -3039,7 +3079,7 @@ export class UIManager {
     btn.style.left = `${cfg.x}%`;
     btn.style.top = `${cfg.y}%`;
     btn.style.setProperty('--tc-scale', String(cfg.scale));
-    btn.style.opacity = String(cfg.opacity);
+    this.applyTouchAppearance(btn, cfg);
   }
 
   private updateEditorInspector(): void {
@@ -3050,7 +3090,8 @@ export class UIManager {
     const scaleIn = document.getElementById('le-scale') as HTMLInputElement | null;
     const opIn = document.getElementById('le-opacity') as HTMLInputElement | null;
     if (scaleIn) scaleIn.value = String(cfg.scale);
-    if (opIn) opIn.value = String(cfg.opacity);
+    if (opIn) opIn.value = String(cfg.rimOpacity ?? cfg.opacity);
+    (document.getElementById('le-icon-opacity') as HTMLInputElement).value = String(cfg.iconOpacity ?? cfg.opacity);
     const stage = document.getElementById('le-stage');
     stage?.querySelectorAll('.le-btn').forEach((el) => {
       el.classList.toggle('selected', (el as HTMLElement).dataset.btnId === this.selectedBtnId);

@@ -511,6 +511,9 @@ export class StorageManager {
           y: Math.max(18, Math.min(93, item.y)),
           scale: Math.max(0.7, Math.min(1.5, item.scale ?? 1)),
           opacity: Math.max(0.4, Math.min(1, item.opacity ?? 0.92)),
+          rimOpacity: typeof item.rimOpacity === 'number' ? Math.max(0.15, Math.min(1, item.rimOpacity)) : undefined,
+          iconOpacity: typeof item.iconOpacity === 'number' ? Math.max(0.15, Math.min(1, item.iconOpacity)) : undefined,
+          highContrast: item.highContrast === true,
         };
       }
     }

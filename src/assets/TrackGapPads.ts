@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { RaceGraph } from '../game/RaceGraph';
-import type { TrackMeta, TrackTriggerBox } from '../types';
+import { baseTrackKey, type TrackMeta, type TrackTriggerBox } from '../types';
+import { createSolidRampTexture } from './TrackRamps';
+import { FORWARD_COURSE_JUMPS, REVERSE_COURSE_JUMPS, REVERSE_MAPLE_BRIDGE } from './CourseJumpLayout';
 
 type Point = [number, number, number];
 
@@ -27,6 +29,117 @@ function surfaceSampler(root: THREE.Group, includes: (mesh: THREE.Mesh) => boole
 
 export function trackRoadSampler(collision: THREE.Group): HeightSampler {
   return surfaceSampler(collision, mesh => mesh.name.startsWith('road__'));
+}
+
+export function installLaunchBeacons(meta: TrackMeta, visual: THREE.Group, collision: THREE.Group): void {
+  const sample = trackRoadSampler(collision);
+  let markerArt: { housing: THREE.MeshStandardMaterial; lamp: THREE.MeshBasicMaterial; post: THREE.BoxGeometry; lens: THREE.BufferGeometry } | undefined;
+  for (const pad of meta.jumpPlatforms) {
+    if (!pad.landing || !pad.forward) continue;
+    const start = new THREE.Vector3(...pad.pos), landing = new THREE.Vector3(...pad.landing);
+    if (landing.y - start.y < 2.5 && landing.distanceTo(start) < 28) continue;
+    const ahead = new THREE.Vector3(...pad.forward).setY(0).normalize();
+    if (ahead.lengthSq() < 0.9) continue;
+    const across = new THREE.Vector3(ahead.z, 0, -ahead.x);
+    const width = Math.min(7.5, (pad.footprint?.width ?? 14) * 0.43);
+    const markers = new THREE.Group();
+    markers.name = 'launch-approach-lights';
+    for (const distance of [25, 13]) {
+      for (const side of [-1, 1]) {
+        const anchor = start.clone().addScaledVector(ahead, -distance).addScaledVector(across, side * width);
+        const y = sample(anchor, 4);
+        if (y === undefined) continue;
+        if (!markerArt) {
+          const lens = new THREE.BufferGeometry();
+          // A front-facing chevron with a second arm to remain legible against bright scenery.
+          lens.setAttribute('position', new THREE.Float32BufferAttribute([
+            -0.55, -0.22, -0.19, 0, 0.32, -0.19, 0, 0.04, -0.19,
+            -0.55, -0.22, -0.19, 0, 0.04, -0.19, -0.55, -0.5, -0.19,
+            0, 0.32, -0.19, 0.55, -0.22, -0.19, 0, 0.04, -0.19,
+            0.55, -0.22, -0.19, 0.55, -0.5, -0.19, 0, 0.04, -0.19,
+          ], 3));
+          markerArt = {
+            housing: new THREE.MeshStandardMaterial({ color: 0x152635, roughness: 0.62 }),
+            lamp: new THREE.MeshBasicMaterial({ color: 0x74fff4, side: THREE.DoubleSide, toneMapped: false }),
+            post: new THREE.BoxGeometry(1.45, 1.32, 0.34), lens,
+          };
+        }
+        anchor.y = y + 1.1;
+        const marker = new THREE.Mesh(markerArt.post, markerArt.housing);
+        marker.add(new THREE.Mesh(markerArt.lens, markerArt.lamp));
+        marker.position.copy(visual.worldToLocal(anchor));
+        marker.rotation.y = Math.atan2(ahead.x * (visual.scale.x < 0 ? -1 : 1), ahead.z);
+        markers.add(marker);
+      }
+    }
+    if (markers.children.length) visual.add(markers);
+  }
+}
+
+export function installReverseFarmLogApproach(meta: TrackMeta, visual: THREE.Group, collision: THREE.Group): void {
+  const graph = new RaceGraph(meta);
+  const sampleRoad = trackRoadSampler(collision);
+  const entrance = graph.getMainLoopPointAtS(626).pos.setY(0.5);
+  const surfaceRay = new THREE.Raycaster(entrance.clone().add(new THREE.Vector3(0, 1, 0)), new THREE.Vector3(0, -1, 0), 0, 2);
+  const surface = surfaceRay.intersectObject(visual, true).find(hit => hit.object instanceof THREE.Mesh && hit.object.visible);
+  const source = surface?.object as THREE.Mesh | undefined;
+  const material = source && !Array.isArray(source.material) ? source.material.clone()
+    : new THREE.MeshStandardMaterial({ color: 0xa97736, roughness: 0.92 });
+  material.side = THREE.DoubleSide;
+  material.vertexColors = false;
+  const positions: number[] = [], uvs: number[] = [];
+  const point = (s: number, offset: number, y: number) => {
+    const { pos, tangentX, tangentZ } = graph.getMainLoopPointAtS(s);
+    return pos.set(pos.x - tangentZ * offset, y, pos.z + tangentX * offset);
+  };
+  const stations = [[626, 0.46, 6], [629, 0.62, 6], [636, 3.65, 5], [639, 3.68, 4], [643, 3.44, 4]];
+  for (let i = 1; i < stations.length; i++) {
+    const [s0, y0, w0] = stations[i - 1], [s1, y1, w1] = stations[i];
+    const a = point(s0, -w0, y0), b = point(s0, w0, y0);
+    const c = point(s1, -w1, y1), d = point(s1, w1, y1);
+    for (const p of [a, c, b, b, c, d]) {
+      uvs.push(p.x / 7, p.z / 7);
+      positions.push(...visual.worldToLocal(p.clone()).toArray());
+    }
+  }
+  const deck = new THREE.BufferGeometry();
+  deck.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  deck.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  deck.computeVertexNormals();
+  const lip = new THREE.Mesh(deck, material);
+  lip.name = 'road__reverse_farm_log_entry';
+  visual.add(lip);
+  collision.add(lip.clone());
+
+  const wall: number[] = [];
+  for (const side of [-1, 1]) {
+    let previous: THREE.Vector3 | undefined;
+    for (let s = 639; s <= 716; s += 1.5) {
+      const base = point(s, 0, 3.5);
+      const y = sampleRoad(base, 0.9);
+      if (y === undefined) { previous = undefined; continue; }
+      let width = 2.5;
+      for (let d = 3; d <= 8; d += 0.5) {
+        if (sampleRoad(point(s, side * d, y), 0.9) === undefined) break;
+        width = d;
+      }
+      const edge = point(s, (width - 0.1) * side, y);
+      if (previous) {
+        for (const [p, lift] of [[previous, -1.5], [edge, -1.5], [edge, 3.1],
+          [previous, -1.5], [edge, 3.1], [previous, 3.1]] as const) {
+          wall.push(...collision.worldToLocal(p.clone().add(new THREE.Vector3(0, lift, 0))).toArray());
+        }
+      }
+      previous = edge;
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(wall, 3));
+  geometry.computeVertexNormals();
+  const guard = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+  guard.name = 'guardrail__reverse_farm_log';
+  collision.add(guard);
+  collision.updateMatrixWorld(true);
 }
 
 /**
@@ -93,13 +206,8 @@ export function installFarmLogWalls(meta: TrackMeta, collision: THREE.Group): vo
     for (let i = 0; i <= count; i++) {
       const s = (i % count) * step;
       const pt = graph.getMainLoopPointAtS(s);
-      // Skip broad eastern flat meadow where hollow logs / elevated bridges cannot exist
-      if (pt.pos.x > -115 && pt.pos.y < 1.1) {
-        prevPt = null;
-        continue;
-      }
       const cy = sampleDrivable(pt.pos.x, pt.pos.y, pt.pos.z, 12, 16);
-      if (cy === undefined || (pt.pos.x > -120 && cy < 1.15)) {
+      if (cy === undefined) {
         prevPt = null;
         continue;
       }
@@ -127,9 +235,7 @@ export function installFarmLogWalls(meta: TrackMeta, collision: THREE.Group): vo
       const ez = pt.pos.z + oz * Math.max(2.0, edgeDist - 0.15);
       const beyondY = sampleDrivable(ex + ox * 2.4, edgeY, ez + oz * 2.4, 2.5, 10);
       const isDropOff = beyondY === undefined || beyondY < edgeY - 2.0;
-      const isHollowLogZone = ex < -130 || edgeY > 1.25;
-
-      if (!isDropOff || !isHollowLogZone) {
+      if (!isDropOff) {
         prevPt = null;
         continue;
       }
@@ -163,9 +269,10 @@ export function installFarmLogWalls(meta: TrackMeta, collision: THREE.Group): vo
   if (positions.length >= 18) {
     const geom = new THREE.BufferGeometry();
     geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geom.applyMatrix4(collision.matrixWorld.clone().invert());
     geom.computeVertexNormals();
     const wallMesh = new THREE.Mesh(geom, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
-    wallMesh.name = 'wall__farm_log_guard';
+    wallMesh.name = 'guardrail__farm_log_guard';
     wallMesh.visible = false;
     collision.add(wallMesh);
     collision.updateMatrixWorld(true);
@@ -223,7 +330,7 @@ function stripMaterial(visual: THREE.Group, replaceExisting = false): THREE.Mate
     original ??= Array.isArray(obj.material) ? obj.material[0] : obj.material;
     if (replaceExisting) obj.visible = false;
   });
-  const material = original?.clone() ?? new THREE.MeshBasicMaterial({ color: 0xffdc67 });
+  const material = original?.clone() ?? new THREE.MeshBasicMaterial({ map: createSolidRampTexture() });
   material.side = THREE.DoubleSide;
   material.vertexColors = false;
   material.polygonOffset = true;
@@ -254,7 +361,7 @@ export function paintTakeoffStrip(
         const height = roadY(point, 2.2);
         if (height === undefined) return null;
         heights.push(height);
-        point.y = height + 0.008;
+        point.y = height + 0.026;
         return visual.worldToLocal(point);
       });
       if (world.some(p => p === null) || Math.max(...heights) - Math.min(...heights) > 0.9) continue;
@@ -265,12 +372,21 @@ export function paintTakeoffStrip(
     }
   }
   if (!positions.length) return;
+  // A corrected takeoff supersedes any exploratory strip painted at the same lip.
+  for (const child of [...visual.children]) {
+    const previous = child.userData.takeoffCenter as THREE.Vector3 | undefined;
+    if (!previous || Math.abs(previous.y - center.y) > 0.6 ||
+      Math.hypot(previous.x - center.x, previous.z - center.z) > 2.3) continue;
+    if (child instanceof THREE.Mesh) child.geometry.dispose();
+    child.removeFromParent();
+  }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geometry.computeVertexNormals();
   const strip = new THREE.Mesh(geometry, material);
   strip.name = 'takeoff-strip';
+  strip.userData.takeoffCenter = center.clone();
   visual.add(strip);
 }
 
@@ -282,13 +398,19 @@ function launchTrigger(start: THREE.Vector3, landing: THREE.Vector3, width: numb
   };
 }
 
-const REVERSE_ROUTE_JUMPS: Record<string, { start: number; end: number; fromY: number; toY: number; arc: number; width: number; speed: number }> = {
-  novice: { start: 424, end: 461, fromY: 3, toY: 10, arc: 9, width: 19, speed: 40 },
-  mk1_manor: { start: 135, end: 196, fromY: 3, toY: 32, arc: 17, width: 17, speed: 43 },
-  volcano: { start: 687, end: 731, fromY: 2, toY: 3, arc: 10, width: 17, speed: 42 },
-};
-
-const VOLCANO_FORWARD_JUMP = { start: 858, end: 901, fromY: 3, toY: 2, arc: 9, width: 18, speed: 42 };
+function removeSupersededRamp(visual: THREE.Group, collision: THREE.Group, points: THREE.Vector3[]): void {
+  for (const root of [visual, collision]) {
+    const retired: THREE.Object3D[] = [];
+    root.traverse(obj => {
+      if (!(obj instanceof THREE.Mesh) || !(obj.userData.solidRampFrame || /^(solid-ramp-deck|road__solid_ramp)/.test(obj.name))) return;
+      const center = new THREE.Box3().setFromObject(obj, true).getCenter(new THREE.Vector3());
+      if (points.some(p => Math.abs(center.y - p.y) < 4 && Math.hypot(center.x - p.x, center.z - p.z) < 10)) {
+        retired.push(obj);
+      }
+    });
+    for (const obj of retired) obj.removeFromParent();
+  }
+}
 
 export function configureCourseJumps(
   meta: TrackMeta,
@@ -296,8 +418,29 @@ export function configureCourseJumps(
   collision: THREE.Group,
   reversed: boolean,
 ): void {
-  const assisted = reversed ? REVERSE_ROUTE_JUMPS[meta.id]
-    : meta.id === 'volcano' ? VOLCANO_FORWARD_JUMP : undefined;
+  if (reversed && baseTrackKey(meta.id) === 'maple') {
+    const mirror = visual.scale.x < 0 ? -1 : 1;
+    const bridge = REVERSE_MAPLE_BRIDGE;
+    const at = ([x, y, z]: readonly [number, number, number]) => new THREE.Vector3(x * mirror, y, z);
+    const start = at(bridge.takeoff);
+    const landing = at(bridge.landing);
+    const roadY = trackRoadSampler(collision);
+    const takeoffY = roadY(start, 1.5), landingY = roadY(landing, 1.5);
+    if (takeoffY !== undefined && landingY !== undefined) {
+      start.y = takeoffY;
+      landing.y = landingY;
+      removeSupersededRamp(visual, collision, [start, at(bridge.retiredRamp)]);
+      meta.jumpPlatforms = meta.jumpPlatforms.filter(p => new THREE.Vector3(...p.pos).distanceToSquared(start) > 64);
+      const pad = launchTrigger(start, landing, bridge.width, bridge.speed);
+      pad.direction = 'reverse';
+      pad.flightArc = bridge.arc;
+      pad.footprint!.length = bridge.length;
+      meta.jumpPlatforms.push(pad);
+      paintTakeoffStrip(visual, trackRoadSampler(collision), start, new THREE.Vector3(...pad.forward!),
+        bridge.width - 1, bridge.length - 0.6, stripMaterial(visual));
+    }
+  }
+  const assisted = (reversed ? REVERSE_COURSE_JUMPS : FORWARD_COURSE_JUMPS)[meta.id];
   if (meta.id !== 'pirate_ship' && !assisted) return;
   const roadY = trackRoadSampler(collision);
   if (assisted) {
@@ -314,12 +457,17 @@ export function configureCourseJumps(
     pad.direction = reversed ? 'reverse' : 'forward';
     pad.flightArc = assisted.arc;
     pad.footprint!.length = reversed ? 4 : 6;
+    if (reversed && baseTrackKey(meta.id) === 'factory') {
+      const mirror = visual.scale.x < 0 ? -1 : 1;
+      removeSupersededRamp(visual, collision, [start, graph.getMainLoopPointAtS(557).pos.setY(32),
+        new THREE.Vector3(-115 * mirror, 31, 104)]);
+    }
     meta.jumpPlatforms = meta.jumpPlatforms.filter(({ pos: [x, y, z] }) => {
       const progress = graph.projectPosition(x, z, y).s;
-      return progress < assisted.start - 3 || progress > assisted.end;
+      return progress < assisted.start - 7 || progress > assisted.end;
     });
     meta.jumpPlatforms.push(pad);
-    paintTakeoffStrip(visual, roadY, start, new THREE.Vector3(...pad.forward!),
+    paintTakeoffStrip(visual, trackRoadSampler(collision), start, new THREE.Vector3(...pad.forward!),
       assisted.width - 1.5, pad.footprint!.length - 0.4, stripMaterial(visual));
     if (!reversed) {
       const { pos, tangentX, tangentZ } = graph.getMainLoopPointAtS(assisted.start - 14);
@@ -335,12 +483,22 @@ export function configureCourseJumps(
   } else if (meta.id === 'pirate_ship') {
     // Keep the deck and its collision. Only the authored directional launches cross gaps.
     meta.jumpPlatforms = meta.jumpPlatforms.filter(pad => pad.direction && pad.landing);
+    const art = reversed ? stripMaterial(visual) : undefined;
     for (const pad of meta.jumpPlatforms) {
       const target = new THREE.Vector3(...pad.landing!);
       const y = roadY(target, 16);
       if (y === undefined) continue;
       pad.landing![1] = y;
       pad.flightArc = pad.isCannon ? 26 : 15;
+      if (art && !pad.isCannon && pad.forward) {
+        const start = new THREE.Vector3(...pad.pos);
+        const height = roadY(start, 5);
+        if (height === undefined) continue;
+        start.y = height;
+        pad.pos = start.toArray();
+        pad.footprint = { width: 16, length: 6 };
+        paintTakeoffStrip(visual, roadY, start, new THREE.Vector3(...pad.forward), 15, 5.2, art);
+      }
     }
   }
 }
@@ -471,6 +629,7 @@ export function placeSkyReverseLaunches(meta: TrackMeta, visual: THREE.Group, co
       start.y = roadY(start) ?? y;
       landing.y = roadY(landing) ?? y;
       const launch = launchTrigger(start, landing, 15, 44);
+      launch.flightArc = THREE.MathUtils.clamp(start.distanceTo(landing) * 0.25, 6, 14);
       launches.push(launch);
       paintTakeoffStrip(visual, drawnRoadY, start, new THREE.Vector3(...launch.forward!), 14, 2.8, art);
       break;
@@ -627,6 +786,7 @@ export function ensureReverseTrackPassable(
           const dist = Math.hypot(landing.x - start.x, landing.z - start.z);
           const speed = THREE.MathUtils.clamp(34 + dist * 0.32, 38, 68);
           const launch = launchTrigger(start, landing, 16, speed);
+          launch.flightArc = THREE.MathUtils.clamp(dist * 0.24, 5, 14);
           meta.jumpPlatforms.push(launch);
           art ??= stripMaterial(visual);
           paintTakeoffStrip(visual, drivableY, start, new THREE.Vector3(...launch.forward!), 14, 2.8, art);
@@ -652,6 +812,7 @@ export function ensureReverseTrackPassable(
       const dist = Math.hypot(landing.x - start.x, landing.z - start.z);
       const speed = THREE.MathUtils.clamp(38 + (landing.y - start.y) * 0.45 + dist * 0.2, 42, 66);
       const launch = launchTrigger(start, landing, 16, speed);
+      launch.flightArc = THREE.MathUtils.clamp(dist * 0.23, 5, 12);
       meta.jumpPlatforms.push(launch);
       art ??= stripMaterial(visual);
       paintTakeoffStrip(visual, drivableY, start, new THREE.Vector3(...launch.forward!), 14, 2.8, art);

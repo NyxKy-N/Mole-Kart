@@ -478,6 +478,9 @@ export interface TouchButtonConfig {
   y: number; // percentage [0..100]
   scale: number;
   opacity: number;
+  rimOpacity?: number;
+  iconOpacity?: number;
+  highContrast?: boolean;
 }
 
 export type TouchLayoutConfig = Record<TouchButtonId, TouchButtonConfig>;

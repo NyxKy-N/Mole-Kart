@@ -50,6 +50,7 @@ import { TrackActors } from './TrackActors';
 import { VolcanoEruption } from './VolcanoEruption';
 import { PirateCannons } from './PirateCannons';
 import { TrackCollision } from './TrackCollision';
+import { addPracticeJumpMarkers, getPracticeStops, type PracticeStop } from './PracticeTrackTools';
 import { VfxSystem } from './VfxSystem';
 
 export interface HudBuffInfo {
@@ -176,9 +177,15 @@ export class GameEngine {
       ? meta.jumpPlatforms.filter(pad => pad.direction === 'forward' && pad.landing)
       : [...meta.jumpPlatforms.filter(pad => !pad.approachOnly || pad.landing),
         ...meta.bouncePads.filter(pad => baseTrackKey(meta.id) === 'volcano' || pad.size[0] >= 12)];
-    this.aiCourseLaunches = pads.map(pad => ({
-      pos: pad.pos, distance: graph.projectPosition(pad.pos[0], pad.pos[2], pad.pos[1]).s,
-    }));
+    this.aiCourseLaunches = pads.flatMap(pad => {
+      const [x, y, z] = pad.pos;
+      const distance = graph.projectPosition(x, z, y, true).s;
+      const main = graph.getMainLoopPointAtS(distance).pos;
+      // Some old trigger markers belong to a shortcut above or beside the primary course.
+      if ((!pad.landing || baseTrackKey(meta.id) === 'maple') && (Math.hypot(x - main.x, z - main.z) > 11 ||
+        (graph.hasElevation && Math.abs(y - main.y) > 8))) return [];
+      return [{ pos: pad.pos, distance }];
+    });
   }
   private challengeGhost?: GhostRecord;
   private practice = false;
@@ -186,6 +193,42 @@ export class GameEngine {
   private practiceScore = 0;
   private lastPracticeBoostAt = -Infinity;
   private practiceGuide?: THREE.Line;
+  private practiceCollision?: THREE.Group;
+  private practiceStops: PracticeStop[] = [];
+
+  public getPracticeStops(): ReadonlyArray<Pick<PracticeStop, 'kind' | 'distance'>> {
+    if (!this.practice || !this.activeTrack || !this.graph || !this.collision) return [];
+    if (!this.practiceStops.length) this.practiceStops = getPracticeStops(this.activeTrack.meta, this.graph, this.collision);
+    return this.practiceStops;
+  }
+
+  public teleportPractice(index: number): boolean {
+    if (!this.practice || this.isPaused || !Number.isInteger(index)) return false;
+    const stop = this.practiceStops[index];
+    const kart = this.getLocalKart();
+    if (!kart || !stop) return false;
+    this.itemSystem?.cancelDragItem(kart);
+    kart.reset(stop.pos, stop.forward);
+    this.introTimer = 0;
+    this.countdownTimer = 0;
+    this.rocketArmed = false;
+    this.practiceCombo = 0;
+    this.lastPracticeBoostAt = -Infinity;
+    this.cameraCtrl.reset(kart, this.camera);
+    return true;
+  }
+
+  public togglePracticeCollision(): boolean {
+    if (!this.practice || !this.activeTrack || !this.collision) return false;
+    if (!this.practiceCollision) {
+      this.practiceCollision = this.collision.createPracticeWireframe();
+      addPracticeJumpMarkers(this.practiceCollision, this.activeTrack.meta);
+      this.scene.add(this.practiceCollision);
+      return true;
+    }
+    this.practiceCollision.visible = !this.practiceCollision.visible;
+    return this.practiceCollision.visible;
+  }
 
   public grantPracticeItem(item: PropType): void {
     if (!this.practice || this.isPaused || item === 'NONE') return;
@@ -2153,6 +2196,16 @@ export class GameEngine {
     this.raceWeather?.dispose();
     this.raceWeather = undefined;
     this.practice = false;
+    this.practiceStops = [];
+    if (this.practiceCollision) {
+      this.practiceCollision.removeFromParent();
+      for (const object of this.practiceCollision.children) {
+        if (!(object instanceof THREE.LineSegments)) continue;
+        object.geometry.dispose();
+        (object.material as THREE.Material).dispose();
+      }
+      this.practiceCollision = undefined;
+    }
     if (this.practiceGuide) {
       this.scene.remove(this.practiceGuide);
       this.practiceGuide.geometry.dispose();
@@ -3273,6 +3326,7 @@ export class GameEngine {
   };
 
   private handleKeyDown = (e: KeyboardEvent) => {
+    if (e.target instanceof HTMLElement && e.target.closest('input, select, textarea, [contenteditable="true"]')) return;
     this.keys.add(e.code);
     if (this.isRacing && !this.isOnline && this.introTimer > 0 && (e.code === 'Space' || e.code === 'Enter')) {
       this.skipIntro();

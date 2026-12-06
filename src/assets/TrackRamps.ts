@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { RaceGraph } from '../game/RaceGraph';
 import type { TrackMeta, TrackTriggerBox } from '../types';
-import type { AnimatedUvMat } from './AssetLoader';
 
 interface RawRamp {
   platform: THREE.Object3D;
@@ -9,7 +8,7 @@ interface RawRamp {
   rim?: THREE.Mesh;
 }
 
-function createSolidRampTexture(): THREE.CanvasTexture {
+export function createSolidRampTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 256;
@@ -54,9 +53,7 @@ function createSolidRampTexture(): THREE.CanvasTexture {
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(1, 2.2);
+  tex.anisotropy = 4;
   tex.needsUpdate = true;
   return tex;
 }
@@ -131,7 +128,6 @@ export function installSolidAlignedRamps(
   meta: TrackMeta,
   visual: THREE.Group,
   collision: THREE.Group,
-  animatedMats: AnimatedUvMat[],
 ): void {
   const slops: THREE.Mesh[] = [];
   visual.traverse((obj) => {
@@ -194,7 +190,6 @@ export function installSolidAlignedRamps(
 
   const graph = new RaceGraph(meta);
   const deckTex = createSolidRampTexture();
-  animatedMats.push({ map: deckTex, speedX: 0, speedY: -1.45 });
 
   const deckMat = new THREE.MeshStandardMaterial({
     map: deckTex,
@@ -228,11 +223,7 @@ export function installSolidAlignedRamps(
     const sbb = slop.geometry.boundingBox;
     if (!sbb || sbb.isEmpty()) continue;
     const scx = (sbb.min.x + sbb.max.x) * 0.5;
-    const scy = (sbb.min.y + sbb.max.y) * 0.5;
     const scz = (sbb.min.z + sbb.max.z) * 0.5;
-    const sx = Math.max(0.5, sbb.max.x - sbb.min.x);
-    const sy = Math.max(0.5, sbb.max.y - sbb.min.y);
-    const sz = Math.max(0.5, sbb.max.z - sbb.min.z);
 
     // Make wooden sides opaque & double-sided
     const sm = Array.isArray(slop.material) ? slop.material : [slop.material];
@@ -243,28 +234,13 @@ export function installSolidAlignedRamps(
         m.depthWrite = true;
       }
     }
+    slop.userData.solidRampFrame = true;
 
     // Determine low and high ends of slop_sta02 in world space
     const slopEndA = new THREE.Vector3(scx, sbb.min.y, scz).applyMatrix4(slop.matrixWorld);
     const slopEndB = new THREE.Vector3(scx, sbb.max.y, scz).applyMatrix4(slop.matrixWorld);
     const minYIsHigh = slopEndA.y >= slopEndB.y;
     const highLocalY = minYIsHigh ? sbb.min.y : sbb.max.y;
-
-    // Attach solid wood rear backplate + short foundation skirt directly inside slop_sta02 local space
-    if (!slop.getObjectByName(`solid-ramp-back-${idx}`)) {
-      const backGeo = new THREE.PlaneGeometry(Math.max(0.4, sx - 0.04), sz);
-      const backMesh = new THREE.Mesh(backGeo, backMat);
-      backMesh.name = `solid-ramp-back-${idx}`;
-      backMesh.position.set(scx, highLocalY, scz);
-      backMesh.rotation.x = Math.PI / 2;
-      slop.add(backMesh);
-
-      const skirtGeo = new THREE.BoxGeometry(Math.max(0.4, sx - 0.08), Math.max(0.4, sy - 0.08), 1.15);
-      const skirtMesh = new THREE.Mesh(skirtGeo, backMat);
-      skirtMesh.name = `solid-ramp-skirt-${idx}`;
-      skirtMesh.position.set(scx, scy, sbb.min.z - 0.55);
-      slop.add(skirtMesh);
-    }
 
     // Build opaque deck mesh inside Object01 (or fallback above slop if no Object01)
     let deckMesh: THREE.Mesh;
@@ -306,6 +282,9 @@ export function installSolidAlignedRamps(
         // Offset along local Z away from underside so silver rivets stay crisp on side rails
         deckMesh.position.set(rcx, rcy, rcz - 0.015);
         rim.add(deckMesh);
+        // The rebuilt deck includes its edge trim. Keep the node transform but suppress the overlapping source surface.
+        rim.geometry = rim.geometry.clone();
+        rim.geometry.setDrawRange(0, 0);
       }
 
       const invPlat = platform.matrixWorld.clone().invert();
@@ -515,7 +494,7 @@ export function installSolidAlignedRamps(
     }
     const colMesh = new THREE.Mesh(colGeom, backMat);
     colMesh.name = `road__solid_ramp_${idx}`;
-    colMesh.applyMatrix4(deckMesh.matrixWorld);
+    colMesh.applyMatrix4(collision.matrixWorld.clone().invert().multiply(deckMesh.matrixWorld));
     collision.add(colMesh);
     collision.updateMatrixWorld(true);
 
@@ -565,12 +544,12 @@ export function installProceduralTrackRamps(
   meta: TrackMeta,
   visual: THREE.Group,
   collision: THREE.Group,
-  animatedMats: AnimatedUvMat[],
   baseKey: string,
+  reversed: boolean,
 ): void {
   const isSky = baseKey === 'sky';
   const isMk1Volcano = meta.id === 'mk1_volcano';
-  if (!isSky && !isMk1Volcano) return;
+  if ((!isSky && !isMk1Volcano) || (isSky && reversed)) return;
 
   const graph = new RaceGraph(meta);
   if (graph.lapLength <= 20 || meta.raceGraph.nodes.length < 20) return;
@@ -608,7 +587,6 @@ export function installProceduralTrackRamps(
   };
 
   const deckTex = createSolidRampTexture();
-  animatedMats.push({ map: deckTex, speedX: 0, speedY: -1.45 });
   const deckMat = new THREE.MeshStandardMaterial({
     map: deckTex,
     roughness: 0.44,
@@ -738,7 +716,7 @@ export function installProceduralTrackRamps(
     }
     const colMesh = new THREE.Mesh(colGeo, woodMat);
     colMesh.name = `road__proc_ramp_${idx}`;
-    colMesh.applyMatrix4(group.matrixWorld);
+    colMesh.applyMatrix4(collision.matrixWorld.clone().invert().multiply(group.matrixWorld));
     collision.add(colMesh);
     collision.updateMatrixWorld(true);
 

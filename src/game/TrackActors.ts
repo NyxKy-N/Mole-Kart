@@ -436,15 +436,10 @@ export class TrackActors {
 
   private bindFactoryClaws(): void {
     if (baseTrackKey(this.meta.id) !== 'factory') return;
-    const armNode = this.visualScene.getObjectByName('arm');
-    if (!armNode) return;
-    const anchorWorld = new THREE.Vector3();
-    armNode.getWorldPosition(anchorWorld);
-
-    const ironArm = this.visualScene.getObjectByName('iron_arm') ?? this.visualScene;
     let clawMesh: THREE.Mesh | null = null;
-    ironArm.traverse((obj) => {
-      if (!clawMesh && obj instanceof THREE.Mesh && obj.geometry) {
+    this.visualScene.traverse((obj) => {
+      if (!clawMesh && obj instanceof THREE.Mesh && /^root_world(?:_\d+)?$/i.test(obj.name) &&
+        [obj.material].flat().some(mat => /^arm_mov/i.test(mat.name))) {
         clawMesh = obj;
       }
     });
@@ -459,6 +454,19 @@ export class TrackActors {
     const uvAttr = nonIndexed.getAttribute('uv');
 
     origMesh.updateMatrixWorld(true);
+    const worldBounds = new THREE.Box3().setFromObject(origMesh);
+    const anchorWorld = new THREE.Vector3();
+    const lowest = new THREE.Box3();
+    const vertex = new THREE.Vector3();
+    for (let i = 0; i < posAttr.count; i++) {
+      vertex.fromBufferAttribute(posAttr, i).applyMatrix4(origMesh.matrixWorld);
+      if (vertex.y < worldBounds.min.y + 2.5) lowest.expandByPoint(vertex);
+    }
+    if (lowest.isEmpty()) { nonIndexed.dispose(); return; }
+    lowest.getCenter(anchorWorld).setY(worldBounds.max.y - 2);
+    const worldToScene = this.visualScene.matrixWorld.clone().invert();
+    const sceneNormal = new THREE.Matrix3().getNormalMatrix(worldToScene);
+    const localAnchor = anchorWorld.clone().applyMatrix4(worldToScene);
     const vA = new THREE.Vector3();
     const vB = new THREE.Vector3();
     const vC = new THREE.Vector3();
@@ -484,8 +492,8 @@ export class TrackActors {
       vC.fromBufferAttribute(posAttr, i + 2).applyMatrix4(origMesh.matrixWorld);
       const cx = (vA.x + vB.x + vC.x) / 3;
       const cz = (vA.z + vB.z + vC.z) / 3;
-      const distHorz = Math.hypot(cx - anchorWorld.x, cz - anchorWorld.z);
-      const isClaw = distHorz <= 8.5;
+      const isClaw = Math.hypot(cx - anchorWorld.x, cz - anchorWorld.z) <= 8.5 &&
+        [vA, vB, vC].every(v => Math.hypot(v.x - anchorWorld.x, v.z - anchorWorld.z) <= 8.5);
 
       const tPos = isClaw ? clawPos : railPos;
       const tNrm = isClaw ? clawNrm : railNrm;
@@ -496,7 +504,8 @@ export class TrackActors {
         const vw = verts[k];
         if (isClaw) {
           minClawY = Math.min(minClawY, vw.y);
-          tPos.push(vw.x - anchorWorld.x, vw.y - anchorWorld.y, vw.z - anchorWorld.z);
+          vertex.copy(vw).applyMatrix4(worldToScene).sub(localAnchor);
+          tPos.push(vertex.x, vertex.y, vertex.z);
         } else {
           if (vw.z > anchorWorld.z + 10) {
             endPosSum.add(vw);
@@ -509,6 +518,7 @@ export class TrackActors {
         }
         if (nrmAttr) {
           nTmp.fromBufferAttribute(nrmAttr, i + k).applyMatrix3(nrmMatrix).normalize();
+          if (isClaw) nTmp.applyMatrix3(sceneNormal).normalize();
           tNrm.push(nTmp.x, nTmp.y, nTmp.z);
         }
         if (uvAttr) {
@@ -517,7 +527,8 @@ export class TrackActors {
       }
     }
 
-    if (clawPos.length < 9) return;
+    nonIndexed.dispose();
+    if (clawPos.length < 9 || railPos.length < 9) return;
 
     const axisWorld = new THREE.Vector3(0.425, 0, -0.905);
     if (endPosCnt > 0 && endNegCnt > 0) {
@@ -525,7 +536,7 @@ export class TrackActors {
       endNegSum.multiplyScalar(1 / endNegCnt);
       axisWorld.set(endNegSum.x - endPosSum.x, 0, endNegSum.z - endPosSum.z).normalize();
     }
-    const perpWorld = new THREE.Vector3(-axisWorld.z, 0, axisWorld.x).normalize();
+    const perpWorld = new THREE.Vector3(-axisWorld.z, 0, axisWorld.x).transformDirection(worldToScene);
 
     const buildGeom = (p: number[], n: number[], u: number[]): THREE.BufferGeometry => {
       const g = new THREE.BufferGeometry();
@@ -539,7 +550,7 @@ export class TrackActors {
     // Keep stationary overhead rail in world coordinates directly under visualScene
     const railGeom = buildGeom(railPos, railNrm, railUv);
     if (railPos.length > 0) {
-      railGeom.applyMatrix4(origMesh.matrixWorld.clone().invert().multiply(this.visualScene.matrixWorld));
+      railGeom.applyMatrix4(origMesh.matrixWorld.clone().invert());
       origMesh.geometry = railGeom;
     }
 

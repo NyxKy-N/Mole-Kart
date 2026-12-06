@@ -486,6 +486,18 @@
         </label>
         <button id="btn-practice-grant" class="btn-ghost btn-xs" type="button">补充道具 (V)</button>
         <button id="btn-practice-line" class="btn-ghost btn-xs" type="button" aria-pressed="false">参考走线</button>
+        <details class="practice-tools">
+          <summary>赛段与碰撞</summary>
+          <label for="practice-stop">赛段</label>
+          <div class="practice-stop-row">
+            <select id="practice-stop" class="lobby-select"></select>
+            <button id="btn-practice-teleport" class="btn-primary btn-xs" type="button">传送</button>
+          </div>
+          <button id="btn-practice-collision" class="btn-ghost btn-xs" type="button" aria-pressed="false">碰撞视图</button>
+          <div id="practice-collision-legend" class="practice-collision-legend hidden">
+            <span>路面</span><span>墙与护栏</span><span>起跳区</span><span>落地区</span>
+          </div>
+        </details>
       </aside>
       <div id="race-controls-tip" class="race-controls-tip hidden" role="status">
         <span id="race-controls-tip-text"></span>
@@ -908,7 +920,8 @@
         <span id="le-selected-name" class="le-badge">点击或拖动按键</span>
         <div class="le-sliders">
           <label class="le-slider">大小 <input id="le-scale" type="range" min="0.7" max="1.5" step="0.05" value="1" /></label>
-          <label class="le-slider">透明 <input id="le-opacity" type="range" min="0.4" max="1" step="0.05" value="0.9" /></label>
+          <label class="le-slider">金属圈 <input id="le-opacity" type="range" min="0.15" max="1" step="0.05" value="0.9" /></label>
+          <label class="le-slider">图标 <input id="le-icon-opacity" type="range" min="0.15" max="1" step="0.05" value="0.9" /></label>
         </div>
         <div class="le-presets">
           <label>方案
@@ -920,6 +933,7 @@
           </label>
           <button id="le-preset-default" class="btn-ghost btn-xs" type="button">默认</button>
           <button id="le-preset-mirror" class="btn-ghost btn-xs" type="button">左手镜像</button>
+          <button id="le-preset-contrast" class="btn-ghost btn-xs" type="button">高对比</button>
         </div>
         <div class="le-actions">
           <button id="le-cancel" class="btn-ghost btn-xs" type="button">取消</button>

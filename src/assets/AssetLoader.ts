@@ -1,6 +1,6 @@
 import { addVisibleMushroomCaps } from './MushroomCollision';
 import { alignFlatBoostPads, placeReversePads } from './ReversePads';
-import { paintVolcanoStrips, placeMushroomReverseLaunches, placeSkyReverseLaunches, ensureReverseTrackPassable, configureSkySmileyBalls, installFarmLogWalls, installFactoryContainerDeck, configureCourseJumps, settleReversePads } from './TrackGapPads';
+import { paintVolcanoStrips, placeMushroomReverseLaunches, placeSkyReverseLaunches, ensureReverseTrackPassable, configureSkySmileyBalls, installFarmLogWalls, installReverseFarmLogApproach, installFactoryContainerDeck, configureCourseJumps, settleReversePads, installLaunchBeacons } from './TrackGapPads';
 import { installSolidAlignedRamps, installProceduralTrackRamps } from './TrackRamps';
 import { installTrackCreatures } from './TrackCreatureAssets';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
@@ -639,10 +639,11 @@ export class AssetLoader {
     this.attachCollisionBvh(colGltf.scene);
     const baseKey = baseTrackKey(meta.id);
     const animatedMats: AnimatedUvMat[] = [];
-    installSolidAlignedRamps(meta, visGltf.scene, colGltf.scene, animatedMats);
-    installProceduralTrackRamps(meta, visGltf.scene, colGltf.scene, animatedMats, baseKey);
+    installSolidAlignedRamps(meta, visGltf.scene, colGltf.scene);
+    installProceduralTrackRamps(meta, visGltf.scene, colGltf.scene, baseKey, reversed);
     if (baseKey === 'factory') installFactoryContainerDeck(colGltf.scene);
     if (baseKey === 'farm') installFarmLogWalls(meta, colGltf.scene);
+    if (reversed && meta.id === 'farm') installReverseFarmLogApproach(meta, visGltf.scene, colGltf.scene);
     if (baseKey === 'mogu') addVisibleMushroomCaps(meta.bouncePads, visGltf.scene, colGltf.scene);
     alignFlatBoostPads(meta, visGltf.scene);
     if (reversed && baseKey === 'sky') placeSkyReverseLaunches(meta, visGltf.scene, colGltf.scene);
@@ -654,6 +655,7 @@ export class AssetLoader {
     if (reversed) ensureReverseTrackPassable(meta, visGltf.scene, colGltf.scene);
     configureCourseJumps(meta, visGltf.scene, colGltf.scene, reversed);
     if (reversed) settleReversePads(meta, visGltf.scene, colGltf.scene);
+    installLaunchBeacons(meta, visGltf.scene, colGltf.scene);
     await installTrackCreatures(meta, visGltf.scene, colGltf.scene, url => this.loadGLTF(url));
 
     const seenMaps = new Set<THREE.Texture>();
@@ -664,6 +666,17 @@ export class AssetLoader {
       if ((obj as THREE.Mesh).isMesh) {
         const mesh = obj as THREE.Mesh;
         const rawMats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        for (const mat of rawMats) {
+          const label = `${mesh.userData.name || mesh.name} ${mesh.parent?.name ?? ''} ${mat.name}`;
+          if (/slop|solid-ramp|takeoff-strip|speed-speed|accelerater|guideboard|signboard|sail|rope|fence/i.test(label)) {
+            mat.side = THREE.DoubleSide;
+          }
+          if (/^speed-speed_01(?:$|\|)/i.test(mat.name)) {
+            mat.polygonOffset = true;
+            mat.polygonOffsetFactor = -2;
+            mat.polygonOffsetUnits = -4;
+          }
+        }
         if (rawMats.some((m) => typeof m?.userData?.shader === 'string')) {
           const hasVertexColors = Boolean(mesh.geometry.getAttribute('color'));
           const converted = rawMats.map((m) => {
@@ -705,6 +718,9 @@ export class AssetLoader {
               transparent: isAlpha,
               opacity: m.opacity,
               side: isDouble ? THREE.DoubleSide : THREE.FrontSide,
+              polygonOffset: m.polygonOffset,
+              polygonOffsetFactor: m.polygonOffsetFactor,
+              polygonOffsetUnits: m.polygonOffsetUnits,
               depthWrite: !isAlpha,
               blending: isAdditive ? THREE.AdditiveBlending : THREE.NormalBlending,
             });

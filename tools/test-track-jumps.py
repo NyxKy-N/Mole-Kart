@@ -1,0 +1,130 @@
+"""Run from web with Vite running. Requires Python Playwright and Chromium.
+
+python tools/test-track-jumps.py --url http://127.0.0.1:5173
+Pass --browser to use an installed Chrome executable instead of Playwright's Chromium.
+"""
+
+import argparse
+import json
+
+from playwright.sync_api import sync_playwright
+
+
+async_matrix = r"""async () => {
+  const engine = window.__kdcwEngine;
+  const { KartAI } = await import('/src/game/KartAI.ts');
+  const { Vector3, Box3 } = await import('/node_modules/.vite/deps/three.js');
+  const tracks = engine.loader.config.tracks;
+  const driver = engine.loader.config.characters.find(character => character.edition === 'mk2');
+  const candidates = engine.loader.getCars().filter(car => car.edition === 'mk2');
+  const selected = [candidates[0], candidates[Math.floor(candidates.length / 2)], candidates.at(-1)];
+  const failure = [], widths = [], laps = [];
+  let crossings = 0;
+  const dt = 1 / 60;
+  const load = async (id, car, mirrorTrack) => {
+    await engine.startRace(tracks.find(track => track.id === id), driver, 'timing', undefined, 1, 'normal',
+      { playerCar: car, reverseTrack: true, mirrorTrack });
+    engine.setPaused(true);
+    const kart = engine.getLocalKart();
+    kart.isPlayer = false;
+    return kart;
+  };
+
+  // Select visually narrow and wide vehicles from the installed roster. Track wall clearance uses the game's shared radius.
+  for (const car of selected) {
+    const kart = await load('sky', car, false);
+    kart.visual.root.updateMatrixWorld(true);
+    const box = new Box3().setFromObject(kart.visual.chassisGroup, true);
+    const wheels = [...kart.visual.frontWheels, ...kart.visual.rearWheels];
+    const axle = wheels.map(wheel => kart.visual.chassisGroup.worldToLocal(wheel.getWorldPosition(new Vector3())).x);
+    const width = axle.length ? Math.max(...axle) - Math.min(...axle) : box.getSize(new Vector3()).x;
+    widths.push({ car, width });
+  }
+  widths.sort((a, b) => a.width - b.width);
+  const vehicles = [widths[0], widths.at(-1)];
+  if (Math.abs(vehicles[0].width - vehicles[1].width) < 0.03) throw new Error('The tested cars need distinct axle widths');
+
+  for (const id of ['sky', 'mk1_sky', 'maple', 'mk1_maple', 'factory', 'mk1_factory', 'pirate_ship']) {
+    for (const mirror of [false, true]) {
+      for (const { car, width } of vehicles) {
+        const kart = await load(id, car, mirror);
+        const collision = engine.collision, graph = engine.graph;
+        const pads = engine.activeTrack.meta.jumpPlatforms.filter(pad => pad.approachOnly && pad.landing);
+        if (!pads.length) failure.push({ id, mirror, issue: 'no guided launch found' });
+        for (const pad of pads) {
+          const direction = new Vector3(...pad.forward);
+          const start = new Vector3(...pad.pos), landing = new Vector3(...pad.landing);
+          const side = new Vector3(direction.z, 0, -direction.x);
+          const edge = Math.min(3.2, (pad.footprint?.width ?? 12) / 2 - width / 2 - 0.5);
+          for (const speed of [8, 29]) {
+            for (const offset of [-edge, 0, edge]) {
+              const from = start.clone().addScaledVector(direction, -4.5).addScaledVector(side, offset);
+              const floor = collision.raycastRoadColumn(from.x, from.z, from.y);
+              const scenario = { id, mirror, car: car.id, speed, offset: +offset.toFixed(2), start: pad.pos };
+              crossings++;
+              if (!floor.hit || Math.abs(floor.y - start.y) > 5) {
+                failure.push({ ...scenario, issue: 'approach does not have a usable floor' });
+                continue;
+              }
+              kart.reset(from.setY(floor.y + 0.14), direction);
+              kart.forwardSpeed = speed;
+              kart.vel.copy(direction).multiplyScalar(speed);
+              const input = { throttle: 0, steer: 0, drift: false, useItem: false };
+              let landed = false;
+              for (let frame = 0; frame < 360; frame++) {
+                kart.update(dt, input, collision, graph, 10, frame * dt, engine.audio, true);
+                if (kart.respawnBlinkTimer > 0) break;
+                if (kart.jumpPadCount && kart.grounded && kart.pos.distanceTo(landing) < 3) { landed = true; break; }
+              }
+              if (!landed) failure.push({ ...scenario, issue: 'did not land in the target zone', jumps: kart.jumpPadCount });
+            }
+          }
+        }
+      }
+    }
+  }
+
+  for (const id of ['sky', 'factory', 'farm', 'pirate_ship']) {
+    for (const mirror of [false, true]) {
+      for (const difficulty of ['easy', 'normal', 'hard', 'master']) {
+        const kart = await load(id, vehicles[mirror ? 1 : 0].car, mirror);
+        const ai = new KartAI(3, difficulty), collision = engine.collision, graph = engine.graph;
+        const context = { courseLaunches: engine.aiCourseLaunches, allKarts: [kart] };
+        let lastRespawn = false, respawns = 0;
+        for (let frame = 0; frame < 60 * 180 && !kart.finished; frame++) {
+          const input = ai.computeInput(kart, null, graph, dt, [], collision, true, context);
+          kart.update(dt, input, collision, graph, 1, frame * dt, engine.audio, true);
+          const respawning = kart.respawnBlinkTimer > 0;
+          if (respawning && !lastRespawn) respawns++;
+          lastRespawn = respawning;
+        }
+        laps.push({ id, mirror, difficulty, finished: kart.finished, respawns });
+        if (!kart.finished) failure.push({ id, mirror, difficulty, issue: 'AI did not finish', progress: kart.trackS, respawns });
+      }
+    }
+  }
+  engine.cleanupRace();
+  return { crossings, vehicles: vehicles.map(({car, width}) => [car.id, width]), laps, failure };
+}"""
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--url", default="http://127.0.0.1:5173")
+    parser.add_argument("--browser")
+    args = parser.parse_args()
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(
+            executable_path=args.browser, args=["--enable-unsafe-swiftshader", "--use-angle=swiftshader"]
+        )
+        page = browser.new_page(service_workers="block", viewport={"width": 960, "height": 540})
+        page.goto(args.url, wait_until="domcontentloaded")
+        page.wait_for_function("window.__kdcwEngine")
+        result = page.evaluate(async_matrix)
+        browser.close()
+    print(json.dumps(result, indent=2))
+    return bool(result["failure"])
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

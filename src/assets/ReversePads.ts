@@ -231,6 +231,7 @@ export function placeReversePads(meta: TrackMeta, visual: THREE.Group, collision
     scene.traverse(obj => {
       const mesh = obj as THREE.Mesh;
       if (!mesh.isMesh) return;
+      if (scene === visual && mesh.userData.solidRampFrame) return;
       const name = mesh.userData.name || mesh.name;
       // 'col' is the small ramp deck collider. Match it by proximity as well.
       const match = scene === collision

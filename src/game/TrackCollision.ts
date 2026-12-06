@@ -3,6 +3,7 @@ import { MeshBVH, acceleratedRaycast } from 'three-mesh-bvh';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { baseTrackKey, type SurfaceType, type TrackMeta, type TrackTriggerBox } from '../types';
 import type { RaceGraph } from './RaceGraph';
+import { inspectPlacedFlight, MAX_PLACED_JUMP_ARC, placedSolidGeometry, placedSolidTopFaces, PLACEMENT_GRAVITY } from './PlacedModelCollision';
 
 // Patch Mesh raycast for accelerated BVH raycasting
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
@@ -38,6 +39,7 @@ interface JumpPadInfo {
 
 interface TriggerSphere {
   approachOnly?: boolean;
+  placementId?: string;
   fixedLaunchSpeed?: boolean;
   landing?: THREE.Vector3;
   flightArc?: number;
@@ -58,6 +60,9 @@ export class TrackCollision {
   private shallowWaterMesh: THREE.Mesh | null = null;
   private deepWaterMesh: THREE.Mesh | null = null;
   private wallMesh: THREE.Mesh | null = null;
+  private placedWallMesh: THREE.Mesh | null = null;
+  private placedTopMesh: THREE.Mesh | null = null;
+  private readonly placedSolids: NonNullable<TrackMeta['placedSolids']>;
   private deathMesh: THREE.Mesh | null = null;
   private boostMesh: THREE.Mesh | null = null;
   private mushroomMesh: THREE.Mesh | null = null;
@@ -84,6 +89,7 @@ export class TrackCollision {
   );
 
   constructor(collisionScene: THREE.Group, meta: TrackMeta, graph?: RaceGraph) {
+    this.placedSolids = meta.placedSolids ?? [];
     collisionScene.updateMatrixWorld(true);
 
     const buckets: Record<string, THREE.BufferGeometry[]> = {
@@ -140,7 +146,17 @@ export class TrackCollision {
     this.boostMesh = buildBvhMesh(buckets.boost);
     const filteredWalls = this.filterWallGeometries(buckets.wall, graph);
     const filteredPropWalls = this.filterPropWallGeometries(buckets.propwall);
-    this.wallMesh = buildBvhMesh([...filteredWalls, ...filteredPropWalls, ...buckets.guardrail]);
+    const positionOnly = (geometry: THREE.BufferGeometry) => {
+      const triangles = geometry.toNonIndexed();
+      geometry.dispose();
+      triangles.deleteAttribute('normal');
+      triangles.deleteAttribute('uv');
+      return triangles;
+    };
+    const modelWalls = this.placedSolids.map(solid => positionOnly(placedSolidGeometry(solid)));
+    this.placedWallMesh = buildBvhMesh(modelWalls.map(geometry => geometry.clone()));
+    this.placedTopMesh = buildBvhMesh(this.placedSolids.flatMap(solid => placedSolidTopFaces(solid).map(positionOnly)));
+    this.wallMesh = buildBvhMesh([...filteredWalls, ...filteredPropWalls, ...buckets.guardrail, ...modelWalls]);
 
     // Compute bounds from road/wall
     const box = new THREE.Box3();
@@ -167,6 +183,7 @@ export class TrackCollision {
           ? new THREE.Vector3(t.forward[0], t.forward[1], t.forward[2]).normalize()
           : new THREE.Vector3(0, 0, -1),
         approachOnly: t.approachOnly,
+        placementId: t.placementId,
         fixedLaunchSpeed: t.fixedLaunchSpeed,
         landing: t.landing ? new THREE.Vector3(...t.landing) : undefined,
         flightArc: t.flightArc,
@@ -202,7 +219,7 @@ export class TrackCollision {
 
   dispose(): void {
     for (const mesh of [this.roadMesh, this.offroadMesh, this.shallowWaterMesh, this.deepWaterMesh,
-      this.wallMesh, this.deathMesh, this.boostMesh, this.mushroomMesh]) {
+      this.wallMesh, this.deathMesh, this.boostMesh, this.mushroomMesh, this.placedWallMesh, this.placedTopMesh]) {
       if (!mesh) continue;
       mesh.geometry.dispose();
       (mesh.material as THREE.Material).dispose();
@@ -353,12 +370,12 @@ export class TrackCollision {
     let bestNormal = new THREE.Vector3(0, 1, 0);
     let bestSurface: SurfaceType = 'air';
 
-    const testMesh = (mesh: THREE.Mesh | null, surface: SurfaceType) => {
+    const testMesh = (mesh: THREE.Mesh | null, surface: SurfaceType, maxY = Infinity) => {
       if (!mesh) return;
       const hits = this.raycaster.intersectObject(mesh, false);
       if (hits.length > 0) {
         const h = hits[0];
-        if (h.point.y > bestY) {
+        if (h.point.y > bestY && h.point.y <= maxY) {
           bestY = h.point.y;
           bestSurface = surface;
           if (h.face) {
@@ -374,6 +391,7 @@ export class TrackCollision {
     testMesh(this.roadMesh, 'road');
     testMesh(this.boostMesh, 'boost');
     testMesh(this.offroadMesh, 'offroad');
+    testMesh(this.placedTopMesh, 'offroad', y + 0.18);
     testMesh(this.shallowWaterMesh, 'water_shallow');
     testMesh(this.deepWaterMesh, 'water_deep');
     testMesh(this.deathMesh, 'death');
@@ -515,6 +533,7 @@ export class TrackCollision {
     test(this.roadMesh, 'road');
     test(this.boostMesh, 'boost');
     test(this.offroadMesh, 'offroad');
+    test(this.placedTopMesh, 'offroad');
     if (bestSurface === 'air') return null;
     return { hit: true, y: bestY, normal: bestNormal.normalize(), surface: bestSurface };
   }
@@ -532,12 +551,13 @@ export class TrackCollision {
     rc.firstHitOnly = true;
 
     let earliestHit: THREE.Intersection | null = null;
-    for (const hOff of [0.55, 1.05]) {
+    for (const [hOff, mesh] of [[0.55, this.wallMesh], [1.05, this.wallMesh], [0.12, this.placedWallMesh]] as const) {
+      if (!mesh) continue;
       this.tmpOrigin.set(from.x, from.y + hOff, from.z);
       this.raycaster.set(this.tmpOrigin, this.tmpRayDir);
       this.raycaster.near = 0;
       this.raycaster.far = maxRay;
-      const hits = this.raycaster.intersectObject(this.wallMesh, false);
+      const hits = this.raycaster.intersectObject(mesh, false);
       if (hits.length > 0 && (!earliestHit || hits[0].distance < earliestHit.distance)) {
         earliestHit = hits[0];
       }
@@ -712,11 +732,24 @@ export class TrackCollision {
       const margin = j.footprint || j.approachOnly ? 0.35 : 2;
       if (Math.abs(pos.y - j.pos.y) > j.halfSize.y + 2.8) continue;
       if (!this.insidePad(j, pos, margin)) continue;
+      let speed = j.hSpeed, lift = j.vSpeed, flightArc = j.flightArc, fixedSpeed = j.fixedLaunchSpeed;
+      if (j.placementId && j.landing && flightArc !== undefined && this.placedSolids.length) {
+        const { requiredArc } = inspectPlacedFlight(this.placedSolids, pos, j.landing);
+        if (requiredArc > MAX_PLACED_JUMP_ARC) continue;
+        if (requiredArc > flightArc) {
+          flightArc = requiredArc;
+          const distance = Math.hypot(j.landing.x - pos.x, j.landing.z - pos.z);
+          const duration = Math.max(0.35, distance / speed, Math.sqrt(8 * flightArc / PLACEMENT_GRAVITY));
+          speed = distance / duration;
+          lift = (j.landing.y - pos.y + 4 * flightArc) / duration;
+          fixedSpeed = true;
+        }
+      }
       return {
         forward: j.forward,
-        launch: j.approachOnly ? { speed: j.hSpeed, lift: j.vSpeed, fixedSpeed: j.fixedLaunchSpeed } : undefined,
+        launch: j.approachOnly ? { speed, lift, fixedSpeed } : undefined,
         landing: j.landing,
-        flightArc: j.flightArc,
+        flightArc,
         isCannon: j.isCannon,
         cannonMuzzle: j.cannonMuzzle,
       };

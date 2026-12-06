@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import type { TrackMeta, TrackTriggerBox } from '../types';
+import type { TrackMeta, TrackPlacedSolid, TrackTriggerBox } from '../types';
+import { blockedRampApproach, createPlacedSolid, inspectPlacedFlight, MAX_PLACED_JUMP_ARC, PLACEMENT_GRAVITY } from '../game/PlacedModelCollision';
 import { createSolidRampTexture } from './TrackRamps';
 import { PLACEMENT_MODEL_LABELS } from './TrackPlacementModels';
 
@@ -19,10 +20,13 @@ export type PlacedTrackPart = {
   landing?: Point;
   asset?: string;
   scale?: number;
+  solid?: boolean;
+  heightOffset?: number;
+  pitch?: number;
 };
 
 export interface TrackPlacementLayout {
-  version: 1;
+  version: 1 | 2;
   trackId: string;
   reversed: boolean;
   mirrored: boolean;
@@ -31,13 +35,15 @@ export interface TrackPlacementLayout {
 }
 
 export const PLACEMENT_LIMITS = {
-  width: [1, 42], length: [1, 80], rise: [0.2, 35], distance: [0, 250], arc: [0.5, 65], landingOffset: [-80, 80],
+  width: [1, 42], length: [1, 80], rise: [0.2, 35], distance: [0, 250], arc: [0.5, MAX_PLACED_JUMP_ARC], landingOffset: [-80, 80],
 } as const;
+export const MODEL_SCALE_LIMITS = [0.1, 8] as const;
+export const MODEL_TRANSFORM_LIMITS = { heightOffset: [-500, 500], pitch: [-180, 180] } as const;
 
 export function parseTrackPlacementLayout(raw: unknown): TrackPlacementLayout {
   if (!raw || typeof raw !== 'object') throw new Error('Invalid map layout');
   const layout = raw as TrackPlacementLayout;
-  if (layout.version !== 1 || typeof layout.trackId !== 'string' || !/^[a-z0-9_]+$/.test(layout.trackId) ||
+  if ((layout.version !== 1 && layout.version !== 2) || typeof layout.trackId !== 'string' || !/^[a-z0-9_]+$/.test(layout.trackId) ||
     typeof layout.reversed !== 'boolean' || typeof layout.mirrored !== 'boolean' ||
     (layout.mode !== undefined && !['course', 'items'].includes(layout.mode)) ||
     !Array.isArray(layout.parts) || layout.parts.length > 200) throw new Error('Invalid map layout');
@@ -52,7 +58,18 @@ export function parseTrackPlacementLayout(raw: unknown): TrackPlacementLayout {
     if (part.kind === 'model' && (typeof part.asset !== 'string' || !PLACEMENT_MODEL_LABELS.has(part.asset))) {
       throw new Error('Invalid model');
     }
-    if (part.scale !== undefined && (!Number.isFinite(part.scale) || part.scale < 0.1 || part.scale > 8)) {
+    if (part.solid !== undefined && (part.kind !== 'model' || typeof part.solid !== 'boolean')) {
+      throw new Error('Invalid model collision setting');
+    }
+    for (const key of ['heightOffset', 'pitch'] as const) {
+      const value = part[key];
+      const [min, max] = MODEL_TRANSFORM_LIMITS[key];
+      if (value !== undefined && (part.kind !== 'model' || !Number.isFinite(value) || value < min || value > max)) {
+        throw new Error('Invalid model transform');
+      }
+    }
+    if (part.scale !== undefined && (!Number.isFinite(part.scale) ||
+      part.scale < MODEL_SCALE_LIMITS[0] || part.scale > MODEL_SCALE_LIMITS[1])) {
       throw new Error('Invalid model scale');
     }
     for (const key of Object.keys(PLACEMENT_LIMITS) as Array<keyof typeof PLACEMENT_LIMITS>) {
@@ -64,19 +81,40 @@ export function parseTrackPlacementLayout(raw: unknown): TrackPlacementLayout {
   return layout;
 }
 
+export function trackPlacementView(layout: TrackPlacementLayout, mirrored: boolean): TrackPlacementLayout {
+  const result = structuredClone(layout);
+  if (result.mirrored === mirrored) return result;
+  result.mirrored = mirrored;
+  const reflected = ([x, y, z]: Point): Point => [-x, y, z];
+  for (const part of result.parts) {
+    part.anchor = reflected(part.anchor);
+    if (part.landing) part.landing = reflected(part.landing);
+    part.yaw = THREE.MathUtils.euclideanModulo(-part.yaw, 360);
+  }
+  return result;
+}
+
+export function canonicalTrackPlacement(layout: TrackPlacementLayout): TrackPlacementLayout {
+  const canonical = trackPlacementView(layout, false);
+  canonical.version = 2;
+  delete canonical.mode;
+  return canonical;
+}
+
 export function stripLegacyTrackParts(meta: TrackMeta, visual: THREE.Group, collision: THREE.Group): void {
   const actorNames = new Set((meta.stunNpcs ?? []).filter(npc => npc.kind !== 'barrier')
-    .map(npc => npc.name.replace(/_+d+$/, '').toLowerCase()));
+    .map(npc => npc.name.replace(/_+[0-9]+$/, '').toLowerCase()));
   meta.speedUps = [];
   meta.jumpPlatforms = [];
   meta.bouncePads = [];
   meta.propBoxes = [];
   meta.stunNpcs = [];
+  meta.placedSolids = [];
 
   visual.traverse(obj => {
     const node = String(obj.userData.name || obj.name);
-    if (actorNames.has(node.replace(/(?:_world)?(?:_+d+)?$/i, '').toLowerCase()) ||
-      /^(?:robb(?:_int)?|cow_mov|horsed*_mov|spine_world|qiqi_mov|ghos_int|pterosaur_mov|pelvis|seal|monster_?[78]_mov|robot_9_mov|rock_int|shark_mov|pirated+(?:_d+)?_int|stone_man_mov|stone_man_boss|track-creature-d+)(?:_world)?(?:_d+)*$/i.test(node)) {
+    if (actorNames.has(node.replace(/(?:_world)?(?:_+[0-9]+)?$/i, '').toLowerCase()) ||
+      /^(?:robb(?:_int)?|cow_mov|horse[0-9]*_mov|spine_world|qiqi_mov|ghos_int|pterosaur_mov|pelvis|seal|monster_?[78]_mov|robot_9_mov|rock_int|shark_mov|pirate[0-9]+(?:_[0-9]+)?_int|stone_man_mov|stone_man_boss|track-creature-[0-9]+)(?:_world)?(?:_[0-9]+)*$/i.test(node)) {
       obj.visible = false;
     }
     if (!(obj instanceof THREE.Mesh)) return;
@@ -128,12 +166,15 @@ export function createPlacementGroundSampler(collision: THREE.Group) {
 
 type PlacementGround = ReturnType<typeof createPlacementGroundSampler>;
 
-const GRAVITY = 28;
 const MAX_LAUNCH_SPEED = 58;
 
-export function aimTrackRamp(part: PlacedTrackPart, target: Point, ground: PlacementGround): boolean {
+export function aimTrackRamp(
+  part: PlacedTrackPart, target: Point, ground: PlacementGround, solids: readonly TrackPlacedSolid[] = [],
+): boolean {
   const [x, y, z] = part.anchor;
   const [tx, ty, tz] = target;
+  const floorAtTarget = ground.height(tx, tz, ty, 2, true);
+  if (floorAtTarget === undefined) return false;
   const span = Math.hypot(tx - x, tz - z);
   if (span < part.length + 2 || span > part.length + PLACEMENT_LIMITS.distance[1]) return false;
   let rise = THREE.MathUtils.clamp(part.length * 0.21 + Math.max(0, ty - y) * 0.17, 0.8, 24);
@@ -145,10 +186,11 @@ export function aimTrackRamp(part: PlacedTrackPart, target: Point, ground: Place
   }
   if (rise > PLACEMENT_LIMITS.rise[1]) return false;
   const yaw = THREE.MathUtils.euclideanModulo(THREE.MathUtils.radToDeg(Math.atan2(tx - x, tz - z)), 360);
-  const candidate = { ...part, rise, yaw, landing: target };
-  const flight = calculateRampFlight(candidate, ground, new THREE.Vector3(
+  const crest = new THREE.Vector3(
     x + (tx - x) * part.length / span, y + rise + 0.025, z + (tz - z) * part.length / span,
-  ));
+  );
+  if (blockedRampApproach(solids, new THREE.Vector3(x, y, z), crest)) return false;
+  const flight = calculateRampFlight(new THREE.Vector3(tx, floorAtTarget, tz), ground, crest, solids);
   if (!flight) return false;
   Object.assign(part, { landing: target, rise, yaw, distance: span - part.length,
     arc: flight.arc, landingOffset: ty - y - rise });
@@ -156,18 +198,23 @@ export function aimTrackRamp(part: PlacedTrackPart, target: Point, ground: Place
   return true;
 }
 
-function calculateRampFlight(part: PlacedTrackPart, ground: PlacementGround, start: THREE.Vector3) {
-  if (!part.landing) return;
-  const [x, y, z] = part.landing;
-  const floor = ground.height(x, z, y, 2, true);
-  if (floor === undefined) return;
-  const end = new THREE.Vector3(x, floor, z);
-  const distance = Math.hypot(x - start.x, z - start.z);
-  const height = floor - start.y;
+function calculateRampFlight(end: THREE.Vector3, ground: PlacementGround, start: THREE.Vector3,
+  solids: readonly TrackPlacedSolid[], minimumArc = 0) {
+  const distance = Math.hypot(end.x - start.x, end.z - start.z);
+  const height = end.y - start.y;
   if (distance < 1.8 || distance > PLACEMENT_LIMITS.distance[1] + 1) return;
   const minTime = Math.max(0.35, distance / MAX_LAUNCH_SPEED);
   const preferredTime = Math.max(minTime, distance / 42);
-  let arc = Math.max(1.05, Math.abs(height) / 4 + 0.35, GRAVITY * preferredTime ** 2 / 8);
+  const arc = Math.max(1.05, Math.abs(height) / 4 + 0.35, PLACEMENT_GRAVITY * preferredTime ** 2 / 8,
+    requiredRampArc(ground, start, end), inspectPlacedFlight(solids, start, end).requiredArc, minimumArc);
+  if (arc > PLACEMENT_LIMITS.arc[1]) return;
+  const time = Math.max(minTime, Math.sqrt(8 * arc / PLACEMENT_GRAVITY));
+  return { end, arc, time, speed: distance / time, lift: (height + 4 * arc) / time };
+}
+
+function requiredRampArc(ground: PlacementGround, start: THREE.Vector3, end: THREE.Vector3) {
+  const distance = Math.hypot(end.x - start.x, end.z - start.z);
+  let arc = 0;
   const point = new THREE.Vector3();
   for (let i = 1; i < 24; i++) {
     const t = i / 24;
@@ -177,10 +224,7 @@ function calculateRampFlight(part: PlacedTrackPart, ground: PlacementGround, sta
     const clearance = Math.min(1.25, distance * Math.min(t, 1 - t) * 0.45);
     arc = Math.max(arc, (obstacle + clearance - point.y) / (4 * t * (1 - t)));
   }
-  if (arc > PLACEMENT_LIMITS.arc[1]) return;
-  const time = Math.max(minTime, Math.sqrt(8 * arc / GRAVITY));
-  arc = Math.max(arc, GRAVITY * time ** 2 / 8);
-  return { end, arc, time, speed: distance / time, lift: (height + 4 * arc) / time };
+  return arc;
 }
 
 export function createPlacementMaterials() {
@@ -191,7 +235,10 @@ export function createPlacementMaterials() {
   return { ramp, boost, side };
 }
 
-export function buildTrackPlacement(part: PlacedTrackPart, ground: PlacementGround, mats: ReturnType<typeof createPlacementMaterials>) {
+export function buildTrackPlacement(
+  part: PlacedTrackPart, ground: PlacementGround, mats: ReturnType<typeof createPlacementMaterials>,
+  solids: readonly TrackPlacedSolid[] = [],
+) {
   if (part.kind !== 'ramp' && part.kind !== 'boost') return null;
   const [x, hint, z] = part.anchor;
   const y = ground.height(x, z, hint);
@@ -235,10 +282,14 @@ export function buildTrackPlacement(part: PlacedTrackPart, ground: PlacementGrou
 
   const center = part.kind === 'ramp' ? deckPoint(0.5, part.landing ? 1 : 0.86)! : anchor;
   const trigger: TrackTriggerBox = {
+    placementId: part.id,
     pos: center.toArray(), size: [part.width, 1.15, part.length], forward: forward.toArray(),
     footprint: { width: part.width, length: part.kind === 'ramp' ? Math.min(4, part.length * 0.28) : part.length },
   };
   let landing: THREE.Vector3 | undefined;
+  let landingIssue: string | undefined;
+  let blockerId: string | undefined;
+  let autoLanding = false;
   if (part.kind === 'ramp') {
     const sideVertices: number[] = [];
     for (const [[u0, v0], [u1, v1]] of [[[0, 0], [0, 1]], [[0, 1], [1, 1]], [[1, 1], [1, 0]]]) {
@@ -253,28 +304,66 @@ export function buildTrackPlacement(part: PlacedTrackPart, ground: PlacementGrou
     trigger.approachOnly = true;
     trigger.hSpeed = 42;
     trigger.vSpeed = 15;
-    if (part.landing) {
-      const flight = calculateRampFlight(part, ground, center);
+    const approach = blockedRampApproach(solids, anchor, center);
+    if (approach) {
+      blockerId = approach.id;
+      landingIssue = '模型挡住了坡面上的起跳路线，请移动障碍或跳台。';
+    } else {
+      let flight: ReturnType<typeof calculateRampFlight>;
+      if (part.landing || part.distance > 0) {
+        const target = part.landing ? new THREE.Vector3(...part.landing) : at(0.5, 1).addScaledVector(forward, part.distance);
+        const height = ground.height(target.x, target.z, part.landing ? target.y : y + part.rise + part.landingOffset,
+          part.landing ? 2 : 16, true);
+        if (height === undefined) landingIssue = '落点所在高度找不到可行驶路面。';
+        else {
+          target.y = height;
+          const models = inspectPlacedFlight(solids, center, target);
+          if (!part.landing && !models.crossed.length) {
+            if (part.arc < requiredRampArc(ground, center, target)) landingIssue = '当前腾空高度不足以越过沿途路面。';
+            else {
+              landing = target;
+              trigger.flightArc = part.arc;
+            }
+          } else {
+            flight = calculateRampFlight(target, ground, center, solids, part.landing ? 0 : part.arc);
+            if (!flight) {
+              blockerId = models.limitingModel;
+              landingIssue = blockerId ? '模型距离坡顶或落点太近，或高度超出可跨越范围。'
+                : '起跳距离、高差或沿途路面超出可计算范围。';
+            }
+          }
+        }
+      } else if (solids.length) {
+        const lookAhead = 48;
+        const ahead = center.clone().addScaledVector(forward, lookAhead);
+        const models = inspectPlacedFlight(solids, center, ahead, 0, part.width / 2);
+        if (models.crossed.length) {
+          for (let distance = Math.max(8, models.farthest * lookAhead + 4); distance <= 96; distance += 2) {
+            const point = center.clone().addScaledVector(forward, distance);
+            const height = ground.height(point.x, point.z, center.y, 14, true);
+            if (height === undefined) continue;
+            flight = calculateRampFlight(point.setY(height), ground, center, solids);
+            if (flight) { autoLanding = true; break; }
+          }
+          if (!flight) {
+            blockerId = models.limitingModel ?? models.crossed[0];
+            landingIssue = '前方有模型，但没有找到安全的落点。请移动障碍或手动选择落点。';
+          }
+        }
+      }
       if (flight) {
         landing = flight.end;
-        trigger.landing = landing.toArray();
         trigger.flightArc = flight.arc;
         trigger.hSpeed = flight.speed;
         trigger.vSpeed = flight.lift;
         trigger.fixedLaunchSpeed = true;
         trigger.footprint = { width: part.width, length: Math.min(0.75, part.length * 0.15) };
       }
-    } else if (part.distance > 0) {
-      const target = at(0.5, 1).addScaledVector(forward, part.distance);
-      const height = ground.height(target.x, target.z, y + part.rise + part.landingOffset, 16);
-      if (height !== undefined) {
-        landing = target.setY(height);
-        trigger.landing = landing.toArray();
-        trigger.flightArc = part.arc;
-      }
+      if (landing) trigger.landing = landing.toArray();
     }
   }
-  return { group, deck: geometry, trigger, landing };
+  const flyover = landing ? inspectPlacedFlight(solids, center, landing, trigger.flightArc) : undefined;
+  return { group, deck: geometry, trigger, landing, landingIssue, blockerId, autoLanding, flyover };
 }
 
 export async function applyTrackPlacementLayout(
@@ -285,49 +374,59 @@ export async function applyTrackPlacementLayout(
   const mats = createPlacementMaterials();
   const worldToVisual = visual.matrixWorld.clone().invert();
   const worldToCollision = collision.matrixWorld.clone().invert();
-  const scenery: Promise<void>[] = [];
+  const loadedModels = await Promise.all(layout.parts.filter(part => part.kind === 'model').map(async part => {
+    const [x, hint, z] = part.anchor;
+    const y = ground.height(x, z, hint, 2);
+    if (y === undefined) return;
+    const asset = part.asset!;
+    const actor = asset.startsWith('track-actors/');
+    const model = actor && part.solid === false ? undefined : await loadModel(asset);
+    return { part, actor, model, anchor: new THREE.Vector3(x, y + (part.heightOffset ?? 0), z) };
+  }));
+  const solids: TrackPlacedSolid[] = [];
+  for (const entry of loadedModels) {
+    if (!entry) continue;
+    const { part, actor, model, anchor } = entry;
+    const yaw = THREE.MathUtils.degToRad(part.yaw);
+    const pitch = THREE.MathUtils.degToRad(part.pitch ?? 0);
+    const scale = part.scale ?? 1;
+    if (model && part.solid !== false) {
+      const solid = createPlacedSolid(part.id, model, anchor, yaw, scale, pitch);
+      if (solid) solids.push(solid);
+    }
+    if (actor) {
+      (meta.stunNpcs ??= []).push({
+        kind: part.asset!.split('/')[1], name: part.id, pos: anchor.toArray(), yaw, pitch,
+        radius: 1.35, height: 2, placedScale: scale, stationary: part.solid !== false || Boolean(part.heightOffset || pitch),
+      });
+    } else if (model) {
+      model.traverse(object => { object.userData.sharedPlacementGeometry = true; });
+      model.position.copy(anchor);
+      model.rotation.set(pitch, yaw, 0, 'YXZ');
+      model.scale.setScalar(scale);
+      model.updateMatrix();
+      model.applyMatrix4(worldToVisual);
+      visual.add(model);
+    }
+  }
+  meta.placedSolids = solids;
   for (const part of layout.parts) {
-    if (part.kind === 'item' || part.kind === 'model') {
+    if (part.kind === 'model') continue;
+    if (part.kind === 'item') {
       const [x, hint, z] = part.anchor;
-      const y = ground.height(x, z, hint, 2, part.kind === 'item');
-      if (y === undefined) continue;
-      if (part.kind === 'item') {
-        meta.propBoxes.push([x, y + 1.45, z]);
-        continue;
-      }
-      const asset = part.asset!;
-      const yaw = THREE.MathUtils.degToRad(part.yaw);
-      if (asset.startsWith('track-actors/')) {
-        (meta.stunNpcs ??= []).push({
-          kind: asset.split('/')[1], name: part.id, pos: [x, y, z], yaw,
-          radius: 1.35, height: 2, placedScale: part.scale ?? 1,
-        });
-      } else {
-        scenery.push(loadModel(asset).then(model => {
-          model.position.set(x, y, z);
-          model.rotation.y = yaw;
-          model.scale.setScalar(part.scale ?? 1);
-          model.updateMatrix();
-          model.applyMatrix4(worldToVisual);
-          visual.add(model);
-        }));
-      }
+      const y = ground.height(x, z, hint, 2, true);
+      if (y !== undefined) meta.propBoxes.push([x, y + 1.45, z]);
       continue;
     }
-    const placed = buildTrackPlacement(part, ground, mats);
+    const placed = buildTrackPlacement(part, ground, mats, solids);
     if (!placed) continue;
-    if (part.kind === 'ramp' && (part.landing || part.distance > 0) && !placed.landing) {
-      placed.group.traverse(obj => { if (obj instanceof THREE.Mesh) obj.geometry.dispose(); });
-      continue;
-    }
     const surface = new THREE.Mesh(placed.deck.clone().applyMatrix4(worldToCollision), mats[part.kind]);
     surface.name = part.kind === 'ramp' ? 'road__placed_ramp' : 'boost__placed_pad';
     collision.add(surface);
-    if (part.kind === 'ramp') meta.jumpPlatforms.push(placed.trigger);
+    if (part.kind === 'ramp' && !placed.landingIssue) meta.jumpPlatforms.push(placed.trigger);
     placed.group.traverse(obj => { if (obj instanceof THREE.Mesh) obj.geometry.applyMatrix4(worldToVisual); });
     visual.add(placed.group);
   }
-  await Promise.all(scenery);
   collision.updateMatrixWorld(true);
   visual.updateMatrixWorld(true);
 }

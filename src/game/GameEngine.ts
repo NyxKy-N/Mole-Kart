@@ -2,6 +2,7 @@ import { expandStartingGrid } from './RaceStartingGrid';
 import { HitReplay } from './HitReplay';
 import * as THREE from 'three';
 import { AssetLoader, type AnimatedUvMat, type LoadedTrack } from '../assets/AssetLoader';
+import type { TrackPlacementLayout } from '../assets/TrackPlacementLayout';
 import type { MultiplayerManager } from '../net/MultiplayerManager';
 import {
   baseTrackKey,
@@ -50,7 +51,7 @@ import { TrackActors } from './TrackActors';
 import { VolcanoEruption } from './VolcanoEruption';
 import { PirateCannons } from './PirateCannons';
 import { TrackCollision } from './TrackCollision';
-import { addPracticeJumpMarkers, getPracticeStops, type PracticeStop } from './PracticeTrackTools';
+import { addPracticeJumpMarkers, getPracticeStops, stagedApproach, type PracticeStop } from './PracticeTrackTools';
 import { VfxSystem } from './VfxSystem';
 
 export interface HudBuffInfo {
@@ -123,7 +124,6 @@ export class GameEngine {
   public scene = new THREE.Scene();
   public camera: THREE.PerspectiveCamera;
 
-  public loader = new AssetLoader();
   public audio = new AudioManager();
   public tiltCtrl = new TiltSteerController();
   public wakeLock = new WakeLockManager();
@@ -419,7 +419,7 @@ export class GameEngine {
   public onLocalBattleFeed?: (text: string, kind: 'hit' | 'overtake' | 'cup') => void;
   public onChapterFinish?: (res: ChapterCompletionResult) => void;
 
-  constructor(private canvas: HTMLCanvasElement) {
+  constructor(private canvas: HTMLCanvasElement, public loader = new AssetLoader()) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
@@ -440,7 +440,7 @@ export class GameEngine {
   }
 
   async init(): Promise<void> {
-    await this.loader.init();
+    if (!this.loader.config) await this.loader.init();
     this.audio.setManifest(this.loader.audioManifest, this.loader.config.soundsMeta);
     this.audio.setSoundsMeta(this.loader.config.soundsMeta);
     this.audio.setCharacterVoices(this.loader.config.characters);
@@ -857,6 +857,7 @@ export class GameEngine {
       crazyItems?: boolean;
       challengeGhost?: GhostRecord;
       practice?: boolean;
+      draftTrial?: { layout: TrackPlacementLayout; rampId?: string };
       weather?: boolean;
       livery?: string;
     },
@@ -865,7 +866,8 @@ export class GameEngine {
     this.hideShowcase();
     this.raceMode = mode;
     this.challengeGhost = options?.challengeGhost;
-    this.practice = !!options?.practice;
+    const trial = options?.draftTrial;
+    this.practice = Boolean(options?.practice || trial);
     if (options?.weather) this.raceWeather = RaceWeather.create(this.scene, track.id);
     this.raceTotalLaps = Math.max(1, Math.min(5, customLaps));
     this.aiDifficulty = aiDifficulty;
@@ -881,7 +883,7 @@ export class GameEngine {
     this.currentCarInfo = playerCar;
 
     this.setupDefaultLights();
-    const loaded = await this.loader.loadTrack(track.id, onProgress, this.isMirroredTrack, this.isReversedTrack);
+    const loaded = await this.loader.loadTrack(track.id, onProgress, this.isMirroredTrack, this.isReversedTrack, trial?.layout);
     this.activeTrack = loaded;
     this.animatedMats = loaded.animatedMats;
     this.applyTrackEnvironment(loaded);
@@ -891,15 +893,15 @@ export class GameEngine {
     this.setupAiCourseLaunches();
     this.collision = new TrackCollision(loaded.collisionScene, loaded.meta, this.graph);
     this.trackActors = new TrackActors(loaded.visualScene, loaded.meta, this.collision, this.graph);
-    this.initVolcanoTraps(loaded.visualScene);
-    this.pirateCannons = loaded.meta.id === 'pirate_ship'
+    if (!trial) this.initVolcanoTraps(loaded.visualScene);
+    this.pirateCannons = !trial && loaded.meta.id === 'pirate_ship'
       ? new PirateCannons(this.scene, this.loader, this.collision, this.graph)
       : null;
 
     // Choose racers: 1 player + 5 AI (prop mode), or 1 player (timing mode)
     const cars = this.loader.getCars();
     const roster: Array<{ char: CharacterInfo; car: CarInfo }> = [{ char: playerChar, car: playerCar }];
-    if (mode === 'prop') {
+    if (!trial && mode !== 'timing') {
       const sameEdition = (track.edition === 'mk1' || track.edition === 'mk2')
         ? this.loader.config.characters.filter((c) => c.id !== playerChar.id && c.edition === track.edition)
         : [];
@@ -926,6 +928,17 @@ export class GameEngine {
     this.karts = [];
     this.aiControllers.clear();
     const grid = loaded.meta.startGrid;
+    let trialStart: PracticeStop | undefined;
+    if (trial?.rampId) {
+      const pad = loaded.meta.jumpPlatforms.find(candidate => candidate.placementId === trial.rampId);
+      const source = trial.layout.parts.find(part => part.id === trial.rampId);
+      if (pad && source?.kind === 'ramp') {
+        const [x, y, z] = source.anchor;
+        const anchor: [number, number, number] = [trial.layout.mirrored === this.isMirroredTrack ? x : -x, y, z];
+        trialStart = stagedApproach(pad, this.graph, this.collision, { anchor });
+      }
+      if (!trialStart) throw new Error('跳台前没有连续且无障碍的助跑路面。可调整跳台，或从起点出发。');
+    }
 
     for (let i = 0; i < roster.length; i++) {
       const { char: c, car } = roster[i];
@@ -954,7 +967,7 @@ export class GameEngine {
         if (ghAny.hit) startPos.y = ghAny.y + 0.08;
       }
 
-      kart.reset(startPos, startFwd);
+      kart.reset(trialStart?.pos ?? startPos, trialStart?.forward ?? startFwd);
       kart.rank = i + 1;
       this.wireKartItemCallback(kart);
       this.karts.push(kart);
@@ -975,7 +988,7 @@ export class GameEngine {
       this.funMaker.initRacers(this.karts);
     }
 
-    if (this.practice) this.practiceGuide = this.buildPracticeGuide(this.graph, this.collision);
+    if (this.practice && !trial) this.practiceGuide = this.buildPracticeGuide(this.graph, this.collision);
     if (mode === 'timing' && !this.practice) {
       this.ghostSystem = new GhostSystem(this.scene, this.loader);
       this.ghostSystem.startRecording(trackRecordId(track.id, this.isReversedTrack), this.isMirroredTrack, this.raceTotalLaps, playerChar.key, playerCar.key);
@@ -1000,8 +1013,8 @@ export class GameEngine {
     this.resetRaceTrackers();
     this.handleResize();
     this.cameraCtrl.reset(this.karts[0], this.camera);
-    this.introTimer = INTRO_DURATION;
-    this.countdownTimer = 3.4;
+    this.introTimer = trial ? 0 : INTRO_DURATION;
+    this.countdownTimer = trial ? 0 : 3.4;
     this.prevCountdownNum = 4;
     this.syncedCountdownPhase = -1;
     this.raceElapsed = 0;
@@ -2224,6 +2237,7 @@ export class GameEngine {
     // AssetLoader owns the 2-track LRU cache and disposes tracks only on eviction!
     if (this.activeTrack) {
       this.scene.remove(this.activeTrack.visualScene);
+      if (this.activeTrack.transient) this.loader.disposeTrackData(this.activeTrack);
       this.activeTrack = null;
     }
 
@@ -2297,13 +2311,13 @@ export class GameEngine {
   }
 
   private readPlayerInput(): KartInput {
-    let throttle = this.autoDrive ? 1 : 0;
+    let throttle = this.touchInput.throttle || (this.autoDrive ? 1 : 0);
     let steer = this.touchInput.steer + (this.tiltCtrl.isEnabled() ? this.tiltCtrl.getSteer() : 0);
     let drift = this.touchInput.drift;
     let useItem = this.touchInput.useItem;
     let throwDir: -1 | 0 | 1 = this.touchInput.throwDir;
 
-    if (this.autoDrive && drift && Math.abs(steer) < 0.15 && !this.getLocalKart()?.drifting) {
+    if (this.autoDrive && !this.touchInput.throttle && drift && Math.abs(steer) < 0.15 && !this.getLocalKart()?.drifting) {
       throttle = -0.5;
     }
 
@@ -3214,6 +3228,7 @@ export class GameEngine {
   }
 
   private finishRace(sorted: KartEntity[]): void {
+    if (this.practice) return;
     this.isFinished = true;
     this.audio.stopEngine();
     this.audio.setPowerBGM(null);
@@ -3362,6 +3377,7 @@ export class GameEngine {
     this.tiltCtrl.dispose();
     this.cleanupRace();
     this.hideShowcase();
+    this.audio.dispose();
     this.renderer.dispose();
   }
 }

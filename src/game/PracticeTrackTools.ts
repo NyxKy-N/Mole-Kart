@@ -10,11 +10,36 @@ export interface PracticeStop {
   forward: THREE.Vector3;
 }
 
-function stagedApproach(pad: TrackTriggerBox, graph: RaceGraph, collision: TrackCollision): PracticeStop | undefined {
+export function stagedApproach(
+  pad: TrackTriggerBox, graph: RaceGraph, collision: TrackCollision,
+  ramp?: { anchor: [number, number, number] },
+): PracticeStop | undefined {
   const [x, y, z] = pad.pos;
   const at = graph.projectPosition(x, z, y, true);
   const heading = new THREE.Vector3(...(pad.forward ?? [at.tangentX, 0, at.tangentZ])).setY(0).normalize();
   const takeoff = new THREE.Vector3(...pad.pos);
+  if (ramp) {
+    const foot = new THREE.Vector3(...ramp.anchor);
+    for (const distance of [30, 24, 18, 12, 8]) {
+      const start = foot.clone().addScaledVector(heading, -distance);
+      let referenceY = foot.y;
+      let passable = true;
+      for (let offset = 0; offset <= distance; offset += 2) {
+        const point = foot.clone().addScaledVector(heading, -offset);
+        const floor = collision.raycastGround(point.x, referenceY + 2.4, point.z, 5);
+        if (!floor.hit || !['road', 'boost', 'offroad'].includes(floor.surface) || floor.normal.y < 0.6) {
+          passable = false;
+          break;
+        }
+        referenceY = floor.y;
+      }
+      if (!passable) continue;
+      start.y = referenceY + 0.14;
+      if (collision.raycastWall(start.clone().add(new THREE.Vector3(0, 0.85, 0)), heading, distance) < distance - 0.05) continue;
+      return { kind: 'jump', distance: at.s, pos: start, forward: heading };
+    }
+    return;
+  }
   for (const offset of [14, 11, 8, 5]) {
     const pos = takeoff.clone().addScaledVector(heading, -offset);
     const road = collision.raycastRoadColumn(pos.x, pos.z, y);

@@ -5,6 +5,8 @@ import './styles/theme-mk2.css';
 import './styles/theme-online.css';
 import './styles/hud.css';
 import './styles/metal-controls.css';
+import './styles/button-tokens.css';
+import './styles/button-skins.css';
 import { GameEngine } from './game/GameEngine';
 import { UIManager } from './ui/UIManager';
 

@@ -295,6 +295,14 @@ export class AudioManager {
     this.fadeOutCurrentBgmSource(0);
   }
 
+  dispose(): void {
+    this.stopBgm();
+    this.stopEngine();
+    const context = this.ctx;
+    this.ctx = null;
+    if (context && context.state !== 'closed') void context.close().catch(() => undefined);
+  }
+
   setDriftSurface(surface: 'road' | 'grass' | null): void {
     if (this.settings.muted) surface = null;
     if (surface === this.driftSurface) return;

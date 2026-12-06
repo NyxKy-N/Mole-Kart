@@ -3,8 +3,8 @@ import { alignFlatBoostPads, placeReversePads } from './ReversePads';
 import { paintVolcanoStrips, placeMushroomReverseLaunches, placeSkyReverseLaunches, ensureReverseTrackPassable, configureSkySmileyBalls, installFarmLogWalls, installReverseFarmLogApproach, installFactoryContainerDeck, configureCourseJumps, settleReversePads, installLaunchBeacons } from './TrackGapPads';
 import { installSolidAlignedRamps, installProceduralTrackRamps } from './TrackRamps';
 import { installTrackCreatures } from './TrackCreatureAssets';
-import { applyTrackPlacementLayout, stripLegacyTrackParts, type TrackPlacementLayout } from './TrackPlacementLayout';
-import { makePlacementModel } from './TrackPlacementModels';
+import { applyTrackPlacementLayout, parseTrackPlacementLayout, stripLegacyTrackParts, trackPlacementView, type TrackPlacementLayout } from './TrackPlacementLayout';
+import { cacheTrackMeshSources, makePlacementModel } from './TrackPlacementModels';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { DriverAnimator } from '../game/DriverAnimator';
 import { reverseTrackMeta } from '../game/RaceGraph';
@@ -42,6 +42,7 @@ export interface LoadedTrack {
   skyboxTex: THREE.CubeTexture | null;
   animatedMats: AnimatedUvMat[];
   mirrored?: boolean;
+  transient?: boolean;
 }
 
 const MAX_CACHED_TRACKS = 2;
@@ -78,6 +79,7 @@ export class AssetLoader {
   private charCache = new Map<string, Promise<GLTF>>();
   private propCache = new Map<string, GLTF>();
   private placementModels = new Map<string, Promise<THREE.Group>>();
+  private loadPlacementSource = cacheTrackMeshSources(url => this.loadGLTF(url));
   private trackCache = new Map<string, LoadedTrack>();
   private sharedItemBoxMaterials = new Map<string, THREE.MeshStandardMaterial>();
   private flameGeo: THREE.ConeGeometry | null = null;
@@ -125,7 +127,7 @@ export class AssetLoader {
   async loadPlacementModel(asset: string): Promise<THREE.Group> {
     let template = this.placementModels.get(asset);
     if (!template) {
-      template = makePlacementModel(asset, url => this.loadGLTF(url)).catch(error => {
+      template = makePlacementModel(asset, this.loadPlacementSource).catch(error => {
         this.placementModels.delete(asset);
         throw error;
       });
@@ -625,7 +627,7 @@ export class AssetLoader {
     placements?: 'clean' | TrackPlacementLayout,
   ): Promise<LoadedTrack> {
     if (placements && placements !== 'clean' &&
-      (placements.trackId !== trackId || placements.reversed !== reversed || placements.mirrored !== mirrored)) {
+      (placements.trackId !== trackId || placements.reversed !== reversed)) {
       throw new Error('The placement file belongs to a different track variant');
     }
     const cacheKey = `${trackId}:${mirrored ? 'm' : 'n'}:${reversed ? 'r' : 'f'}:${placements === 'clean' ? 'clean' : 'race'}`;
@@ -640,8 +642,16 @@ export class AssetLoader {
     }
 
     onProgress?.(0.05);
-    const revision = this.config.tracks.find(track => track.id === trackId)?.assetRevision;
+    const configTrack = this.config.tracks.find(track => track.id === trackId);
+    const revision = configTrack?.assetRevision;
     const query = revision ? `?v=${encodeURIComponent(revision)}&opt=6` : '?opt=6';
+    const approvedFile = !placements && configTrack?.placementLayouts?.[reversed ? 'reverse' : 'forward'];
+    if (approvedFile) {
+      if (!/^[\w-]+\.json$/.test(approvedFile)) throw new Error('Invalid approved layout file');
+      placements = await fetchAsset(this.asset(`assets/tracks/${trackId}/${approvedFile}${query}`),
+        async res => parseTrackPlacementLayout(await res.json()), 'no-cache');
+      if (placements.trackId !== trackId || placements.reversed !== reversed) throw new Error('Approved layout direction mismatch');
+    }
     const rawMeta = await fetchAsset<TrackMeta>(this.asset(`assets/tracks/${trackId}/meta.json${query}`), res => res.json(), 'no-cache');
     const meta = mirrored ? this.mirrorTrackMeta(rawMeta) : rawMeta;
     if (reversed) reverseTrackMeta(meta);
@@ -689,7 +699,8 @@ export class AssetLoader {
       installLaunchBeacons(meta, visGltf.scene, colGltf.scene);
     }
     if (placements && placements !== 'clean') {
-      await applyTrackPlacementLayout(placements, meta, visGltf.scene, colGltf.scene, asset => this.loadPlacementModel(asset));
+      await applyTrackPlacementLayout(trackPlacementView(placements, mirrored), meta, visGltf.scene, colGltf.scene,
+        asset => this.loadPlacementModel(asset));
     }
     if (placements !== 'clean') await installTrackCreatures(meta, visGltf.scene, colGltf.scene, url => this.loadGLTF(url));
 
@@ -938,6 +949,7 @@ export class AssetLoader {
       skyboxTex,
       animatedMats,
       mirrored,
+      transient: !useCache,
     };
 
     if (!useCache) { onProgress?.(1); return loaded; }
@@ -994,7 +1006,7 @@ export class AssetLoader {
     const materials = new Set<THREE.Material>();
     const textures = new Set<THREE.Texture>();
     root.traverse((obj) => {
-      if ((obj as THREE.Mesh).isMesh) {
+      if ((obj as THREE.Mesh).isMesh && !obj.userData.sharedPlacementGeometry) {
         const mesh = obj as THREE.Mesh;
         if (mesh.geometry) geometries.add(mesh.geometry);
         const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];

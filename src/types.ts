@@ -215,6 +215,8 @@ export interface TrackInfo {
   titleArt?: string;
   custom?: boolean;
   assetRevision?: string;
+  /** Approved files in assets/tracks/<trackId>/, one per edited direction. */
+  placementLayouts?: { forward?: string; reverse?: string };
   minimap: string;
   waypoint: string;
   minimapTransform?: SmallMapTransform;
@@ -339,6 +341,7 @@ export interface TrackTriggerBox {
   landing?: [number, number, number];
   flightArc?: number;
   fixedLaunchSpeed?: boolean;
+  placementId?: string;
   sphereRadius?: number;
   footprint?: { width: number; length: number };
   approachOnly?: boolean;
@@ -358,8 +361,18 @@ export interface TrackStunNpc {
   pos: [number, number, number];
   yaw?: number;
   placedScale?: number;
+  pitch?: number;
+  stationary?: boolean;
   radius: number;
   height: number;
+}
+
+export interface TrackPlacedSolid {
+  id: string;
+  center: [number, number, number];
+  half: [number, number, number];
+  yaw: number;
+  pitch: number;
 }
 
 export interface TrackMeta {
@@ -385,6 +398,7 @@ export interface TrackMeta {
   bouncePads: TrackTriggerBox[];
   hazards: { type: string; name: string; pos: [number, number, number] }[];
   stunNpcs?: TrackStunNpc[];
+  placedSolids?: TrackPlacedSolid[];
   renderSettings: {
     ambient: [number, number, number];
     fog: boolean;
@@ -401,7 +415,7 @@ export function trackRecordId(trackId: string, reversed: boolean): string {
   return reversed ? `${trackId}:reverse` : trackId;
 }
 
-export type RaceMode = 'prop' | 'timing';
+export type RaceMode = 'prop' | 'race' | 'timing';
 
 export interface ChapterNpcSpec {
   role: string;

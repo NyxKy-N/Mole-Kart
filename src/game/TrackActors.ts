@@ -269,7 +269,7 @@ export class TrackActors {
         ambushCooldown: 0,
         moleJumpDuration,
       };
-      if (npc.kind === 'mole' && actions.attack) {
+      if (!npc.stationary && npc.kind === 'mole' && actions.attack) {
         // Hold mole calmly peeking at t=0 of burrow animation until a racer nears
         actions.attack.reset();
         actions.attack.enabled = true;
@@ -602,6 +602,12 @@ export class TrackActors {
       const { npc, rest, movement, patrol, velocity } = actor;
       if (actor.hitCooldown > 0) actor.hitCooldown = Math.max(0, actor.hitCooldown - dt);
       if (actor.ambushCooldown > 0) actor.ambushCooldown = Math.max(0, actor.ambushCooldown - dt);
+      if (npc.stationary) {
+        this.setCreatureState(actor, 'idle');
+        actor.mixer?.update(dt);
+        this.placeFeet(actor, 1);
+        continue;
+      }
 
       // Find nearest active kart in horizontal + vertical tracking window
       let nearestKart: KartEntity | undefined;

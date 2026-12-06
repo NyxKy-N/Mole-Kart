@@ -1,0 +1,19 @@
+:root {
+  --skin-wide: url('/assets/ui/arcade-v2/wide.png');
+  --skin-wide-gold: url('/assets/ui/arcade-v2/wide-gold.png');
+  --skin-selected: url('/assets/ui/arcade-v2/wide-selected.png');
+  --skin-round: url('/assets/ui/arcade-v2/round.png');
+  --skin-utility: url('/assets/ui/arcade-v2/utility.png');
+  --skin-nav-next: url('/assets/ui/arcade-v2/next.png');
+  --skin-nav-back: url('/assets/ui/arcade-v2/back.png');
+  --skin-start: url('/assets/ui/arcade-v2/start.png');
+  --skin-retry: url('/assets/ui/arcade-v2/retry.png');
+  --skin-wing: url('/assets/ui/arcade-v2/wing.png');
+  --skin-ready: url('/assets/ui/arcade-v2/ready.png');
+  --skin-ready-selected: url('/assets/ui/arcade-v2/ready-selected.png');
+  --skin-item: url('/assets/ui/arcade-v2/item.png');
+  --skin-boost: url('/assets/ui/arcade-v2/boost.png');
+  --skin-steer-left: url('/assets/ui/arcade-v2/steer-left.png');
+  --skin-steer-right: url('/assets/ui/arcade-v2/steer-right.png');
+  --skin-pedal: url('/assets/ui/arcade-v2/pedal.png');
+}

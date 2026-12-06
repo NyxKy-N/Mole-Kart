@@ -1,0 +1,32 @@
+.editor-surface :where(button:not(.model-tile), #library-back) {
+  color: #fff;
+  background-color: #1b3853;
+  border: 0;
+  border-radius: 0;
+  border-image: var(--skin-wide) 32 58 fill / min(40%, .63em) min(26%, 1.35em) stretch;
+  background: transparent;
+  text-shadow: 0 1px 2px #041327, 0 0 2px #041327;
+}
+.editor-surface :is(button:not(.model-tile), #library-back):hover:enabled { background-color: transparent; filter: brightness(1.16); }
+.editor-surface :is(button[aria-pressed="true"], .primary, .danger) {
+  background: transparent;
+  border-color: transparent;
+}
+.editor-surface button[aria-pressed="true"] { border-image-source: var(--skin-selected); color: #fff; }
+.editor-surface .danger { filter: hue-rotate(160deg) saturate(.75); }
+.editor-surface :where(#model-previous, #model-next, #library-back, #trial-open, #trial-restart, button[data-tool='boost']) {
+  border-image: none;
+  background: var(--button-silhouette) center / 100% 100% no-repeat;
+  padding-inline: 1.25em;
+}
+.editor-surface :is(#model-previous, #library-back) { --button-silhouette: var(--skin-nav-back); }
+.editor-surface #model-next { --button-silhouette: var(--skin-nav-next); }
+.editor-surface #trial-open { --button-silhouette: var(--skin-start); }
+.editor-surface #trial-restart { --button-silhouette: var(--skin-retry); }
+.editor-surface button[data-tool='boost'] { --button-silhouette: var(--skin-boost); padding-inline: .2em; }
+.editor-surface button[data-tool='boost'][aria-pressed="true"] {
+  border-image: var(--skin-selected) 32 58 fill / min(40%, .63em) min(26%, 1.15em) stretch;
+  background: transparent;
+}
+.editor-surface #collision-toggle[aria-pressed="true"] { background: transparent; color: #fff; }
+.editor-surface .tools button { padding-inline: .25em; }

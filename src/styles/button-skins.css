@@ -1,0 +1,124 @@
+/* Use the blue and gold enamel from the idle reference and pink for selection. */
+body :is(.btn-primary, .btn-secondary, .btn-ghost, .btn-mole-pill, .btn-skewed,
+  .btn-kart-step, .btn-spec, .btn-emote, .btn-hud-pause, .keybind-btn, .edition-tab-btn,
+  .track-cat-btn, .lobby-cat-btn, .edition-pill-btn, .online-portal-btn, .mode-tile-footer,
+  .mode-tile-art, .rule-pill, .lp-act-btn, .chapter-arc-tab, .evo-tier-btn, .acc-lvl-btn) {
+  --skin-tint: 0deg;
+  --skin-slice-art: var(--skin-wide);
+  --metal-round: var(--skin-round);
+  --metal-chroma: .92;
+  --skin-brightness: 1;
+}
+body :is(.btn-primary, .btn-skew-gold) { --skin-slice-art: var(--skin-wide-gold); }
+body :is(.edition-pill-btn, .edition-tab-btn, .track-cat-btn, .lobby-cat-btn, .hud-camera-btn, .btn-ghost)[aria-pressed='true'],
+body :is(.chapter-arc-tab[aria-selected='true'], .evo-tier-btn.active, .acc-lvl-btn.active, .rule-pill:has(input:checked), .keybind-btn.listening) {
+  --skin-slice-art: var(--skin-selected);
+  --skin-tint: 0deg; --metal-chroma: 1; --skin-brightness: 1;
+}
+body :is(.btn-skew-red, #btn-lobby-leave, .lp-act-btn.kick) {
+  --skin-slice-art: var(--skin-wide-gold);
+  --skin-tint: -31deg;
+  --metal-chroma: .85;
+}
+body :is(.btn-primary, .btn-secondary, .btn-ghost, .btn-mole-pill, .btn-skewed,
+  .btn-spec, .btn-emote, .btn-hud-pause, .keybind-btn, .edition-tab-btn, .track-cat-btn,
+  .lobby-cat-btn, .edition-pill-btn, .online-portal-btn, .mode-tile-footer,
+  .mode-tile-art, .rule-pill, .lp-act-btn, .chapter-arc-tab, .evo-tier-btn, .acc-lvl-btn)::after {
+  filter: hue-rotate(var(--skin-tint)) saturate(var(--metal-chroma)) brightness(var(--skin-brightness))
+    drop-shadow(0 2px 2px #071321a3);
+}
+body :is(.btn-primary, .btn-secondary, .btn-ghost, .btn-mole-pill, .btn-skewed, .btn-spec, .btn-emote, .keybind-btn,
+  .edition-tab-btn, .track-cat-btn, .lobby-cat-btn, .edition-pill-btn, .online-portal-btn,
+  .mode-tile-art, .mode-tile-footer, .rule-pill, .lp-act-btn, .chapter-arc-tab,
+  .evo-tier-btn, .acc-lvl-btn)::after {
+  border-image-source: var(--skin-slice-art);
+  border-image-slice: 32 58 fill;
+  clip-path: none;
+}
+.edition-pill-btn[aria-pressed="true"], .edition-tab-btn[aria-pressed="true"],
+.track-cat-btn[aria-pressed="true"], .lobby-cat-btn[aria-pressed="true"] { color: #fff; }
+body:is([data-theme='mk1'],[data-theme='mk2']) .mode-tile .mode-tile-art img {
+  filter: saturate(.72) drop-shadow(0 2px 2px #041327a6);
+}
+body #btn-mode-prop :is(.mode-tile-art, .mode-tile-footer) { --skin-slice-art: var(--skin-wide-gold); }
+body #btn-mode-timing :is(.mode-tile-art, .mode-tile-footer) { --skin-slice-art: var(--skin-wide); }
+body #btn-open-settings-title :is(.mode-tile-art, .mode-tile-footer) { --metal-chroma: .62; }
+body .mode-tile-art::after {
+  border-image: none;
+  background: var(--skin-slice-art) center / 100% 100% no-repeat;
+}
+body[data-theme] :is(.char-grid.char-grid-mk2 .char-card.selected, .track-grid.track-grid-mk2 .track-card.selected,
+  .char-card.selected, .track-card.selected, .chapter-stage-card:focus-visible) {
+  border-color: #ff5cec;
+  box-shadow: inset 0 0 0 2px #f748e866, 0 0 9px #ed29d571;
+}
+
+:is(#btn-char-next, #btn-kart-next, #btn-spec-next, #btn-results-next-chapter, #btn-cup-next, #btn-join-room) {
+  --button-silhouette: var(--skin-nav-next);
+}
+:is(.arcade-back, #btn-load-back, #btn-back-title, #btn-kart-prev, #btn-spec-prev) {
+  --button-silhouette: var(--skin-nav-back);
+}
+#btn-paint-apply { --button-silhouette: var(--skin-wing); }
+:is(#btn-play-again, #btn-load-retry, .btn-skewed[value='restart']) { --button-silhouette: var(--skin-retry); }
+:is(#btn-track-start, #btn-lobby-start) { --button-silhouette: var(--skin-start); }
+#btn-lobby-ready { --button-silhouette: var(--skin-ready); }
+body :is(.arcade-back, #btn-char-next, #btn-load-back, #btn-back-title, .btn-kart-step, .btn-spec,
+  #btn-paint-apply, #btn-play-again, #btn-load-retry, .btn-skewed[value='restart'],
+  #btn-track-start, #btn-lobby-start, #btn-lobby-ready, #btn-results-next-chapter, #btn-cup-next, #btn-join-room)::after {
+  border-image: none;
+  clip-path: none;
+  background: var(--button-silhouette) center / 100% 100% no-repeat;
+  filter: drop-shadow(0 2px 2px #071321a3);
+}
+body :is(.arcade-back, #btn-char-next)::before { content: none; }
+body :is(.arcade-back, #btn-char-next, #btn-load-back, #btn-back-title, #btn-join-room) { padding-inline: 1.6em; }
+body :is(.arcade-back, #btn-char-next) {
+  width: clamp(108px, 16vw, 154px);
+  height: 40px;
+  min-height: 40px;
+  padding-block: .22rem;
+  white-space: normal;
+}
+body #btn-char-next { align-self: center; }
+body .btn-kart-step::after { background-size: contain; }
+body :is(#btn-track-start, #btn-lobby-start) { padding-inline: 1.7em; }
+body #btn-lobby-ready { padding-bottom: .95em; }
+body #btn-lobby-ready[aria-pressed='true']::after {
+  background-image: var(--skin-ready-selected);
+}
+body :is(#btn-pause, #btn-camera-hud)::after { background-image: var(--skin-round); }
+body #btn-pause::after { filter: grayscale(.32) brightness(.85); }
+body #btn-camera-hud[aria-pressed='true']::after {
+  filter: hue-rotate(86deg) saturate(1.8) brightness(1.35) drop-shadow(0 2px 2px #071321a3);
+}
+
+:is(.touch-controls, #le-stage) .tc-steer-left { --touch-bezel: var(--skin-steer-left); }
+:is(.touch-controls, #le-stage) .tc-steer-right { --touch-bezel: var(--skin-steer-right); }
+:is(.touch-controls, #le-stage) .tc-steer-left .tc-art-icon { scale: -1 1; }
+:is(.touch-controls, #le-stage) .tc-drift {
+  --touch-bezel: var(--skin-pedal);
+  --touch-tint: 0deg;
+  --touch-chroma: 1;
+}
+:is(.touch-controls, #le-stage) .tc-item {
+  --touch-bezel: var(--skin-item);
+  --touch-chroma: .8;
+}
+:is(.touch-controls, #le-stage) .tc-reset {
+  --touch-bezel: var(--skin-round);
+  --touch-tint: 0deg;
+  --touch-chroma: .6;
+}
+:is(.touch-controls, #le-stage) .tc-lookback {
+  --touch-bezel: var(--skin-utility);
+  --touch-tint: 0deg;
+  --touch-chroma: .85;
+}
+:is(.touch-controls, #le-stage) .tc-btn { backdrop-filter: none; }
+:is(.touch-controls, #le-stage) .tc-btn.tc-high-contrast::before { clip-path: none; }
+:is(.touch-controls, #le-stage) .tc-steer :is(.tc-art-icon,.tc-item-empty) { width: 43%; height: 43%; }
+:is(.touch-controls, #le-stage) .tc-item .tc-item-img { width: 49%; height: 49%; }
+:is(.touch-controls, #le-stage) .tc-drift .tc-art-icon { width: 50%; height: 50%; }
+#le-stage .le-btn.selected { outline: 2px dashed #ffe488; outline-offset: 3px; }
+#le-stage .le-btn.selected::before { outline: none; }

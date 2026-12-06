@@ -496,6 +496,12 @@ export class UIManager {
       this.practiceSelected = false;
       this.openCharacterSelect();
     });
+    document.getElementById('btn-mode-race')!.addEventListener('click', () => {
+      void this.engine.audio.playSfx(60003, 0.8);
+      this.selectedMode = 'race';
+      this.practiceSelected = false;
+      this.openCharacterSelect();
+    });
     document.getElementById('btn-mode-practice')!.addEventListener('click', () => {
       this.selectedMode = 'timing';
       this.practiceSelected = true;
@@ -1457,6 +1463,7 @@ export class UIManager {
       startBtn.classList.add('hidden');
       readyBtn.classList.toggle('hidden', !!me?.spectating);
       const isReady = !!me?.ready;
+      readyBtn.setAttribute('aria-pressed', String(isReady));
       const readyText = document.getElementById('lobby-ready-text');
       const readyLabel = isReady ? '已准备（点击取消）' : '点击准备';
       if (readyText) readyText.textContent = readyLabel;
@@ -1620,12 +1627,13 @@ export class UIManager {
   }
 
   private openCharacterSelect(syncFromEdition = true): void {
-    const label = this.practiceSelected ? '自由练习' : this.selectedMode === 'prop' ? '道具竞速赛' : '计时挑战赛';
+    const label = this.practiceSelected ? '自由练习' : { prop: '道具竞速赛', race: '普通竞速', timing: '计时挑战赛' }[this.selectedMode];
     document.getElementById('char-mode-badge')!.textContent = label;
     document.getElementById('track-mode-badge')!.textContent = label;
-    for (const id of ['sp-cup-wrap', 'sp-ai-diff-wrap', 'offline-effects-options']) {
+    for (const id of ['sp-cup-wrap', 'offline-effects-options']) {
       document.getElementById(id)?.classList.toggle('hidden', this.selectedMode !== 'prop');
     }
+    document.getElementById('sp-ai-diff-wrap')?.classList.toggle('hidden', this.selectedMode === 'timing');
     if (syncFromEdition) {
       const ed = this.currentEdition;
       this.charTabEdition = ed;

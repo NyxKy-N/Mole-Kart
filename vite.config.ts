@@ -29,6 +29,7 @@ export default defineConfig({
       input: {
         game: fileURLToPath(new URL('./index.html', import.meta.url)),
         mapEditor: fileURLToPath(new URL('./map-editor/index.html', import.meta.url)),
+        modelLibrary: fileURLToPath(new URL('./map-editor/models/index.html', import.meta.url)),
       },
       output: {
         manualChunks(id) {

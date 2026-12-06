@@ -1,7 +1,7 @@
 import { ControlIconKey, ThemeManager, VisualTheme } from './ThemeManager';
 
 const TOUCH_ICON_IDS: Array<[string, ControlIconKey]> = [
-  ['tc-left', 'steer-left'],
+  ['tc-left', 'steer-right'],
   ['tc-right', 'steer-right'],
   ['tc-drift', 'drift'],
   ['tc-reset', 'reset'],

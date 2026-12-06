@@ -29,7 +29,7 @@ export interface BouncePadInfo {
 
 interface JumpPadInfo {
   forward: THREE.Vector3;
-  launch?: { speed: number; lift: number };
+  launch?: { speed: number; lift: number; fixedSpeed?: boolean };
   landing?: THREE.Vector3;
   flightArc?: number;
   isCannon?: boolean;
@@ -38,6 +38,7 @@ interface JumpPadInfo {
 
 interface TriggerSphere {
   approachOnly?: boolean;
+  fixedLaunchSpeed?: boolean;
   landing?: THREE.Vector3;
   flightArc?: number;
   sphereRadius?: number;
@@ -166,6 +167,7 @@ export class TrackCollision {
           ? new THREE.Vector3(t.forward[0], t.forward[1], t.forward[2]).normalize()
           : new THREE.Vector3(0, 0, -1),
         approachOnly: t.approachOnly,
+        fixedLaunchSpeed: t.fixedLaunchSpeed,
         landing: t.landing ? new THREE.Vector3(...t.landing) : undefined,
         flightArc: t.flightArc,
         sphereRadius: t.sphereRadius,
@@ -712,7 +714,7 @@ export class TrackCollision {
       if (!this.insidePad(j, pos, margin)) continue;
       return {
         forward: j.forward,
-        launch: j.approachOnly ? { speed: j.hSpeed, lift: j.vSpeed } : undefined,
+        launch: j.approachOnly ? { speed: j.hSpeed, lift: j.vSpeed, fixedSpeed: j.fixedLaunchSpeed } : undefined,
         landing: j.landing,
         flightArc: j.flightArc,
         isCannon: j.isCannon,

@@ -945,7 +945,7 @@ export class KartEntity {
           this.yaw = Math.atan2(dirX, dirZ);
         }
       }
-      const launchSpeed = Math.max(this.forwardSpeed, jump.launch?.speed ?? 45);
+      const launchSpeed = jump.launch?.fixedSpeed ? jump.launch.speed : Math.max(this.forwardSpeed, jump.launch?.speed ?? 45);
       this.vel.y = jump.launch?.lift ?? 17.5;
       if (jump.landing) {
         const dx = jump.landing.x - this.pos.x, dz = jump.landing.z - this.pos.z;

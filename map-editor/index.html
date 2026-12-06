@@ -35,14 +35,22 @@
       </section>
       <aside>
         <div class="panel-block">
+          <label class="picker">编辑模式
+            <select id="mode">
+              <option value="course">赛道布局</option>
+              <option value="items">道具布局</option>
+            </select>
+          </label>
           <h2>摆放</h2>
           <div class="tools" role="group" aria-label="摆放工具">
             <button type="button" data-tool="select" aria-pressed="true">选择</button>
             <button type="button" data-tool="ramp" aria-pressed="false">跳台</button>
             <button type="button" data-tool="boost" aria-pressed="false">加速带</button>
-            <button type="button" data-tool="move" aria-pressed="false">移动</button>
+            <button type="button" data-tool="item" aria-pressed="false">道具箱</button>
+            <button type="button" data-tool="model" aria-pressed="false">模型</button>
           </div>
-          <p>点击路面摆放或移动。拖动旋转视角，右键拖动平移，滚轮缩放。</p>
+          <label class="picker">模型库 <select id="model"></select></label>
+          <p>WASD 移动，左键拖动摆件，右键旋转，滚轮缩放。触屏用双指旋转或缩放。</p>
         </div>
         <div class="panel-block">
           <h2>摆件 <span id="count">0</span></h2>
@@ -50,16 +58,21 @@
         </div>
         <div class="panel-block properties" id="properties" hidden>
           <h2>属性 <span id="coords"></span></h2>
-          <label class="rotation">朝向（°） <input id="yaw-slider" type="range" min="0" max="360" step="1" /> <input type="number" data-part="yaw" min="0" max="360" step="1" /></label>
-          <div class="dimensions">
+          <label class="rotation" data-rotation>朝向（°） <input id="yaw-slider" type="range" min="0" max="360" step="1" /> <input type="number" data-part="yaw" min="0" max="360" step="any" /></label>
+          <label class="picker" data-model>比例 <input id="scale" type="number" min="0.1" max="8" step="0.1" /></label>
+          <div class="dimensions" data-deck>
             <label>宽度（米）<input type="number" data-part="width" min="1" max="42" step="0.5" /></label>
             <label>长度（米）<input type="number" data-part="length" min="1" max="80" step="0.5" /></label>
             <label data-ramp>坡面高度（米）<input type="number" data-part="rise" min="0.2" max="35" step="0.1" /></label>
-            <label data-ramp>跳跃距离（米）<input type="number" data-part="distance" min="0" max="250" step="1" /></label>
-            <label data-ramp>腾空高度（米）<input type="number" data-part="arc" min="0.5" max="65" step="0.5" /></label>
-            <label data-ramp>落点高差（米）<input type="number" data-part="landingOffset" min="-80" max="80" step="0.5" /></label>
+            <label data-ramp data-manual>跳跃距离（米）<input type="number" data-part="distance" min="0" max="250" step="1" /></label>
+            <label data-ramp data-manual>腾空高度（米）<input type="number" data-part="arc" min="0.5" max="65" step="0.5" /></label>
+            <label data-ramp data-manual>落点高差（米）<input type="number" data-part="landingOffset" min="-80" max="80" step="0.5" /></label>
           </div>
-          <p id="landing-note" data-ramp>跳跃距离从坡顶算起。设为 0 时使用自然抛物线。</p>
+          <div class="landing-actions" data-ramp>
+            <button id="landing" type="button" aria-pressed="false">选择落点</button>
+            <button id="clear-landing" type="button">清除落点</button>
+          </div>
+          <p id="landing-note"></p>
           <button id="delete" class="danger" type="button">删除摆件</button>
         </div>
       </aside>

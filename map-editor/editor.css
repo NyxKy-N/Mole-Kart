@@ -31,8 +31,10 @@ aside { background:var(--panel); border-left:1px solid var(--line); overflow:aut
 .panel-block { padding:1rem; border-bottom:1px solid var(--line); display:grid; gap:.65rem; }
 h2 span,p { color:#b3c9d4; font-size:.78rem; font-weight:500; }
 p { line-height:1.55; }
-.tools { display:grid; grid-template-columns:repeat(4,1fr); gap:.36rem; }
+.tools { display:grid; grid-template-columns:repeat(auto-fit,minmax(2.85rem,1fr)); gap:.36rem; }
 .tools button { padding-inline:.25rem; }
+.picker { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:.65rem; }
+.landing-actions { display:flex; flex-wrap:wrap; gap:.36rem; }
 #parts { width:100%; }
 label { font-size:.8rem; }
 .dimensions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; }

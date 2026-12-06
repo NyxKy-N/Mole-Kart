@@ -1,17 +1,22 @@
 import './editor.css';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { AssetLoader, type LoadedTrack } from '../src/assets/AssetLoader';
 import {
-  buildTrackPlacement, createPlacementGroundSampler, createPlacementMaterials,
+  aimTrackRamp, buildTrackPlacement, createPlacementGroundSampler, createPlacementMaterials,
   parseTrackPlacementLayout, PLACEMENT_LIMITS, type PlacedTrackPart, type TrackPlacementLayout,
 } from '../src/assets/TrackPlacementLayout';
+import { ITEM_BOX_MODEL, PLACEMENT_MODEL_GROUPS, PLACEMENT_MODEL_LABELS } from '../src/assets/TrackPlacementModels';
 import { RaceGraph } from '../src/game/RaceGraph';
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const button = (id: string) => byId<HTMLButtonElement>(id);
 const viewport = byId('viewport');
 const trackSelect = byId<HTMLSelectElement>('track');
+const modeSelect = byId<HTMLSelectElement>('mode');
+const modelSelect = byId<HTMLSelectElement>('model');
+const scaleInput = byId<HTMLInputElement>('scale');
 const reverse = byId<HTMLInputElement>('reverse');
 const mirror = byId<HTMLInputElement>('mirror');
 const partsSelect = byId<HTMLSelectElement>('parts');
@@ -20,11 +25,13 @@ const yawSlider = byId<HTMLInputElement>('yaw-slider');
 const status = byId('status');
 const toolButtons = [...document.querySelectorAll<HTMLButtonElement>('button[data-tool]')];
 const fields = [...document.querySelectorAll<HTMLInputElement>('input[data-part]')];
-type Tool = 'select' | 'move' | PlacedTrackPart['kind'];
+type Tool = 'select' | 'landing' | PlacedTrackPart['kind'];
 type Field = 'yaw' | keyof typeof PLACEMENT_LIMITS;
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+renderer.domElement.tabIndex = 0;
+renderer.domElement.setAttribute('aria-label', '赛道 3D 视口');
 viewport.append(renderer.domElement);
 const scene = new THREE.Scene();
 scene.add(new THREE.HemisphereLight(0xdcecff, 0x726050, 2));
@@ -35,6 +42,8 @@ const camera = new THREE.PerspectiveCamera(54, 1, 0.12, 10000);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.maxDistance = 6500;
+controls.mouseButtons = { LEFT: null, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.ROTATE };
+controls.touches = { ONE: null, TWO: THREE.TOUCH.DOLLY_ROTATE };
 const previews = new THREE.Group();
 scene.add(previews);
 const boxes = new THREE.Group();
@@ -45,6 +54,12 @@ loader.setMaxAnisotropy(renderer.capabilities.getMaxAnisotropy());
 const ray = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 const unavailable = new Map<string, string>();
+const modelTemplates = new Map<string, THREE.Group | 'loading' | 'failed'>();
+const movement = new Set<string>();
+const cameraStep = new THREE.Vector3(), cameraForward = new THREE.Vector3(), cameraRight = new THREE.Vector3();
+const movementCodes = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD']);
+const isInput = (target: EventTarget | null) => target instanceof HTMLElement &&
+  Boolean(target.closest('input, select, textarea, [contenteditable]'));
 let track: LoadedTrack | undefined;
 let ground: ReturnType<typeof createPlacementGroundSampler> | undefined;
 let graph: RaceGraph | undefined;
@@ -52,7 +67,10 @@ let layout: TrackPlacementLayout | undefined;
 let selectedId: string | undefined;
 let activeTool: Tool = 'select';
 let loadId = 0;
-let press: { x: number; y: number; pointer: number } | undefined;
+let press: {
+  x: number; y: number; pointer: number;
+  drag?: { part: PlacedTrackPart; object: THREE.Object3D; offset: THREE.Vector3; anchor?: PlacedTrackPart['anchor'] };
+} | undefined;
 let wireframe: THREE.Group | undefined;
 const wireMaterial = new THREE.LineBasicMaterial({ color: 0x78dfd7, transparent: true, opacity: 0.24, depthWrite: false });
 const markerMaterial = new THREE.LineDashedMaterial({ color: 0x8fffc8, dashSize: 1.8, gapSize: 0.9, depthTest: false });
@@ -64,10 +82,37 @@ new ResizeObserver(() => {
   camera.aspect = width / height;
   camera.updateProjectionMatrix();
 }).observe(viewport);
-renderer.setAnimationLoop(() => {
+let frameTime = 0;
+renderer.setAnimationLoop(time => {
+  const delta = Math.min(0.05, (time - frameTime) / 1000);
+  frameTime = time;
+  if (movement.size) {
+    camera.getWorldDirection(cameraForward);
+    cameraForward.y = 0;
+    cameraForward.normalize();
+    cameraRight.set(-cameraForward.z, 0, cameraForward.x);
+    cameraStep.copy(cameraForward).multiplyScalar(Number(movement.has('KeyW')) - Number(movement.has('KeyS')))
+      .addScaledVector(cameraRight, Number(movement.has('KeyD')) - Number(movement.has('KeyA')));
+    const speed = THREE.MathUtils.clamp(camera.position.distanceTo(controls.target) * 0.9, 10, 200);
+    cameraStep.normalize().multiplyScalar(delta * speed);
+    controls.target.add(cameraStep);
+    camera.position.add(cameraStep);
+  }
   controls.update();
   renderer.render(scene, camera);
 });
+window.addEventListener('keydown', event => {
+  if (event.code === 'Escape' && activeTool !== 'select') {
+    setTool('select');
+    refresh();
+  }
+  if (!movementCodes.has(event.code) || event.ctrlKey || event.altKey || event.metaKey || isInput(event.target)) return;
+  event.preventDefault();
+  movement.add(event.code);
+});
+window.addEventListener('keyup', event => movement.delete(event.code));
+window.addEventListener('blur', () => movement.clear());
+document.addEventListener('focusin', event => { if (isInput(event.target)) movement.clear(); });
 
 function message(text: string, error = false) {
   status.textContent = text;
@@ -77,6 +122,7 @@ function message(text: string, error = false) {
 function setTool(tool: Tool) {
   activeTool = tool;
   for (const control of toolButtons) control.setAttribute('aria-pressed', String(control.dataset.tool === tool));
+  button('landing').setAttribute('aria-pressed', String(tool === 'landing'));
   renderer.domElement.style.cursor = tool === 'select' ? 'grab' : 'crosshair';
 }
 
@@ -98,7 +144,7 @@ function startView() {
 
 function clearGeometry(group: THREE.Group) {
   group.traverse(object => {
-    if (object instanceof THREE.Mesh || object instanceof THREE.Line) object.geometry.dispose();
+    if ((object instanceof THREE.Mesh || object instanceof THREE.Line) && !object.userData.sharedPlacementGeometry) object.geometry.dispose();
     if (object instanceof THREE.BoxHelper) object.material.dispose();
   });
   group.clear();
@@ -116,9 +162,54 @@ function makeWireframe() {
 }
 
 const draftKey = (draft: TrackPlacementLayout) =>
-  `kart-map-editor:${draft.trackId}:${Number(draft.reversed)}:${Number(draft.mirrored)}`;
+  `kart-map-editor:${draft.trackId}:${Number(draft.reversed)}:${Number(draft.mirrored)}${draft.mode === 'items' ? ':items' : ''}`;
 const selectedPart = () => layout?.parts.find(part => part.id === selectedId);
-const kindName = (kind: PlacedTrackPart['kind']) => kind === 'ramp' ? '跳台' : '加速带';
+const kindName = (part: PlacedTrackPart) => part.kind === 'model' ?
+  PLACEMENT_MODEL_LABELS.get(part.asset!) ?? '模型' : { ramp: '跳台', boost: '加速带', item: '道具箱' }[part.kind];
+
+for (const group of PLACEMENT_MODEL_GROUPS) {
+  const options = document.createElement('optgroup');
+  options.label = group.label ?? group.category;
+  options.append(...group.models.map(model => new Option(model.label, model.path)));
+  modelSelect.append(options);
+}
+
+function modelPreview(part: PlacedTrackPart) {
+  if (!ground) return;
+  const [x, hint, z] = part.anchor;
+  const item = part.kind === 'item';
+  const y = ground.height(x, z, hint, 2, item);
+  if (y === undefined) {
+    unavailable.set(part.id, item ? '道具箱必须放在可行驶的路面。' : '模型底下找不到地面。');
+    return;
+  }
+  const asset = item ? ITEM_BOX_MODEL : part.asset!;
+  const template = modelTemplates.get(asset);
+  if (!template) {
+    modelTemplates.set(asset, 'loading');
+    void loader.loadPlacementModel(asset).then(model => {
+      modelTemplates.set(asset, model);
+      if (!press?.drag) refresh();
+    }).catch(() => {
+      modelTemplates.set(asset, 'failed');
+      if (!press?.drag) refresh();
+    });
+  }
+  const group = new THREE.Group();
+  group.position.set(x, y + (item ? 0.45 : 0), z);
+  group.rotation.y = THREE.MathUtils.degToRad(part.yaw);
+  group.scale.setScalar(part.scale ?? 1);
+  if (template instanceof THREE.Group) {
+    const model = clone(template);
+    model.traverse(object => { object.userData.sharedPlacementGeometry = true; });
+    group.add(model);
+  } else {
+    if (template === 'failed') unavailable.set(part.id, '模型加载失败，请刷新页面重试。');
+    group.add(new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 1.5).translate(0, 0.75, 0), mats.side));
+  }
+  group.userData.pickBounds = new THREE.Box3().setFromObject(group, true);
+  return group;
+}
 
 function restoreDraft(variant: TrackPlacementLayout): TrackPlacementLayout {
   try {
@@ -131,19 +222,29 @@ function restoreDraft(variant: TrackPlacementLayout): TrackPlacementLayout {
 }
 
 function refresh(save = false) {
+  boxes.visible = true;
   clearGeometry(previews);
   clearGeometry(boxes);
   unavailable.clear();
   const list = layout?.parts ?? [];
+  let flightSummary: string | undefined;
   if (ground) {
     for (const part of list) {
+      if (part.kind === 'model' || part.kind === 'item') {
+        const group = modelPreview(part);
+        if (!group) continue;
+        group.userData.partId = part.id;
+        previews.add(group);
+        if (part.id === selectedId) boxes.add(new THREE.BoxHelper(group, 0xaafee6));
+        continue;
+      }
       const placed = buildTrackPlacement(part, ground, mats);
       if (!placed) {
         unavailable.set(part.id, '摆件底下找不到连续路面，请移动摆件或缩小尺寸。');
         continue;
       }
-      if (part.kind === 'ramp' && part.distance > 0 && !placed.landing) {
-        unavailable.set(part.id, '预定位置没有找到落点。请调整方向、距离或落点高差。');
+      if (part.kind === 'ramp' && (part.landing || part.distance > 0) && !placed.landing) {
+        unavailable.set(part.id, '当前跳台无法到达落点。请调整位置、长度或重新选择落点。');
       }
       placed.group.userData.partId = part.id;
       previews.add(placed.group);
@@ -152,39 +253,63 @@ function refresh(save = false) {
       if (placed.landing) {
         const end = placed.landing.clone();
         const start = new THREE.Vector3(...placed.trigger.pos);
-        const distance = Math.hypot(end.x - start.x, end.z - start.z);
-        start.addScaledVector(end.clone().sub(start).setY(0).normalize(), Math.min(part.length * 0.14, distance));
-        start.y = part.anchor[1] + part.rise;
+        const arc = placed.trigger.flightArc ?? part.arc;
         const points = Array.from({ length: 25 }, (_, index) => {
           const t = index / 24;
           const point = start.clone().lerp(end, t);
-          point.y += 4 * part.arc * t * (1 - t);
+          point.y += 4 * arc * t * (1 - t);
           return point;
         });
         const path = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), markerMaterial);
         path.computeLineDistances();
         boxes.add(path);
+        if (part.landing) {
+          const speed = placed.trigger.hSpeed! * 3.6;
+          const peakT = THREE.MathUtils.clamp(0.5 + (end.y - start.y) / (8 * arc), 0, 1);
+          const peak = (end.y - start.y) * peakT + 4 * arc * peakT * (1 - peakT);
+          const travel = Math.hypot(end.x - start.x, end.z - start.z);
+          flightSummary = `距坡顶 ${travel.toFixed(1)} 米 · 起跳 ${speed.toFixed(0)} km/h · 最高点高出坡顶 ${peak.toFixed(1)} 米`;
+          const targetMark = new THREE.LineLoop(
+            new THREE.BufferGeometry().setFromPoints(Array.from({ length: 24 }, (_, i) => {
+              const angle = i * Math.PI / 12;
+              return new THREE.Vector3(end.x + Math.cos(angle), end.y + 0.1, end.z + Math.sin(angle));
+            })), markerMaterial,
+          );
+          targetMark.computeLineDistances();
+          boxes.add(targetMark);
+        }
       }
     }
   }
   partsSelect.replaceChildren(...list.map((part, index) =>
-    new Option(`${index + 1} · ${kindName(part.kind)}${unavailable.has(part.id) ? ' · 待调整' : ''}`, part.id)));
+    new Option(`${index + 1} · ${kindName(part)}${unavailable.has(part.id) ? ' · 待调整' : ''}`, part.id)));
   partsSelect.value = selectedId ?? '';
   byId('count').textContent = String(list.length);
   const selection = selectedPart();
   byId('properties').hidden = !selection;
   button('focus').disabled = !selection;
   button('export').disabled = !layout || !ground;
-  toolButtons.find(control => control.dataset.tool === 'move')!.disabled = !selection;
+  toolButtons.find(control => control.dataset.tool === 'item')!.hidden = layout?.mode !== 'items';
   if (selection) {
     byId('coords').textContent = selection.anchor.map(n => n.toFixed(1)).join(' / ');
-    for (const field of fields) field.value = String(selection[field.dataset.part as Field]);
+    for (const field of fields) {
+      const key = field.dataset.part as Field;
+      field.value = String(Number(selection[key].toFixed(2)));
+      field.disabled = key === 'yaw' && Boolean(selection.landing);
+    }
     for (const element of document.querySelectorAll<HTMLElement>('[data-ramp]')) element.hidden = selection.kind !== 'ramp';
+    for (const element of document.querySelectorAll<HTMLElement>('[data-manual]')) element.hidden = selection.kind !== 'ramp' || Boolean(selection.landing);
+    document.querySelector<HTMLElement>('[data-deck]')!.hidden = selection.kind !== 'ramp' && selection.kind !== 'boost';
+    document.querySelector<HTMLElement>('[data-model]')!.hidden = selection.kind !== 'model';
+    document.querySelector<HTMLElement>('[data-rotation]')!.hidden = selection.kind === 'item';
+    scaleInput.value = String(selection.scale ?? 1);
+    button('clear-landing').hidden = !selection.landing;
     yawSlider.value = String(selection.yaw);
+    yawSlider.disabled = Boolean(selection.landing);
     const warning = unavailable.get(selection.id);
     const note = byId('landing-note');
     note.hidden = selection.kind !== 'ramp' && !warning;
-    note.textContent = warning ?? '跳跃距离从坡顶算起。设为 0 时使用自然抛物线。';
+    note.textContent = warning ?? flightSummary ?? '点击「选择落点」后点路面，可自动计算起跳速度和高度。';
   }
   if (save && layout) {
     try { localStorage.setItem(draftKey(layout), JSON.stringify(layout)); }
@@ -194,9 +319,11 @@ function refresh(save = false) {
 
 async function loadVariant(imported?: TrackPlacementLayout) {
   const next = imported ?? restoreDraft({
-    version: 1, trackId: trackSelect.value, reversed: reverse.checked, mirrored: mirror.checked, parts: [],
+    version: 1, trackId: trackSelect.value, reversed: reverse.checked, mirrored: mirror.checked,
+    mode: modeSelect.value === 'items' ? 'items' : 'course', parts: [],
   });
   const request = ++loadId;
+  press = undefined;
   ground = undefined;
   button('export').disabled = true;
   message('正在加载赛道…');
@@ -220,7 +347,7 @@ async function loadVariant(imported?: TrackPlacementLayout) {
     if (button('ground-toggle').getAttribute('aria-pressed') === 'true') makeWireframe();
     selectedId = undefined;
     setTool('select');
-    message(imported ? '已导入草稿。可继续编辑并导出。' : '选择跳台或加速带，再点击路面摆放。');
+    message(imported ? '已导入草稿。可继续编辑并导出。' : '选择摆放工具，再点击赛道。');
     refresh(Boolean(imported));
     startView();
   } catch (error) {
@@ -239,38 +366,115 @@ function select(id?: string) {
 for (const control of toolButtons) control.addEventListener('click', () => {
   const tool = control.dataset.tool as Tool;
   setTool(tool);
-  const hints = { select: '点击场景或列表中的摆件进行选择。', ramp: '点击路面放置跳台坡脚。',
-    boost: '点击路面放置加速带中心。', move: '点击新路面移动当前摆件。' };
+  const hints = { select: '点击选择摆件，按住左键拖到新位置。', ramp: '点击路面放置跳台坡脚。',
+    boost: '点击路面放置加速带中心。', landing: '点击可行驶路面设为落点。',
+    item: '点击可行驶路面摆放道具箱。', model: '从模型库选择模型，再点击地面摆放。' };
   message(hints[tool]);
 });
 
-renderer.domElement.addEventListener('pointerdown', event => {
-  press = event.isPrimary && event.button === 0 ? { x: event.clientX, y: event.clientY, pointer: event.pointerId } : undefined;
-});
-renderer.domElement.addEventListener('pointercancel', () => { press = undefined; });
-renderer.domElement.addEventListener('pointerup', event => {
-  const start = press;
-  press = undefined;
-  if (!layout || !ground || !graph || start?.pointer !== event.pointerId ||
-      Math.hypot(event.clientX - start.x, event.clientY - start.y) > 5) return;
+function updatePointerRay(event: PointerEvent) {
   const rect = renderer.domElement.getBoundingClientRect();
   ndc.set((event.clientX - rect.left) / rect.width * 2 - 1, 1 - (event.clientY - rect.top) / rect.height * 2);
+  camera.updateMatrixWorld();
   ray.setFromCamera(ndc, camera);
-  if (activeTool === 'select') {
-    const hit = ray.intersectObjects(previews.children, true)[0];
-    select(hit?.object.parent?.userData.partId);
+}
+
+renderer.domElement.addEventListener('pointerdown', event => {
+  if (!event.isPrimary && event.pointerType === 'touch') {
+    if (press?.drag) refresh();
+    press = undefined;
     return;
   }
-  const point = ground.pick(ray);
+  if (event.button !== 0 || !ground) return;
+  press = { x: event.clientX, y: event.clientY, pointer: event.pointerId };
+  if (activeTool !== 'select') return;
+  updatePointerRay(event);
+  const hit = ray.intersectObjects(previews.children, true)[0];
+  let object: THREE.Object3D | undefined = hit?.object;
+  while (object && object.parent !== previews) object = object.parent ?? undefined;
+  if (!object) {
+    const intersection = new THREE.Vector3();
+    let nearest = Infinity;
+    for (const group of previews.children) {
+      const bounds = group.userData.pickBounds as THREE.Box3 | undefined;
+      if (!bounds || !ray.ray.intersectBox(bounds, intersection)) continue;
+      const distance = intersection.distanceToSquared(ray.ray.origin);
+      if (distance < nearest) {
+        nearest = distance;
+        object = group;
+      }
+    }
+  }
+  const part = layout?.parts.find(candidate => candidate.id === object?.userData.partId);
+  if (!part || !object) return;
+  const groundPoint = ground.pick(ray);
+  const offset = groundPoint ? new THREE.Vector3(...part.anchor).sub(groundPoint).setY(0) : new THREE.Vector3();
+  if (offset.length() > 5) offset.set(0, 0, 0);
+  press.drag = { part, object, offset };
+  renderer.domElement.setPointerCapture(event.pointerId);
+});
+
+renderer.domElement.addEventListener('pointermove', event => {
+  const drag = press?.drag;
+  if (!press || !drag || !ground || press.pointer !== event.pointerId ||
+      Math.hypot(event.clientX - press.x, event.clientY - press.y) < 4) return;
+  updatePointerRay(event);
+  const item = drag.part.kind === 'item';
+  const point = ground.pick(ray, item);
+  if (!point) return;
+  point.add(drag.offset);
+  const y = ground.height(point.x, point.z, point.y, 3, item);
+  if (y === undefined) return;
+  drag.anchor = point.setY(y).toArray();
+  // Deck vertices are stored in world coordinates, while models use a positioned group.
+  const shift = point.sub(new THREE.Vector3(...drag.part.anchor));
+  if (drag.part.kind === 'model' || item) shift.add(new THREE.Vector3(...drag.part.anchor)).y += item ? 0.45 : 0;
+  drag.object.position.copy(shift);
+  boxes.visible = false;
+});
+
+renderer.domElement.addEventListener('pointercancel', () => {
+  if (press?.drag) refresh();
+  press = undefined;
+});
+renderer.domElement.addEventListener('pointerup', event => {
+  const start = press;
+  if (!start || start.pointer !== event.pointerId || event.button !== 0) return;
+  press = undefined;
+  boxes.visible = true;
+  if (!layout || !ground || !graph) return;
+  if (start.drag) {
+    const { part, anchor } = start.drag;
+    selectedId = part.id;
+    if (anchor) {
+      const moved = { ...part, anchor };
+      if (part.landing && !aimTrackRamp(moved, part.landing, ground)) {
+        refresh();
+        message('移到这里后无法到达原落点，摆件已放回原位。', true);
+        return;
+      }
+      Object.assign(part, moved);
+    }
+    refresh(Boolean(anchor));
+    if (anchor) message('已将摆件拖到新位置。');
+    return;
+  }
+  if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 5) return;
+  if (activeTool === 'select') { select(); return; }
+  updatePointerRay(event);
+  const point = ground.pick(ray, activeTool === 'landing' || activeTool === 'item');
   if (!point) {
     message('这里没有可摆放的路面。可打开地面线框重新选择。', true);
     return;
   }
   const anchor = point.toArray();
-  if (activeTool === 'move') {
+  if (activeTool === 'landing') {
     const part = selectedPart();
-    if (!part) return;
-    part.anchor = anchor;
+    if (!part || part.kind !== 'ramp') return;
+    if (!aimTrackRamp(part, anchor, ground)) {
+      message('无法为这个落点计算跳跃。请选择离坡顶更远或高差更小的路面。', true);
+      return;
+    }
   } else {
     if (layout.parts.length >= 200) { message('这个赛道版本已达到 200 个摆件。', true); return; }
     const sample = graph.projectPosition(point.x, point.z, point.y);
@@ -278,13 +482,13 @@ renderer.domElement.addEventListener('pointerup', event => {
     const kind = activeTool;
     const id = crypto.randomUUID();
     layout.parts.push({ id, kind, anchor, yaw, width: kind === 'ramp' ? 10 : 8, length: kind === 'ramp' ? 8 : 4,
-      rise: 1.8, distance: 0, arc: 5, landingOffset: 0 });
+      rise: 1.8, distance: 0, arc: 5, landingOffset: 0, asset: kind === 'model' ? modelSelect.value : undefined });
     selectedId = id;
   }
   setTool('select');
   refresh(true);
   const warning = unavailable.get(selectedId ?? '');
-  message(warning ?? '已贴合所选路面。', Boolean(warning));
+  message(warning ?? (selectedPart()?.landing ? '已计算跳跃，可查看轨迹和起跳速度。' : '已贴合所选路面。'), Boolean(warning));
 });
 
 function editField(field: Field, input: HTMLInputElement) {
@@ -297,6 +501,27 @@ function editField(field: Field, input: HTMLInputElement) {
 
 for (const field of fields) field.addEventListener('change', () => editField(field.dataset.part as Field, field));
 yawSlider.addEventListener('input', () => editField('yaw', yawSlider));
+scaleInput.addEventListener('change', () => {
+  const part = selectedPart();
+  if (!part || part.kind !== 'model') return;
+  if (Number.isFinite(scaleInput.valueAsNumber)) part.scale = THREE.MathUtils.clamp(scaleInput.valueAsNumber, 0.1, 8);
+  refresh(true);
+});
+modelSelect.addEventListener('change', () => { setTool('model'); message('点击地面放置所选模型。'); });
+button('landing').addEventListener('click', () => {
+  const tool = activeTool === 'landing' ? 'select' : 'landing';
+  setTool(tool);
+  if (tool === 'landing') message('点击可行驶路面设为落点。');
+});
+button('clear-landing').addEventListener('click', () => {
+  const part = selectedPart();
+  if (!part?.landing) return;
+  delete part.landing;
+  part.distance = 0;
+  part.landingOffset = 0;
+  setTool('select');
+  refresh(true);
+});
 partsSelect.addEventListener('change', () => select(partsSelect.value));
 button('delete').addEventListener('click', () => {
   if (!layout || !selectedId) return;
@@ -307,7 +532,7 @@ button('delete').addEventListener('click', () => {
   message('已删除摆件。');
 });
 
-for (const field of [trackSelect, mirror, reverse]) field.addEventListener('change', () => void loadVariant());
+for (const field of [trackSelect, mirror, reverse, modeSelect]) field.addEventListener('change', () => void loadVariant());
 button('start-view').addEventListener('click', startView);
 button('overview').addEventListener('click', () => {
   if (!track) return;
@@ -340,6 +565,7 @@ fileInput.addEventListener('change', async () => {
     trackSelect.value = imported.trackId;
     reverse.checked = imported.reversed;
     mirror.checked = imported.mirrored;
+    modeSelect.value = imported.mode ?? 'course';
     await loadVariant(imported);
   } catch {
     message('无法导入。请选择本编辑器导出的赛道布局 JSON。', true);
@@ -350,7 +576,7 @@ button('export').addEventListener('click', () => {
   const url = URL.createObjectURL(new Blob([JSON.stringify(layout, null, 2)], { type: 'application/json' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = `${layout.trackId}-${layout.reversed ? 'reverse' : 'forward'}${layout.mirrored ? '-mirror' : ''}-layout.json`;
+  link.download = `${layout.trackId}-${layout.reversed ? 'reverse' : 'forward'}${layout.mirrored ? '-mirror' : ''}${layout.mode === 'items' ? '-items' : ''}-layout.json`;
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   const pending = unavailable.size;

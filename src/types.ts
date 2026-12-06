@@ -338,6 +338,7 @@ export interface RaceNodeData {
 export interface TrackTriggerBox {
   landing?: [number, number, number];
   flightArc?: number;
+  fixedLaunchSpeed?: boolean;
   sphereRadius?: number;
   footprint?: { width: number; length: number };
   approachOnly?: boolean;
@@ -356,6 +357,7 @@ export interface TrackStunNpc {
   kind: string;
   pos: [number, number, number];
   yaw?: number;
+  placedScale?: number;
   radius: number;
   height: number;
 }

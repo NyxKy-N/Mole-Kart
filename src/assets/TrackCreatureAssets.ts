@@ -194,7 +194,7 @@ function levelShark(model: THREE.Object3D): void {
   model.quaternion.premultiply(new THREE.Quaternion().setFromRotationMatrix(basis).invert());
 }
 
-function prepareCreature(gltf: GLTF, kind: string) {
+export function prepareCreature(gltf: GLTF, kind: string, sampleContact = true) {
   const model = clone(gltf.scene);
   if (kind === 'robber') attachMace(model);
   const clips = creatureClips(gltf.animations, kind);
@@ -249,7 +249,7 @@ function prepareCreature(gltf: GLTF, kind: string) {
   const min = rest.isEmpty() ? 0 : rest.min.y;
   const contactClips = new Map<string, number[]>();
   const ground: CreatureGrounding = { rest: -min, clips: contactClips };
-  if (!FLOATING_OR_WATER_KINDS.has(kind) && kind !== 'mole') {
+  if (sampleContact && !FLOATING_OR_WATER_KINDS.has(kind) && kind !== 'mole') {
     for (const clip of clips) {
       const values = Array.from({ length: GROUND_SAMPLES + 1 }, (_, step) => {
         const frame = measure(clip, clip.duration * step / GROUND_SAMPLES);
@@ -365,18 +365,19 @@ export async function installTrackCreatures(
     if (!rig) continue;
     const model = clone(rig.model);
     const { clips, size } = rig;
-    npc.height = Math.max(2, size.y);
-    npc.radius = Math.max(npc.radius || 1.35, Math.min(2.8, Math.max(size.x, size.z) * 0.36));
+    const scale = npc.placedScale ?? 1;
+    npc.height = Math.max(2, size.y) * scale;
+    npc.radius = Math.max(npc.radius || 1.35, Math.min(2.8, Math.max(size.x, size.z) * 0.36)) * scale;
 
     // Snap ground creatures cleanly onto drivable or visual terrain (fixes buried plants/robots/animals)
     const worldPos = new THREE.Vector3(...npc.pos);
-    if (npc.kind === 'pterosaur' && baseTrackKey(meta.id) === 'sky') {
+    if (npc.placedScale === undefined && npc.kind === 'pterosaur' && baseTrackKey(meta.id) === 'sky') {
       const proj = graph.projectPosition(worldPos.x, worldPos.z, worldPos.y);
       const pt = graph.getMainLoopPointAtS(proj.s).pos;
       pt.y = worldPos.y;
       const y = terrainY(pt, 45) ?? worldPos.y;
       worldPos.set(pt.x, y + 8.0, pt.z);
-    } else if (!FLOATING_OR_WATER_KINDS.has(npc.kind)) {
+    } else if (npc.placedScale === undefined && !FLOATING_OR_WATER_KINDS.has(npc.kind)) {
       const sampled = terrainY(worldPos, 32.0);
       if (sampled !== undefined) {
         worldPos.y = sampled;
@@ -387,11 +388,12 @@ export async function installTrackCreatures(
     const holder = new THREE.Group();
     holder.name = `track-creature-${i}`;
     holder.add(model);
+    holder.scale.setScalar(scale);
     holder.position.copy(visual.worldToLocal(worldPos.clone()));
 
     let baseYaw = npc.yaw ?? 0;
     if (mirrorX < 0) baseYaw = -baseYaw;
-    if (!clips.length && (npc.kind === 'qiqi' || npc.kind === 'rock')) baseYaw = Math.PI;
+    if (npc.placedScale === undefined && !clips.length && (npc.kind === 'qiqi' || npc.kind === 'rock')) baseYaw = Math.PI;
     holder.rotation.y = baseYaw;
     holder.userData.animRoot = model;
     holder.userData.clips = clips;

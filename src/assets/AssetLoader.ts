@@ -4,6 +4,7 @@ import { paintVolcanoStrips, placeMushroomReverseLaunches, placeSkyReverseLaunch
 import { installSolidAlignedRamps, installProceduralTrackRamps } from './TrackRamps';
 import { installTrackCreatures } from './TrackCreatureAssets';
 import { applyTrackPlacementLayout, stripLegacyTrackParts, type TrackPlacementLayout } from './TrackPlacementLayout';
+import { makePlacementModel } from './TrackPlacementModels';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { DriverAnimator } from '../game/DriverAnimator';
 import { reverseTrackMeta } from '../game/RaceGraph';
@@ -76,6 +77,7 @@ export class AssetLoader {
   private kartCache = new Map<string, GLTF>();
   private charCache = new Map<string, Promise<GLTF>>();
   private propCache = new Map<string, GLTF>();
+  private placementModels = new Map<string, Promise<THREE.Group>>();
   private trackCache = new Map<string, LoadedTrack>();
   private sharedItemBoxMaterials = new Map<string, THREE.MeshStandardMaterial>();
   private flameGeo: THREE.ConeGeometry | null = null;
@@ -118,6 +120,18 @@ export class AssetLoader {
     const data = await fetchAsset(asset, res => res.arrayBuffer());
     const basePath = new URL('.', asset).href;
     return this.gltfLoader.parseAsync(data, basePath);
+  }
+
+  async loadPlacementModel(asset: string): Promise<THREE.Group> {
+    let template = this.placementModels.get(asset);
+    if (!template) {
+      template = makePlacementModel(asset, url => this.loadGLTF(url)).catch(error => {
+        this.placementModels.delete(asset);
+        throw error;
+      });
+      this.placementModels.set(asset, template);
+    }
+    return clone(await template) as THREE.Group;
   }
 
   async getKartGltf(carKey: string): Promise<GLTF> {
@@ -674,8 +688,10 @@ export class AssetLoader {
       if (reversed) settleReversePads(meta, visGltf.scene, colGltf.scene);
       installLaunchBeacons(meta, visGltf.scene, colGltf.scene);
     }
-    if (placements && placements !== 'clean') applyTrackPlacementLayout(placements, meta, visGltf.scene, colGltf.scene);
-    await installTrackCreatures(meta, visGltf.scene, colGltf.scene, url => this.loadGLTF(url));
+    if (placements && placements !== 'clean') {
+      await applyTrackPlacementLayout(placements, meta, visGltf.scene, colGltf.scene, asset => this.loadPlacementModel(asset));
+    }
+    if (placements !== 'clean') await installTrackCreatures(meta, visGltf.scene, colGltf.scene, url => this.loadGLTF(url));
 
     const seenMaps = new Set<THREE.Texture>();
 

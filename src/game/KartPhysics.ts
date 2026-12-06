@@ -34,17 +34,16 @@ function aimedLaunchLift(heightDelta: number, flightTime: number, maxLift = 37):
   return THREE.MathUtils.clamp((heightDelta + 0.9) / flightTime + 14 * flightTime + 0.23, 1.5, maxLift);
 }
 
-/** Apply MK2 Evo 5-slot car accessories upgrades onto a CarInfo copy. */
-export function applyCarAccessories(car: CarInfo, rawAcc?: CarAccessoriesConfig): CarInfo {
+export function applyCarAccessories(car: CarInfo, rawAcc?: CarAccessoriesConfig, carLevel = 1): CarInfo {
   const isMk2 = car.edition === 'mk2' || Boolean(car.evo);
-  if (!isMk2 || !rawAcc) return car;
+  const levelBonus = isMk2 || !Number.isFinite(carLevel) ? 0 : THREE.MathUtils.clamp(Math.floor(carLevel) - 1, 0, 3);
   const acc = normalizeAccessories(rawAcc);
-  if (acc.body === 0 && acc.engine === 0 && acc.hang === 0 && acc.nitro === 0 && acc.wheel === 0) {
+  if (!levelBonus && !Object.values(acc).some(Boolean)) {
     return car;
   }
   const st = car.stats;
-  const speedBonus = [0, 0.5, 1.0, 1.6][acc.engine];
-  const torqueMult = [1, 1.04, 1.08, 1.12][acc.engine];
+  const speedBonus = [0, 0.5, 1.0, 1.6][acc.engine] + levelBonus * .65;
+  const torqueMult = [1, 1.04, 1.08, 1.12][acc.engine] + levelBonus * .025;
   const nitroSpdBonus = [0, 0.4, 0.9, 1.5][acc.nitro];
   const nitroTimeBonus = [0, 0.08, 0.16, 0.25][acc.nitro];
   const hangSteerMult = [1, 1.05, 1.1, 1.15][acc.hang];
@@ -124,6 +123,8 @@ export class KartEntity {
 
   // Status effects (FStateMachine)
   public spinoutTimer = 0;
+  private clawFall?: { elapsed: number; pos: THREE.Vector3; yaw: number };
+  public clawFade = 0;
   public npcStunTimer = 0;
   public launchTimer = 0;
   public invincibleTimer = 0;
@@ -273,6 +274,8 @@ export class KartEntity {
     this.boostTimer = 0;
     this.boostTargetSpeed = 0;
     this.spinoutTimer = 0;
+    this.clawFall = undefined;
+    this.clawFade = 0;
     this.npcStunTimer = 0;
     this.launchTimer = 0;
     this.invincibleTimer = 0;
@@ -482,6 +485,27 @@ export class KartEntity {
     }
   }
 
+  public startClawFall(collision: TrackCollision): void {
+    if (this.clawFall) return;
+    const yaw = this.lastRecoverYaw;
+    const safePos = this.lastRecoverPos.clone();
+    for (const distance of [8, 5, 2]) {
+      const x = safePos.x - Math.sin(yaw) * distance;
+      const z = safePos.z - Math.cos(yaw) * distance;
+      const floor = collision.raycastRoadColumn(x, z, safePos.y);
+      if (!floor.hit || Math.abs(floor.y - safePos.y) > 3) continue;
+      safePos.set(x, floor.y + 0.14, z);
+      break;
+    }
+    this.clawFall = { elapsed: 0, pos: safePos, yaw };
+    this.triggerSpinout(1.05);
+    this.grounded = false;
+    this.surface = 'air';
+    this.vel.set(0, 0, 0);
+    this.forwardSpeed = 0;
+    this.guidedJump = undefined;
+  }
+
   update(
     dt: number,
     input: KartInput,
@@ -493,6 +517,18 @@ export class KartEntity {
     canMove: boolean,
   ): void {
     this.capturePrevState();
+    if (this.clawFall) {
+      const fall = this.clawFall;
+      fall.elapsed += dt;
+      this.clawFade = THREE.MathUtils.smoothstep(fall.elapsed, .32, .78);
+      if (fall.elapsed > .48) this.pos.y -= dt * (5 + (fall.elapsed - .48) * 35);
+      if (fall.elapsed >= 1.05) {
+        this.clawFall = undefined;
+        this.respawnOnTrack(graph, collision, fall);
+      }
+      return;
+    }
+    this.clawFade = Math.max(0, this.clawFade - dt * 3.4);
     if (this.boostPadCooldown > 0) this.boostPadCooldown -= dt;
     if (this.jumpPadCooldown > 0) this.jumpPadCooldown -= dt;
     if (this.bouncePadCooldown > 0) this.bouncePadCooldown -= dt;
@@ -1095,7 +1131,7 @@ export class KartEntity {
     this.wheelSpin += this.forwardSpeed * dt * 2.2;
   }
 
-  public respawnOnTrack(graph: RaceGraph, collision?: TrackCollision): void {
+  public respawnOnTrack(graph: RaceGraph, collision?: TrackCollision, exact?: { pos: THREE.Vector3; yaw: number }): void {
     const rp = graph.getNearestRecoverPoint(graph.hasElevation ? this.lastRecoverPos : this.pos, this.trackS);
     const refY = this.lastRecoverPos.y;
     let targetX = rp.pos.x;
@@ -1151,6 +1187,12 @@ export class KartEntity {
 
     this.pos.set(targetX, targetY, targetZ);
     this.yaw = yaw;
+    if (exact) {
+      this.pos.copy(exact.pos);
+      this.yaw = exact.yaw;
+      landedSurface = 'road';
+      landedNormal.set(0, 1, 0);
+    }
     this.grounded = true;
     this.surface = landedSurface;
     this.groundNormal.copy(landedNormal);
@@ -1315,7 +1357,9 @@ export class KartEntity {
           Math.min(1, Math.abs(this.forwardSpeed) / 20);
     chassisGroup.rotation.z += (targetRoll - chassisGroup.rotation.z) * Math.min(1, 10 * dt);
 
-    if (this.airTrickTimer > 0) {
+    if (this.clawFall) {
+      chassisGroup.rotation.x = -Math.PI * 2 * Math.min(1, this.clawFall.elapsed / .65);
+    } else if (this.airTrickTimer > 0) {
       const p = 1 - Math.min(1, this.airTrickTimer / 0.55);
       chassisGroup.rotation.x = -p * Math.PI * 2;
     } else {

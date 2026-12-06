@@ -43,6 +43,8 @@ import {
 } from '../types';
 import { MinimapHUD } from './MinimapHUD';
 import { StorageManager, type MedalTier } from './StorageManager';
+import { shuffled } from '../game/RaceStartingGrid';
+import { ACCESSORY_SLOTS, KART_LEVEL_XP, KartProgress } from './KartProgress';
 import { HudControlsView } from './HudControlsView';
 import { getPropIconPath, ThemeManager, type VisualTheme } from './ThemeManager';
 
@@ -99,6 +101,8 @@ export class UIManager {
   private challenges = new Challenges();
   private localization = new Localization();
   private challengeResultKey?: object;
+  private readonly kartProgress = new KartProgress();
+  private growthAwarded = false;
   private minimapHud!: MinimapHUD;
 
   private selectedMode: RaceMode = 'prop';
@@ -174,6 +178,11 @@ export class UIManager {
   }
 
   init(): void {
+    for (const id of ['sp-ai-diff-select', 'lobby-ai-diff-select']) {
+      const select = document.getElementById(id) as HTMLSelectElement;
+      select.replaceChildren(...Object.entries(AI_DIFFICULTY_LABELS).map(([value, name]) => new Option(name, value)));
+      select.value = 'normal';
+    }
     this.screens = {
       title: document.getElementById('screen-title')!,
       character: document.getElementById('screen-character')!,
@@ -203,7 +212,7 @@ export class UIManager {
     this.lobbyTrackCategory = this.currentEdition;
     this.chaptersTabEdition = this.currentEdition;
     this.recordsCategory = this.currentEdition;
-    this.selectedAccessories = normalizeAccessories(prefs.accessories);
+    this.selectedAccessories = this.kartProgress.equipment(normalizeAccessories(prefs.accessories));
 
     const chars = this.engine.loader.config.characters;
     const cars = this.engine.loader.getCars();
@@ -213,6 +222,7 @@ export class UIManager {
     this.selectedCar = cars.find((c) => c.id === prefs.selectedCarId)
       ?? cars.find((c) => c.id === this.selectedChar.carId)
       ?? cars[0];
+    this.selectedCar = this.unlockedCar(this.selectedCar);
     this.selectedEvoTier = this.selectedCar.tier ?? 1;
     const edTracks = this.engine.loader.config.tracks.filter((t) => !t.custom && (t.edition ?? 'mk1') === this.currentEdition);
     this.selectedTrack = edTracks[0] ?? this.engine.loader.config.tracks[0];
@@ -263,6 +273,10 @@ export class UIManager {
 
     this.engine.onHudUpdate = (snap) => this.updateHud(snap);
     this.engine.onRaceFinish = (results) => this.showResults(results);
+    this.engine.onLocalItemBoxPickup = () => {
+      const drop = this.kartProgress.rollAccessory();
+      if (drop) this.pushBattleToast(`获得改装配件 · ${drop.label} ${drop.level}阶`, 'cup');
+    };
     this.engine.onChapterFinish = (res) => {
       this.lastChapterResult = res;
       if (res.stars > 0) {
@@ -308,6 +322,7 @@ export class UIManager {
   }
 
   private showScreen(name: GameScreen): void {
+    if (name === 'loading') this.growthAwarded = false;
     if (name !== 'race') this.releaseRearView();
     if (name !== 'character' && name !== 'lobby' && this.engine.isShowcase) this.engine.hideShowcase();
     for (const [k, el] of Object.entries(this.screens)) {
@@ -792,7 +807,7 @@ export class UIManager {
         void this.engine.audio.playSfx(c.selectSound, 0.75);
         this.selectedChar = c;
         this.storage.updatePreferences({ selectedCharId: c.id });
-        this.mp.updateLocalPlayer({ charId: c.id, carId: this.selectedCar.id, accessories: this.selectedAccessories });
+        this.mp.updateLocalPlayer({ charId: c.id, carId: this.selectedCar.id, carLevel: this.kartLevel(this.selectedCar), accessories: this.selectedAccessories });
       });
       charStrip.appendChild(btn);
     }
@@ -815,7 +830,7 @@ export class UIManager {
           this.selectedEvoTier = picked.tier ?? this.selectedEvoTier;
           this.selectCar(picked);
           void this.engine.audio.playSfx(60003, 0.7);
-          this.mp.updateLocalPlayer({ carId: picked.id, accessories: this.selectedAccessories });
+          this.mp.updateLocalPlayer({ carId: picked.id, carLevel: this.kartLevel(picked), accessories: this.selectedAccessories });
         }
       });
     }
@@ -1057,6 +1072,7 @@ export class UIManager {
         carId: p.carId,
         livery: p.livery,
         accessories: p.accessories,
+        carLevel: p.carLevel,
       });
     }
     if (st.fillWithAi) {
@@ -1069,7 +1085,7 @@ export class UIManager {
       const otherPool = this.engine.loader.config.characters.filter(
         (c) => !usedCharIds.has(c.id) && !sameEdPool.some((s) => s.id === c.id),
       );
-      const pool = [...sameEdPool, ...otherPool];
+      const pool = [...shuffled(sameEdPool), ...shuffled(otherPool)];
       const fallback = this.engine.loader.config.characters;
       let idx = 0;
       while (slots.length < capacity) {
@@ -1095,7 +1111,7 @@ export class UIManager {
       crazyItems: !!st.crazyItems,
       cupRaces: st.cupRaces ?? 0,
       cupRaceIndex,
-      slots,
+      slots: shuffled(slots).map((slot, slotIndex) => ({ ...slot, slotIndex })),
     };
     this.mp.startOnlineMatch(payload);
   }
@@ -1122,7 +1138,7 @@ export class UIManager {
         this.selectedCar.id,
         { reverseTrack: this.reverseTrack, mirrorTrack: this.mirrorTrack, crazyItems: this.crazyItems, cupRaces: 0 },
       );
-      this.mp.updateLocalPlayer({ livery: this.storage.getPreferences().livery, accessories: this.selectedAccessories });
+      this.mp.updateLocalPlayer({ livery: this.storage.getPreferences().livery, accessories: this.selectedAccessories, carLevel: this.kartLevel(this.selectedCar) });
       statusEl.textContent = '';
       this.startIcePolling();
       this.engine.setWakeLockActive(true);
@@ -1148,7 +1164,7 @@ export class UIManager {
     statusEl.textContent = `正在连接房间 ${code}...`;
     try {
       await this.mp.joinRoom(code, this.nickname, this.selectedChar.id, this.selectedCar.id);
-      this.mp.updateLocalPlayer({ livery: this.storage.getPreferences().livery, accessories: this.selectedAccessories });
+      this.mp.updateLocalPlayer({ livery: this.storage.getPreferences().livery, accessories: this.selectedAccessories, carLevel: this.kartLevel(this.selectedCar) });
       statusEl.textContent = '';
       this.startIcePolling();
       this.engine.setWakeLockActive(true);
@@ -1369,7 +1385,7 @@ export class UIManager {
     this.renderExternalTierBar(document.getElementById('lobby-evo-tiers'), meCar, (picked) => {
       this.selectedEvoTier = picked.tier ?? this.selectedEvoTier;
       this.selectCar(picked);
-      this.mp.updateLocalPlayer({ carId: picked.id, accessories: this.selectedAccessories });
+      this.mp.updateLocalPlayer({ carId: picked.id, carLevel: this.kartLevel(picked), accessories: this.selectedAccessories });
     });
     if (me && !this.engine.isRacing && this.screens.lobby.classList.contains('active')) {
       const driver = chars.find(char => char.id === me.charId) ?? this.selectedChar;
@@ -1664,6 +1680,15 @@ export class UIManager {
     return car.evo && car.series ? car.series : `classic:${car.id}`;
   }
 
+  private kartLevel(car: CarInfo): number {
+    return this.kartProgress.level(this.carGroupKey(car));
+  }
+
+  private unlockedCar(car: CarInfo): CarInfo {
+    if ((car.tier ?? 1) <= this.kartLevel(car)) return car;
+    return this.resolveCarForGroup(this.carGroupKey(car), this.kartLevel(car)) ?? car;
+  }
+
   private carBaseName(car: CarInfo): string {
     return car.evo ? car.name.replace(/\s*Lv\.\d+$/i, '').trim() : car.name;
   }
@@ -1706,7 +1731,8 @@ export class UIManager {
     const groups = this.getUniqueKartGroups(edition);
     const grp = groups.find((g) => g.groupKey === groupKey);
     if (!grp || grp.tiers.length === 0) return undefined;
-    return grp.tiers.find((c) => (c.tier ?? 1) === desiredTier) ?? grp.tiers[0];
+    const level = Math.min(desiredTier, this.kartProgress.level(groupKey));
+    return grp.tiers.find((c) => (c.tier ?? 1) === level) ?? grp.tiers[0];
   }
 
   private populateDeduplicatedCarSelect(sel: HTMLSelectElement, edition?: GameEdition): void {
@@ -1739,24 +1765,24 @@ export class UIManager {
     if (!container) return;
     const grp = this.getUniqueKartGroups().find((g) => g.groupKey === this.carGroupKey(car));
     const tiers = grp?.tiers ?? [];
-    if (tiers.length <= 1) {
-      container.classList.add('hidden');
-      container.innerHTML = '';
-      return;
-    }
+    const availableLevel = this.kartLevel(car);
+    const displayTiers = tiers.length > 1 ? tiers.map(item => ({ item, level: item.tier ?? 1 }))
+      : KART_LEVEL_XP.map((_, index) => ({ item: car, level: index + 1 }));
     container.classList.remove('hidden');
     container.innerHTML = '';
     const lbl = document.createElement('span');
     lbl.className = 'evo-tier-label';
     lbl.textContent = '等级';
     container.appendChild(lbl);
-    for (const item of tiers) {
-      const tierNum = item.tier ?? 1;
+    for (const { item, level: tierNum } of displayTiers) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `evo-tier-btn${(car.tier ?? 1) === tierNum ? ' active' : ''}`;
-      btn.textContent = `Lv.${tierNum}`;
-      btn.title = `${this.carBaseName(item)} Lv.${tierNum}`;
+      const locked = tierNum > availableLevel;
+      const active = (tiers.length > 1 ? car.tier ?? 1 : availableLevel) === tierNum;
+      btn.className = `evo-tier-btn${active ? ' active' : ''}${locked ? ' locked' : ''}`;
+      btn.textContent = `${locked ? '🔒 ' : ''}Lv.${tierNum}`;
+      btn.title = locked ? `需要 ${KART_LEVEL_XP[tierNum - 1]} 经验` : `${this.carBaseName(item)} Lv.${tierNum}`;
+      btn.disabled = locked || tiers.length <= 1;
       btn.addEventListener('click', () => {
         void this.engine.audio.playSfx(60003, 0.7);
         onPick(item);
@@ -1778,23 +1804,13 @@ export class UIManager {
     }
   }
 
-  private renderMk2Accessories(): void {
+  private renderKartAccessories(): void {
     const wrap = document.getElementById('char-mk2-accessories');
     const grid = document.getElementById('mk2-accessories-grid');
     if (!wrap || !grid) return;
-    const isMk2Car = (this.selectedCar.edition ?? (this.selectedCar.evo ? 'mk2' : 'mk1')) === 'mk2';
-    wrap.classList.toggle('hidden', !isMk2Car);
-    if (!isMk2Car) return;
-
-    const slots: Array<{ key: keyof CarAccessoriesConfig; label: string }> = [
-      { key: 'body', label: '车身' },
-      { key: 'engine', label: '引擎' },
-      { key: 'hang', label: '悬挂' },
-      { key: 'nitro', label: '氮气' },
-      { key: 'wheel', label: '轮胎' },
-    ];
+    wrap.classList.remove('hidden');
     grid.innerHTML = '';
-    for (const s of slots) {
+    for (const s of ACCESSORY_SLOTS) {
       const curLvl = this.selectedAccessories[s.key] ?? 0;
       const row = document.createElement('div');
       row.className = 'acc-slot-row';
@@ -1806,19 +1822,22 @@ export class UIManager {
       for (const lvl of [0, 1, 2, 3] as const) {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = `acc-lvl-btn${curLvl === lvl ? ' active' : ''}`;
-        btn.title = lvl === 0 ? `${s.label} 原厂` : `${s.label} ${lvl}阶`;
+        const locked = lvl > this.kartProgress.unlocked(s.key);
+        btn.className = `acc-lvl-btn${curLvl === lvl ? ' active' : ''}${locked ? ' locked' : ''}`;
+        btn.title = lvl === 0 ? `${s.label} 原厂` : `${s.label} ${lvl}阶${locked ? ' · 从道具箱解锁' : ''}`;
+        btn.disabled = locked;
         if (lvl === 0) {
           btn.textContent = '原厂';
         } else {
           btn.innerHTML = `<img src="assets/ui/mk2/equip/${s.key}_${lvl}.png" alt="${s.label}${lvl}" />`;
         }
+        if (locked) btn.insertAdjacentHTML('beforeend', '<span class="acc-lock" aria-label="未解锁">🔒</span>');
         btn.addEventListener('click', () => {
           void this.engine.audio.playSfx(60003, 0.7);
           this.selectedAccessories = { ...this.selectedAccessories, [s.key]: lvl };
           this.storage.updatePreferences({ accessories: this.selectedAccessories });
           this.mp.updateLocalPlayer({ accessories: this.selectedAccessories });
-          this.renderMk2Accessories();
+          this.renderKartAccessories();
           this.updateCharacterPanelAndShowcase();
         });
         btns.appendChild(btn);
@@ -1994,11 +2013,15 @@ export class UIManager {
     this.renderExternalTierBar(document.getElementById('lobby-evo-tiers'), car, (item) => {
       this.selectedEvoTier = item.tier ?? this.selectedEvoTier;
       this.selectCar(item);
-      this.mp.updateLocalPlayer({ carId: item.id, accessories: this.selectedAccessories });
     });
-    this.renderMk2Accessories();
+    this.renderKartAccessories();
+    const xp = this.kartProgress.xp(gKey);
+    const level = this.kartLevel(car);
+    const nextXp = KART_LEVEL_XP[level];
+    document.getElementById('char-kart-growth')!.textContent =
+      nextXp ? `Lv.${level} · ${xp} / ${nextXp} 经验` : `Lv.${level} · ${xp} 经验 · 已满级`;
 
-    const effectiveCar = carEd === 'mk2' ? applyCarAccessories(car, this.selectedAccessories) : car;
+    const effectiveCar = applyCarAccessories(car, this.selectedAccessories, level);
     const st = effectiveCar.stats;
     const speedPct = Math.min(100, Math.max(40, ((st.maxSpeed - 27) / 10) * 100));
     const accelPct = Math.min(100, Math.max(40, ((st.motorForward[0]?.[0] || 1100) / 1600) * 100));
@@ -2036,8 +2059,9 @@ export class UIManager {
   }
 
   private selectCar(car: CarInfo): void {
-    this.selectedCar = car;
-    this.storage.updatePreferences({ selectedCarId: car.id });
+    this.selectedCar = this.unlockedCar(car);
+    this.storage.updatePreferences({ selectedCarId: this.selectedCar.id });
+    this.mp.updateLocalPlayer({ carId: this.selectedCar.id, carLevel: this.kartLevel(this.selectedCar) });
     this.updateCharacterPanelAndShowcase();
   }
 
@@ -2151,8 +2175,7 @@ export class UIManager {
     const nameEl = document.getElementById('track-preview-name');
     if (nameEl) nameEl.innerHTML = this.renderTrackTitle(t);
     const starsEl = document.getElementById('track-preview-stars');
-    const starEd: GameEdition = t.edition === 'mk1' ? 'mk1' : 'mk2';
-    if (starsEl) starsEl.innerHTML = this.renderStarsHtml(t.difficulty, starEd);
+    if (starsEl) starsEl.innerHTML = this.renderStarsHtml(t.difficulty, 'mk1');
     const recEl = document.getElementById('track-preview-record');
     if (recEl) recEl.textContent = `${this.customLaps} 圈 · ${recStr}`;
   }
@@ -2242,8 +2265,8 @@ export class UIManager {
 
   private trackChoices(cat: TrackCategory): TrackInfo[] {
     const all = this.engine.loader.config.tracks;
-    if (cat === 'custom') return all.filter((track) => Boolean(track.custom));
-    return all.filter((track) => !track.custom && (track.edition ?? 'mk1') === cat);
+    return all.filter(track => cat === 'custom' ? track.custom : !track.custom && (track.edition ?? 'mk1') === cat)
+      .sort((a, b) => a.difficulty - b.difficulty);
   }
 
   private renderLobbyTrackChoices(selectedId?: string): void {
@@ -2279,13 +2302,10 @@ export class UIManager {
     document.getElementById('btn-tracks-mk1')?.setAttribute('aria-pressed', String(this.trackCategory === 'mk1'));
     document.getElementById('btn-tracks-mk2')?.setAttribute('aria-pressed', String(this.trackCategory === 'mk2'));
     const tracks = this.trackChoices(this.trackCategory);
-    grid.classList.toggle('track-grid-custom', this.trackCategory === 'custom');
-    grid.classList.toggle('track-grid-mk2', this.trackCategory === 'mk2');
-    document.getElementById('track-preview-panel')?.classList.toggle('track-preview-mk2', this.trackCategory === 'mk2');
     if (!this.selectedTrack || !tracks.some((x) => x.id === this.selectedTrack.id)) {
       this.selectedTrack = tracks[0] ?? this.engine.loader.config.tracks[0];
     }
-    const cardStarEd: GameEdition = this.trackCategory === 'mk1' ? 'mk1' : 'mk2';
+    const cardStarEd: GameEdition = 'mk1';
     for (const t of tracks) {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -2294,7 +2314,7 @@ export class UIManager {
       const recordId = trackRecordId(t.id, this.reverseTrack);
       const best = this.storage.getRecord(recordId, this.selectedMode) ?? this.storage.getRecord(recordId);
       const recStr = best ? `最佳 ${this.formatTime(best.time)} (${best.laps}圈)` : '尚无纪录';
-      const cardThumb = this.trackCategory === 'mk2' ? t.thumb : (t.cover ?? t.thumb);
+      const cardThumb = t.thumb;
       btn.innerHTML = `
         <img class="track-card-thumb" src="assets/ui/${cardThumb}" alt="" />
         <div class="track-card-body">
@@ -2367,7 +2387,8 @@ export class UIManager {
           livery: this.storage.getPreferences().livery,
           weather: this.selectedMode === 'prop' && (document.getElementById('sp-weather') as HTMLInputElement).checked,
           playerCar: this.selectedCar,
-          accessories: (this.selectedCar.edition ?? 'mk1') === 'mk2' ? this.selectedAccessories : undefined,
+          accessories: this.selectedAccessories,
+          carLevel: this.kartLevel(this.selectedCar),
           challengeGhost: this.ghostMatches(track.id) ? this.ghostChallenge?.record : undefined,
           practice: this.practiceSelected,
           reverseTrack: this.reverseTrack,
@@ -2393,6 +2414,17 @@ export class UIManager {
     this.showScreen('race');
     this.updateTouchVisibility();
     this.populatePracticeStops();
+  }
+
+  private restartCurrentRace(): void {
+    this.lastChapterResult = null;
+    if (!this.activeChapterRunning && !this.practiceSelected && this.selectedMode !== 'timing' && this.engine.currentTrackInfo) {
+      void this.launchRace(this.engine.currentTrackInfo, true);
+      return;
+    }
+    this.showScreen('race');
+    this.engine.restartRace();
+    this.setupMinimapFromEngine();
   }
 
   private bindHudEvents(): void {
@@ -2488,10 +2520,7 @@ export class UIManager {
         }
         return;
       }
-      this.lastChapterResult = null;
-      this.showScreen('race');
-      this.engine.restartRace();
-      this.setupMinimapFromEngine();
+      this.restartCurrentRace();
     });
     document.getElementById('btn-change-track')!.addEventListener('click', () => {
       void this.engine.audio.playSfx(60003, 0.8);
@@ -2823,7 +2852,7 @@ export class UIManager {
         <div class="chapter-stage-desc">${escapeHtml(ch.description)}</div>
         <div class="chapter-stage-footer">
           <span class="chapter-req-text mono">星级目标: 1星 ${s1} / 2星 ${s2} / 3星 ${s3}</span>
-          <button type="button" class="btn-primary chapter-play-btn"${locked ? ' disabled' : ''}>${locked ? '前一关获得至少 1 星后解锁' : earned > 0 ? '重玩挑战' : '开始挑战'}</button>
+          <button type="button" class="btn-primary chapter-play-btn"${locked ? ' disabled' : ''}>${locked ? '🔒 前一关获得至少 1 星后解锁' : earned > 0 ? '重玩挑战' : '开始挑战'}</button>
         </div>
       `;
       card.querySelector('.chapter-play-btn')!.addEventListener('click', () => {
@@ -2864,7 +2893,8 @@ export class UIManager {
       `正在进入关卡：${chapter.title}...`,
       progress => this.engine.startChapterRace(chapter, arcChar, progress, {
         playerCar: this.selectedCar,
-        accessories: (this.selectedCar.edition ?? 'mk1') === 'mk2' ? this.selectedAccessories : undefined,
+        accessories: this.selectedAccessories,
+        carLevel: this.kartLevel(this.selectedCar),
         livery: this.storage.getPreferences().livery,
       }),
       () => {
@@ -3162,9 +3192,7 @@ export class UIManager {
       const val = this.pauseDialog.returnValue;
       this.pauseDialog.returnValue = '';
       if (val === 'restart') {
-        this.lastChapterResult = null;
-        this.engine.restartRace();
-        this.setupMinimapFromEngine();
+        this.restartCurrentRace();
       } else if (val === 'lobby') {
         if (this.engine.isOnline) {
           if (this.mp.isHost) {
@@ -3615,6 +3643,7 @@ export class UIManager {
   }
 
   private updateHud(snap: HudSnapshot): void {
+    document.getElementById('hud-claw-fade')!.style.opacity = String(this.engine.getLocalKart()?.clawFade ?? 0);
     const ghostGap = document.getElementById('hud-ghost-sector')!;
     ghostGap.classList.toggle('hidden', !snap.ghostSector);
     if (snap.ghostSector) {
@@ -3992,6 +4021,15 @@ export class UIManager {
     }
 
     const playerRes = results.find((r) => (this.engine.isOnline ? r.id === this.engine.getLocalKart()?.id : r.isPlayer));
+    const xpNote = document.getElementById('results-kart-xp')!;
+    if (!this.growthAwarded) {
+      this.growthAwarded = true;
+      const car = this.engine.currentCarInfo;
+      const xp = playerRes?.finished && car && !this.engine.isSpectating && !this.practiceSelected
+        ? this.kartProgress.award(this.carGroupKey(car), playerRes.rank, results.length) : 0;
+      xpNote.classList.toggle('hidden', xp === 0);
+      if (xp && car) xpNote.textContent = `${this.carBaseName(car)} +${xp} 经验 · Lv.${this.kartLevel(car)}`;
+    }
     const bannerEl = document.getElementById('results-banner') as HTMLImageElement | null;
     if (bannerEl) {
       const didFinish = !playerRes || playerRes.finished;

@@ -1,4 +1,4 @@
-import { expandStartingGrid } from './RaceStartingGrid';
+import { expandStartingGrid, shuffled } from './RaceStartingGrid';
 import { HitReplay } from './HitReplay';
 import * as THREE from 'three';
 import { AssetLoader, type AnimatedUvMat, type LoadedTrack } from '../assets/AssetLoader';
@@ -414,6 +414,7 @@ export class GameEngine {
 
   public onHudUpdate?: (snap: HudSnapshot) => void;
   public onRaceFinish?: (results: RacerResult[]) => void;
+  public onLocalItemBoxPickup?: () => void;
   public onBanner?: (text: string, kind: 'rocket' | 'lap' | 'final') => void;
   public onLightningFlash?: () => void;
   public onLocalBattleFeed?: (text: string, kind: 'hit' | 'overtake' | 'cup') => void;
@@ -852,6 +853,7 @@ export class GameEngine {
     options?: {
       playerCar?: CarInfo;
       accessories?: CarAccessoriesConfig;
+      carLevel?: number;
       reverseTrack?: boolean;
       mirrorTrack?: boolean;
       crazyItems?: boolean;
@@ -875,7 +877,7 @@ export class GameEngine {
     this.isMirroredTrack = !!options?.mirrorTrack;
     this.isCrazyItems = !!options?.crazyItems;
     const basePlayerCar = this.resolveCarInfo(playerChar, options?.playerCar);
-    const playerCar = applyCarAccessories(basePlayerCar, options?.accessories);
+    const playerCar = applyCarAccessories(basePlayerCar, options?.accessories, options?.carLevel);
     const trackEd: GameEdition = track.edition === 'mk1' ? 'mk1' : 'mk2';
     this.audio.setEngineEdition(playerCar.edition ?? trackEd);
     this.currentTrackInfo = track;
@@ -908,7 +910,7 @@ export class GameEngine {
       const fallbackOthers = this.loader.config.characters.filter(
         (c) => c.id !== playerChar.id && !sameEdition.some((s) => s.id === c.id),
       );
-      const others = [...sameEdition, ...fallbackOthers];
+      const others = [...shuffled(sameEdition), ...shuffled(fallbackOthers)];
       for (let i = 0; i < 5 && i < others.length; i++) {
         const oc = others[i];
         roster.push({ char: oc, car: this.resolveCarInfo(oc, cars.find((x) => x.id === oc.carId)) });
@@ -927,7 +929,8 @@ export class GameEngine {
 
     this.karts = [];
     this.aiControllers.clear();
-    const grid = loaded.meta.startGrid;
+    const grid = expandStartingGrid(loaded.meta.startGrid, roster.length, this.graph, this.collision);
+    const slots = roster.length > 1 ? shuffled(roster.map((_, index) => index)) : [0];
     let trialStart: PracticeStop | undefined;
     if (trial?.rampId) {
       const pad = loaded.meta.jumpPlatforms.find(candidate => candidate.placementId === trial.rampId);
@@ -951,7 +954,8 @@ export class GameEngine {
         kart.handlingPreset = this.handlingPreset;
       }
 
-      const slot = grid[i] ?? grid[0];
+      const slotIndex = slots[i];
+      const slot = grid[slotIndex] ?? grid[0];
       const startPos = slot
         ? new THREE.Vector3(slot.pos[0], slot.pos[1], slot.pos[2])
         : new THREE.Vector3(0, 2, 0);
@@ -968,7 +972,8 @@ export class GameEngine {
       }
 
       kart.reset(trialStart?.pos ?? startPos, trialStart?.forward ?? startFwd);
-      kart.rank = i + 1;
+      kart.rank = slotIndex + 1;
+      if (slotIndex >= loaded.meta.startGrid.length && slot) kart.armRearGridStart();
       this.wireKartItemCallback(kart);
       this.karts.push(kart);
       if (i > 0) {
@@ -1060,6 +1065,7 @@ export class GameEngine {
     options?: {
       playerCar?: CarInfo;
       accessories?: CarAccessoriesConfig;
+      carLevel?: number;
       livery?: string;
     },
   ): Promise<void> {
@@ -1076,7 +1082,7 @@ export class GameEngine {
     this.isMirroredTrack = false;
     this.isCrazyItems = false;
     const basePlayerCar = this.resolveCarInfo(playerChar, options?.playerCar);
-    const playerCar = applyCarAccessories(basePlayerCar, options?.accessories);
+    const playerCar = applyCarAccessories(basePlayerCar, options?.accessories, options?.carLevel);
     this.audio.setEngineEdition(playerCar.edition ?? 'mk2');
     this.currentTrackInfo = track;
     this.currentCharInfo = playerChar;
@@ -1117,6 +1123,7 @@ export class GameEngine {
     this.karts = [];
     this.aiControllers.clear();
     const grid = expandStartingGrid(loaded.meta.startGrid, roster.length, this.graph, this.collision);
+    const slots = shuffled(roster.map((_, index) => index));
 
     for (let i = 0; i < roster.length; i++) {
       const { char: c, car } = roster[i];
@@ -1128,13 +1135,15 @@ export class GameEngine {
         kart.controlMode = this.controlMode;
         kart.handlingPreset = this.handlingPreset;
       }
-      const slot = grid[i] ?? grid[0];
+      const slotIndex = slots[i];
+      const slot = grid[slotIndex] ?? grid[0];
       const startPos = slot ? new THREE.Vector3(...slot.pos) : new THREE.Vector3(0, 2, 0);
       const startFwd = slot ? new THREE.Vector3(...slot.forward).normalize() : new THREE.Vector3(0, 0, -1);
       const gh = this.collision.raycastRoadColumn(startPos.x, startPos.z, startPos.y);
       if (gh.hit) startPos.y = gh.y + 0.08;
       kart.reset(startPos, startFwd);
-      kart.rank = i + 1;
+      kart.rank = slotIndex + 1;
+      if (slotIndex >= loaded.meta.startGrid.length && slot) kart.armRearGridStart();
       this.wireKartItemCallback(kart);
       this.karts.push(kart);
       if (i > 0) {
@@ -1319,7 +1328,7 @@ export class GameEngine {
       const s = payload.slots[i];
       const charInfo = this.loader.config.characters.find((c) => c.id === s.charId) ?? this.loader.config.characters[0];
       const baseCarInfo = this.resolveCarInfo(charInfo, cars.find((c) => c.id === s.carId));
-      const carInfo = s.accessories ? applyCarAccessories(baseCarInfo, s.accessories) : baseCarInfo;
+      const carInfo = applyCarAccessories(baseCarInfo, s.accessories, s.carLevel);
       const assembled = await this.loader.createAssembledKart(charInfo.key, carInfo.key);
       this.loader.applyKartLivery(assembled, s.livery);
       this.scene.add(assembled.root);
@@ -1476,7 +1485,7 @@ export class GameEngine {
       const s = payload.slots[i];
       const charInfo = this.loader.config.characters.find((c) => c.id === s.charId) ?? this.loader.config.characters[0];
       const baseCarInfo = this.resolveCarInfo(charInfo, cars.find((c) => c.id === s.carId));
-      const carInfo = s.accessories ? applyCarAccessories(baseCarInfo, s.accessories) : baseCarInfo;
+      const carInfo = applyCarAccessories(baseCarInfo, s.accessories, s.carLevel);
       const assembled = await this.loader.createAssembledKart(charInfo.key, carInfo.key);
       this.loader.applyKartLivery(assembled, s.livery);
       this.scene.add(assembled.root);
@@ -1806,7 +1815,14 @@ export class GameEngine {
     }
   }
 
+  private creditItemBox(kartId: number): void {
+    if (this.raceMode === 'prop' && !this.practice && !this.activeChapter && this.getLocalKart()?.id === kartId) {
+      this.onLocalItemBoxPickup?.();
+    }
+  }
+
   private handleLocalEffectFeedback(effect: NetItemEffectEvent): void {
+    if (effect.kind === 'pickup_sfx' && effect.stage === 'roll') this.creditItemBox(effect.kartId);
     if (effect.kind === 'driver_throw') {
       this.karts.find(kart => kart.id === effect.kartId)?.visual.driverAnimator.throwItem(effect.forward);
       return;
@@ -1894,6 +1910,7 @@ export class GameEngine {
 
       case 'pickup_sfx':
         if (localKart && localKart.id === effect.kartId) {
+          if (effect.stage === 'roll') this.creditItemBox(effect.kartId);
           void this.audio.playSfx(effect.stage === 'roll' ? 50001 : 50002, 0.75);
           if (effect.stage === 'done') {
             this.audio.playVoice(localKart.character.id, 'happy', localKart.character.voices);
@@ -2087,9 +2104,12 @@ export class GameEngine {
     this.audio.stopDrift();
     this.audio.setDrillVolume(0);
     const grid = expandStartingGrid(this.activeTrack.meta.startGrid, this.karts.length, this.graph, this.collision);
+    const authoredSlots = this.karts.map((_, index) => index);
+    const slots = this.isOnline || this.practice ? authoredSlots : shuffled(authoredSlots);
     for (let i = 0; i < this.karts.length; i++) {
       const k = this.karts[i];
-      const slot = grid[i] ?? grid[0];
+      const slotIndex = slots[i];
+      const slot = grid[slotIndex] ?? grid[0];
       const startPos = slot ? new THREE.Vector3(...slot.pos) : new THREE.Vector3(0, 2, 0);
       const startFwd = slot ? new THREE.Vector3(...slot.forward).normalize() : new THREE.Vector3(0, 0, -1);
       const gh = this.collision.raycastRoadColumn(startPos.x, startPos.z, startPos.y);
@@ -2100,10 +2120,10 @@ export class GameEngine {
         if (ghAny.hit) startPos.y = ghAny.y + 0.08;
       }
       k.reset(startPos, startFwd);
-      if (k.controlType !== 'remote' && i >= this.activeTrack.meta.startGrid.length && grid[i]) {
+      if (k.controlType !== 'remote' && slotIndex >= this.activeTrack.meta.startGrid.length && slot) {
         k.armRearGridStart();
       }
-      k.rank = i + 1;
+      k.rank = slotIndex + 1;
     }
     for (const ai of this.aiControllers.values()) {
       ai.reset();

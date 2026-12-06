@@ -1111,6 +1111,9 @@ export class MultiplayerManager {
         if (msg.carId !== undefined) p.carId = msg.carId;
         if (msg.livery !== undefined) p.livery = normalizeLivery(msg.livery);
         if (msg.accessories !== undefined) p.accessories = normalizeAccessories(msg.accessories);
+        if (typeof msg.carLevel === 'number' && Number.isFinite(msg.carLevel)) {
+          p.carLevel = Math.max(1, Math.min(4, Math.floor(msg.carLevel)));
+        }
         if (msg.ready !== undefined) p.ready = msg.ready;
         if (msg.nickname !== undefined && msg.nickname.trim()) {
           p.nickname = msg.nickname.trim().slice(0, 14);
@@ -1662,6 +1665,7 @@ export class MultiplayerManager {
     nickname?: string;
     livery?: string;
     accessories?: CarAccessoriesConfig;
+    carLevel?: number;
   }): void {
     if (!this.isConnected || !this.lobbyState) return;
     if (patch.charId !== undefined) this.lastCharId = patch.charId;
@@ -1677,6 +1681,7 @@ export class MultiplayerManager {
       if (patch.carId !== undefined) me.carId = patch.carId;
       if (patch.livery !== undefined) me.livery = normalizeLivery(patch.livery);
       if (patch.accessories !== undefined) me.accessories = normalizeAccessories(patch.accessories);
+      if (patch.carLevel !== undefined) me.carLevel = patch.carLevel;
       if (patch.ready !== undefined) me.ready = patch.ready;
       if (patch.nickname !== undefined && patch.nickname.trim()) me.nickname = patch.nickname.trim().slice(0, 14);
       this.broadcastLobbyState();

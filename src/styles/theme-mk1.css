@@ -92,17 +92,17 @@ body[data-theme='mk1'] .char-info-panel {
 }
 
 /* Track Select (MK1 classic gold plates) */
-body[data-theme='mk1'] .track-card {
+.screen-track .track-card {
   background: url('/assets/ui/sliced/track_plate_normal.png') center / 100% 100% no-repeat;
   color: #3d1800;
   filter: drop-shadow(0 3px 6px rgba(4, 10, 24, 0.42));
 }
 
-body[data-theme='mk1'] .track-card:hover {
+.screen-track .track-card:hover {
   filter: brightness(1.05) drop-shadow(0 4px 8px rgba(4, 10, 24, 0.52));
 }
 
-body[data-theme='mk1'] .track-card.selected {
+.screen-track .track-card.selected {
   background-image: url('/assets/ui/sliced/track_plate_selected.png');
   color: #ffffff;
   filter: drop-shadow(0 5px 10px rgba(4, 10, 24, 0.55));

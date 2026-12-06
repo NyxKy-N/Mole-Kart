@@ -1,6 +1,14 @@
 /* ============================================================
    In-Race HUD, Controls, Minimap, Pause & Results (All 3 Themes)
    ============================================================ */
+#hud-claw-fade {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  background: #000;
+  pointer-events: none;
+  opacity: 0;
+}
 .hud-top {
   gap: 0.65rem;
 }

@@ -52,14 +52,20 @@ export class FunMaker {
 
   private getDifficultyKey(): { key: '0' | '1' | '2'; masterDelta: number; initScale: number } {
     switch (this.difficulty) {
+      case 'beginner':
+        return { key: '0', masterDelta: -3, initScale: 0.7 };
       case 'easy':
         return { key: '0', masterDelta: 0, initScale: 0.82 };
       case 'normal':
         return { key: '1', masterDelta: 0, initScale: 0.94 };
       case 'hard':
         return { key: '2', masterDelta: 0, initScale: 1.03 };
+      case 'expert':
+        return { key: '2', masterDelta: 1.1, initScale: 1.06 };
       case 'master':
         return { key: '2', masterDelta: 2.2, initScale: 1.09 };
+      case 'legend':
+        return { key: '2', masterDelta: 3.6, initScale: 1.15 };
     }
   }
 

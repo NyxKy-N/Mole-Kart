@@ -30,7 +30,7 @@ interface AiProfile {
   itemDelaySpan: number;
 }
 
-const AI_PROFILES: Record<AiDifficulty, AiProfile> = {
+const BASE_AI_PROFILES = {
   easy: {
     baseSpeed: 0.80,
     rubberAheadMin: 0.70,
@@ -87,6 +87,13 @@ const AI_PROFILES: Record<AiDifficulty, AiProfile> = {
     itemDelayMin: 0.35,
     itemDelaySpan: 0.9,
   },
+} satisfies Partial<Record<AiDifficulty, AiProfile>>;
+
+const AI_PROFILES: Record<AiDifficulty, AiProfile> = {
+  ...BASE_AI_PROFILES,
+  beginner: { ...BASE_AI_PROFILES.easy, baseSpeed: 0.69, cornerSlowFactor: 0.36, boxSeekChance: 0.2, itemDelayMin: 3.8 },
+  expert: { ...BASE_AI_PROFILES.hard, baseSpeed: 1.055, cornerSlowFactor: 0.71, driftThreshold: 0.48, itemDelayMin: 0.6 },
+  legend: { ...BASE_AI_PROFILES.master, baseSpeed: 1.15, cornerSlowFactor: 0.82, driftThreshold: 0.38, itemDelayMin: 0.25 },
 };
 
 export class KartAI {

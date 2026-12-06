@@ -848,13 +848,14 @@ loader.init().then(() => {
   const sections = [
     { label: '摩尔卡丁车 1', tracks: loader.config.tracks.filter(entry => !entry.custom && (entry.edition ?? 'mk1') === 'mk1') },
     { label: '摩尔卡丁车 2', tracks: loader.config.tracks.filter(entry => !entry.custom && entry.edition === 'mk2') },
-    { label: '自定义地图', tracks: loader.config.tracks.filter(entry => entry.custom) },
+    { label: '自定义地图', tracks: loader.config.tracks.filter(entry => entry.custom && !entry.id.startsWith('apk_')) },
+    { label: 'KDCW2 导入赛道 · 空白编辑底图', tracks: loader.config.tracks.filter(entry => entry.id.startsWith('apk_')) },
   ];
   for (const section of sections) {
     if (!section.tracks.length) continue;
     const group = document.createElement('optgroup');
     group.label = section.label;
-    group.append(...section.tracks.map(entry => new Option(entry.name, entry.id)));
+    group.append(...section.tracks.sort((a, b) => a.difficulty - b.difficulty).map(entry => new Option(entry.name, entry.id)));
     trackSelect.append(group);
   }
   button('import').disabled = false;

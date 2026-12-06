@@ -471,13 +471,16 @@ export interface ChapterCompletionResult {
   metricLabel: string;
 }
 
-export type AiDifficulty = 'easy' | 'normal' | 'hard' | 'master';
+export type AiDifficulty = 'beginner' | 'easy' | 'normal' | 'hard' | 'expert' | 'master' | 'legend';
 
 export const AI_DIFFICULTY_LABELS: Record<AiDifficulty, string> = {
+  beginner: '新手',
   easy: '简单',
   normal: '普通',
   hard: '困难',
+  expert: '专家',
   master: '大师',
+  legend: '传奇',
 };
 
 export type GameScreen = 'title' | 'character' | 'track' | 'lobby' | 'loading' | 'race' | 'results';
@@ -544,6 +547,7 @@ export function normalizeLivery(value: unknown): string {
 export interface LobbyPlayer {
   livery?: string;
   accessories?: CarAccessoriesConfig;
+  carLevel?: number;
   peerId: string;
   nickname: string;
   charId: number;
@@ -584,6 +588,7 @@ export interface LobbyState {
 export interface NetRaceSlot {
   livery?: string;
   accessories?: CarAccessoriesConfig;
+  carLevel?: number;
   slotIndex: number;
   controlType: 'human' | 'ai';
   peerId: string | null;
@@ -742,6 +747,7 @@ export type NetMessage =
       nickname?: string;
       livery?: string;
       accessories?: CarAccessoriesConfig;
+      carLevel?: number;
     }
   | { type: 'race_prepare'; payload: NetRacePreparePayload }
   | {

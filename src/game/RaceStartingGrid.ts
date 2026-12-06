@@ -5,6 +5,15 @@ import type { TrackCollision } from './TrackCollision';
 
 type Grid = TrackMeta['startGrid'];
 
+export function shuffled<T>(values: readonly T[]): T[] {
+  const result = values.slice();
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
 export function expandStartingGrid(authored: Grid, count: number, graph: RaceGraph, collision: TrackCollision): Grid {
   if (authored.length >= count || !authored.length) return authored;
   const grid = [...authored];

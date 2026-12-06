@@ -145,6 +145,30 @@ dialog:is(.mole-dialog, #dialog-pause) {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+body #dialog-pause {
+  width: min(94vw, 29rem);
+  padding: clamp(.85rem, 3vw, 1.4rem);
+}
+body #dialog-pause .dialog-stack {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--control-gap);
+}
+body #dialog-pause .dialog-stack button::after {
+  background: none;
+  border-image: var(--skin-wide) 32 58 fill / min(38%, .62rem) min(23%, 1.12rem) stretch;
+}
+body #dialog-pause .dialog-stack :is([value='resume'], [value='restart'])::after {
+  border-image-source: var(--skin-wide-gold);
+}
+@media (max-width: 520px) and (min-height: 521px) {
+  body #dialog-pause .dialog-stack { grid-template-columns: minmax(0, 1fr); }
+}
+.chapter-stage-card.locked, .acc-lvl-btn.locked, .evo-tier-btn.locked { opacity: .58; }
+.acc-lvl-btn.locked { position: relative; }
+.acc-lock { position: absolute; inset: auto .12rem .05rem auto; font-size: .64rem; pointer-events: none; }
+.kart-growth { color: #ffe28c; font-size: .82rem; font-variant-numeric: tabular-nums; }
+.evo-tier-bar { flex-wrap: wrap; }
 .layout-editor .le-toolbar { max-height: 48svh; overflow-y: auto; overscroll-behavior: contain; }
 .le-toolbar :is(.le-actions, .le-presets) { flex-wrap: wrap; }
 .le-toolbar .le-slider input[type='range'] { width: clamp(4rem, 19vw, 6rem); }

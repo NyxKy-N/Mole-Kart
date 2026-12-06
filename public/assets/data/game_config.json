@@ -1911,7 +1911,7 @@
       "levelId": 1105,
       "levelFile": "volcano_zh-Hans",
       "name": "烈焰火山",
-      "edition": "mk2",
+      "edition": "mk1",
       "difficulty": 3,
       "laps": 3,
       "totalTime": 360,
@@ -2079,7 +2079,7 @@
       "minimap": "mk2/minimaps/volcano.png",
       "waypoint": "waypoint_volcano",
       "assetRevision": "evo3",
-      "edition": "mk1",
+      "edition": "mk2",
       "cover": "mk2/tracks/preview_volcano.png"
     },
     {

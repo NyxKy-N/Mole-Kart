@@ -140,8 +140,9 @@
                 <button id="btn-kart-next" class="btn-kart-step" type="button" aria-label="下一辆座驾"><span aria-hidden="true">&gt;</span></button>
               </div>
               <div id="char-evo-tiers" class="evo-tier-bar hidden" role="group" aria-label="进化阶段"></div>
+              <p id="char-kart-growth" class="kart-growth"></p>
               <details id="char-mk2-accessories" class="mk2-accessories hidden">
-                <summary>2代改装配件 (5槽位)</summary>
+                <summary>改装配件 (5槽位)</summary>
                 <div id="mk2-accessories-grid" class="mk2-accessories-grid"></div>
               </details>
             </div>
@@ -193,12 +194,7 @@
           </label>
           <label class="rule-pill" id="sp-ai-diff-wrap">
             <span>AI 难度</span>
-            <select id="sp-ai-diff-select" class="lobby-select rule-select">
-              <option value="easy">简单</option>
-              <option value="normal" selected>普通</option>
-              <option value="hard">困难</option>
-              <option value="master">大师</option>
-            </select>
+            <select id="sp-ai-diff-select" class="lobby-select rule-select"></select>
           </label>
           <label class="rule-pill" id="sp-cup-wrap">
             <span>单机杯赛</span>
@@ -401,12 +397,7 @@
                 </label>
                 <label class="lobby-setting-compact">
                   <span>AI 难度</span>
-                  <select id="lobby-ai-diff-select" class="lobby-select">
-                    <option value="easy">简单</option>
-                    <option value="normal" selected>普通</option>
-                    <option value="hard">困难</option>
-                    <option value="master">大师</option>
-                  </select>
+                  <select id="lobby-ai-diff-select" class="lobby-select"></select>
                 </label>
               </div>
               <div class="lobby-toggles-row">
@@ -507,6 +498,7 @@
       <div id="hud-speed-lines" class="hud-speed-lines hidden"></div>
       <div id="hud-lightning-flash" class="hud-lightning-flash"></div>
       <div id="hud-ink-overlay" class="hud-ink-overlay hidden"></div>
+      <div id="hud-claw-fade" aria-hidden="true"></div>
       <div id="hud-nameplates" class="hud-nameplates"></div>
 
       <div class="hud-top">
@@ -656,6 +648,7 @@
           <img src="assets/ui/sliced/medal_gold.png" alt="" /><span></span>
         </div>
         <div id="results-evo-summary" class="results-evo-summary hidden"></div>
+        <p id="results-kart-xp" class="kart-growth hidden" role="status"></p>
         <div id="results-list" class="results-list"></div>
         <details id="results-laps" class="results-laps hidden">
           <summary>查看分圈统计</summary>
@@ -682,12 +675,12 @@
       <h1 id="pause-title">游戏暂停</h1>
       <form method="dialog" class="dialog-stack">
         <button value="resume" class="btn-skewed btn-skew-gold" autofocus>继续比赛</button>
-        <button value="lobby" class="btn-skewed btn-skew-purple hidden">回到房间</button>
-        <button value="restart" class="btn-skewed btn-skew-purple">重新开始</button>
+        <button value="lobby" class="btn-skewed btn-skew-blue hidden">回到房间</button>
+        <button value="restart" class="btn-skewed btn-skew-gold">重新开始</button>
         <button value="layout" class="btn-skewed btn-skew-blue">按键布局</button>
-        <button value="settings" class="btn-skewed btn-skew-gold">游戏设置</button>
+        <button value="settings" class="btn-skewed btn-skew-blue">游戏设置</button>
         <button value="tracks" class="btn-skewed btn-skew-blue">更换赛道</button>
-        <button value="quit" class="btn-skewed btn-skew-red">结束比赛</button>
+        <button value="quit" class="btn-skewed btn-skew-blue">结束比赛</button>
       </form>
     </dialog>
 

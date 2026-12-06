@@ -157,9 +157,10 @@ interface FactoryClaw {
   clawGeom: THREE.BufferGeometry;
   anchorWorld: THREE.Vector3;
   axisWorld: THREE.Vector3;
+  swingAxis: THREE.Vector3;
   travelMin: number;
   travelMax: number;
-  pincerY: number;
+  pincerLocal: THREE.Vector3;
   hitCooldown: number;
 }
 
@@ -537,10 +538,17 @@ export class TrackActors {
       axisWorld.set(endNegSum.x - endPosSum.x, 0, endNegSum.z - endPosSum.z).normalize();
     }
     let railMin = Infinity, railMax = -Infinity;
+    let grooveMin = Infinity, grooveMax = -Infinity;
     for (let i = 0; i < railPos.length; i += 3) {
       const projection = (railPos[i] - anchorWorld.x) * axisWorld.x + (railPos[i + 2] - anchorWorld.z) * axisWorld.z;
       railMin = Math.min(railMin, projection);
       railMax = Math.max(railMax, projection);
+      // The recess has its own raised inner lip, distinct from the beam's outer faces.
+      const height = railPos[i + 1] - anchorWorld.y;
+      if (height > 0.1 && height < 1.15) {
+        grooveMin = Math.min(grooveMin, projection);
+        grooveMax = Math.max(grooveMax, projection);
+      }
     }
     const sceneToWorld = this.visualScene.matrixWorld;
     let hangerMin = 0, hangerMax = 0;
@@ -551,9 +559,11 @@ export class TrackActors {
       hangerMin = Math.min(hangerMin, projection);
       hangerMax = Math.max(hangerMax, projection);
     }
-    const endClearance = 2.4;
-    const travelMin = Math.min(0, railMin - hangerMin + endClearance);
-    const travelMax = Math.max(0, railMax - hangerMax - endClearance);
+    const hasGroove = grooveMax > grooveMin;
+    const endClearance = hasGroove ? 0.55 : 2.4;
+    const travelMin = (hasGroove ? grooveMin : railMin) - hangerMin + endClearance;
+    const travelMax = Math.max(travelMin, (hasGroove ? grooveMax : railMax) - hangerMax - endClearance);
+    const swingAxis = axisWorld.clone().cross(new THREE.Vector3(0, 1, 0)).transformDirection(worldToScene);
 
     const buildGeom = (p: number[], n: number[], u: number[]): THREE.BufferGeometry => {
       const g = new THREE.BufferGeometry();
@@ -588,9 +598,10 @@ export class TrackActors {
       clawGeom,
       anchorWorld,
       axisWorld,
+      swingAxis,
       travelMin,
       travelMax,
-      pincerY: Number.isFinite(minClawY) ? minClawY : anchorWorld.y - 14.5,
+      pincerLocal: new THREE.Vector3(0, minClawY - anchorWorld.y + 1.4, 0),
       hitCooldown: 0,
     });
   }
@@ -815,20 +826,19 @@ export class TrackActors {
       const slide = THREE.MathUtils.lerp(claw.travelMin, claw.travelMax, (1 - Math.cos(clock * 0.64)) * 0.5);
       this.tmpVec.copy(claw.anchorWorld).addScaledVector(claw.axisWorld, slide);
       claw.pivot.position.copy(this.visualScene.worldToLocal(this.tmpVec.clone()));
+      claw.pivot.quaternion.setFromAxisAngle(claw.swingAxis, Math.sin(clock * .64) * .075 + Math.sin(clock * 2.6) * .03);
+      claw.pivot.localToWorld(this.tmpVec.copy(claw.pincerLocal));
 
       if (claw.hitCooldown <= 0) {
         for (const k of karts) {
-          if (k.finished || k.invincibleTimer > 0 || k.scaleBigTimer > 0 || k.spinoutTimer > 0) continue;
-          if (k.pos.y < claw.pincerY - 1.8 || k.pos.y > claw.pincerY + 5.2) continue;
+          if (k.controlType === 'remote' || k.finished || k.invincibleTimer > 0 || k.scaleBigTimer > 0 ||
+              k.spinoutTimer > 0 || k.respawnBlinkTimer > 0) continue;
+          if (Math.abs(k.pos.y + .75 - this.tmpVec.y) > 3) continue;
           const dx = k.pos.x - this.tmpVec.x;
           const dz = k.pos.z - this.tmpVec.z;
           if (dx * dx + dz * dz < 2.8 * 2.8) {
-            const d = Math.max(0.05, Math.hypot(dx, dz));
-            k.pos.x = this.tmpVec.x + (dx / d) * 3.0;
-            k.pos.z = this.tmpVec.z + (dz / d) * 3.0;
-            k.forwardSpeed *= 0.32;
-            k.spinoutTimer = 0.85;
-            claw.hitCooldown = 0.95;
+            k.startClawFall(this.collision);
+            claw.hitCooldown = 0.65;
             break;
           }
         }

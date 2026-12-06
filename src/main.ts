@@ -4,6 +4,7 @@ import './styles/theme-mk1.css';
 import './styles/theme-mk2.css';
 import './styles/theme-online.css';
 import './styles/hud.css';
+import './styles/metal-controls.css';
 import { GameEngine } from './game/GameEngine';
 import { UIManager } from './ui/UIManager';
 

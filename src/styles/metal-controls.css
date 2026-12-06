@@ -1,0 +1,147 @@
+/* The inner bevel follows the chassis panel's asymmetric cut corners. */
+body :is(.btn-primary, .btn-secondary, .btn-ghost, .btn-mole-pill, .btn-skewed, .btn-kart-step,
+  .btn-spec, .btn-emote, .btn-hud-pause, .keybind-btn, .edition-tab-btn, .track-cat-btn,
+  .lobby-cat-btn, .edition-pill-btn, .mode-tile-footer, .mode-tile-art, .online-portal-btn,
+  .rule-pill, .hud-editor-marker, .lp-act-btn, .chapter-arc-tab) {
+  --plate-light: #50c8ff;
+  --plate-mid: #157eb8;
+  --plate-low: #115083;
+  --plate-shadow: #0a2749;
+  --plate-edge: #9dc5e4;
+  --plate-rim: #263d5e;
+  --plate-cut: clamp(5px, 0.75em, 11px);
+  color: #fff;
+  clip-path: polygon(var(--plate-cut) 0, calc(100% - var(--plate-cut)) 0, 100% 37%,
+    calc(100% - 5px) 100%, 5px 100%, 0 59%);
+  border: 2px solid transparent;
+  border-image: none !important;
+  border-radius: 0;
+  background:
+    linear-gradient(170deg, #fff4 0 13%, #fff0 14%) padding-box,
+    linear-gradient(180deg, var(--plate-light), var(--plate-mid) 42%, var(--plate-low) 44%, var(--plate-shadow)) padding-box,
+    linear-gradient(180deg, #eff9ff, var(--plate-edge) 23%, var(--plate-rim) 57%, #adc1d2 72%, #152133) border-box !important;
+  box-shadow: inset 0 1px 0 #fff8, inset 0 -2px 0 #050d2d88;
+  text-shadow: 0 1px 2px #071128, 0 1px 3px #071128;
+  font-weight: 850;
+  transition: filter 150ms ease-out, translate 150ms ease-out;
+}
+
+body :is(.btn-primary, .btn-skew-gold, #btn-mode-prop :is(.mode-tile-art,.mode-tile-footer)) {
+  --plate-light: #ffd86a; --plate-mid: #db8c20; --plate-low: #a64c0a; --plate-shadow: #702a0e;
+  --plate-edge: #f7db92; --plate-rim: #61452a;
+}
+
+body :is(.btn-skew-purple, .btn-mole-pill-evo, .online-portal-btn, #btn-open-settings-title :is(.mode-tile-art,.mode-tile-footer),
+  .edition-pill-btn[aria-pressed='true'], .edition-tab-btn[aria-pressed='true'], .track-cat-btn[aria-pressed='true'],
+  .lobby-cat-btn[aria-pressed='true'], .chapter-arc-tab[aria-selected='true'], .hud-editor-marker[aria-pressed='true']) {
+  --plate-light: #f6a0fa; --plate-mid: #c049ce; --plate-low: #7b299d; --plate-shadow: #4a195c;
+  --plate-edge: #e6ade9; --plate-rim: #5b326d;
+}
+
+body :is(.btn-skew-red, #btn-back-title, #btn-lobby-leave, #btn-pause, .lp-act-btn.kick) {
+  --plate-light: #ff9a74; --plate-mid: #e7592c; --plate-low: #ac2919; --plate-shadow: #631f20;
+  --plate-edge: #f9b9a2; --plate-rim: #79453c;
+}
+
+body button:enabled:hover:is(.btn-primary, .btn-secondary, .btn-ghost, .btn-mole-pill, .btn-skewed,
+  .edition-tab-btn, .edition-pill-btn, .track-cat-btn, .lobby-cat-btn, .btn-hud-pause, .online-portal-btn) {
+  filter: brightness(1.13) saturate(1.08);
+}
+body button:enabled:active { translate: 0 1px; }
+body button:focus-visible { box-shadow: inset 0 0 0 2px #fff2aa, inset 0 0 0 4px #0e233a; }
+body button:disabled { filter: grayscale(0.65); opacity: 0.62; }
+
+.mode-tile-art {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 54px;
+}
+body:is([data-theme='mk1'],[data-theme='mk2']) .mode-tile .mode-tile-art img {
+  width: min(60%, 76px);
+  height: auto;
+  max-height: 84%;
+  filter: drop-shadow(0 3px 4px #151b346e);
+}
+.mode-tile-art img { grid-area: 1 / 1; }
+#btn-mode-online strong::before,
+:is(.arcade-back, #btn-char-next, #btn-track-start, #btn-lobby-start, #btn-open-career-title,
+  #btn-open-records-title, #btn-open-records-track, #btn-open-chapters-title, #btn-play-again,
+  #btn-change-track, #btn-back-title, button[value='restart'], button[value='quit'],
+  #btn-open-layout-editor, #btn-open-hud-layout, #btn-lobby-ready, .btn-fs:not(.btn-fs-hud))::before {
+  content: '';
+  display: inline-block;
+  width: 1.05em;
+  height: 1.05em;
+  margin-inline-end: 0.4em;
+  vertical-align: -0.15em;
+  background: var(--menu-glyph) center / contain no-repeat;
+}
+:is(.arcade-back, #btn-back-title, button[value='quit']) { --menu-glyph: url('/assets/ui/metal-v1/home.png'); }
+:is(#btn-open-records-title, #btn-open-records-track, #btn-open-career-title) { --menu-glyph: url('/assets/ui/metal-v1/trophy.png'); }
+#btn-open-chapters-title { --menu-glyph: url('/assets/ui/metal-v1/book.png'); }
+:is(#btn-char-next, #btn-change-track) { --menu-glyph: url('/assets/ui/metal-v1/track.png'); }
+:is(#btn-track-start, #btn-lobby-start) { --menu-glyph: url('/assets/ui/metal-v1/flag.png'); }
+#btn-mode-online { --menu-glyph: url('/assets/ui/metal-v1/online.png'); }
+:is(#btn-play-again, button[value='restart']) { --menu-glyph: url('/assets/ui/metal-v1/reset.png'); }
+:is(#btn-open-layout-editor, #btn-open-hud-layout) { --menu-glyph: url('/assets/ui/metal-v1/settings.png'); }
+#btn-lobby-ready { --menu-glyph: url('/assets/ui/metal-v1/check.png'); }
+.btn-fs { --menu-glyph: url('/assets/ui/metal-v1/fullscreen.png'); }
+
+:is(.touch-controls, #le-stage) .tc-btn {
+  --touch-light: #64cafe;
+  --touch-mid: #165e98;
+  --touch-dark: #13314e;
+  border-radius: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  isolation: isolate;
+  -webkit-tap-highlight-color: transparent;
+}
+:is(.touch-controls, #le-stage) :is(.tc-drift, .tc-lookback) {
+  --touch-light: #e789ef; --touch-mid: #863ab1; --touch-dark: #401b5c;
+}
+:is(.touch-controls, #le-stage) .tc-item {
+  --touch-light: #ffdc72; --touch-mid: #b17a24; --touch-dark: #5d3816;
+}
+:is(.touch-controls, #le-stage) .tc-reset {
+  --touch-light: #ffc098; --touch-mid: #c2502c; --touch-dark: #662924;
+}
+:is(.touch-controls, #le-stage) .tc-btn::before {
+  display: block;
+  opacity: 0.94;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  content: '';
+  pointer-events: none;
+  clip-path: polygon(20% 5%, 77% 5%, 96% 27%, 92% 78%, 72% 96%, 22% 96%, 4% 72%, 5% 29%);
+  border-radius: 0;
+  border: 3px solid transparent;
+  filter: none;
+  background: linear-gradient(160deg, #fff5, #fff0 37%) padding-box,
+    linear-gradient(180deg, var(--touch-light), var(--touch-mid) 43%, var(--touch-dark)) padding-box,
+    linear-gradient(145deg, #d6ebfb, #485874 53%, #acc5db 79%, #172338) border-box;
+  box-shadow: inset 0 1px 0 #fff8;
+}
+:is(.touch-controls, #le-stage) .tc-btn:is(.pressed, .has-item)::before { filter: brightness(1.23); }
+:is(.touch-controls, #le-stage) .tc-btn :is(.tc-art-icon, .tc-item-empty) {
+  width: 58%;
+  height: 58%;
+  object-fit: contain;
+  pointer-events: none;
+}
+.hud-editor-marker { display: flex; align-items: center; gap: 0.24em; }
+.hud-editor-marker img { width: 1.15em; height: 1.15em; pointer-events: none; }
+#le-stage .le-btn > .le-cap { text-shadow: 0 1px 3px #081630; }
+body :is(.lobby-select, .rule-pill select) {
+  border: 1px solid #7694b0;
+  background-color: #132945;
+  box-shadow: inset 0 1px 0 #b8d7f44d;
+}
+body input[type='checkbox'] { accent-color: #c049ce; }
+
+@media (prefers-reduced-motion: reduce) {
+  body button, body .mode-tile-art { transition-duration: 0s; }
+}

@@ -36,6 +36,7 @@ export class RaceGraph {
   public readonly hasElevation: boolean;
   public readonly sectorFractions: [number, number];
   private readonly timedEdgeLengths = new Map<number, number>();
+  private readonly mainEdges = new Set<number>();
 
   public crossOver: { p1: [number, number]; p2: [number, number] } | null = null;
   public recoverPoints: { pos: THREE.Vector3; forward: THREE.Vector3; s: number }[] = [];
@@ -86,6 +87,7 @@ export class RaceGraph {
       const outEdges = this.adjacency.get(cur);
       if (!outEdges || outEdges.length === 0) break;
       const e = this.edges[outEdges[0]];
+      this.mainEdges.add(outEdges[0]);
       accumS += e.length;
       cur = e.to;
     }
@@ -148,12 +150,13 @@ export class RaceGraph {
     }
   }
 
-  projectPosition(x: number, z: number, y?: number): ProgressSample {
+  projectPosition(x: number, z: number, y?: number, mainOnly = false): ProgressSample {
     let bestDistSq = Infinity;
     let bestEdgeIdx = 0;
     let bestT = 0;
 
     for (let i = 0; i < this.edges.length; i++) {
+      if (mainOnly && !this.mainEdges.has(i)) continue;
       const e = this.edges[i];
       const vx = x - e.ax;
       const vz = z - e.az;
@@ -217,7 +220,10 @@ export class RaceGraph {
     laneOffset: number,
     allowShortcuts = true,
   ): { x: number; z: number; tangentX: number; tangentZ: number; maxSpeed: number | null } {
-    const startEdge = this.edges[currentEdgeIdx];
+    const edgeIndex = allowShortcuts || this.mainEdges.has(currentEdgeIdx)
+      ? currentEdgeIdx
+      : this.projectPosition(x, z, undefined, true).edgeIndex;
+    const startEdge = this.edges[edgeIndex];
     if (!startEdge) {
       return { x, z, tangentX: 0, tangentZ: -1, maxSpeed: null };
     }
@@ -236,7 +242,7 @@ export class RaceGraph {
       rem -= edgeDistLeft;
       const nextList = this.adjacency.get(edge.to);
       if (!nextList || nextList.length === 0) break;
-      const pick = allowShortcuts && nextList.length > 1 ? nextList[0] : nextList[0];
+      const pick = allowShortcuts ? nextList[0] : nextList.find(index => this.mainEdges.has(index)) ?? nextList[0];
       edge = this.edges[pick];
       edgeDistLeft = edge.length;
       t = 0;

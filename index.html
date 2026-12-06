@@ -12,8 +12,8 @@
     <meta name="apple-mobile-web-app-title" content="摩尔卡丁车" />
     <meta name="theme-color" content="#0e1a36" />
     <title>摩尔卡丁车 Web 版 — Mole Kart</title>
-    <link rel="icon" type="image/png" href="assets/ui/ui_icon_72.png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png" />
+    <link rel="icon" type="image/png" href="assets/ui/metal-v1/app-72.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="assets/ui/metal-v1/app-180.png" />
     <link rel="manifest" href="manifest.webmanifest" />
   </head>
   <body>
@@ -56,24 +56,21 @@
         <div class="title-actions">
           <button id="btn-mode-prop" class="mode-tile" type="button" aria-label="道具竞速赛">
             <span class="mode-tile-art">
-              <img class="tile-normal" src="assets/ui/sliced/mode_prop.png" alt="" />
-              <img class="tile-active" src="assets/ui/sliced/mode_prop_active.png" alt="" />
+              <img class="tile-normal" src="assets/ui/metal-v1/item-empty.png" alt="" />
             </span>
             <span class="mode-tile-footer">道具赛</span>
           </button>
 
           <button id="btn-mode-timing" class="mode-tile" type="button" aria-label="计时挑战赛">
             <span class="mode-tile-art">
-              <img class="tile-normal" src="assets/ui/sliced/mode_timing.png" alt="" />
-              <img class="tile-active" src="assets/ui/sliced/mode_timing_active.png" alt="" />
+              <img class="tile-normal" src="assets/ui/metal-v1/clock.png" alt="" />
             </span>
             <span class="mode-tile-footer">计时赛</span>
           </button>
 
           <button id="btn-open-settings-title" class="mode-tile" type="button" aria-label="游戏设置">
             <span class="mode-tile-art">
-              <img class="tile-normal" src="assets/ui/sliced/mode_settings.png" alt="" />
-              <img class="tile-active" src="assets/ui/sliced/mode_settings_active.png" alt="" />
+              <img class="tile-normal" src="assets/ui/metal-v1/settings.png" alt="" />
             </span>
             <span class="mode-tile-footer">设置</span>
           </button>
@@ -525,11 +522,11 @@
             </div>
             <button id="btn-fs-hud" class="btn-hud-pause btn-fs btn-fs-hud" type="button" aria-label="切换全屏">全屏</button>
             <button id="btn-camera-hud" class="btn-hud-pause hud-camera-btn" type="button" aria-label="第一人称" aria-pressed="false" title="第一人称 (B)">
-              <img src="assets/ui/controls/mk2/first-person.png" alt="" />
+              <img src="assets/ui/metal-v1/first-person.png" alt="" />
             </button>
             <button id="btn-pause" class="btn-hud-pause" type="button" aria-label="暂停游戏">
               <span id="hud-pause-glyph" class="hidden" aria-hidden="true">暂停</span>
-              <img id="hud-pause-img" class="hud-pause-img" src="assets/ui/controls/mk2/pause.png" alt="" />
+              <img id="hud-pause-img" class="hud-pause-img" src="assets/ui/metal-v1/pause.png" alt="" />
             </button>
           </div>
           <div id="hud-minimap" class="hud-minimap-box"></div>
@@ -614,27 +611,27 @@
           <span class="tc-swipe-thumb" aria-hidden="true"></span>
         </div>
         <button id="tc-left" class="tc-btn tc-steer" type="button" aria-label="左转">
-          <img class="tc-art-icon" src="assets/ui/controls/mk2/steer-left.png" alt="" />
+          <img class="tc-art-icon" src="assets/ui/metal-v1/steer-left.png" alt="" />
         </button>
         <button id="tc-right" class="tc-btn tc-steer" type="button" aria-label="右转">
-          <img class="tc-art-icon" src="assets/ui/controls/mk2/steer-right.png" alt="" />
+          <img class="tc-art-icon" src="assets/ui/metal-v1/steer-right.png" alt="" />
         </button>
         <button id="tc-reset" class="tc-btn tc-reset" type="button" aria-label="赛道复位" title="赛道复位">
-          <img class="tc-art-icon" src="assets/ui/controls/mk2/reset.png" alt="" />
+          <img class="tc-art-icon" src="assets/ui/metal-v1/reset.png" alt="" />
         </button>
         <button id="tc-lookback" class="tc-btn tc-lookback" type="button" aria-label="后视镜" aria-pressed="false" title="按住查看后方">
-          <img class="tc-art-icon" src="assets/ui/controls/mk2/rear-view.png" alt="" />
+          <img class="tc-art-icon" src="assets/ui/metal-v1/rear-view.png" alt="" />
         </button>
         <button id="tc-item" class="tc-btn tc-item" type="button" aria-label="使用道具（上滑前抛，下滑后丢）" title="使用道具">
           <svg id="tc-item-svg" viewBox="0 0 24 24" class="tc-icon hidden" aria-hidden="true">
             <path d="M12 2.8l2.7 5.5 6.1.9-4.4 4.3 1 6-5.4-2.8-5.4 2.8 1-6-4.4-4.3 6.1-.9z" fill="currentColor" />
           </svg>
-          <img id="tc-item-empty-img" class="tc-item-empty" src="assets/ui/controls/mk2/item-empty.png" alt="" />
+          <img id="tc-item-empty-img" class="tc-item-empty" src="assets/ui/metal-v1/item-empty.png" alt="" />
           <img id="tc-item-img" class="tc-item-img hidden" src="" alt="" />
           <span id="tc-item-count" class="tc-item-count hidden" aria-hidden="true"></span>
         </button>
         <button id="tc-drift" class="tc-btn tc-drift" type="button" aria-label="漂移与减速" title="漂移与减速">
-          <img class="tc-art-icon" src="assets/ui/controls/mk2/drift.png" alt="" />
+          <img class="tc-art-icon" src="assets/ui/metal-v1/drift.png" alt="" />
         </button>
       </div>
     </section>

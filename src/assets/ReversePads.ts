@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { TrackMeta, TrackTriggerBox } from '../types';
+import { baseTrackKey, type TrackMeta, type TrackTriggerBox } from '../types';
 import { RaceGraph } from '../game/RaceGraph';
 
 // Static-batched GLTF decals share position buffers. Only the indexed vertices
@@ -177,7 +177,8 @@ export function placeReversePads(meta: TrackMeta, visual: THREE.Group, collision
   }
 
   const mirror = visual.scale.x < 0 ? -1 : 1;
-  const dock = anchors.findIndex(p => meta.id === 'factory' && Math.abs(mirror * p.x + 115) < 3 && Math.abs(p.z - 103) < 4);
+  const course = baseTrackKey(meta.id);
+  const dock = anchors.findIndex(p => course === 'factory' && Math.abs(mirror * p.x + 115) < 4 && Math.abs(p.z - 103) < 6);
   // These two container-top arrows were forward-only bounce pads. In reverse
   // use the same arrow artwork on the road, clear of the container walls.
   const relocated = new Map<number, { s: number; height: number }>();
@@ -212,11 +213,11 @@ export function placeReversePads(meta: TrackMeta, visual: THREE.Group, collision
     }
     // These bridges span open water/air. The original ramp is on the
     // receiving deck in reverse; a small offset still leaves it across the gap.
-    if (meta.id === 'maple' && Math.abs(anchor.z - 134) < 3 && Math.abs(mirror * anchor.x + 17) < 3) {
+    if (course === 'maple' && Math.abs(anchor.z - 134) < 3 && Math.abs(mirror * anchor.x + 17) < 5) {
       target.set(mirror * -68.5, anchor.y, 134);
       tangent.set(mirror, 0, 0);
     }
-    if (meta.id === 'factory' && Math.abs(anchor.z - 202) < 4 && Math.abs(mirror * anchor.x + 8) < 3) {
+    if (course === 'factory' && Math.abs(anchor.z - 202) < 4 && Math.abs(mirror * anchor.x + 8) < 3) {
       target.set(mirror * -54, anchor.y, 179);
       lift = -1.2;
     }
@@ -282,6 +283,8 @@ export function placeReversePads(meta: TrackMeta, visual: THREE.Group, collision
   if (dock >= 0) {
     meta.jumpPlatforms = meta.jumpPlatforms.filter(p => toAnchor.get(p) !== dock);
     meta.speedUps = meta.speedUps.filter(p => toAnchor.get(p) !== dock);
+    addFactoryAccessRamp(visual, collision);
+  } else if (meta.id === 'mk1_factory') {
     addFactoryAccessRamp(visual, collision);
   }
   for (const [pad, i] of toAnchor) {

@@ -15,27 +15,27 @@ export class HudControlsView {
     for (const [buttonId, iconKey] of TOUCH_ICON_IDS) {
       const img = document.querySelector(`#${buttonId} .tc-art-icon`) as HTMLImageElement | null;
       if (img) {
-        img.src = this.themeManager.getControlIconPath(theme, iconKey);
+        img.src = this.themeManager.getControlIconPath(iconKey);
       }
     }
 
     const camImg = document.querySelector('#btn-camera-hud img') as HTMLImageElement | null;
     if (camImg) {
-      camImg.src = this.themeManager.getControlIconPath(theme, 'first-person');
+      camImg.src = this.themeManager.getControlIconPath('first-person');
     }
 
     const pauseGlyph = document.getElementById('hud-pause-glyph');
     const pauseImg = document.getElementById('hud-pause-img') as HTMLImageElement | null;
     if (pauseGlyph) pauseGlyph.classList.add('hidden');
     if (pauseImg) {
-      pauseImg.src = this.themeManager.getControlIconPath(theme, 'pause');
+      pauseImg.src = this.themeManager.getControlIconPath('pause');
       pauseImg.classList.remove('hidden');
     }
 
     const tcItemSvg = document.getElementById('tc-item-svg');
     const tcItemEmpty = document.getElementById('tc-item-empty-img') as HTMLImageElement | null;
     if (tcItemEmpty) {
-      tcItemEmpty.src = this.themeManager.getControlIconPath(theme, 'item-empty');
+      tcItemEmpty.src = this.themeManager.getControlIconPath('item-empty');
     }
     if (tcItemSvg && tcItemEmpty) {
       tcItemSvg.classList.add('hidden');

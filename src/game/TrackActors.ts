@@ -3,6 +3,7 @@ import { baseTrackKey, type TrackMeta, type TrackStunNpc } from '../types';
 import type { KartEntity } from './KartPhysics';
 import type { TrackCollision } from './TrackCollision';
 import type { RaceGraph } from './RaceGraph';
+import type { CreatureGrounding } from '../assets/TrackCreatureAssets';
 
 interface AnimatedJoint {
   bone: THREE.Bone;
@@ -79,6 +80,12 @@ interface BoundCreature {
   joints: AnimatedJoint[];
   mixer: THREE.AnimationMixer | null;
   actions: Partial<Record<CreatureState, THREE.AnimationAction>>;
+  clipActions: THREE.AnimationAction[];
+  action?: THREE.AnimationAction;
+  animRoot: THREE.Object3D;
+  grounding?: CreatureGrounding;
+  scenicContact: THREE.Vector3;
+  terrainY?: (point: THREE.Vector3, tolerance?: number) => number | undefined;
   currentState: CreatureState | null;
   hitCooldown: number;
   ambushCooldown: number;
@@ -197,15 +204,15 @@ export class TrackActors {
       if (clips.length > 0) {
         mixer = new THREE.AnimationMixer(animRoot);
         const idle = findClipAction(mixer, clips, ['idle', 'pirate_idle', 'stoneman_idle', 'take 001', 'walk']);
-        const walk = findClipAction(mixer, clips, ['walk', 'walk01', 'idle', 'take 001']);
-        const run = findClipAction(mixer, clips, ['run', 'walk01', 'walk', 'atk', 'attack']);
+        const walk = findClipAction(mixer, clips, ['walk', 'walk01']);
+        const run = findClipAction(mixer, clips, ['run', 'walk01', 'walk']);
         const attack = findClipAction(
           mixer,
           clips,
-          ['attack', 'atk', 'pirate_atk', 'jump', 'transformation', 'idle'],
+          ['attack', 'atk', 'pirate_atk', 'jump', 'transformation'],
           npc.kind === 'mole',
         );
-        const knock = findClipAction(mixer, clips, ['knock', 'fall', 'idle'], true);
+        const knock = findClipAction(mixer, clips, ['knock', 'fall'], true);
         if (idle) actions.idle = idle;
         if (walk) actions.walk = walk;
         if (run) actions.run = run;
@@ -253,6 +260,11 @@ export class TrackActors {
         joints,
         mixer,
         actions,
+        clipActions: [...new Set(Object.values(actions))],
+        animRoot,
+        grounding: node.userData.grounding,
+        terrainY: node.userData.terrainY,
+        scenicContact: rest.clone(),
         currentState: null,
         hitCooldown: 0,
         ambushCooldown: 0,
@@ -266,10 +278,14 @@ export class TrackActors {
         actions.attack.time = 0;
         actions.attack.play();
         creature.currentState = 'attack';
+        creature.action = actions.attack;
         mixer?.update(0);
       } else {
-        this.setCreatureState(creature, actions.walk ? 'walk' : 'idle');
-        if (mixer) mixer.update((index * 0.37) % 1.2);
+        this.setCreatureState(creature, 'idle');
+        if (mixer) {
+          mixer.update((index * 0.37) % 1.2);
+          this.placeFeet(creature, 1);
+        }
       }
       this.creatures.push(creature);
     }
@@ -278,8 +294,11 @@ export class TrackActors {
   private setCreatureState(actor: BoundCreature, nextState: CreatureState): void {
     const nextAction = actor.actions[nextState] ?? actor.actions.idle ?? actor.actions.walk;
     if (!nextAction) return;
-    if (actor.currentState === nextState && nextAction.isRunning()) return;
-    const prevAction = actor.currentState ? actor.actions[actor.currentState] : undefined;
+    if (actor.action === nextAction) {
+      actor.currentState = nextState;
+      return;
+    }
+    const prevAction = actor.action;
     nextAction.reset();
     nextAction.enabled = true;
     nextAction.setEffectiveWeight(1);
@@ -288,6 +307,23 @@ export class TrackActors {
       nextAction.crossFadeFrom(prevAction, 0.2, false);
     }
     actor.currentState = nextState;
+    actor.action = nextAction;
+  }
+
+  private placeFeet(actor: BoundCreature, blend: number): void {
+    const contacts = actor.grounding?.clips;
+    if (!contacts?.size) return;
+    let total = 0, offset = 0;
+    for (const action of actor.clipActions) {
+      const heights = contacts.get(action.getClip().name);
+      const weight = action.getEffectiveWeight();
+      if (!heights || !action.isScheduled() || weight <= 0) continue;
+      const sample = Math.min(heights.length - 1, (action.time / Math.max(0.001, action.getClip().duration)) * (heights.length - 1));
+      const start = Math.floor(sample);
+      offset += THREE.MathUtils.lerp(heights[start], heights[Math.min(start + 1, heights.length - 1)], sample - start) * weight;
+      total += weight;
+    }
+    if (total > 0) actor.animRoot.position.y = THREE.MathUtils.lerp(actor.animRoot.position.y, offset / total + 0.035, blend);
   }
 
   public notifyHit(npcIndex: number): void {
@@ -557,9 +593,11 @@ export class TrackActors {
         const dx = k.pos.x - rest.x;
         const dz = k.pos.z - rest.z;
         const dSq = dx * dx + dz * dz;
-        if (dSq < nearestDistSq) {
+        const prefersLeader = npc.kind === 'dog' && k.rank === 1 && dSq < movement.aggroRange ** 2;
+        if (prefersLeader || dSq < nearestDistSq) {
           nearestDistSq = dSq;
           nearestKart = k;
+          if (prefersLeader) break;
         }
       }
 
@@ -595,6 +633,11 @@ export class TrackActors {
         // Calm burrow ambush for mole: idle peek at hole unless a kart enters ambush trigger
         if (npc.kind === 'mole') {
           const jumpAct = actor.actions.attack;
+          if (jumpAct && actor.currentState === 'knock' && actor.hitCooldown <= 0) {
+            this.setCreatureState(actor, 'attack');
+            jumpAct.paused = true;
+            jumpAct.time = 0;
+          }
           if (kartDist <= movement.attackRange && actor.ambushCooldown <= 0 && jumpAct) {
             jumpAct.reset();
             jumpAct.enabled = true;
@@ -633,26 +676,38 @@ export class TrackActors {
         this.tmpLocal.multiplyScalar(stepSpeed / Math.max(distance, 0.001));
         velocity.lerp(this.tmpLocal, 1 - Math.exp(-(chasing ? 7.0 : 4.6) * dt));
         this.tmpVec.addScaledVector(velocity, dt);
-        if (chasing) {
+        if (!flying && !waterPatrol) {
           this.collision.resolveWalls(this.tmpVec, velocity, npc.radius * 0.7);
         }
 
-        const ground = this.collision.raycastGround(this.tmpVec.x, Math.max(npc.pos[1], rest.y) + 8.0, this.tmpVec.z, 24);
-        const walkable = ground.hit && ground.surface !== 'death' && ground.surface !== 'water_deep';
         const hover = flying ? movement.hover + Math.sin(patrolTime * 2.9) * movement.lift : 0;
         if (waterPatrol || flying) {
-          this.tmpVec.y = rest.y + (flying ? hover - movement.hover : Math.sin(patrolTime * 3.1) * movement.lift);
-        } else if (walkable) {
-          const minSafeY = Math.max(ground.y, rest.y - 6.0);
-          this.tmpVec.y = minSafeY + (npc.kind === 'ghost' || npc.kind === 'robot' ? Math.sin(patrolTime * 3.2) * 0.14 : 0);
-        } else if (npc.kind === 'seal' || npc.kind === 'cow' || npc.kind === 'horse') {
-          this.tmpVec.y = Math.max(npc.pos[1], rest.y);
+          const ground = flying ? this.collision.raycastRoadColumn(this.tmpVec.x, this.tmpVec.z, rest.y - 8) : null;
+          this.tmpVec.y = flying
+            ? Math.max(rest.y + hover - movement.hover, ground?.hit ? ground.y + 8 : -Infinity)
+            : rest.y + Math.sin(patrolTime * 3.1) * movement.lift;
         } else {
-          // Stay on safe ground and steer back toward rest anchor
-          this.tmpVec.x = npc.pos[0];
-          this.tmpVec.z = npc.pos[2];
-          this.tmpVec.y = Math.max(npc.pos[1], rest.y);
-          velocity.multiplyScalar(Math.exp(-12 * dt));
+          const ground = this.collision.raycastRoadColumn(this.tmpVec.x, this.tmpVec.z, npc.pos[1]);
+          let floor = ground.hit && Math.abs(ground.y - npc.pos[1]) <= 1.1 ? ground.y : undefined;
+          if (floor === undefined) {
+            const dx = this.tmpVec.x - actor.scenicContact.x, dz = this.tmpVec.z - actor.scenicContact.z;
+            if (dx * dx + dz * dz < 0.36) floor = actor.scenicContact.y;
+            else {
+              const height = actor.terrainY?.(this.tmpVec, 1.2);
+              if (height !== undefined && Math.abs(height - npc.pos[1]) <= 1.0) {
+                actor.scenicContact.set(this.tmpVec.x, height, this.tmpVec.z);
+                floor = height;
+              }
+            }
+          } else {
+            actor.scenicContact.set(this.tmpVec.x, floor, this.tmpVec.z);
+          }
+          if (floor === undefined) {
+            this.tmpVec.set(...npc.pos);
+            velocity.multiplyScalar(Math.exp(-12 * dt));
+          } else {
+            this.tmpVec.y = floor + movement.hover;
+          }
         }
 
         const traveled = Math.hypot(this.tmpVec.x - npc.pos[0], this.tmpVec.z - npc.pos[2]);
@@ -687,14 +742,16 @@ export class TrackActors {
             bone.quaternion.copy(bind).multiply(this.strideQuat.setFromAxisAngle(axis, stride + breathing));
           }
         }
+        if (speed < 0.18 && !flying && !waterPatrol && desiredState === 'walk') desiredState = 'idle';
       }
 
       if (actor.mixer) {
         if (npc.kind !== 'mole' || actor.hitCooldown > 0) {
           this.setCreatureState(actor, desiredState);
         }
-        const speedMul = desiredState === 'run' ? 1.25 : 1.0;
+        const speedMul = desiredState === 'run' ? 1.25 : desiredState === 'walk' ? 0.68 + actor.effort * 0.43 : 1.0;
         actor.mixer.update(dt * speedMul);
+        this.placeFeet(actor, 1 - Math.exp(-36 * dt));
       }
     }
 
@@ -756,6 +813,7 @@ export class TrackActors {
     for (const actor of this.creatures) {
       const { node, npc, rest } = actor;
       actor.mixer?.stopAllAction();
+      if (actor.grounding?.clips.size) actor.animRoot.position.y = actor.grounding.rest;
       node.position.copy(this.visualScene.worldToLocal(rest.clone()));
       node.rotation.y = actor.baseYaw;
       node.rotation.z = 0;

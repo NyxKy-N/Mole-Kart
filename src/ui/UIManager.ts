@@ -408,20 +408,6 @@ export class UIManager {
         : '经典1代3D竞速 · 原版9赛道 · 经典角色与座驾 · P2P联机';
     }
 
-    const modePairs: Array<[string, string, string, string]> = [
-      ['btn-mode-prop', 'assets/ui/sliced/mode_prop.png', 'assets/ui/sliced/mode_prop.png', 'assets/ui/mk2/mode_prop.png?v=6'],
-      ['btn-mode-timing', 'assets/ui/sliced/mode_timing.png', 'assets/ui/sliced/mode_timing.png', 'assets/ui/mk2/mode_timing.png?v=6'],
-      ['btn-open-settings-title', 'assets/ui/sliced/mode_settings.png', 'assets/ui/sliced/mode_settings.png', 'assets/ui/mk2/mode_settings.png?v=6'],
-    ];
-    for (const [id, mk1Norm, mk1Act, mk2Img] of modePairs) {
-      const btn = document.getElementById(id);
-      if (!btn) continue;
-      const normEl = btn.querySelector('.tile-normal') as HTMLImageElement | null;
-      const actEl = btn.querySelector('.tile-active') as HTMLImageElement | null;
-      if (normEl) normEl.src = edition === 'mk2' ? mk2Img : mk1Norm;
-      if (actEl) actEl.src = edition === 'mk2' ? mk2Img : mk1Act;
-    }
-
     const chBtn = document.getElementById('btn-open-chapters-title');
     if (chBtn) {
       chBtn.textContent = edition === 'mk1' ? '1代奖章巡回' : '2代进化剧情';
@@ -3083,11 +3069,13 @@ export class UIManager {
       clone.type = 'button';
       clone.dataset.btnId = id;
       clone.className = `${srcBtn.className.replace('is-disabled', '').trim()} le-btn`;
-      const svg = srcBtn.querySelector('svg');
-      if (svg) clone.appendChild(svg.cloneNode(true));
-      srcBtn.querySelectorAll('img.tc-art-icon').forEach((img) => {
-        clone.appendChild(img.cloneNode(true));
-      });
+      const icon = srcBtn.querySelector<HTMLImageElement>('img.tc-art-icon, img.tc-item-empty');
+      if (icon) {
+        const preview = icon.cloneNode(true) as HTMLImageElement;
+        preview.className = 'tc-art-icon';
+        preview.removeAttribute('id');
+        clone.appendChild(preview);
+      }
       const cap = document.createElement('span');
       cap.className = 'le-cap';
       cap.textContent = BUTTON_LABELS[id];

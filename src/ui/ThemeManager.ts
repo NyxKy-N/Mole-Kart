@@ -39,8 +39,8 @@ export class ThemeManager {
     return this.raceTheme;
   }
 
-  getControlIconPath(theme: VisualTheme, icon: ControlIconKey): string {
-    return `assets/ui/controls/${theme}/${icon}.png`;
+  getControlIconPath(icon: ControlIconKey): string {
+    return `assets/ui/metal-v1/${icon}.png`;
   }
 
   getRankIconPath(theme: VisualTheme, rank: number): string {

@@ -9,7 +9,7 @@ const LEGACY_BAKED_MESHES: Record<string, Record<string, string>> = {
   farm: { cow_mov_world: 'cow', spine_world: 'rock' },
   mogu: { qiqi_mov_world: 'qiqi' },
   sky: { ghos_int_world: 'ghost', pterosaur_mov_world: 'pterosaur' },
-  ice: { Pelvis_world: 'bear', seal_world: 'seal' },
+  ice: { pelvis_world: 'bear', seal_world: 'seal' },
   manor: { monster_7_mov_world: 'dog' },
   maple: { monster_8_mov_world: 'plant' },
   factory: { robot_9_mov_world: 'robot' },
@@ -40,6 +40,12 @@ const TARGET_CREATURE_SPAN: Record<string, number> = {
 };
 
 const FLOATING_OR_WATER_KINDS = new Set(['pterosaur', 'octopus', 'shark']);
+const GROUND_SAMPLES = 20;
+
+export interface CreatureGrounding {
+  rest: number;
+  clips: ReadonlyMap<string, readonly number[]>;
+}
 
 function attachMace(rig: THREE.Object3D): void {
   const mace = rig.getObjectByName('pomtil');
@@ -114,6 +120,126 @@ function pickRestClip(clips: THREE.AnimationClip[], kind: string): THREE.Animati
   return clips[0];
 }
 
+function creatureClips(clips: THREE.AnimationClip[], kind: string): THREE.AnimationClip[] {
+  if (!['shark', 'pterosaur', 'mole', 'pirate'].includes(kind)) return clips;
+  const pirateIdle = kind === 'pirate' ? clips.find(clip => /^idle$/i.test(clip.name)) : undefined;
+  const pirateRoot = pirateIdle?.tracks.find(track => /^bip[ _]*root\.quaternion$/i.test(track.name));
+  return clips.map(source => {
+    const clip = source.clone();
+    // The exported paths include travel through the scene. The patrol owns that motion in the browser.
+    clip.tracks = clip.tracks.filter(track => {
+      if (kind === 'shark') return /^(tail\d*|back_fin\d*|(?:left|right)_hand\d*(?:_\d+)?)\.quaternion$/i.test(track.name);
+      if (kind === 'pterosaur') return !/^Bip01\.position$/i.test(track.name);
+      if (kind === 'pirate') return !/^pirate\.(position|quaternion)$/i.test(track.name);
+      return true;
+    });
+    if (kind === 'mole' && /jump/i.test(clip.name)) {
+      const root = clip.tracks.find(track => /^BipRoot\.position$/i.test(track.name));
+      if (root) {
+        const [x, y, z] = root.values;
+        for (let i = 0; i < root.values.length; i += 3) {
+          root.values[i] = x + (root.values[i] - x) * 0.25;
+          root.values[i + 1] = y + (root.values[i + 1] - y) * 0.24;
+          root.values[i + 2] = z + (root.values[i + 2] - z) * 0.25;
+        }
+      }
+    }
+    if (pirateRoot && /^(attack|atk)$/i.test(clip.name)) {
+      const torso = clip.tracks.find(track => /^bip[ _]*root\.quaternion$/i.test(track.name));
+      if (torso) {
+        const rest = new THREE.Quaternion().fromArray(pirateRoot.values);
+        const pose = new THREE.Quaternion();
+        for (let i = 0; i < torso.values.length; i += 4) {
+          pose.fromArray(torso.values, i).slerp(rest, 0.4).toArray(torso.values, i);
+        }
+      }
+    }
+    return clip;
+  });
+}
+
+function levelShark(model: THREE.Object3D): void {
+  const nose = model.getObjectByName('nose');
+  const tail = model.getObjectByName('tail');
+  const dorsal = model.getObjectByName('back_fin01');
+  const spine = model.getObjectByName('spine');
+  if (!nose || !tail || !dorsal || !spine) return;
+  model.updateMatrixWorld(true);
+  const position = (node: THREE.Object3D) => node.getWorldPosition(new THREE.Vector3());
+  const forward = position(nose).sub(position(tail)).normalize();
+  const up = position(dorsal).sub(position(spine));
+  up.addScaledVector(forward, -up.dot(forward)).normalize();
+  const right = new THREE.Vector3().crossVectors(up, forward).normalize();
+  if (right.lengthSq() < 0.8) return;
+  const basis = new THREE.Matrix4().makeBasis(right, up, forward);
+  model.quaternion.premultiply(new THREE.Quaternion().setFromRotationMatrix(basis).invert());
+}
+
+function prepareCreature(gltf: GLTF, kind: string) {
+  const model = clone(gltf.scene);
+  if (kind === 'robber') attachMace(model);
+  const clips = creatureClips(gltf.animations, kind);
+  if (kind === 'shark') levelShark(model);
+  const restClip = pickRestClip(clips, kind);
+  const mixer = new THREE.AnimationMixer(model);
+  const probe = (clip: THREE.AnimationClip, elapsed: number) => {
+    mixer.setTime(0);
+    const action = mixer.clipAction(clip).reset().play();
+    action.setLoop(THREE.LoopOnce, 1);
+    action.clampWhenFinished = true;
+    mixer.update(elapsed);
+    const box = computeSkinnedBounds(model);
+    mixer.stopAllAction();
+    return box;
+  };
+  if (kind === 'pirate' && restClip) {
+    const neck = model.getObjectByName('Neck');
+    const hips = model.getObjectByName('Pelvis');
+    if (neck && hips) {
+      mixer.clipAction(restClip).play();
+      mixer.update(Math.min(restClip.duration / 2, 0.25));
+      model.updateMatrixWorld(true);
+      const up = neck.getWorldPosition(new THREE.Vector3()).sub(hips.getWorldPosition(new THREE.Vector3())).normalize();
+      mixer.stopAllAction();
+      if (up.lengthSq() > 0.5 && up.y < 0.84) {
+        model.quaternion.premultiply(new THREE.Quaternion().setFromUnitVectors(up, new THREE.Vector3(0, 1, 0)));
+      }
+    }
+  }
+  const measure = (clip?: THREE.AnimationClip, time = 0) => clip ? probe(clip, time) : computeSkinnedBounds(model);
+  const walk = clips.find(clip => /^(walk|run)$/i.test(clip.name));
+  const sizeBox = measure(restClip, kind === 'mole' ? 0.08 : 0);
+  if ((kind === 'robot' || kind === 'pirate') && walk) {
+    const size = sizeBox.getSize(new THREE.Vector3());
+    const walking = measure(walk, walk.duration * 0.5).getSize(new THREE.Vector3());
+    sizeBox.max.y = sizeBox.min.y + Math.max(size.y, walking.y);
+  }
+  if (!sizeBox.isEmpty()) {
+    const size = sizeBox.getSize(new THREE.Vector3());
+    const span = TARGET_CREATURE_SPAN[kind];
+    const factor = span ? span / Math.max(size.x, size.z) : (TARGET_CREATURE_HEIGHT[kind] ?? size.y) / size.y;
+    if (Number.isFinite(factor) && factor > 0.02 && factor < 40) model.scale.multiplyScalar(factor);
+  }
+  const rest = measure(restClip);
+  const center = rest.isEmpty() ? new THREE.Vector3() : rest.getCenter(new THREE.Vector3());
+  const min = rest.isEmpty() ? 0 : rest.min.y;
+  const contactClips = new Map<string, number[]>();
+  const ground: CreatureGrounding = { rest: -min, clips: contactClips };
+  if (!FLOATING_OR_WATER_KINDS.has(kind) && kind !== 'mole') {
+    for (const clip of clips) {
+      const values = Array.from({ length: GROUND_SAMPLES + 1 }, (_, step) => {
+        const frame = measure(clip, clip.duration * step / GROUND_SAMPLES);
+        return frame.isEmpty() ? -min : -frame.min.y;
+      });
+      contactClips.set(clip.name, values);
+    }
+  }
+  mixer.uncacheRoot(model);
+  model.position.set(-center.x, kind === 'pterosaur' ? -center.y :
+    kind === 'octopus' ? 0 : kind === 'shark' ? -center.y : -min, -center.z);
+  return { model, clips, ground, size: rest.getSize(new THREE.Vector3()) };
+}
+
 function createTerrainSampler(collision: THREE.Group, visual: THREE.Group): (p: THREE.Vector3, tolerance?: number) => number | undefined {
   const drivable: THREE.Mesh[] = [];
   collision.traverse((obj) => {
@@ -125,7 +251,7 @@ function createTerrainSampler(collision: THREE.Group, visual: THREE.Group): (p: 
 
   const staticGround: THREE.Mesh[] = [];
   visual.traverse((obj) => {
-    if (!(obj instanceof THREE.Mesh)) return;
+    if (!(obj instanceof THREE.Mesh) || !obj.visible) return;
     const nl = (obj.userData.name || obj.name || '').toLowerCase();
     if (
       nl.includes('slop_sta') ||
@@ -178,20 +304,10 @@ export async function installTrackCreatures(
   meta: TrackMeta,
   visual: THREE.Group,
   collision: THREE.Group,
-  reversed: boolean,
   load: (url: string) => Promise<GLTF>,
 ): Promise<void> {
   const npcs = meta.stunNpcs ?? [];
   const bakedMap = LEGACY_BAKED_MESHES[baseTrackKey(meta.id)];
-  if (bakedMap) {
-    visual.traverse(obj => {
-      const cleanName = (obj.userData.name || obj.name || '').replace(/_+\d+$/, '');
-      if (obj instanceof THREE.Mesh && bakedMap[cleanName]) {
-        obj.visible = false;
-      }
-    });
-  }
-
   if (npcs.length === 0) return;
 
   const uniqueKinds = new Set(npcs.map(n => n.kind).filter(k => k !== 'barrier'));
@@ -207,80 +323,26 @@ export async function installTrackCreatures(
     }),
   );
 
+  if (bakedMap) {
+    visual.traverse(obj => {
+      const cleanName = (obj.userData.name || obj.name || '').replace(/_+\d+$/, '').toLowerCase();
+      const replacement = bakedMap[cleanName];
+      if (obj instanceof THREE.Mesh && replacement && gltfByKind.has(replacement)) obj.visible = false;
+    });
+  }
   const terrainY = createTerrainSampler(collision, visual);
+  const prepared = new Map([...gltfByKind].map(([kind, gltf]) => [kind, prepareCreature(gltf, kind)]));
   const graph = new RaceGraph(meta);
   const mirrorX = visual.scale.x < 0 ? -1 : 1;
 
   for (let i = 0; i < npcs.length; i++) {
     const npc = npcs[i];
-    const gltf = gltfByKind.get(npc.kind);
-    if (!gltf) continue;
-
-    const model = clone(gltf.scene);
-    if (npc.kind === 'pirate') {
-      // Fix lying-down root rotation in pirate.glb so pirates walk upright on deck
-      const baseNode = model.getObjectByName('base');
-      if (baseNode) baseNode.quaternion.identity();
-    }
-    if (npc.kind === 'robber' && model.getObjectByName('pomtil')) {
-      attachMace(model);
-    }
-
-    const clips = Array.isArray(gltf.animations) ? gltf.animations : [];
-    const restClip = pickRestClip(clips, npc.kind);
-    let probeMixer: THREE.AnimationMixer | null = null;
-    if (restClip) {
-      probeMixer = new THREE.AnimationMixer(model);
-      const act = probeMixer.clipAction(restClip);
-      act.play();
-      // For mole, evaluate standing mid-crouch frame briefly for size, then reset to t=0 rest peek
-      probeMixer.update(npc.kind === 'mole' ? 0.08 : 0);
-    }
-
-    // Normalize every species uniformly from true skinned skeletal bounds
-    let box = computeSkinnedBounds(model);
-    if (!box.isEmpty()) {
-      const rawSize = box.getSize(new THREE.Vector3());
-      const wantedH = TARGET_CREATURE_HEIGHT[npc.kind];
-      const wantedSpan = TARGET_CREATURE_SPAN[npc.kind];
-      let scaleFactor = 1.0;
-      if (wantedSpan && Math.max(rawSize.x, rawSize.z) > 0.01) {
-        scaleFactor = wantedSpan / Math.max(rawSize.x, rawSize.z);
-      } else if (wantedH && rawSize.y > 0.01) {
-        scaleFactor = wantedH / rawSize.y;
-      }
-      if (Number.isFinite(scaleFactor) && scaleFactor > 0.02 && scaleFactor < 40) {
-        model.scale.multiplyScalar(scaleFactor);
-      }
-    }
-
-    // Recompute exact skinned bounds at t=0 resting pose so feet sit flush at y = 0
-    if (probeMixer && restClip) {
-      probeMixer.stopAllAction();
-      const act = probeMixer.clipAction(restClip);
-      act.reset();
-      act.play();
-      probeMixer.update(0);
-      probeMixer.stopAllAction();
-    }
-    box = computeSkinnedBounds(model);
-
-    let groundLiftOffset = 0;
-    if (!box.isEmpty()) {
-      const center = box.getCenter(new THREE.Vector3());
-      const minY = box.min.y;
-      if (npc.kind === 'pterosaur') {
-        model.position.set(-center.x, -center.y, -center.z);
-        groundLiftOffset = -center.y;
-      } else if (npc.kind !== 'octopus') {
-        const yOffset = npc.kind === 'mole' ? -minY - 0.12 : -minY;
-        model.position.set(-center.x, yOffset, -center.z);
-        groundLiftOffset = yOffset;
-      }
-      npc.height = Math.max(2.0, box.max.y - box.min.y);
-      const span = Math.max(box.max.x - box.min.x, box.max.z - box.min.z);
-      npc.radius = Math.max(npc.radius || 1.35, Math.min(2.8, span * 0.36));
-    }
+    const rig = prepared.get(npc.kind);
+    if (!rig) continue;
+    const model = clone(rig.model);
+    const { clips, size } = rig;
+    npc.height = Math.max(2, size.y);
+    npc.radius = Math.max(npc.radius || 1.35, Math.min(2.8, Math.max(size.x, size.z) * 0.36));
 
     // Snap ground creatures cleanly onto drivable or visual terrain (fixes buried plants/robots/animals)
     const worldPos = new THREE.Vector3(...npc.pos);
@@ -306,14 +368,12 @@ export async function installTrackCreatures(
     let baseYaw = npc.yaw ?? 0;
     if (mirrorX < 0) baseYaw = -baseYaw;
     if (!clips.length && (npc.kind === 'qiqi' || npc.kind === 'rock')) baseYaw = Math.PI;
-    if (reversed && FLOATING_OR_WATER_KINDS.has(npc.kind)) {
-      // Keep water/air patrols coherent even when reversed
-    }
     holder.rotation.y = baseYaw;
     holder.userData.animRoot = model;
     holder.userData.clips = clips;
     holder.userData.baseYaw = baseYaw;
-    holder.userData.groundLiftOffset = groundLiftOffset;
+    holder.userData.grounding = rig.ground;
+    holder.userData.terrainY = terrainY;
     visual.add(holder);
   }
 }

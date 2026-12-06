@@ -9,7 +9,7 @@ export interface KartAiContext {
   stunNpcs?: Array<{ pos: [number, number, number]; radius: number }>;
   speedUps?: Array<{ pos: [number, number, number] }>;
   jumpPlatforms?: Array<{ pos: [number, number, number] }>;
-  reverseLaunches?: Array<{ pos: [number, number, number]; distance: number }>;
+  courseLaunches?: Array<{ pos: [number, number, number]; distance: number }>;
   allKarts?: KartEntity[];
   funMaker?: FunMaker;
   incomingThreatDist?: number | null;
@@ -185,8 +185,8 @@ export class KartAI {
 
     let launch: { pos: [number, number, number]; distance: number } | undefined;
     let launchAhead = Infinity;
-    if (ctx?.reverseLaunches) {
-      for (const pad of ctx.reverseLaunches) {
+    if (ctx?.courseLaunches) {
+      for (const pad of ctx.courseLaunches) {
         const ahead = (pad.distance - kart.trackS + graph.lapLength) % graph.lapLength;
         if (ahead < 1.4 || ahead > 36 || ahead >= launchAhead || Math.abs(pad.pos[1] - kart.pos.y) > 7.5) continue;
         launch = pad;
@@ -278,7 +278,7 @@ export class KartAI {
     }
 
     const target = graph.getLookaheadTarget(kart.currentEdge, kart.pos.x, kart.pos.z,
-      launch ? Math.min(lookDist, launchAhead) : lookDist, launch ? 0 : targetLane, !ctx?.reverseLaunches);
+      launch ? Math.min(lookDist, launchAhead) : lookDist, launch ? 0 : targetLane, !ctx?.courseLaunches);
     if (launch && kart.grounded) {
       const weight = Math.max(0.36, Math.min(1, (37 - launchAhead) / 22));
       target.x += (launch.pos[0] - target.x) * weight;

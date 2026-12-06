@@ -1,6 +1,6 @@
 import { addVisibleMushroomCaps } from './MushroomCollision';
 import { alignFlatBoostPads, placeReversePads } from './ReversePads';
-import { paintVolcanoStrips, placeMushroomReverseLaunches, placeSkyReverseLaunches, ensureReverseTrackPassable, configureSkySmileyBalls, installFarmLogWalls, installFactoryContainerDeck, configureCourseJumps } from './TrackGapPads';
+import { paintVolcanoStrips, placeMushroomReverseLaunches, placeSkyReverseLaunches, ensureReverseTrackPassable, configureSkySmileyBalls, installFarmLogWalls, installFactoryContainerDeck, configureCourseJumps, settleReversePads } from './TrackGapPads';
 import { installSolidAlignedRamps, installProceduralTrackRamps } from './TrackRamps';
 import { installTrackCreatures } from './TrackCreatureAssets';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
@@ -651,9 +651,10 @@ export class AssetLoader {
     if (reversed && baseKey === 'mogu') placeMushroomReverseLaunches(meta, visGltf.scene, colGltf.scene);
     if (baseKey === 'volcano') paintVolcanoStrips(meta, visGltf.scene, colGltf.scene, reversed);
     else if (reversed && baseKey !== 'sky') alignFlatBoostPads(meta, visGltf.scene);
-    if (reversed && baseKey !== 'pirate_ship') ensureReverseTrackPassable(meta, visGltf.scene, colGltf.scene);
+    if (reversed) ensureReverseTrackPassable(meta, visGltf.scene, colGltf.scene);
     configureCourseJumps(meta, visGltf.scene, colGltf.scene, reversed);
-    await installTrackCreatures(meta, visGltf.scene, colGltf.scene, reversed, url => this.loadGLTF(url));
+    if (reversed) settleReversePads(meta, visGltf.scene, colGltf.scene);
+    await installTrackCreatures(meta, visGltf.scene, colGltf.scene, url => this.loadGLTF(url));
 
     const seenMaps = new Set<THREE.Texture>();
 

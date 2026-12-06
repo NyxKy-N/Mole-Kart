@@ -216,12 +216,12 @@ export function installFactoryContainerDeck(collision: THREE.Group): void {
   collision.updateMatrixWorld(true);
 }
 
-function stripMaterial(visual: THREE.Group): THREE.Material {
+function stripMaterial(visual: THREE.Group, replaceExisting = false): THREE.Material {
   let original: THREE.Material | undefined;
   visual.traverse(obj => {
     if (!(obj instanceof THREE.Mesh) || !/^speed(?:_world)?(?:_+\d+)*$/i.test(obj.name)) return;
     original ??= Array.isArray(obj.material) ? obj.material[0] : obj.material;
-    obj.visible = false;
+    if (replaceExisting) obj.visible = false;
   });
   const material = original?.clone() ?? new THREE.MeshBasicMaterial({ color: 0xffdc67 });
   material.side = THREE.DoubleSide;
@@ -251,13 +251,13 @@ export function paintTakeoffStrip(
       const world = points.map(([x, z]) => {
         const point = center.clone().addScaledVector(right, (x / lanes - 0.5) * width)
           .addScaledVector(forward, (z / 3 - 0.5) * length);
-        const height = roadY(point, 0.75);
+        const height = roadY(point, 2.2);
         if (height === undefined) return null;
         heights.push(height);
         point.y = height + 0.008;
         return visual.worldToLocal(point);
       });
-      if (world.some(p => p === null) || Math.max(...heights) - Math.min(...heights) > 0.45) continue;
+      if (world.some(p => p === null) || Math.max(...heights) - Math.min(...heights) > 0.9) continue;
       for (const i of [0, 2, 1, 1, 2, 3]) {
         positions.push(...world[i]!.toArray());
         uvs.push(points[i][0] / lanes, points[i][1] / 3);
@@ -282,32 +282,56 @@ function launchTrigger(start: THREE.Vector3, landing: THREE.Vector3, width: numb
   };
 }
 
+const REVERSE_ROUTE_JUMPS: Record<string, { start: number; end: number; fromY: number; toY: number; arc: number; width: number; speed: number }> = {
+  novice: { start: 424, end: 461, fromY: 3, toY: 10, arc: 9, width: 19, speed: 40 },
+  mk1_manor: { start: 135, end: 196, fromY: 3, toY: 32, arc: 17, width: 17, speed: 43 },
+  volcano: { start: 687, end: 731, fromY: 2, toY: 3, arc: 10, width: 17, speed: 42 },
+};
+
+const VOLCANO_FORWARD_JUMP = { start: 858, end: 901, fromY: 3, toY: 2, arc: 9, width: 18, speed: 42 };
+
 export function configureCourseJumps(
   meta: TrackMeta,
   visual: THREE.Group,
   collision: THREE.Group,
   reversed: boolean,
 ): void {
-  if (meta.id !== 'pirate_ship' && (meta.id !== 'novice' || !reversed)) return;
+  const assisted = reversed ? REVERSE_ROUTE_JUMPS[meta.id]
+    : meta.id === 'volcano' ? VOLCANO_FORWARD_JUMP : undefined;
+  if (meta.id !== 'pirate_ship' && !assisted) return;
   const roadY = trackRoadSampler(collision);
-  if (meta.id === 'novice') {
+  if (assisted) {
     const graph = new RaceGraph(meta);
-    // The existing ramp is on the upper deck. Start on the lower road before the retaining wall.
-    const start = graph.getMainLoopPointAtS(424).pos;
-    const landing = graph.getMainLoopPointAtS(461).pos;
-    const startY = roadY(start, 6);
-    const landingY = roadY(landing, 14);
+    // Take off while still on the approach and land past the platform walls.
+    const start = graph.getMainLoopPointAtS(assisted.start).pos.setY(assisted.fromY);
+    const landing = graph.getMainLoopPointAtS(assisted.end).pos.setY(assisted.toY);
+    const startY = roadY(start, 4);
+    const landingY = roadY(landing, 4);
     if (startY === undefined || landingY === undefined) return;
     start.y = startY;
     landing.y = landingY;
-    const pad = launchTrigger(start, landing, 19, 40);
-    pad.direction = 'reverse';
-    pad.flightArc = 9;
-    pad.footprint!.length = 4;
-    meta.jumpPlatforms = meta.jumpPlatforms.filter(({ pos: [x, y, z] }) =>
-      Math.abs(graph.projectPosition(x, z, y).s - 453) > 10);
+    const pad = launchTrigger(start, landing, assisted.width, assisted.speed);
+    pad.direction = reversed ? 'reverse' : 'forward';
+    pad.flightArc = assisted.arc;
+    pad.footprint!.length = reversed ? 4 : 6;
+    meta.jumpPlatforms = meta.jumpPlatforms.filter(({ pos: [x, y, z] }) => {
+      const progress = graph.projectPosition(x, z, y).s;
+      return progress < assisted.start - 3 || progress > assisted.end;
+    });
     meta.jumpPlatforms.push(pad);
-    paintTakeoffStrip(visual, roadY, start, new THREE.Vector3(...pad.forward!), 17, 3.6, stripMaterial(visual));
+    paintTakeoffStrip(visual, roadY, start, new THREE.Vector3(...pad.forward!),
+      assisted.width - 1.5, pad.footprint!.length - 0.4, stripMaterial(visual));
+    if (!reversed) {
+      const { pos, tangentX, tangentZ } = graph.getMainLoopPointAtS(assisted.start - 14);
+      const y = roadY(pos.setY(startY), 4);
+      if (y === undefined) return;
+      // Checkpoints within the jump can put a recovering kart beside or against the walls.
+      meta.recoverPoints = meta.recoverPoints.filter(({ pos: [x, , z] }) => {
+        const s = graph.projectPosition(x, z, undefined, true).s;
+        return s < assisted.start || s > assisted.end;
+      });
+      meta.recoverPoints.push({ name: 'volcano_forward_jump_approach', pos: [pos.x, y, pos.z], forward: [tangentX, 0, tangentZ] });
+    }
   } else if (meta.id === 'pirate_ship') {
     // Keep the deck and its collision. Only the authored directional launches cross gaps.
     meta.jumpPlatforms = meta.jumpPlatforms.filter(pad => pad.direction && pad.landing);
@@ -379,6 +403,7 @@ export function configureSkySmileyBalls(
     return {
       pos: [b.ctr.x, b.ctr.y, b.ctr.z],
       size: [dia, dia, dia],
+      sphereRadius: b.radius,
       forward: [f.x, 0, f.z],
       hSpeed,
       vSpeed: 28,
@@ -427,7 +452,7 @@ export function placeSkyReverseLaunches(meta: TrackMeta, visual: THREE.Group, co
   const graph = new RaceGraph(meta), roadY = trackRoadSampler(collision);
   const drawnRoadY = surfaceSampler(visual, mesh => (mesh.userData.name || mesh.name) === 'Object01');
   const source = meta.speedUps.slice();
-  const art = stripMaterial(visual);
+  const art = stripMaterial(visual, true);
   const launches: TrackTriggerBox[] = [];
   for (const pad of source) {
     const [x, y, z] = pad.pos;
@@ -493,7 +518,7 @@ export function placeMushroomReverseLaunches(meta: TrackMeta, visual: THREE.Grou
 export function paintVolcanoStrips(meta: TrackMeta, visual: THREE.Group, collision: THREE.Group, reversed: boolean): void {
   const graph = new RaceGraph(meta), roadY = trackRoadSampler(collision);
   const drawnRoadY = surfaceSampler(visual, mesh => /^volcano_sta2[12]$/.test(mesh.userData.name || mesh.name));
-  const art = stripMaterial(visual);
+  const art = stripMaterial(visual, true);
   for (const pad of meta.speedUps) {
     const center = new THREE.Vector3(...pad.pos);
     center.y = roadY(center) ?? center.y;
@@ -539,6 +564,7 @@ export function ensureReverseTrackPassable(
   visual: THREE.Group,
   collision: THREE.Group,
 ): void {
+  if (meta.id === 'abyss' || meta.id === 'cavern' || meta.id === 'pirate_ship') return;
   const graph = new RaceGraph(meta);
   if (graph.lapLength <= 10) return;
 
@@ -564,7 +590,9 @@ export function ensureReverseTrackPassable(
     const s = i * stepDist;
     const pt = graph.getMainLoopPointAtS(s);
     const probe = pt.pos.clone();
-    const y = drivableY(probe, 24);
+    const side = new THREE.Vector3(pt.tangentZ, 0, -pt.tangentX);
+    const floors = [0, -2.4, 2.4].map(lane => drivableY(probe.clone().addScaledVector(side, lane), 24));
+    const y = floors[0] ?? floors.find(height => height !== undefined);
     samples.push({
       s,
       pos: new THREE.Vector3(pt.pos.x, y ?? pt.pos.y, pt.pos.z),
@@ -588,12 +616,14 @@ export function ensureReverseTrackPassable(
         gapEnd++;
       }
       const gapWidth = (gapEnd - i - 1) * stepDist;
-      if (gapEnd < samples.length && gapWidth >= 2.8) {
+      if (gapEnd + 2 < samples.length && gapWidth >= 3 && gapWidth < 105 &&
+          samples[gapEnd + 1].y !== undefined && samples[gapEnd + 2].y !== undefined) {
         const takeoffIdx = Math.max(0, i - 1);
         const landIdx = Math.min(samples.length - 1, gapEnd + 1);
         const start = samples[takeoffIdx].pos.clone();
         const landing = samples[landIdx].pos.clone();
-        if (!existingLaunchNear(start.x, start.z)) {
+        if (drivableY(start, 0.75) !== undefined && drivableY(landing, 0.75) !== undefined &&
+            !existingLaunchNear(start.x, start.z)) {
           const dist = Math.hypot(landing.x - start.x, landing.z - start.z);
           const speed = THREE.MathUtils.clamp(34 + dist * 0.32, 38, 68);
           const launch = launchTrigger(start, landing, 16, speed);
@@ -609,10 +639,16 @@ export function ensureReverseTrackPassable(
     // 2. Detect steep impassable upward cliff (> 3.2m rise over <= 9m run)
     const lookIdx = Math.min(samples.length - 1, i + 5);
     const ahead = samples[lookIdx];
-    if (ahead.y !== undefined && ahead.y - cur.y > 3.2 && !existingLaunchNear(cur.pos.x, cur.pos.z)) {
+    const nextY = samples[i + 1].y;
+    if (ahead.y !== undefined && nextY !== undefined && nextY - cur.y > 2.15 &&
+        ahead.y - cur.y > 3.2 && !existingLaunchNear(cur.pos.x, cur.pos.z)) {
       const climbIdx = Math.min(samples.length - 1, i + 9);
       const landing = samples[climbIdx].y !== undefined ? samples[climbIdx].pos.clone() : ahead.pos.clone();
       const start = samples[Math.max(0, i - 1)].pos.clone();
+      if (drivableY(start, 0.75) === undefined || drivableY(landing, 0.75) === undefined) {
+        i++;
+        continue;
+      }
       const dist = Math.hypot(landing.x - start.x, landing.z - start.z);
       const speed = THREE.MathUtils.clamp(38 + (landing.y - start.y) * 0.45 + dist * 0.2, 42, 66);
       const launch = launchTrigger(start, landing, 16, speed);
@@ -625,4 +661,100 @@ export function ensureReverseTrackPassable(
 
     i++;
   }
+}
+
+export function settleReversePads(meta: TrackMeta, visual: THREE.Group, collision: THREE.Group): void {
+  const graph = new RaceGraph(meta);
+  const sample = trackRoadSampler(collision);
+  let material: THREE.Material | undefined;
+  const painted: THREE.Vector3[] = [];
+  const near = (a: Point, b: Point, radius: number) =>
+    Math.abs(a[1] - b[1]) < 3 && Math.hypot(a[0] - b[0], a[2] - b[2]) < radius;
+
+  const seat = (pad: TrackTriggerBox, range: number, allowCourseCenter = false): THREE.Vector3 | undefined => {
+    const original = new THREE.Vector3(...pad.pos);
+    const { s, tangentX, tangentZ } = graph.projectPosition(original.x, original.z, original.y);
+    const forward = new THREE.Vector3(tangentX, 0, tangentZ);
+    const side = new THREE.Vector3(tangentZ, 0, -tangentX);
+    for (const distance of [0, -1.5, 1.5, -3.0, 3.0, -5, 5, -8, 8, -12]) {
+      if (Math.abs(distance) > range) continue;
+      for (const lane of [0, -1.6, 1.6, -3.2, 3.2]) {
+        const p = original.clone().addScaledVector(forward, distance).addScaledVector(side, lane);
+        const y = sample(p, 3);
+        if (y === undefined) continue;
+        p.y = y;
+        return p;
+      }
+    }
+    if (allowCourseCenter) {
+      for (const distance of [0, -6, 6, -12, 12]) {
+        const point = graph.getMainLoopPointAtS(s + distance).pos;
+        if (Math.hypot(point.x - original.x, point.z - original.z) > 30) continue;
+        if (!graph.hasElevation) point.y = original.y;
+        const y = sample(point, 11);
+        if (y === undefined) continue;
+        return point.setY(y);
+      }
+    }
+    return undefined;
+  };
+  const paint = (pad: TrackTriggerBox, p: THREE.Vector3) => {
+    if (!pad.forward || !pad.footprint || painted.some(existing => existing.distanceToSquared(p) < 4)) return;
+    material ??= stripMaterial(visual);
+    paintTakeoffStrip(visual, sample, p, new THREE.Vector3(...pad.forward), pad.footprint.width, pad.footprint.length, material);
+    painted.push(p);
+  };
+  const orient = (pad: TrackTriggerBox, p: THREE.Vector3) => {
+    const { tangentX, tangentZ } = graph.projectPosition(p.x, p.z, p.y);
+    pad.forward ??= [tangentX, 0, tangentZ];
+    if (!pad.landing) pad.forward = [tangentX, 0, tangentZ];
+    if (!pad.footprint) {
+      const across = Math.abs(tangentZ) >= Math.abs(tangentX) ? pad.size[0] : pad.size[2];
+      const along = Math.abs(tangentZ) >= Math.abs(tangentX) ? pad.size[2] : pad.size[0];
+      pad.footprint = { width: Math.max(2.4, across), length: Math.max(1.25, Math.min(7, along)) };
+    }
+  };
+
+  meta.speedUps = meta.speedUps.filter((pad, index, list) => {
+    if (list.slice(0, index).some(other => near(other.pos, pad.pos, 0.6))) return false;
+    const p = seat(pad, 12, true);
+    if (!p) return false;
+    const moved = new THREE.Vector3(...pad.pos).distanceToSquared(p) > 1.2;
+    pad.pos = p.toArray();
+    orient(pad, p);
+    if (moved) paint(pad, p);
+    return true;
+  });
+  meta.jumpPlatforms = meta.jumpPlatforms.filter(pad => {
+    if (pad.flightArc !== undefined || pad.direction || pad.approachOnly) return true;
+    const p = seat(pad, 6);
+    if (!p) return false;
+    const moved = new THREE.Vector3(...pad.pos).distanceToSquared(p) > 1.2;
+    pad.pos = p.toArray();
+    orient(pad, p);
+    if (moved) paint(pad, p);
+    return true;
+  });
+  // Mushroom indices are shared with their collision caps.
+  if (meta.id === 'mogu') return;
+  meta.bouncePads = meta.bouncePads.filter((pad, index, list) => {
+    if (pad.sphereRadius) return true;
+    const duplicates = list.filter(other => other !== pad && near(other.pos, pad.pos, 0.7));
+    if (duplicates.some(other => other.landing && !pad.landing)) return false;
+    if (duplicates.some(other => (other.vSpeed ?? 0) > (pad.vSpeed ?? 0) && !pad.landing)) return false;
+    if (list.slice(0, index).some(other => near(other.pos, pad.pos, 0.7) &&
+      other.vSpeed === pad.vSpeed && Boolean(other.landing) === Boolean(pad.landing))) return false;
+    const p = seat(pad, 4);
+    if (!p) return false;
+    pad.pos = p.toArray();
+    orient(pad, p);
+    // Low-lift marker strips on continuous road supply speed without a vertical kick.
+    if ((pad.vSpeed ?? 0) <= 1 && !pad.landing) {
+      if (!meta.speedUps.some(boost => near(boost.pos, pad.pos, 2))) meta.speedUps.push(pad);
+      paint(pad, p);
+      return false;
+    }
+    paint(pad, p);
+    return true;
+  });
 }

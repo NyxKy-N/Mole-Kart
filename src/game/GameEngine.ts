@@ -164,16 +164,21 @@ export class GameEngine {
     return index === 0 ? 0 : this.ghostSystem.getSectorTime(this.graph, index);
   }
 
-  private reverseAiLaunches?: { pos: [number, number, number]; distance: number }[];
+  private aiCourseLaunches?: { pos: [number, number, number]; distance: number }[];
 
-  private setupReverseAiLaunches(): void {
+  private setupAiCourseLaunches(): void {
     const graph = this.graph;
     const meta = this.activeTrack?.meta;
-    this.reverseAiLaunches = (this.isReversedTrack || meta?.id === 'pirate_ship') && graph && meta
-      ? [...meta.jumpPlatforms.filter(pad => !pad.approachOnly || pad.landing),
-        ...meta.bouncePads.filter(pad => baseTrackKey(meta.id) === 'volcano' || pad.size[0] >= 12)]
-        .map(pad => ({ pos: pad.pos, distance: graph.projectPosition(pad.pos[0], pad.pos[2], pad.pos[1]).s }))
-      : undefined;
+    this.aiCourseLaunches = undefined;
+    if (!graph || !meta) return;
+    if (!this.isReversedTrack && meta.id !== 'pirate_ship' && meta.id !== 'volcano') return;
+    const pads = !this.isReversedTrack && meta.id === 'volcano'
+      ? meta.jumpPlatforms.filter(pad => pad.direction === 'forward' && pad.landing)
+      : [...meta.jumpPlatforms.filter(pad => !pad.approachOnly || pad.landing),
+        ...meta.bouncePads.filter(pad => baseTrackKey(meta.id) === 'volcano' || pad.size[0] >= 12)];
+    this.aiCourseLaunches = pads.map(pad => ({
+      pos: pad.pos, distance: graph.projectPosition(pad.pos[0], pad.pos[2], pad.pos[1]).s,
+    }));
   }
   private challengeGhost?: GhostRecord;
   private practice = false;
@@ -840,7 +845,7 @@ export class GameEngine {
 
     this.scene.add(loaded.visualScene);
     this.graph = new RaceGraph(loaded.meta);
-    this.setupReverseAiLaunches();
+    this.setupAiCourseLaunches();
     this.collision = new TrackCollision(loaded.collisionScene, loaded.meta, this.graph);
     this.trackActors = new TrackActors(loaded.visualScene, loaded.meta, this.collision, this.graph);
     this.initVolcanoTraps(loaded.visualScene);
@@ -1029,7 +1034,7 @@ export class GameEngine {
 
     this.scene.add(loaded.visualScene);
     this.graph = new RaceGraph(loaded.meta);
-    this.setupReverseAiLaunches();
+    this.setupAiCourseLaunches();
     this.collision = new TrackCollision(loaded.collisionScene, loaded.meta, this.graph);
     this.trackActors = new TrackActors(loaded.visualScene, loaded.meta, this.collision, this.graph);
     this.initVolcanoTraps(loaded.visualScene);
@@ -1225,7 +1230,7 @@ export class GameEngine {
 
     this.scene.add(loaded.visualScene);
     this.graph = new RaceGraph(loaded.meta);
-    this.setupReverseAiLaunches();
+    this.setupAiCourseLaunches();
     this.collision = new TrackCollision(loaded.collisionScene, loaded.meta, this.graph);
     this.trackActors = new TrackActors(loaded.visualScene, loaded.meta, this.collision, this.graph);
     this.initVolcanoTraps(loaded.visualScene);
@@ -1388,7 +1393,7 @@ export class GameEngine {
 
     this.scene.add(loaded.visualScene);
     this.graph = new RaceGraph(loaded.meta);
-    this.setupReverseAiLaunches();
+    this.setupAiCourseLaunches();
     this.collision = new TrackCollision(loaded.collisionScene, loaded.meta, this.graph);
     this.trackActors = new TrackActors(loaded.visualScene, loaded.meta, this.collision, this.graph);
     this.initVolcanoTraps(loaded.visualScene);
@@ -2594,7 +2599,7 @@ export class GameEngine {
                       stunNpcs: aiStunNpcs,
                       speedUps: aiSpeedUps,
                       jumpPlatforms: aiJumps,
-                      reverseLaunches: this.reverseAiLaunches,
+                      courseLaunches: this.aiCourseLaunches,
                       allKarts: this.karts,
                       funMaker: this.funMaker ?? undefined,
                       incomingThreatDist: threat?.distance ?? null,

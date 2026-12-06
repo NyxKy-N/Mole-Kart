@@ -338,6 +338,7 @@ export interface RaceNodeData {
 export interface TrackTriggerBox {
   landing?: [number, number, number];
   flightArc?: number;
+  sphereRadius?: number;
   footprint?: { width: number; length: number };
   approachOnly?: boolean;
   direction?: 'forward' | 'reverse';

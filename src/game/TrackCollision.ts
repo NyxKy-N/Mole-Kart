@@ -40,6 +40,7 @@ interface TriggerSphere {
   approachOnly?: boolean;
   landing?: THREE.Vector3;
   flightArc?: number;
+  sphereRadius?: number;
   footprint?: TrackTriggerBox['footprint'];
   isCannon?: boolean;
   cannonMuzzle?: THREE.Vector3;
@@ -167,6 +168,7 @@ export class TrackCollision {
         approachOnly: t.approachOnly,
         landing: t.landing ? new THREE.Vector3(...t.landing) : undefined,
         flightArc: t.flightArc,
+        sphereRadius: t.sphereRadius,
         footprint: t.footprint,
         isCannon: t.isCannon,
         cannonMuzzle: t.cannonMuzzle ? new THREE.Vector3(...t.cannonMuzzle) : undefined,
@@ -672,9 +674,8 @@ export class TrackCollision {
     for (const b of this.speedUps) {
       if (surface !== 'road' && (surface !== 'offroad' || !this.bounceBoosts.has(b))) continue;
       if (
-        Math.abs(pos.x - b.pos.x) <= b.halfSize.x + 1.0 &&
         Math.abs(pos.y - b.pos.y) <= b.halfSize.y + 0.6 &&
-        Math.abs(pos.z - b.pos.z) <= b.halfSize.z + 1.0
+        this.insidePad(b, pos, 0.65)
       ) {
         return true;
       }
@@ -682,17 +683,21 @@ export class TrackCollision {
     return false;
   }
 
+  private insidePad(pad: TriggerSphere, pos: THREE.Vector3, margin: number): boolean {
+    const dx = pos.x - pad.pos.x, dz = pos.z - pad.pos.z;
+    if (!pad.footprint) return Math.abs(dx) <= pad.halfSize.x + margin && Math.abs(dz) <= pad.halfSize.z + margin;
+    const along = dx * pad.forward.x + dz * pad.forward.z;
+    const across = dx * pad.forward.z - dz * pad.forward.x;
+    return Math.abs(along) <= pad.footprint.length / 2 + margin && Math.abs(across) <= pad.footprint.width / 2 + margin;
+  }
+
   checkJumpPad(pos: THREE.Vector3, yaw = 0, grounded = true): JumpPadInfo | null {
+    if (!grounded) return null;
     for (const j of this.jumpPads) {
-      if (j.approachOnly && (!grounded || j.forward.x * Math.sin(yaw) + j.forward.z * Math.cos(yaw) < 0.65)) continue;
-      const margin = j.approachOnly ? 0.35 : 2;
-      const dx = pos.x - j.pos.x, dz = pos.z - j.pos.z;
+      if (j.approachOnly && j.forward.x * Math.sin(yaw) + j.forward.z * Math.cos(yaw) < 0.65) continue;
+      const margin = j.footprint || j.approachOnly ? 0.35 : 2;
       if (Math.abs(pos.y - j.pos.y) > j.halfSize.y + 2.8) continue;
-      if (j.footprint) {
-        const along = dx * j.forward.x + dz * j.forward.z;
-        const across = dx * j.forward.z - dz * j.forward.x;
-        if (Math.abs(along) > j.footprint.length / 2 + margin || Math.abs(across) > j.footprint.width / 2 + margin) continue;
-      } else if (Math.abs(dx) > j.halfSize.x + margin || Math.abs(dz) > j.halfSize.z + margin) continue;
+      if (!this.insidePad(j, pos, margin)) continue;
       return {
         forward: j.forward,
         launch: j.approachOnly ? { speed: j.hSpeed, lift: j.vSpeed } : undefined,
@@ -747,8 +752,8 @@ export class TrackCollision {
   resolveSphereBouncePushout(pos: THREE.Vector3, vel: THREE.Vector3, kartRadius = 0.75): boolean {
     let pushed = false;
     for (const [id, bp] of this.bouncePads.entries()) {
-      if (this.mushroomPadIds.has(id) || bp.halfSize.y < 10 || bp.halfSize.x < 10) continue;
-      const r = Math.max(bp.halfSize.x, bp.halfSize.y, bp.halfSize.z) + kartRadius;
+      if (this.mushroomPadIds.has(id) || !bp.sphereRadius) continue;
+      const r = bp.sphereRadius + kartRadius;
       this.tmpVec.subVectors(pos, bp.pos);
       const dSq = this.tmpVec.lengthSq();
       if (dSq >= r * r) continue;
@@ -771,9 +776,8 @@ export class TrackCollision {
   checkBouncePad(pos: THREE.Vector3, grounded = true): BouncePadInfo | null {
     for (const [id, bp] of this.bouncePads.entries()) {
       const mushroom = this.mushroomPadIds.has(id);
-      const sphereBall = !mushroom && bp.halfSize.y >= 10 && bp.halfSize.x >= 10;
-      if (sphereBall) {
-        const sphereR = Math.max(bp.halfSize.x, bp.halfSize.y, bp.halfSize.z) + 0.45;
+      if (!mushroom && bp.sphereRadius) {
+        const sphereR = bp.sphereRadius + 0.45;
         const triggerR = sphereR + 1.1;
         const dx = pos.x - bp.pos.x;
         const dy = pos.y - bp.pos.y;
@@ -797,11 +801,10 @@ export class TrackCollision {
         }
         continue;
       }
-      if (!grounded && !bp.landing) continue;
+      if (!grounded) continue;
       if (
-        Math.abs(pos.x - bp.pos.x) <= bp.halfSize.x + 1.4 &&
         Math.abs(pos.y - bp.pos.y) <= (mushroom ? 6.4 : bp.halfSize.y + 2.4) &&
-        Math.abs(pos.z - bp.pos.z) <= bp.halfSize.z + 1.4 &&
+        this.insidePad(bp, pos, bp.footprint ? 0.65 : 1.4) &&
         (!mushroom || this.isOnMushroomTop(pos))
       ) {
         return {

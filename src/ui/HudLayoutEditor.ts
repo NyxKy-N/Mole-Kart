@@ -1,8 +1,8 @@
 const ITEMS = {
-  'hud-minimap': { label: '小地图', x: 89, y: 27 },
-  'hud-speedo': { label: '时速表', x: 89, y: 52 },
-  'hud-turn-hint': { label: '急弯提示', x: 50, y: 16 },
-  'tc-item': { label: '道具按钮', x: 76, y: 83 },
+  'hud-minimap': { label: '小地图', x: 89, y: 27, icon: 'map' },
+  'hud-speedo': { label: '时速表', x: 89, y: 52, icon: 'clock' },
+  'hud-turn-hint': { label: '急弯提示', x: 50, y: 16, icon: 'turn' },
+  'tc-item': { label: '道具按钮', x: 76, y: 83, icon: 'item-empty' },
 };
 type HudId = keyof typeof ITEMS;
 type Placement = { x: number; y: number; scale: number; opacity: number };
@@ -38,7 +38,10 @@ export class HudLayoutEditor {
     for (const id of Object.keys(ITEMS) as HudId[]) {
       const element = document.createElement('button');
       element.type = 'button';
-      element.textContent = ITEMS[id].label;
+      const icon = document.createElement('img');
+      icon.src = `assets/ui/metal-v1/${ITEMS[id].icon}.png`;
+      icon.alt = '';
+      element.append(icon, document.createTextNode(ITEMS[id].label));
       element.dataset.hudPart = id;
       element.className = 'hud-editor-marker';
       this.stage.append(element);

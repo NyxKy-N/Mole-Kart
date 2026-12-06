@@ -39,8 +39,9 @@ export const PLACEMENT_LIMITS = {
   width: [1, 42], length: [1, 80], rise: [0.2, 35], distance: [0, 250], arc: [0.5, MAX_PLACED_JUMP_ARC], landingOffset: [-80, 80],
 } as const;
 export const MODEL_SCALE_LIMITS = [0.1, 8] as const;
-export const MODEL_TRANSFORM_LIMITS = { heightOffset: [-500, 500], pitch: [-180, 180], roll: [-180, 180] } as const;
-export const ITEM_HEIGHT_LIMITS = [-10, 10] as const;
+export const MODEL_TRANSFORM_LIMITS = { heightOffset: [-10, 20], pitch: [-180, 180], roll: [-180, 180] } as const;
+// Previously exported model placements keep their original height until their height is edited.
+const LEGACY_MODEL_HEIGHT_LIMITS = [-500, 500] as const;
 
 export function parseTrackPlacementLayout(raw: unknown): TrackPlacementLayout {
   if (!raw || typeof raw !== 'object') throw new Error('Invalid map layout');
@@ -66,7 +67,8 @@ export function parseTrackPlacementLayout(raw: unknown): TrackPlacementLayout {
     for (const key of ['heightOffset', 'pitch', 'roll'] as const) {
       const value = part[key];
       const itemHeight = part.kind === 'item' && key === 'heightOffset';
-      const [min, max] = itemHeight ? ITEM_HEIGHT_LIMITS : MODEL_TRANSFORM_LIMITS[key];
+      const [min, max] = part.kind === 'model' && key === 'heightOffset'
+        ? LEGACY_MODEL_HEIGHT_LIMITS : MODEL_TRANSFORM_LIMITS[key];
       if (value !== undefined && (part.kind !== 'model' && !itemHeight || !Number.isFinite(value) || value < min || value > max)) {
         throw new Error('Invalid placement transform');
       }

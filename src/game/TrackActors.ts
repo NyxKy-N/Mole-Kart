@@ -152,17 +152,106 @@ interface TollgateArm {
 
 interface FactoryClaw {
   pivot: THREE.Group;
+  lowerPivot: THREE.Group;
   origMesh: THREE.Mesh;
   origGeom: THREE.BufferGeometry;
   railGeom: THREE.BufferGeometry;
   clawGeom: THREE.BufferGeometry;
+  lowerGeom: THREE.BufferGeometry;
   anchorWorld: THREE.Vector3;
   axisWorld: THREE.Vector3;
   swingAxis: THREE.Vector3;
+  upperLength: number;
+  lowerLength: number;
+  swingTick: number;
+  upperAngle: number;
+  lowerAngle: number;
+  upperVelocity: number;
+  lowerVelocity: number;
   travelMin: number;
   travelMax: number;
   pincerLocal: THREE.Vector3;
   hitCooldown: number;
+}
+
+type ClawVertex = { pos: THREE.Vector3; normal?: THREE.Vector3; uv?: THREE.Vector2 };
+type ClawFaces = { pos: number[]; normal: number[]; uv: number[] };
+
+function appendClawFace(target: ClawFaces, vertices: ClawVertex[], hingeY?: number, keepAbove = true): void {
+  const polygon: ClawVertex[] = [];
+  for (let i = 0; i < vertices.length; i++) {
+    const from = vertices[i], to = vertices[(i + 1) % vertices.length];
+    if (hingeY === undefined) {
+      polygon.push(from);
+      continue;
+    }
+    const fromInside = keepAbove ? from.pos.y >= hingeY : from.pos.y <= hingeY;
+    const toInside = keepAbove ? to.pos.y >= hingeY : to.pos.y <= hingeY;
+    if (fromInside) polygon.push(from);
+    if (fromInside !== toInside) {
+      const t = (hingeY - from.pos.y) / (to.pos.y - from.pos.y);
+      if (t <= 0 || t >= 1) continue;
+      polygon.push({
+        pos: from.pos.clone().lerp(to.pos, t),
+        normal: from.normal && to.normal ? from.normal.clone().lerp(to.normal, t).normalize() : undefined,
+        uv: from.uv && to.uv ? from.uv.clone().lerp(to.uv, t) : undefined,
+      });
+    }
+  }
+  for (let i = 1; i + 1 < polygon.length; i++) {
+    for (const { pos, normal, uv } of [polygon[0], polygon[i], polygon[i + 1]]) {
+      target.pos.push(pos.x, pos.y, pos.z);
+      if (normal) target.normal.push(normal.x, normal.y, normal.z);
+      if (uv) target.uv.push(uv.x, uv.y);
+    }
+  }
+}
+
+const CLAW_RAIL_FREQUENCY = 0.76 * 1.19;
+const CLAW_SWING_HZ = 120;
+const CLAW_GRAVITY = 42;
+const LOWER_LINK_MASS_SHARE = 0.43;
+
+function updateClawSwing(claw: FactoryClaw, clock: number): void {
+  const targetTick = Math.floor(clock * CLAW_SWING_HZ);
+  if (targetTick < claw.swingTick || targetTick - claw.swingTick > CLAW_SWING_HZ * 0.5) {
+    claw.swingTick = Math.max(0, targetTick - CLAW_SWING_HZ * 6);
+    claw.upperAngle = claw.lowerAngle = claw.upperVelocity = claw.lowerVelocity = 0;
+  }
+  const dt = 1 / CLAW_SWING_HZ;
+  const railAmplitude = (claw.travelMax - claw.travelMin) / 2;
+  for (; claw.swingTick < targetTick; claw.swingTick++) {
+    const time = claw.swingTick * dt;
+    const railAccel = railAmplitude * CLAW_RAIL_FREQUENCY ** 2 * Math.cos(time * CLAW_RAIL_FREQUENCY);
+    const relativeAngle = claw.lowerAngle - claw.upperAngle;
+    const jointDamping = 1.35 * (claw.lowerVelocity - claw.upperVelocity);
+    const pendulumAccel = (angle: number, length: number) =>
+      -(CLAW_GRAVITY * Math.sin(angle) + railAccel * Math.cos(angle)) / length;
+    // Each link reacts to gravity, rail acceleration and the other link's inertia.
+    const upperForce = pendulumAccel(claw.upperAngle, claw.upperLength) - 1.6 * claw.upperVelocity +
+      LOWER_LINK_MASS_SHARE * jointDamping;
+    const lowerForce = pendulumAccel(claw.lowerAngle, claw.lowerLength) - jointDamping - 0.6 * claw.lowerVelocity;
+    const alignment = Math.cos(relativeAngle);
+    const upperCoupling = alignment * LOWER_LINK_MASS_SHARE * claw.lowerLength / claw.upperLength;
+    const lowerCoupling = alignment * claw.upperLength / claw.lowerLength;
+    const lowerAccel = (lowerForce - lowerCoupling * upperForce) / (1 - upperCoupling * lowerCoupling);
+    claw.upperVelocity += (upperForce - upperCoupling * lowerAccel) * dt;
+    claw.lowerVelocity += lowerAccel * dt;
+    claw.upperAngle += claw.upperVelocity * dt;
+    claw.lowerAngle += claw.lowerVelocity * dt;
+    // Mechanical stops keep the top hanger and second hinge within their clearances.
+    if (Math.abs(claw.upperAngle) > 0.29) {
+      claw.upperAngle = THREE.MathUtils.clamp(claw.upperAngle, -0.29, 0.29);
+      claw.upperVelocity = 0;
+    }
+    const relative = claw.lowerAngle - claw.upperAngle;
+    if (Math.abs(relative) > 0.37) {
+      claw.lowerAngle = claw.upperAngle + THREE.MathUtils.clamp(relative, -0.37, 0.37);
+      claw.lowerVelocity = claw.upperVelocity;
+    }
+  }
+  claw.pivot.quaternion.setFromAxisAngle(claw.swingAxis, claw.upperAngle);
+  claw.lowerPivot.quaternion.setFromAxisAngle(claw.swingAxis, claw.lowerAngle - claw.upperAngle);
 }
 
 const TOLLGATE_LIFT_RAD = (72 * Math.PI) / 180;
@@ -478,9 +567,8 @@ export class TrackActors {
     const railPos: number[] = [];
     const railNrm: number[] = [];
     const railUv: number[] = [];
-    const clawPos: number[] = [];
-    const clawNrm: number[] = [];
-    const clawUv: number[] = [];
+    const upperFaces: ClawFaces = { pos: [], normal: [], uv: [] };
+    const lowerFaces: ClawFaces = { pos: [], normal: [], uv: [] };
 
     const endPosSum = new THREE.Vector3();
     let endPosCnt = 0;
@@ -517,52 +605,70 @@ export class TrackActors {
       box.expandByPoint(vertex.fromBufferAttribute(posAttr, i).applyMatrix4(origMesh.matrixWorld));
     }
     const moving = new Set<number>();
+    let jointId: number | undefined;
+    let jointScore = Infinity;
+    const hingeWorld = anchorWorld.clone().add(new THREE.Vector3(0, -7, 0));
     for (const [id, box] of components) {
       box.getCenter(vertex);
       if (Math.hypot(vertex.x - anchorWorld.x, vertex.z - anchorWorld.z) <= 8.5 &&
-        Math.hypot(box.max.x - box.min.x, box.max.z - box.min.z) < 14) moving.add(id);
+        Math.hypot(box.max.x - box.min.x, box.max.z - box.min.z) < 14) {
+        moving.add(id);
+        const score = Math.abs(vertex.y - (anchorWorld.y - 7));
+        if (box.max.x - box.min.x > 2 && box.max.z - box.min.z > 2 && score < jointScore) {
+          jointId = id;
+          jointScore = score;
+          hingeWorld.copy(vertex);
+        }
+      }
     }
+    const hingeLocal = hingeWorld.clone().applyMatrix4(worldToScene).sub(localAnchor);
 
     for (let i = 0; i + 2 < posAttr.count; i += 3) {
       vA.fromBufferAttribute(posAttr, i).applyMatrix4(origMesh.matrixWorld);
       vB.fromBufferAttribute(posAttr, i + 1).applyMatrix4(origMesh.matrixWorld);
       vC.fromBufferAttribute(posAttr, i + 2).applyMatrix4(origMesh.matrixWorld);
-      const isClaw = moving.has(root(i));
-
-      const tPos = isClaw ? clawPos : railPos;
-      const tNrm = isClaw ? clawNrm : railNrm;
-      const tUv = isClaw ? clawUv : railUv;
+      const piece = root(i);
       const verts = [vA, vB, vC];
+      if (moving.has(piece)) {
+        const triangle = verts.map((world, k): ClawVertex => {
+          minClawY = Math.min(minClawY, world.y);
+          return {
+            pos: world.clone().applyMatrix4(worldToScene).sub(localAnchor),
+            normal: nrmAttr ? new THREE.Vector3().fromBufferAttribute(nrmAttr, i + k)
+              .applyMatrix3(nrmMatrix).applyMatrix3(sceneNormal).normalize() : undefined,
+            uv: uvAttr ? new THREE.Vector2(uvAttr.getX(i + k), uvAttr.getY(i + k)) : undefined,
+          };
+        });
+        if (piece === jointId) appendClawFace(upperFaces, triangle);
+        else {
+          appendClawFace(upperFaces, triangle, hingeLocal.y);
+          appendClawFace(lowerFaces, triangle, hingeLocal.y, false);
+        }
+        continue;
+      }
 
       for (let k = 0; k < 3; k++) {
         const vw = verts[k];
-        if (isClaw) {
-          minClawY = Math.min(minClawY, vw.y);
-          vertex.copy(vw).applyMatrix4(worldToScene).sub(localAnchor);
-          tPos.push(vertex.x, vertex.y, vertex.z);
-        } else {
-          if (vw.z > anchorWorld.z + 10) {
-            endPosSum.add(vw);
-            endPosCnt++;
-          } else if (vw.z < anchorWorld.z - 10) {
-            endNegSum.add(vw);
-            endNegCnt++;
-          }
-          tPos.push(vw.x, vw.y, vw.z);
+        if (vw.z > anchorWorld.z + 10) {
+          endPosSum.add(vw);
+          endPosCnt++;
+        } else if (vw.z < anchorWorld.z - 10) {
+          endNegSum.add(vw);
+          endNegCnt++;
         }
+        railPos.push(vw.x, vw.y, vw.z);
         if (nrmAttr) {
           nTmp.fromBufferAttribute(nrmAttr, i + k).applyMatrix3(nrmMatrix).normalize();
-          if (isClaw) nTmp.applyMatrix3(sceneNormal).normalize();
-          tNrm.push(nTmp.x, nTmp.y, nTmp.z);
+          railNrm.push(nTmp.x, nTmp.y, nTmp.z);
         }
         if (uvAttr) {
-          tUv.push(uvAttr.getX(i + k), uvAttr.getY(i + k));
+          railUv.push(uvAttr.getX(i + k), uvAttr.getY(i + k));
         }
       }
     }
 
     nonIndexed.dispose();
-    if (clawPos.length < 9 || railPos.length < 9) return;
+    if (upperFaces.pos.length < 9 || lowerFaces.pos.length < 9 || railPos.length < 9) return;
 
     const axisWorld = new THREE.Vector3(0.425, 0, -0.905);
     if (endPosCnt > 0 && endNegCnt > 0) {
@@ -585,8 +691,8 @@ export class TrackActors {
     }
     const sceneToWorld = this.visualScene.matrixWorld;
     let hangerMin = 0, hangerMax = 0;
-    for (let i = 0; i < clawPos.length; i += 3) {
-      vertex.fromArray(clawPos, i).add(localAnchor).applyMatrix4(sceneToWorld);
+    for (let i = 0; i < upperFaces.pos.length; i += 3) {
+      vertex.fromArray(upperFaces.pos, i).add(localAnchor).applyMatrix4(sceneToWorld);
       if (vertex.y < anchorWorld.y - 3.5) continue;
       const projection = vertex.sub(anchorWorld).dot(axisWorld);
       hangerMin = Math.min(hangerMin, projection);
@@ -597,6 +703,7 @@ export class TrackActors {
     const travelMin = (hasGroove ? grooveMin : railMin) - hangerMin + endClearance;
     const travelMax = Math.max(travelMin, (hasGroove ? grooveMax : railMax) - hangerMax - endClearance);
     const swingAxis = axisWorld.clone().cross(new THREE.Vector3(0, 1, 0)).transformDirection(worldToScene);
+    if (worldToScene.determinant() < 0) swingAxis.negate();
 
     const buildGeom = (p: number[], n: number[], u: number[]): THREE.BufferGeometry => {
       const g = new THREE.BufferGeometry();
@@ -614,27 +721,43 @@ export class TrackActors {
       origMesh.geometry = railGeom;
     }
 
-    // Create movable claw pivot oscillating smoothly along overhead rail
-    const clawGeom = buildGeom(clawPos, clawNrm, clawUv);
+    const clawGeom = buildGeom(upperFaces.pos, upperFaces.normal, upperFaces.uv);
+    const lowerGeom = buildGeom(lowerFaces.pos, lowerFaces.normal, lowerFaces.uv)
+      .translate(-hingeLocal.x, -hingeLocal.y, -hingeLocal.z);
     const pivot = new THREE.Group();
     pivot.name = 'factory-claw-mover';
-    const clawRenderMesh = new THREE.Mesh(clawGeom, origMesh.material);
-    pivot.add(clawRenderMesh);
+    pivot.add(new THREE.Mesh(clawGeom, origMesh.material));
+    const lowerPivot = new THREE.Group();
+    lowerPivot.name = 'factory-claw-lower-hinge';
+    lowerPivot.position.copy(hingeLocal);
+    lowerPivot.add(new THREE.Mesh(lowerGeom, origMesh.material));
+    pivot.add(lowerPivot);
     pivot.position.copy(this.visualScene.worldToLocal(anchorWorld.clone()));
     this.visualScene.add(pivot);
+    const pincerWorld = lowest.getCenter(new THREE.Vector3()).setY(minClawY + 1.4);
+    const pincerLocal = pincerWorld.applyMatrix4(worldToScene).sub(localAnchor).sub(hingeLocal);
 
     this.claws.push({
       pivot,
+      lowerPivot,
       origMesh,
       origGeom,
       railGeom,
       clawGeom,
+      lowerGeom,
       anchorWorld,
       axisWorld,
       swingAxis,
+      upperLength: Math.max(1, anchorWorld.y - hingeWorld.y),
+      lowerLength: Math.max(1, -pincerLocal.y),
+      swingTick: 0,
+      upperAngle: 0,
+      lowerAngle: 0,
+      upperVelocity: 0,
+      lowerVelocity: 0,
       travelMin,
       travelMax,
-      pincerLocal: new THREE.Vector3(0, minClawY - anchorWorld.y + 1.4, 0),
+      pincerLocal,
       hitCooldown: 0,
     });
   }
@@ -858,12 +981,12 @@ export class TrackActors {
     // Oscillating overhead mechanical claws on Factory & MK1 Factory
     for (const claw of this.claws) {
       if (claw.hitCooldown > 0) claw.hitCooldown = Math.max(0, claw.hitCooldown - dt);
-      const phase = clock * 0.76;
+      const phase = clock * CLAW_RAIL_FREQUENCY;
       const slide = THREE.MathUtils.lerp(claw.travelMin, claw.travelMax, (1 - Math.cos(phase)) * 0.5);
       this.tmpVec.copy(claw.anchorWorld).addScaledVector(claw.axisWorld, slide);
       claw.pivot.position.copy(this.visualScene.worldToLocal(this.tmpVec.clone()));
-      claw.pivot.quaternion.setFromAxisAngle(claw.swingAxis, Math.sin(phase) * .075 + Math.sin(clock * 2.6) * .03);
-      claw.pivot.localToWorld(this.tmpVec.copy(claw.pincerLocal));
+      updateClawSwing(claw, clock);
+      claw.lowerPivot.localToWorld(this.tmpVec.copy(claw.pincerLocal));
 
       if (claw.hitCooldown <= 0) {
         for (const k of karts) {
@@ -910,6 +1033,7 @@ export class TrackActors {
       claw.origMesh.geometry = claw.origGeom;
       claw.railGeom.dispose();
       claw.clawGeom.dispose();
+      claw.lowerGeom.dispose();
       claw.pivot.removeFromParent();
     }
     this.claws.length = 0;

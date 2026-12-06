@@ -3686,11 +3686,18 @@ export class UIManager {
       }
     }
     const rankImg = document.getElementById('hud-rank-img') as HTMLImageElement;
-    rankImg.classList.toggle('hidden', snap.rank > 6);
-    if (snap.rank <= 6) rankImg.src = this.rankIconPath(snap.rank, this.activeRaceEdition);
+    const showRankIcon = snap.rank >= 1 && snap.rank <= (this.engine.isOnline ? 10 : 6);
+    rankImg.classList.toggle('hidden', !showRankIcon);
+    if (showRankIcon) {
+      const path = this.rankIconPath(snap.rank, this.activeRaceEdition);
+      if (rankImg.getAttribute('src') !== path) {
+        rankImg.src = path;
+        rankImg.alt = `#${snap.rank}`;
+      }
+    }
     const rankNumber = document.getElementById('hud-rank-number')!;
-    rankNumber.classList.toggle('hidden', snap.rank <= 6);
-    if (snap.rank > 6) rankNumber.textContent = `${snap.rank}/${snap.totalRacers}`;
+    rankNumber.classList.toggle('hidden', showRankIcon);
+    if (!showRankIcon) rankNumber.textContent = `${snap.rank}/${snap.totalRacers}`;
 
     document.getElementById('hud-lap-text')!.textContent = snap.practice ? '练习' : `${snap.lap} / ${snap.totalLaps}`;
     this.setHudDigits('hud-time-text', this.formatTime(snap.timeSec));

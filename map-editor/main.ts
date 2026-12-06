@@ -9,7 +9,7 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { AssetLoader, type LoadedTrack } from '../src/assets/AssetLoader';
 import {
   aimTrackRamp, buildTrackPlacement, canonicalTrackPlacement, createPlacementGroundSampler, createPlacementMaterials,
-  parseTrackPlacementLayout, ITEM_HEIGHT_LIMITS, MODEL_SCALE_LIMITS, MODEL_TRANSFORM_LIMITS, PLACEMENT_LIMITS,
+  parseTrackPlacementLayout, MODEL_SCALE_LIMITS, MODEL_TRANSFORM_LIMITS, PLACEMENT_LIMITS,
   trackPlacementView, type PlacedTrackPart, type TrackPlacementLayout,
 } from '../src/assets/TrackPlacementLayout';
 import { animateSolidRampTexture } from '../src/assets/TrackRamps';
@@ -38,8 +38,7 @@ const fields = [...document.querySelectorAll<HTMLInputElement>('input[data-part]
 type Tool = 'select' | 'landing' | PlacedTrackPart['kind'];
 type Field = 'yaw' | 'scale' | keyof typeof PLACEMENT_LIMITS | keyof typeof MODEL_TRANSFORM_LIMITS;
 const limits = { ...PLACEMENT_LIMITS, ...MODEL_TRANSFORM_LIMITS, yaw: [0, 360], scale: MODEL_SCALE_LIMITS };
-const fieldLimits = (field: Field, kind?: PlacedTrackPart['kind']) =>
-  field === 'heightOffset' && kind === 'item' ? ITEM_HEIGHT_LIMITS : limits[field];
+const fieldLimits = (field: Field) => limits[field];
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
@@ -398,7 +397,7 @@ function refresh(save = false, record = true) {
     byId('coords').textContent = selection.anchor.map(n => n.toFixed(1)).join(' / ');
     for (const field of fields) {
       const key = field.dataset.part as Field;
-      const [min, max] = fieldLimits(key, selection.kind);
+      const [min, max] = fieldLimits(key);
       field.min = String(min);
       field.max = String(max);
       field.value = String(Number((selection[key] ?? (key === 'scale' ? 1 : 0)).toFixed(2)));
@@ -626,7 +625,7 @@ function editField(field: Field, input: HTMLInputElement, commit: boolean) {
   if (!selection || input.disabled ||
     (['scale', 'pitch', 'roll'].includes(field) && selection.kind !== 'model') ||
     (field === 'heightOffset' && selection.kind !== 'model' && selection.kind !== 'item')) return;
-  const [min, max] = fieldLimits(field, selection.kind);
+  const [min, max] = fieldLimits(field);
   if (Number.isFinite(input.valueAsNumber)) {
     const value = input.type === 'range' ? Number(input.valueAsNumber.toFixed(2)) : input.valueAsNumber;
     selection[field] = THREE.MathUtils.clamp(value, min, max);

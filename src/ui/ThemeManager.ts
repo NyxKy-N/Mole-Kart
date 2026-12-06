@@ -45,8 +45,11 @@ export class ThemeManager {
   }
 
   getRankIconPath(theme: VisualTheme, rank: number): string {
+    if (theme === 'online') {
+      return `assets/ui/online-ranks/rank_${Math.max(1, Math.min(10, rank))}.png`;
+    }
     const r = Math.max(1, Math.min(6, rank));
-    if (theme === 'mk2' || theme === 'online') {
+    if (theme === 'mk2') {
       return `assets/ui/mk2/hud/rank_${r}.png`;
     }
     return `assets/ui/sliced/rank_${r}.png`;

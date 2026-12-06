@@ -121,7 +121,7 @@ function pickRestClip(clips: THREE.AnimationClip[], kind: string): THREE.Animati
 }
 
 function creatureClips(clips: THREE.AnimationClip[], kind: string): THREE.AnimationClip[] {
-  if (!['shark', 'pterosaur', 'mole', 'pirate'].includes(kind)) return clips;
+  if (!['shark', 'pterosaur', 'mole', 'pirate', 'plant', 'robot'].includes(kind)) return clips;
   const pirateIdle = kind === 'pirate' ? clips.find(clip => /^idle$/i.test(clip.name)) : undefined;
   const pirateRoot = pirateIdle?.tracks.find(track => /^bip[ _]*root\.quaternion$/i.test(track.name));
   return clips.map(source => {
@@ -151,6 +151,25 @@ function creatureClips(clips: THREE.AnimationClip[], kind: string): THREE.Animat
         const pose = new THREE.Quaternion();
         for (let i = 0; i < torso.values.length; i += 4) {
           pose.fromArray(torso.values, i).slerp(rest, 0.4).toArray(torso.values, i);
+        }
+      }
+    }
+    if (/^knock$/i.test(clip.name) && (kind === 'plant' || kind === 'robot')) {
+      // Keep the hit recoil, but remove the offline ragdoll fall from the patrol rig.
+      const body = kind === 'plant' ? /^(spine\d*)\.(position|quaternion)$/i : /^root\.(position|quaternion)$/i;
+      for (const track of clip.tracks) {
+        if (!body.test(track.name)) continue;
+        if (track instanceof THREE.QuaternionKeyframeTrack) {
+          const rest = new THREE.Quaternion().fromArray(track.values);
+          const pose = new THREE.Quaternion();
+          for (let i = 0; i < track.values.length; i += 4) {
+            pose.fromArray(track.values, i).slerp(rest, 0.76).toArray(track.values, i);
+          }
+        } else {
+          const rest = track.values.slice(0, 3);
+          for (let i = 3; i < track.values.length; i++) {
+            track.values[i] = THREE.MathUtils.lerp(rest[i % 3], track.values[i], 0.24);
+          }
         }
       }
     }
@@ -192,14 +211,19 @@ function prepareCreature(gltf: GLTF, kind: string) {
     mixer.stopAllAction();
     return box;
   };
-  if (kind === 'pirate' && restClip) {
-    const neck = model.getObjectByName('Neck');
-    const hips = model.getObjectByName('Pelvis');
-    if (neck && hips) {
+  if ((kind === 'pirate' || kind === 'plant' || kind === 'robot') && restClip) {
+    const upperBones = kind === 'robot' ? ['Bone12', 'Bone14'] : [kind === 'plant' ? 'spine2' : 'Neck'];
+    const baseBone = model.getObjectByName(kind === 'robot' ? 'Root' : kind === 'plant' ? 'spine' : 'Pelvis');
+    const landmarks = upperBones.map(name => model.getObjectByName(name));
+    if (baseBone && landmarks.every(node => node !== undefined)) {
       mixer.clipAction(restClip).play();
-      mixer.update(Math.min(restClip.duration / 2, 0.25));
+      mixer.update(kind === 'robot' ? 0 : Math.min(restClip.duration / 2, 0.25));
       model.updateMatrixWorld(true);
-      const up = neck.getWorldPosition(new THREE.Vector3()).sub(hips.getWorldPosition(new THREE.Vector3())).normalize();
+      // The midpoint of the robot's two antenna bones marks the top of its body.
+      const up = new THREE.Vector3();
+      const point = new THREE.Vector3();
+      for (const node of landmarks) up.add(node!.getWorldPosition(point));
+      up.divideScalar(landmarks.length).sub(baseBone.getWorldPosition(point)).normalize();
       mixer.stopAllAction();
       if (up.lengthSq() > 0.5 && up.y < 0.84) {
         model.quaternion.premultiply(new THREE.Quaternion().setFromUnitVectors(up, new THREE.Vector3(0, 1, 0)));

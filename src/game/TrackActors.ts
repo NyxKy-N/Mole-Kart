@@ -146,8 +146,7 @@ interface TollgateArm {
   restLocalQuat: THREE.Quaternion;
   liftAxisInParent: THREE.Vector3;
   currentAngle: number;
-  redLights: THREE.Object3D[];
-  greenLights: THREE.Object3D[];
+  signal?: { red: THREE.Object3D; green: THREE.Object3D };
 }
 
 interface FactoryClaw {
@@ -406,38 +405,32 @@ export class TrackActors {
         restLocalQuat: armNode.quaternion.clone(),
         liftAxisInParent,
         currentAngle: 0,
-        redLights: [],
-        greenLights: [],
       });
     }
 
-    // Pair Maple tollgate signal lights (light01_mov..06_mov) cleanly with each barrier arm
-    if (this.tollgates.length > 0) {
-      const lightPos = new THREE.Vector3();
-      this.visualScene.traverse((obj) => {
-        if (!/^light_?mov(?:\d+)?$/i.test(obj.name) && !/^light\d+_mov$/i.test(obj.name)) return;
-        const red = obj.getObjectByName('red_mov');
-        const green = obj.getObjectByName('blue_mov');
-        if (!red && !green) return;
-        obj.getWorldPosition(lightPos);
-        let nearest = this.tollgates[0];
-        let bestDistSq = lightPos.distanceToSquared(nearest.triggerWorldPos);
-        for (let t = 1; t < this.tollgates.length; t++) {
-          const dSq = lightPos.distanceToSquared(this.tollgates[t].triggerWorldPos);
-          if (dSq < bestDistSq) {
-            bestDistSq = dSq;
-            nearest = this.tollgates[t];
-          }
-        }
-        if (red) {
-          red.visible = true;
-          nearest.redLights.push(red);
-        }
-        if (green) {
-          green.visible = false;
-          nearest.greenLights.push(green);
-        }
-      });
+    if (this.tollgates.length === 0) return;
+    // Exported pivots are offset from the lenses and arms. Match their geometry centers in the road plane.
+    const signals: Array<{ red: THREE.Object3D; green: THREE.Object3D; center: THREE.Vector3 }> = [];
+    this.visualScene.traverse(obj => {
+      if (!/^light_?mov(?:_?\d+)?$/i.test(obj.name)) return;
+      const find = (name: string) => obj.children.find(child => (child.userData.name || child.name).replace(/_\d+$/, '') === name);
+      const red = find('red_mov'), green = find('blue_mov');
+      if (!red || !green) return;
+      red.visible = true;
+      green.visible = false;
+      const overlay = find('Plane01');
+      if (overlay) overlay.visible = false;
+      signals.push({ red, green, center: new THREE.Box3().setFromObject(red).getCenter(new THREE.Vector3()).setY(0) });
+    });
+    const pairs = this.tollgates.flatMap(gate => {
+      const center = new THREE.Box3().setFromObject(gate.armNode).getCenter(new THREE.Vector3()).setY(0);
+      return signals.map(signal => ({ gate, signal, distance: center.distanceToSquared(signal.center) }));
+    }).sort((a, b) => a.distance - b.distance);
+    const assigned = new Set<typeof signals[number]>();
+    for (const { gate, signal } of pairs) {
+      if (gate.signal || assigned.has(signal)) continue;
+      gate.signal = signal;
+      assigned.add(signal);
     }
   }
 
@@ -775,9 +768,11 @@ export class TrackActors {
       this.tmpQuat.setFromAxisAngle(gate.liftAxisInParent, gate.currentAngle);
       gate.armNode.quaternion.copy(this.tmpQuat).multiply(gate.restLocalQuat);
 
-      const isOpen = anyNear || gate.currentAngle > 0.22;
-      for (const r of gate.redLights) r.visible = !isOpen;
-      for (const g of gate.greenLights) g.visible = isOpen;
+      if (gate.signal) {
+        const isOpen = gate.currentAngle > TOLLGATE_LIFT_RAD * 0.65;
+        gate.signal.red.visible = !isOpen;
+        gate.signal.green.visible = isOpen;
+      }
     }
 
     // Oscillating overhead mechanical claws on Factory & MK1 Factory
@@ -826,6 +821,10 @@ export class TrackActors {
       g.armNode.position.copy(g.restLocalPos);
       g.armNode.quaternion.copy(g.restLocalQuat);
       g.armNode.updateMatrixWorld(true);
+      if (g.signal) {
+        g.signal.red.visible = true;
+        g.signal.green.visible = false;
+      }
     }
     this.creatures.length = 0;
     this.tollgates.length = 0;

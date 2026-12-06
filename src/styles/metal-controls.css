@@ -1,46 +1,117 @@
-/* The inner bevel follows the chassis panel's asymmetric cut corners. */
+:root {
+  --metal-wide-blue: url('/assets/ui/metal-v2/wide-blue.png');
+  --metal-wide-gold: url('/assets/ui/metal-v2/wide-gold.png');
+  --metal-round-blue: url('/assets/ui/metal-v2/round-blue.png');
+  --metal-round-gold: url('/assets/ui/metal-v2/round-gold.png');
+}
+
 body :is(.btn-primary, .btn-secondary, .btn-ghost, .btn-mole-pill, .btn-skewed, .btn-kart-step,
   .btn-spec, .btn-emote, .btn-hud-pause, .keybind-btn, .edition-tab-btn, .track-cat-btn,
   .lobby-cat-btn, .edition-pill-btn, .mode-tile-footer, .mode-tile-art, .online-portal-btn,
-  .rule-pill, .hud-editor-marker, .lp-act-btn, .chapter-arc-tab) {
+  .rule-pill, .hud-editor-marker, .lp-act-btn, .chapter-arc-tab, .evo-tier-btn, .acc-lvl-btn) {
   --plate-light: #50c8ff;
   --plate-mid: #157eb8;
   --plate-low: #115083;
   --plate-shadow: #0a2749;
-  --plate-edge: #9dc5e4;
-  --plate-rim: #263d5e;
+  --plate-edge: #b6c1ca;
+  --plate-rim: #292e3a;
   --plate-cut: clamp(5px, 0.75em, 11px);
+  --metal-wide: var(--metal-wide-blue);
+  --metal-round: var(--metal-round-blue);
+  --metal-tint: 0deg;
+  --metal-chroma: 1;
   color: #fff;
   clip-path: polygon(var(--plate-cut) 0, calc(100% - var(--plate-cut)) 0, 100% 37%,
     calc(100% - 5px) 100%, 5px 100%, 0 59%);
-  border: 2px solid transparent;
+  border: 3px solid transparent;
   border-image: none !important;
   border-radius: 0;
   background:
     linear-gradient(170deg, #fff4 0 13%, #fff0 14%) padding-box,
     linear-gradient(180deg, var(--plate-light), var(--plate-mid) 42%, var(--plate-low) 44%, var(--plate-shadow)) padding-box,
-    linear-gradient(180deg, #eff9ff, var(--plate-edge) 23%, var(--plate-rim) 57%, #adc1d2 72%, #152133) border-box !important;
+    linear-gradient(180deg, #fbfdff 2%, #7a8a9b 21%, var(--plate-edge) 37%, var(--plate-rim) 61%, #e0e5e9 74%, #191f2a 100%) border-box !important;
   box-shadow: inset 0 1px 0 #fff8, inset 0 -2px 0 #050d2d88;
   text-shadow: 0 1px 2px #071128, 0 1px 3px #071128;
   font-weight: 850;
   transition: filter 150ms ease-out, translate 150ms ease-out;
 }
 
-body :is(.btn-primary, .btn-skew-gold, #btn-mode-prop :is(.mode-tile-art,.mode-tile-footer)) {
+body :is(.btn-primary, .btn-skew-gold, .evo-tier-btn.active, .acc-lvl-btn.active, #btn-mode-prop :is(.mode-tile-art,.mode-tile-footer)) {
   --plate-light: #ffd86a; --plate-mid: #db8c20; --plate-low: #a64c0a; --plate-shadow: #702a0e;
   --plate-edge: #f7db92; --plate-rim: #61452a;
+  --metal-wide: var(--metal-wide-gold); --metal-round: var(--metal-round-gold);
 }
 
 body :is(.btn-skew-purple, .btn-mole-pill-evo, .online-portal-btn, #btn-open-settings-title :is(.mode-tile-art,.mode-tile-footer),
   .edition-pill-btn[aria-pressed='true'], .edition-tab-btn[aria-pressed='true'], .track-cat-btn[aria-pressed='true'],
-  .lobby-cat-btn[aria-pressed='true'], .chapter-arc-tab[aria-selected='true'], .hud-editor-marker[aria-pressed='true']) {
+  .lobby-cat-btn[aria-pressed='true'], .chapter-arc-tab[aria-selected='true'], .hud-editor-marker[aria-pressed='true'],
+  .hud-camera-btn[aria-pressed='true'], .keybind-btn.listening) {
   --plate-light: #f6a0fa; --plate-mid: #c049ce; --plate-low: #7b299d; --plate-shadow: #4a195c;
   --plate-edge: #e6ade9; --plate-rim: #5b326d;
+  --metal-tint: 95deg;
 }
 
 body :is(.btn-skew-red, #btn-back-title, #btn-lobby-leave, #btn-pause, .lp-act-btn.kick) {
   --plate-light: #ff9a74; --plate-mid: #e7592c; --plate-low: #ac2919; --plate-shadow: #631f20;
   --plate-edge: #f9b9a2; --plate-rim: #79453c;
+  --metal-wide: var(--metal-wide-gold); --metal-round: var(--metal-round-gold); --metal-tint: -41deg;
+  --metal-chroma: 1.65;
+}
+
+/* Stretch only the middle of the generated chassis, keeping the slanted ends and screws intact. */
+body :is(.btn-primary, .btn-secondary, .btn-ghost, .btn-mole-pill, .btn-skewed, .btn-kart-step, .btn-spec,
+  .btn-emote, .btn-hud-pause, .keybind-btn, .edition-tab-btn, .track-cat-btn, .lobby-cat-btn,
+  .edition-pill-btn, .mode-tile-footer, .mode-tile-art, .online-portal-btn, .lp-act-btn, .chapter-arc-tab) {
+  position: relative;
+  isolation: isolate;
+  clip-path: none;
+  background: none !important;
+  border: 0;
+  box-shadow: none;
+  text-shadow: 0 1px 1px #041327, 0 1px 3px #041327, 0 -1px 1px #041327a6;
+}
+body :is(.btn-primary, .btn-secondary, .btn-ghost, .btn-mole-pill, .btn-skewed, .btn-kart-step, .btn-spec,
+  .btn-emote, .btn-hud-pause, .keybind-btn, .edition-tab-btn, .track-cat-btn, .lobby-cat-btn,
+  .edition-pill-btn, .mode-tile-footer, .mode-tile-art, .online-portal-btn, .lp-act-btn, .chapter-arc-tab)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-image: var(--metal-wide) 62 57 fill / min(45%, 0.82em) min(26%, 1.06em) stretch;
+  filter: hue-rotate(var(--metal-tint)) saturate(var(--metal-chroma)) drop-shadow(0 2px 2px #071321a3);
+}
+body .mode-tile-art::after {
+  border-image-width: 39% min(23%, 1.65rem);
+}
+body .online-portal-btn small { color: #fff; }
+body :is(.btn-kart-step, .hud-right-controls .btn-hud-pause):not(.hidden) {
+  display: inline-grid;
+  place-items: center;
+  align-self: center;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+}
+body :is(.btn-kart-step, .hud-right-controls .btn-hud-pause)::after {
+  border-image: none;
+  background: var(--metal-round) center / contain no-repeat;
+}
+body .btn-kart-step { font-size: 1.19rem; line-height: 1; }
+body .btn-kart-step span { translate: 0 -1px; }
+body .hud-right-controls .btn-hud-pause img {
+  width: 66%;
+  height: 66%;
+  object-fit: contain;
+  filter: grayscale(1) brightness(1.55) drop-shadow(0 1px 1px #071321);
+}
+body .btn-fs-hud { font-size: 0.68rem; }
+body .arcade-next-arrow {
+  background-image: var(--metal-round-gold);
+  filter: drop-shadow(0 4px 3px #07102099);
+  text-shadow: 0 2px 2px #553409, 0 0 2px #553409;
 }
 
 body button:enabled:hover:is(.btn-primary, .btn-secondary, .btn-ghost, .btn-mole-pill, .btn-skewed,
@@ -89,9 +160,9 @@ body:is([data-theme='mk1'],[data-theme='mk2']) .mode-tile .mode-tile-art img {
 .btn-fs { --menu-glyph: url('/assets/ui/metal-v1/fullscreen.png'); }
 
 :is(.touch-controls, #le-stage) .tc-btn {
-  --touch-light: #64cafe;
-  --touch-mid: #165e98;
-  --touch-dark: #13314e;
+  --touch-bezel: var(--metal-round-blue);
+  --touch-tint: 0deg;
+  --touch-chroma: 1;
   border-radius: 0;
   border: none;
   background: none;
@@ -100,13 +171,15 @@ body:is([data-theme='mk1'],[data-theme='mk2']) .mode-tile .mode-tile-art img {
   -webkit-tap-highlight-color: transparent;
 }
 :is(.touch-controls, #le-stage) :is(.tc-drift, .tc-lookback) {
-  --touch-light: #e789ef; --touch-mid: #863ab1; --touch-dark: #401b5c;
+  --touch-tint: 95deg;
 }
 :is(.touch-controls, #le-stage) .tc-item {
-  --touch-light: #ffdc72; --touch-mid: #b17a24; --touch-dark: #5d3816;
+  --touch-bezel: var(--metal-round-gold);
 }
 :is(.touch-controls, #le-stage) .tc-reset {
-  --touch-light: #ffc098; --touch-mid: #c2502c; --touch-dark: #662924;
+  --touch-bezel: var(--metal-round-gold);
+  --touch-tint: -41deg;
+  --touch-chroma: 1.65;
 }
 :is(.touch-controls, #le-stage) .tc-btn::before {
   display: block;
@@ -116,31 +189,57 @@ body:is([data-theme='mk1'],[data-theme='mk2']) .mode-tile .mode-tile-art img {
   z-index: -1;
   content: '';
   pointer-events: none;
-  clip-path: polygon(20% 5%, 77% 5%, 96% 27%, 92% 78%, 72% 96%, 22% 96%, 4% 72%, 5% 29%);
-  border-radius: 0;
-  border: 3px solid transparent;
-  filter: none;
-  background: linear-gradient(160deg, #fff5, #fff0 37%) padding-box,
-    linear-gradient(180deg, var(--touch-light), var(--touch-mid) 43%, var(--touch-dark)) padding-box,
-    linear-gradient(145deg, #d6ebfb, #485874 53%, #acc5db 79%, #172338) border-box;
-  box-shadow: inset 0 1px 0 #fff8;
+  clip-path: none;
+  border: 0;
+  filter: hue-rotate(var(--touch-tint)) saturate(var(--touch-chroma)) drop-shadow(0 3px 3px #0713219c);
+  background: var(--touch-bezel) center / contain no-repeat;
+  box-shadow: none;
 }
-:is(.touch-controls, #le-stage) .tc-btn:is(.pressed, .has-item)::before { filter: brightness(1.23); }
+:is(.touch-controls, #le-stage) .tc-btn:is(.pressed, .has-item)::before {
+  filter: hue-rotate(var(--touch-tint)) saturate(var(--touch-chroma)) brightness(1.22) drop-shadow(0 2px 2px #071321a3);
+}
 :is(.touch-controls, #le-stage) .tc-btn :is(.tc-art-icon, .tc-item-empty) {
   width: 58%;
   height: 58%;
   object-fit: contain;
   pointer-events: none;
+  filter: drop-shadow(0 2px 2px #071321b3);
+}
+.touch-controls .tc-swipe {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  border-image: var(--metal-wide-blue) 62 57 fill / 12px 16px stretch;
+}
+.touch-controls .tc-swipe-thumb {
+  border: 0;
+  background: var(--metal-round-gold) center / contain no-repeat;
+  filter: drop-shadow(0 2px 2px #071321a3);
 }
 .hud-editor-marker { display: flex; align-items: center; gap: 0.24em; }
 .hud-editor-marker img { width: 1.15em; height: 1.15em; pointer-events: none; }
 #le-stage .le-btn > .le-cap { text-shadow: 0 1px 3px #081630; }
+#le-stage .tc-item > .le-cap { bottom: calc(100% + 3px); }
+#le-stage .le-btn.selected::before {
+  border-radius: 50%;
+  outline: 2px solid #ffe488;
+  outline-offset: 2px;
+}
 body :is(.lobby-select, .rule-pill select) {
   border: 1px solid #7694b0;
   background-color: #132945;
   box-shadow: inset 0 1px 0 #b8d7f44d;
 }
 body input[type='checkbox'] { accent-color: #c049ce; }
+
+@media (max-width: 600px), (max-height: 560px) {
+  body :is(.btn-kart-step, .hud-right-controls .btn-hud-pause):not(.hidden) {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    min-height: 32px;
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   body button, body .mode-tile-art { transition-duration: 0s; }

@@ -19,6 +19,10 @@ const CORE_ASSETS = [
   './assets/ui/metal-v1/trophy.png',
   './assets/ui/metal-v1/book.png',
   './assets/ui/metal-v1/app-72.png',
+  './assets/ui/metal-v2/wide-blue.png',
+  './assets/ui/metal-v2/wide-gold.png',
+  './assets/ui/metal-v2/round-blue.png',
+  './assets/ui/metal-v2/round-gold.png',
   './assets/ui/loading_ipad.png',
   './assets/ui/zh-hanslogo.png',
 ];

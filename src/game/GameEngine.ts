@@ -2289,7 +2289,8 @@ export class GameEngine {
       this.countdownTimer <= 0.35 &&
       this.graph
     ) {
-      this.getLocalKart()?.respawnOnTrack(this.graph, this.collision ?? undefined);
+      this.getLocalKart()?.respawnOnTrack(this.graph, this.collision ?? undefined, undefined,
+        pos => this.trackActors?.blocksClawRecoveryAt(pos) ?? false);
     }
   }
 

@@ -371,6 +371,11 @@ export class UIManager {
       : `assets/ui/sliced/card_${c.key}.png`;
   }
 
+  private trackCoverPath(track: TrackInfo): string {
+    const cover = track.thumb.startsWith('mk2/tracks/thumb_') ? track.thumb.replace('/thumb_', '/') : track.cover ?? track.thumb;
+    return `assets/ui/${cover}`;
+  }
+
   private rankIconPath(rank: number, ed: GameEdition): string {
     const t: VisualTheme = this.engine.isOnline ? 'online' : ed;
     return this.theme.getRankIconPath(t, rank);
@@ -1325,7 +1330,7 @@ export class UIManager {
             : '';
 
         row.innerHTML = `
-          <img src="${this.charIconPath(c)}" alt="${escapeHtml(c.name)}" />
+          <img class="lp-portrait" src="${this.charIconPath(c)}" alt="${escapeHtml(c.name)}" />
           <div class="lp-info">
             <div class="lp-name">${escapeHtml(p.nickname)}${isMe ? ' (你)' : ''} ${roleTag}${emoteHtml}</div>
             <div class="lp-sub">${escapeHtml(c.name)} · ${escapeHtml(car.name)}</div>
@@ -1404,7 +1409,9 @@ export class UIManager {
       this.renderLobbyTrackChoices(track.id);
     }
     trackSelect.disabled = !this.mp.isHost;
-    (document.getElementById('lobby-track-thumb') as HTMLImageElement).src = `assets/ui/${track.cover ?? track.thumb}`;
+    const trackThumb = document.getElementById('lobby-track-thumb') as HTMLImageElement;
+    trackThumb.src = this.trackCoverPath(track);
+    trackThumb.alt = track.name;
 
     const mk1TrBtn = document.getElementById('btn-lobby-tracks-mk1') as HTMLButtonElement | null;
     const mk2TrBtn = document.getElementById('btn-lobby-tracks-mk2') as HTMLButtonElement | null;
@@ -2172,8 +2179,7 @@ export class UIManager {
     const recStr = best ? `个人最佳 (${best.laps}圈)：${this.formatTime(best.time)}` : '尚无个人纪录';
     const imgEl = document.getElementById('track-preview-img') as HTMLImageElement | null;
     if (imgEl) {
-      const cover = t.thumb.startsWith('mk2/tracks/thumb_') ? t.thumb.replace('/thumb_', '/') : t.cover ?? t.thumb;
-      imgEl.src = `assets/ui/${cover}`;
+      imgEl.src = this.trackCoverPath(t);
       imgEl.alt = t.name;
     }
     const medalTier = this.storage.getBestMedalForTrack(recordId, t.medalTimes);

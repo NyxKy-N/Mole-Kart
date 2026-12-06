@@ -21,6 +21,8 @@ import type { TrackCollision } from './TrackCollision';
 
 export type { KartInput };
 
+type RecoveryTarget = { pos: THREE.Vector3; yaw: number; avoid?: (pos: THREE.Vector3) => boolean };
+
 const _tmpFwd = new THREE.Vector3();
 const _tmpUp = new THREE.Vector3();
 const _tmpRight = new THREE.Vector3();
@@ -123,7 +125,7 @@ export class KartEntity {
 
   // Status effects (FStateMachine)
   public spinoutTimer = 0;
-  private clawFall?: { elapsed: number; pos: THREE.Vector3; yaw: number };
+  private clawFall?: RecoveryTarget & { elapsed: number };
   public clawFade = 0;
   public npcStunTimer = 0;
   public launchTimer = 0;
@@ -487,19 +489,9 @@ export class KartEntity {
     }
   }
 
-  public startClawFall(collision: TrackCollision): void {
+  public startClawFall(avoid: (pos: THREE.Vector3) => boolean): void {
     if (this.clawFall) return;
-    const yaw = this.lastRecoverYaw;
-    const safePos = this.lastRecoverPos.clone();
-    for (const distance of [8, 5, 2]) {
-      const x = safePos.x - Math.sin(yaw) * distance;
-      const z = safePos.z - Math.cos(yaw) * distance;
-      const floor = collision.raycastRoadColumn(x, z, safePos.y);
-      if (!floor.hit || Math.abs(floor.y - safePos.y) > 3) continue;
-      safePos.set(x, floor.y + 0.14, z);
-      break;
-    }
-    this.clawFall = { elapsed: 0, pos: safePos, yaw };
+    this.clawFall = { elapsed: 0, pos: this.lastRecoverPos.clone(), yaw: this.lastRecoverYaw, avoid };
     this.triggerSpinout(1.05);
     this.grounded = false;
     this.surface = 'air';
@@ -521,11 +513,11 @@ export class KartEntity {
     this.capturePrevState();
     if (this.clawFall) {
       const fall = this.clawFall;
-      fall.elapsed += dt;
+      const fallStep = Math.min(dt, 1.05 - fall.elapsed);
+      fall.elapsed += fallStep;
       this.clawFade = THREE.MathUtils.smoothstep(fall.elapsed, .32, .78);
-      if (fall.elapsed > .48) this.pos.y -= dt * (5 + (fall.elapsed - .48) * 35);
+      if (fall.elapsed > .48) this.pos.y -= fallStep * (5 + (fall.elapsed - .48) * 35);
       if (fall.elapsed >= 1.05) {
-        this.clawFall = undefined;
         this.respawnOnTrack(graph, collision, fall);
       }
       return;
@@ -1153,82 +1145,69 @@ export class KartEntity {
     this.wheelSpin += this.forwardSpeed * dt * 2.2;
   }
 
-  public respawnOnTrack(graph: RaceGraph, collision?: TrackCollision, exact?: { pos: THREE.Vector3; yaw: number }): void {
-    const rp = graph.getNearestRecoverPoint(graph.hasElevation ? this.lastRecoverPos : this.pos, this.trackS);
-    const refY = this.lastRecoverPos.y;
-    let targetX = rp.pos.x;
-    let targetY = refY + 0.14;
-    let targetZ = rp.pos.z;
-    let yaw = Math.atan2(rp.forward.x, rp.forward.z);
+  public respawnOnTrack(
+    graph: RaceGraph, collision?: TrackCollision, exact?: RecoveryTarget, avoidHazard?: RecoveryTarget['avoid'],
+  ): void {
+    const recovery = exact ?? this.clawFall;
+    const avoid = recovery?.avoid ?? avoidHazard;
+    const reference = recovery?.pos ?? this.lastRecoverPos;
+    const refY = reference.y;
+    const routeS = recovery?.avoid ? graph.projectPosition(reference.x, reference.z, refY).s : this.trackS;
+    const rp = graph.getNearestRecoverPoint(reference, routeS);
+    const target = recovery?.pos.clone() ?? rp.pos.clone();
+    let yaw = recovery?.yaw ?? Math.atan2(rp.forward.x, rp.forward.z);
     let landedSurface: SurfaceType = 'road';
     const landedNormal = new THREE.Vector3(0, 1, 0);
 
     if (collision) {
       const candidate = new THREE.Vector3();
-      const exactClear = exact && collision.isClearOfPlacedModels(exact.pos);
-      const candidates: [number, number][] = [
-        [rp.pos.x, rp.pos.z],
-        [rp.pos.x + 2.5, rp.pos.z],
-        [rp.pos.x - 2.5, rp.pos.z],
-        [rp.pos.x, rp.pos.z + 2.5],
-        [rp.pos.x, rp.pos.z - 2.5],
-      ];
-      candidates.push([this.lastRecoverPos.x, this.lastRecoverPos.z]);
-      for (const offset of [0, 8, -8, 16, -16, 24, -24, 36, -36, 54, -54, 80, -80]) {
-        const pt = graph.getMainLoopPointAtS(this.trackS + offset);
-        for (const lane of [0, -3, 3]) {
-          candidates.push([pt.pos.x + pt.tangentZ * lane, pt.pos.z - pt.tangentX * lane]);
-        }
-      }
-
-      const tryRecover = (cx: number, cz: number) => {
+      const wallProbe = new THREE.Vector3();
+      const zeroVelocity = new THREE.Vector3();
+      const tryRecover = (cx: number, cz: number, preferredYaw?: number) => {
         const hit = collision.raycastRoadColumn(cx, cz, refY);
-        if (hit.hit && hit.normal.y > 0.55 && (!graph.hasElevation || Math.abs(hit.y - refY) <= 10) &&
-          collision.isClearOfPlacedModels(candidate.set(cx, hit.y + 0.14, cz))) {
-          targetX = cx;
-          targetY = hit.y + 0.14;
-          targetZ = cz;
-          landedSurface = hit.surface;
-          landedNormal.copy(hit.normal);
-
-          const sample = graph.projectPosition(targetX, targetZ, targetY);
-          const look = graph.getLookaheadTarget(sample.edgeIndex, targetX, targetZ, 14, 0, true);
-          const fdx = look.x - targetX;
-          const fdz = look.z - targetZ;
-          yaw =
-            Math.hypot(fdx, fdz) > 0.5
-              ? Math.atan2(fdx, fdz)
-              : Math.atan2(sample.tangentX, sample.tangentZ);
-          return true;
+        if (!hit.hit || hit.normal.y < 0.55 || Math.abs(hit.y - refY) > (graph.hasElevation ? 7 : 12)) return false;
+        candidate.set(cx, hit.y + 0.14, cz);
+        if (avoid?.(candidate) || !collision.isClearOfPlacedModels(candidate) ||
+          collision.resolveWalls(wallProbe.copy(candidate), zeroVelocity, 1.05)) return false;
+        for (const [dx, dz] of [[0.75, 0], [-0.75, 0], [0, 0.75], [0, -0.75]]) {
+          const edge = collision.raycastRoadColumn(cx + dx, cz + dz, hit.y);
+          if (!edge.hit || Math.abs(edge.y - hit.y) > 1.3) return false;
         }
-        return false;
+        target.copy(candidate);
+        landedSurface = hit.surface;
+        landedNormal.copy(hit.normal);
+        const sample = graph.projectPosition(cx, cz, hit.y);
+        const ahead = graph.getLookaheadTarget(sample.edgeIndex, cx, cz, 11, 0, true);
+        const routeYaw = Math.hypot(ahead.x - cx, ahead.z - cz) > 0.5
+          ? Math.atan2(ahead.x - cx, ahead.z - cz) : Math.atan2(sample.tangentX, sample.tangentZ);
+        yaw = preferredYaw !== undefined && Math.cos(preferredYaw - routeYaw) > 0.45 ? preferredYaw : routeYaw;
+        return true;
       };
-      let foundHit = exactClear || candidates.some(([x, z]) => tryRecover(x, z));
+      const alongRoute = (offset: number) => {
+        const pt = graph.getMainLoopPointAtS(routeS + offset);
+        return [0, -2.5, 2.5, -4.5, 4.5].some(lane =>
+          tryRecover(pt.pos.x + pt.tangentZ * lane, pt.pos.z - pt.tangentX * lane));
+      };
+      let foundHit = !!recovery && !recovery.avoid && tryRecover(reference.x, reference.z, recovery.yaw);
+      if (!foundHit && recovery?.avoid) {
+        foundHit = [-4, -7, -11, -16, -22, -32, -45].some(alongRoute);
+      } else if (!foundHit && this.isPlayer) {
+        foundHit = tryRecover(reference.x, reference.z, this.lastRecoverYaw);
+      }
+      if (!foundHit) foundHit = tryRecover(rp.pos.x, rp.pos.z);
+      if (!foundHit) foundHit = [0, -4, 4, -8, 8, -16, 16, -24, 24, -36, 36, -54, 54, -80, 80].some(alongRoute);
       for (let distance = 90; !foundHit && distance <= graph.lapLength / 2 + 10; distance += 10) {
-        for (const sign of [-1, 1]) {
-          const pt = graph.getMainLoopPointAtS(this.trackS + sign * distance);
-          if (tryRecover(pt.pos.x, pt.pos.z)) { foundHit = true; break; }
-        }
+        foundHit = alongRoute(-distance) || alongRoute(distance);
       }
-
-      if (!foundHit) {
-        targetX = this.lastRecoverPos.x;
-        targetY = this.lastRecoverPos.y + 0.14;
-        targetZ = this.lastRecoverPos.z;
-        yaw = this.lastRecoverYaw;
-        if (!collision.isClearOfPlacedModels(candidate.set(targetX, targetY, targetZ))) return;
-      }
-      if (!exactClear) exact = undefined;
+      if (!foundHit) return;
     }
 
-    this.pos.set(targetX, targetY, targetZ);
+    this.pos.copy(target);
     this.yaw = yaw;
-    if (exact) {
-      this.pos.copy(exact.pos);
-      this.yaw = exact.yaw;
-      landedSurface = 'road';
-      landedNormal.set(0, 1, 0);
-    }
+    this.clawFall = undefined;
+    const sample = graph.projectPosition(target.x, target.z, target.y);
+    this.currentEdge = sample.edgeIndex;
+    this.trackS = sample.s;
     this.grounded = true;
     this.surface = landedSurface;
     this.groundNormal.copy(landedNormal);

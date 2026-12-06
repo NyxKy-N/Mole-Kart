@@ -171,6 +171,9 @@ interface FactoryClaw {
   travelMin: number;
   travelMax: number;
   pincerLocal: THREE.Vector3;
+  neutralPincerY: number;
+  previousPincer: THREE.Vector3;
+  previousPincerTime: number;
   hitCooldown: number;
 }
 
@@ -211,6 +214,27 @@ const CLAW_RAIL_FREQUENCY = 0.76 * 1.19;
 const CLAW_SWING_HZ = 120;
 const CLAW_GRAVITY = 42;
 const LOWER_LINK_MASS_SHARE = 0.43;
+const CLAW_HIT_RADIUS = 3.25;
+const CLAW_HIT_HEIGHT = 3.35;
+
+function clawBlocksRecovery(claw: FactoryClaw, pos: THREE.Vector3): boolean {
+  const dx = pos.x - claw.anchorWorld.x, dz = pos.z - claw.anchorWorld.z;
+  const along = dx * claw.axisWorld.x + dz * claw.axisWorld.z;
+  const across = dx * claw.axisWorld.z - dz * claw.axisWorld.x;
+  const outsideRail = along - THREE.MathUtils.clamp(along, claw.travelMin, claw.travelMax);
+  return Math.abs(pos.y + 0.75 - claw.neutralPincerY) < CLAW_HIT_HEIGHT + 1 &&
+    Math.hypot(across, outsideRail) < CLAW_HIT_RADIUS + 3.5;
+}
+
+function clawSweepHits(claw: FactoryClaw, pincer: THREE.Vector3, kart: KartEntity, clock: number): boolean {
+  const previous = Math.abs(clock - claw.previousPincerTime) < 0.18 ? claw.previousPincer : pincer;
+  const yScale = CLAW_HIT_RADIUS / CLAW_HIT_HEIGHT;
+  const dx = pincer.x - previous.x, dy = (pincer.y - previous.y) * yScale, dz = pincer.z - previous.z;
+  const x = kart.pos.x - previous.x, y = (kart.pos.y + 0.75 - previous.y) * yScale, z = kart.pos.z - previous.z;
+  const lengthSq = dx * dx + dy * dy + dz * dz;
+  const t = lengthSq > 0 ? THREE.MathUtils.clamp((x * dx + y * dy + z * dz) / lengthSq, 0, 1) : 0;
+  return (x - dx * t) ** 2 + (y - dy * t) ** 2 + (z - dz * t) ** 2 < CLAW_HIT_RADIUS ** 2;
+}
 
 function updateClawSwing(claw: FactoryClaw, clock: number): void {
   const targetTick = Math.floor(clock * CLAW_SWING_HZ);
@@ -735,6 +759,7 @@ export class TrackActors {
     pivot.position.copy(this.visualScene.worldToLocal(anchorWorld.clone()));
     this.visualScene.add(pivot);
     const pincerWorld = lowest.getCenter(new THREE.Vector3()).setY(minClawY + 1.4);
+    const neutralPincerY = pincerWorld.y;
     const pincerLocal = pincerWorld.applyMatrix4(worldToScene).sub(localAnchor).sub(hingeLocal);
 
     this.claws.push({
@@ -758,8 +783,15 @@ export class TrackActors {
       travelMin,
       travelMax,
       pincerLocal,
+      neutralPincerY,
+      previousPincer: new THREE.Vector3(),
+      previousPincerTime: -Infinity,
       hitCooldown: 0,
     });
+  }
+
+  public blocksClawRecoveryAt(pos: THREE.Vector3): boolean {
+    return this.claws.some(claw => clawBlocksRecovery(claw, pos));
   }
 
   public update(clock: number, karts: KartEntity[], dt: number): void {
@@ -992,16 +1024,15 @@ export class TrackActors {
         for (const k of karts) {
           if (k.controlType === 'remote' || k.finished || k.invincibleTimer > 0 || k.scaleBigTimer > 0 ||
               k.spinoutTimer > 0 || k.respawnBlinkTimer > 0) continue;
-          if (Math.abs(k.pos.y + .75 - this.tmpVec.y) > 3) continue;
-          const dx = k.pos.x - this.tmpVec.x;
-          const dz = k.pos.z - this.tmpVec.z;
-          if (dx * dx + dz * dz < 2.8 * 2.8) {
-            k.startClawFall(this.collision);
+          if (clawSweepHits(claw, this.tmpVec, k, clock)) {
+            k.startClawFall(pos => this.blocksClawRecoveryAt(pos));
             claw.hitCooldown = 0.65;
             break;
           }
         }
       }
+      claw.previousPincer.copy(this.tmpVec);
+      claw.previousPincerTime = clock;
     }
   }
 

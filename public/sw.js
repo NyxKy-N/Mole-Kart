@@ -1,0 +1,93 @@
+const CACHE_VERSION = 'mole-kart-dual-build';
+const BUILD_ASSETS = [];
+
+const CORE_ASSETS = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './assets/data/game_config.json?v=9',
+  './assets/data/chapters.json?v=3',
+  './assets/audio/manifest.json?v=3',
+  './assets/ui/back_ipad.png',
+  './assets/ui/uigamehome_hans.png',
+  './assets/ui/mk2/logo_evo.png',
+  './assets/ui/mk2/title_bg.png',
+  './assets/ui/sliced/mode_prop.png',
+  './assets/ui/sliced/mode_prop_active.png',
+  './assets/ui/sliced/mode_timing.png',
+  './assets/ui/sliced/mode_timing_active.png',
+  './assets/ui/sliced/mode_settings.png',
+  './assets/ui/sliced/mode_settings_active.png',
+  './assets/ui/loading_ipad.png',
+  './assets/ui/zh-hanslogo.png',
+];
+
+function resolveScoped(relPath) {
+  return new URL(relPath, self.registration.scope).toString();
+}
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches
+      .open(CACHE_VERSION)
+      .then((cache) => cache.addAll([...CORE_ASSETS, ...BUILD_ASSETS].map(resolveScoped)))
+      .then(() => self.skipWaiting()),
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('mole-kart-') && k !== CACHE_VERSION).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+
+  const isNavigation = req.mode === 'navigate' || url.pathname.endsWith('/index.html') || url.pathname === '/';
+  if (isNavigation) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_VERSION).then((c) => c.put(req, copy)).catch(() => undefined);
+          }
+          return res;
+        })
+        .catch(() => caches.match(req).then((cached) => cached || caches.match(resolveScoped('./index.html')))),
+    );
+    return;
+  }
+
+  const scopePath = new URL(self.registration.scope).pathname;
+  const relPath = url.pathname.startsWith(scopePath) ? url.pathname.slice(scopePath.length) : url.pathname;
+  const isCacheableAsset =
+    relPath.startsWith('assets/') ||
+    relPath.startsWith('icons/') ||
+    relPath === 'manifest.webmanifest';
+
+  if (!isCacheableAsset) return;
+
+  event.respondWith(
+    // Precached public assets and browser module requests can have different
+    // Origin headers. Their bytes are identical for this same-origin URL.
+    caches.open(CACHE_VERSION).then(cache => cache.match(req, { ignoreVary: true })).then((cached) => {
+      if (cached) return cached;
+      return fetch(req).then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE_VERSION).then((c) => c.put(req, copy)).catch(() => undefined);
+        }
+        return res;
+      });
+    }),
+  );
+});

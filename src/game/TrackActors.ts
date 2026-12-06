@@ -1,0 +1,782 @@
+import * as THREE from 'three';
+import { baseTrackKey, type TrackMeta, type TrackStunNpc } from '../types';
+import type { KartEntity } from './KartPhysics';
+import type { TrackCollision } from './TrackCollision';
+import type { RaceGraph } from './RaceGraph';
+
+interface AnimatedJoint {
+  bone: THREE.Bone;
+  rest: THREE.Quaternion;
+  axis: THREE.Vector3;
+  phase: number;
+  amplitude: number;
+  idle: boolean;
+}
+
+type CreatureArchetype = 'chaser' | 'herder' | 'ambusher' | 'aerial' | 'water';
+type CreatureState = 'idle' | 'walk' | 'run' | 'attack' | 'knock';
+
+interface Movement {
+  archetype: CreatureArchetype;
+  span: number;
+  speed: number;
+  chaseSpeed: number;
+  aggroRange: number;
+  leashRange: number;
+  attackRange: number;
+  stride: number;
+  lift: number;
+  hover: number;
+}
+
+const DEFAULT_MOVEMENT: Movement = {
+  archetype: 'herder',
+  span: 4.0,
+  speed: 3.1,
+  chaseSpeed: 6.0,
+  aggroRange: 18,
+  leashRange: 24,
+  attackRange: 5.5,
+  stride: 2.4,
+  lift: 0.1,
+  hover: 0,
+};
+
+const MOVEMENT: Record<string, Movement> = {
+  dog:             { archetype: 'chaser',   span: 4.5,  speed: 3.4, chaseSpeed: 16.8, aggroRange: 38, leashRange: 44, attackRange: 6.5, stride: 2.0,  lift: 0.12, hover: 0 },
+  robber:          { archetype: 'chaser',   span: 4.2,  speed: 3.2, chaseSpeed: 14.2, aggroRange: 30, leashRange: 36, attackRange: 6.0, stride: 2.2,  lift: 0.1,  hover: 0 },
+  ghost:           { archetype: 'chaser',   span: 5.0,  speed: 3.3, chaseSpeed: 14.5, aggroRange: 32, leashRange: 38, attackRange: 6.0, stride: 1.6,  lift: 0.25, hover: 0.4 },
+  pirate:          { archetype: 'chaser',   span: 4.0,  speed: 3.2, chaseSpeed: 14.6, aggroRange: 30, leashRange: 36, attackRange: 6.2, stride: 2.2,  lift: 0.1,  hover: 0 },
+  robot:           { archetype: 'chaser',   span: 4.8,  speed: 3.0, chaseSpeed: 14.8, aggroRange: 32, leashRange: 38, attackRange: 6.8, stride: 1.6,  lift: 0.18, hover: 0.2 },
+  cow:             { archetype: 'herder',   span: 4.4,  speed: 2.0, chaseSpeed: 5.4,  aggroRange: 20, leashRange: 22, attackRange: 5.0, stride: 2.2,  lift: 0.08, hover: 0 },
+  horse:           { archetype: 'herder',   span: 5.2,  speed: 2.8, chaseSpeed: 7.5,  aggroRange: 22, leashRange: 26, attackRange: 5.5, stride: 2.3,  lift: 0.1,  hover: 0 },
+  bear:            { archetype: 'herder',   span: 4.8,  speed: 2.3, chaseSpeed: 6.8,  aggroRange: 20, leashRange: 24, attackRange: 5.2, stride: 1.7,  lift: 0.12, hover: 0 },
+  seal:            { archetype: 'herder',   span: 4.5,  speed: 2.4, chaseSpeed: 5.5,  aggroRange: 18, leashRange: 22, attackRange: 4.8, stride: 2.0,  lift: 0.14, hover: 0 },
+  rock:            { archetype: 'herder',   span: 4.0,  speed: 2.9, chaseSpeed: 7.2,  aggroRange: 22, leashRange: 26, attackRange: 5.5, stride: 2.4,  lift: 0.1,  hover: 0 },
+  qiqi:            { archetype: 'herder',   span: 4.1,  speed: 2.5, chaseSpeed: 6.5,  aggroRange: 20, leashRange: 24, attackRange: 5.0, stride: 2.4,  lift: 0.3,  hover: 0 },
+  plant:           { archetype: 'ambusher', span: 0.0,  speed: 0.0, chaseSpeed: 0.0,  aggroRange: 24, leashRange: 24, attackRange: 11.5, stride: 1.0, lift: 0.0,  hover: 0 },
+  mole:            { archetype: 'ambusher', span: 0.0,  speed: 0.0, chaseSpeed: 0.0,  aggroRange: 24, leashRange: 24, attackRange: 12.0, stride: 1.0, lift: 0.0,  hover: 0 },
+  stone_man:       { archetype: 'ambusher', span: 0.0,  speed: 0.0, chaseSpeed: 0.0,  aggroRange: 24, leashRange: 24, attackRange: 11.0, stride: 1.0, lift: 0.0,  hover: 0 },
+  remains_monster: { archetype: 'ambusher', span: 0.0,  speed: 0.0, chaseSpeed: 0.0,  aggroRange: 26, leashRange: 26, attackRange: 14.0, stride: 1.0, lift: 0.0,  hover: 0 },
+  octopus:         { archetype: 'ambusher', span: 0.0,  speed: 0.0, chaseSpeed: 0.0,  aggroRange: 30, leashRange: 30, attackRange: 16.0, stride: 1.0, lift: 0.0,  hover: 0 },
+  pterosaur:       { archetype: 'aerial',   span: 16.0, speed: 8.5, chaseSpeed: 11.5, aggroRange: 38, leashRange: 44, attackRange: 16.0, stride: 1.2, lift: 1.3,  hover: 2.4 },
+  shark:           { archetype: 'water',    span: 7.5,  speed: 4.5, chaseSpeed: 4.5,  aggroRange: 26, leashRange: 26, attackRange: 10.0, stride: 1.0, lift: 0.4,  hover: 0 },
+};
+
+interface BoundCreature {
+  npcIndex: number;
+  node: THREE.Object3D;
+  npc: TrackStunNpc;
+  rest: THREE.Vector3;
+  baseYaw: number;
+  heading: number;
+  phase: number;
+  gait: number;
+  effort: number;
+  velocity: THREE.Vector3;
+  patrol: THREE.Vector3;
+  movement: Movement;
+  joints: AnimatedJoint[];
+  mixer: THREE.AnimationMixer | null;
+  actions: Partial<Record<CreatureState, THREE.AnimationAction>>;
+  currentState: CreatureState | null;
+  hitCooldown: number;
+  ambushCooldown: number;
+  moleJumpDuration: number;
+}
+
+function findClipAction(
+  mixer: THREE.AnimationMixer,
+  clips: THREE.AnimationClip[],
+  names: string[],
+  once = false,
+): THREE.AnimationAction | undefined {
+  for (const wanted of names) {
+    const found = clips.find(c => c.name.trim().toLowerCase() === wanted);
+    if (found) {
+      const act = mixer.clipAction(found);
+      if (once) {
+        act.setLoop(THREE.LoopOnce, 1);
+        act.clampWhenFinished = true;
+      }
+      return act;
+    }
+  }
+  return undefined;
+}
+
+function fallbackMovementFor(kind: string, name: string, x: number, z: number):
+  { amplitude: number; phase: number; axis: THREE.Vector3 } | undefined {
+  const pitch = new THREE.Vector3(1, 0, 0);
+  const yaw = new THREE.Vector3(0, 1, 0);
+  const roll = new THREE.Vector3(0, 0, 1);
+  const side = x < -0.02 ? Math.PI : 0;
+  if (kind === 'pterosaur' && /^bone0[12]/.test(name)) {
+    return { amplitude: name.includes('01') ? 0.39 : 0.18, phase: side, axis: roll };
+  }
+  if (kind === 'seal') {
+    if (/^bone0[12]$/.test(name)) return { amplitude: 0.11, phase: 0.65, axis: pitch };
+    if (/^bone(07|08|09|10)a?$/.test(name)) return { amplitude: 0.22, phase: side, axis: roll };
+    if (/^bone0[36]$/.test(name)) return { amplitude: 0.11, phase: Math.PI, axis: pitch };
+  }
+  if (kind === 'plant' && /^bone\d+$/.test(name)) {
+    return { amplitude: 0.14, phase: Math.atan2(x, z), axis: roll };
+  }
+  if (/head|neck|spine[12]?$/.test(name)) {
+    return { amplitude: /head|neck/.test(name) ? 0.12 : 0.05, phase: 0.7, axis: yaw };
+  }
+  if (/upperarm|thigh|(?:front|back).*leg_01|_foot|_hand/.test(name)) {
+    const back = /thigh|back/.test(name);
+    return { amplitude: /upperarm|thigh|leg_01/.test(name) ? 0.24 : 0.14, phase: side + (back ? Math.PI : 0), axis: pitch };
+  }
+  return undefined;
+}
+
+interface TollgateArm {
+  armNode: THREE.Object3D;
+  triggerWorldPos: THREE.Vector3;
+  restLocalPos: THREE.Vector3;
+  restLocalQuat: THREE.Quaternion;
+  liftAxisInParent: THREE.Vector3;
+  currentAngle: number;
+  redLights: THREE.Object3D[];
+  greenLights: THREE.Object3D[];
+}
+
+interface FactoryClaw {
+  pivot: THREE.Group;
+  origMesh: THREE.Mesh;
+  origGeom: THREE.BufferGeometry;
+  railGeom: THREE.BufferGeometry;
+  clawGeom: THREE.BufferGeometry;
+  anchorWorld: THREE.Vector3;
+  axisWorld: THREE.Vector3;
+  perpWorld: THREE.Vector3;
+  swingSpan: number;
+  pincerY: number;
+  hitCooldown: number;
+}
+
+const TOLLGATE_LIFT_RAD = (72 * Math.PI) / 180;
+const TOLLGATE_TRIGGER_DIST_SQ = 12 * 12;
+
+export class TrackActors {
+  private creatures: BoundCreature[] = [];
+  private tollgates: TollgateArm[] = [];
+  private claws: FactoryClaw[] = [];
+  private tmpVec = new THREE.Vector3();
+  private tmpLocal = new THREE.Vector3();
+  private tmpQuat = new THREE.Quaternion();
+  private target = new THREE.Vector3();
+  private strideQuat = new THREE.Quaternion();
+  private bindQuat = new THREE.Quaternion();
+  private tmpAxisY = new THREE.Vector3(0, 1, 0);
+
+  constructor(
+    private visualScene: THREE.Group,
+    private meta: TrackMeta,
+    private collision: TrackCollision,
+    private graph: RaceGraph,
+  ) {
+    this.visualScene.updateMatrixWorld(true);
+    this.bindCreatures();
+    this.bindMapleTollgates();
+    this.bindFactoryClaws();
+  }
+
+  private bindCreatures(): void {
+    for (const [index, npc] of (this.meta.stunNpcs ?? []).entries()) {
+      const node = this.visualScene.getObjectByName(`track-creature-${index}`);
+      if (!node) continue;
+
+      const clips = (node.userData.clips as THREE.AnimationClip[] | undefined) ?? [];
+      const animRoot = (node.userData.animRoot as THREE.Object3D | undefined) ?? node;
+      let mixer: THREE.AnimationMixer | null = null;
+      const actions: Partial<Record<CreatureState, THREE.AnimationAction>> = {};
+      let moleJumpDuration = 1.0;
+      if (clips.length > 0) {
+        mixer = new THREE.AnimationMixer(animRoot);
+        const idle = findClipAction(mixer, clips, ['idle', 'pirate_idle', 'stoneman_idle', 'take 001', 'walk']);
+        const walk = findClipAction(mixer, clips, ['walk', 'walk01', 'idle', 'take 001']);
+        const run = findClipAction(mixer, clips, ['run', 'walk01', 'walk', 'atk', 'attack']);
+        const attack = findClipAction(
+          mixer,
+          clips,
+          ['attack', 'atk', 'pirate_atk', 'jump', 'transformation', 'idle'],
+          npc.kind === 'mole',
+        );
+        const knock = findClipAction(mixer, clips, ['knock', 'fall', 'idle'], true);
+        if (idle) actions.idle = idle;
+        if (walk) actions.walk = walk;
+        if (run) actions.run = run;
+        if (attack) {
+          actions.attack = attack;
+          moleJumpDuration = Math.max(0.4, attack.getClip().duration);
+        }
+        if (knock) actions.knock = knock;
+      }
+
+      const joints: AnimatedJoint[] = [];
+      if (!mixer) {
+        node.traverse(obj => {
+          if (!(obj instanceof THREE.Bone)) return;
+          const pos = node.worldToLocal(obj.getWorldPosition(this.tmpVec));
+          const motion = fallbackMovementFor(npc.kind, obj.name.toLowerCase(), pos.x, pos.z);
+          if (!motion) return;
+          node.getWorldQuaternion(this.bindQuat);
+          obj.getWorldQuaternion(this.tmpQuat).invert();
+          motion.axis.applyQuaternion(this.bindQuat).applyQuaternion(this.tmpQuat);
+          const idle = /head|neck|tail|hairt|mantle|spine/.test(obj.name.toLowerCase());
+          joints.push({ bone: obj, rest: obj.quaternion.clone(), idle, ...motion });
+        });
+      }
+
+      const rest = new THREE.Vector3(...npc.pos);
+      const { tangentX, tangentZ } = this.graph.projectPosition(rest.x, rest.z, rest.y);
+      const patrol = new THREE.Vector3(tangentX, 0, tangentZ)
+        .applyAxisAngle(this.tmpAxisY, (index % 2 ? 1 : -1) * (npc.kind === 'cow' || npc.kind === 'horse' ? 0.58 : 0.34));
+      const baseYaw = typeof node.userData.baseYaw === 'number' ? node.userData.baseYaw : node.rotation.y;
+
+      const creature: BoundCreature = {
+        npcIndex: index,
+        node,
+        npc,
+        rest,
+        baseYaw,
+        heading: baseYaw,
+        phase: index * 2.39996,
+        gait: index,
+        effort: 0,
+        velocity: new THREE.Vector3(),
+        patrol,
+        movement: MOVEMENT[npc.kind] ?? DEFAULT_MOVEMENT,
+        joints,
+        mixer,
+        actions,
+        currentState: null,
+        hitCooldown: 0,
+        ambushCooldown: 0,
+        moleJumpDuration,
+      };
+      if (npc.kind === 'mole' && actions.attack) {
+        // Hold mole calmly peeking at t=0 of burrow animation until a racer nears
+        actions.attack.reset();
+        actions.attack.enabled = true;
+        actions.attack.paused = true;
+        actions.attack.time = 0;
+        actions.attack.play();
+        creature.currentState = 'attack';
+        mixer?.update(0);
+      } else {
+        this.setCreatureState(creature, actions.walk ? 'walk' : 'idle');
+        if (mixer) mixer.update((index * 0.37) % 1.2);
+      }
+      this.creatures.push(creature);
+    }
+  }
+
+  private setCreatureState(actor: BoundCreature, nextState: CreatureState): void {
+    const nextAction = actor.actions[nextState] ?? actor.actions.idle ?? actor.actions.walk;
+    if (!nextAction) return;
+    if (actor.currentState === nextState && nextAction.isRunning()) return;
+    const prevAction = actor.currentState ? actor.actions[actor.currentState] : undefined;
+    nextAction.reset();
+    nextAction.enabled = true;
+    nextAction.setEffectiveWeight(1);
+    nextAction.play();
+    if (prevAction && prevAction !== nextAction) {
+      nextAction.crossFadeFrom(prevAction, 0.2, false);
+    }
+    actor.currentState = nextState;
+  }
+
+  public notifyHit(npcIndex: number): void {
+    const actor = this.creatures.find(c => c.npcIndex === npcIndex);
+    if (!actor) return;
+    actor.hitCooldown = 2.1;
+    if (actor.actions.knock) {
+      this.setCreatureState(actor, 'knock');
+    }
+  }
+
+  private bindMapleTollgates(): void {
+    const isMaple = baseTrackKey(this.meta.id) === 'maple';
+    const chargeHolders: THREE.Object3D[] = [];
+
+    this.visualScene.traverse((obj) => {
+      if (/^charge_81_mov(_\d+)?$/i.test(obj.name)) {
+        chargeHolders.push(obj);
+      }
+    });
+
+    if (!isMaple && chargeHolders.length === 0) return;
+
+    const invHolderMat = new THREE.Matrix4();
+    const childBox = new THREE.Box3();
+    const childSize = new THREE.Vector3();
+
+    for (const holder of chargeHolders) {
+      holder.updateMatrixWorld(true);
+      invHolderMat.copy(holder.matrixWorld).invert();
+
+      let chosenArm: THREE.Object3D | null = null;
+      let fallbackArm: THREE.Object3D | null = null;
+      let bestRatio = 0;
+      const bestCenterInParent = new THREE.Vector3(-2, 0, 0);
+
+      for (const ch of holder.children) {
+        if (/^charge_81_mov04(_\d+)?$/i.test(ch.name)) {
+          fallbackArm = ch;
+        }
+        const rawBox = new THREE.Box3().setFromObject(ch);
+        if (rawBox.isEmpty()) continue;
+
+        childBox.copy(rawBox).applyMatrix4(invHolderMat);
+        childBox.getSize(childSize);
+        const horiz = Math.max(childSize.x, childSize.z);
+        const vert = Math.max(0.01, childSize.y);
+        const ratio = horiz / vert;
+
+        if (horiz > vert * 2.2 && ratio > bestRatio) {
+          bestRatio = ratio;
+          chosenArm = ch;
+          childBox.getCenter(bestCenterInParent);
+        }
+      }
+
+      const armNode = chosenArm ?? fallbackArm;
+      if (!armNode) continue;
+
+      const triggerWorldPos = new THREE.Vector3();
+      armNode.getWorldPosition(triggerWorldPos);
+
+      const armDir = new THREE.Vector3(bestCenterInParent.x, 0, bestCenterInParent.z);
+      if (armDir.lengthSq() < 1e-4) {
+        armDir.set(-1, 0, 0);
+      } else {
+        armDir.normalize();
+      }
+      const liftAxisInParent = new THREE.Vector3().crossVectors(armDir, this.tmpAxisY);
+      if (liftAxisInParent.lengthSq() < 1e-4) {
+        liftAxisInParent.set(0, 0, -1);
+      } else {
+        liftAxisInParent.normalize();
+      }
+
+      this.tollgates.push({
+        armNode,
+        triggerWorldPos,
+        restLocalPos: armNode.position.clone(),
+        restLocalQuat: armNode.quaternion.clone(),
+        liftAxisInParent,
+        currentAngle: 0,
+        redLights: [],
+        greenLights: [],
+      });
+    }
+
+    // Pair Maple tollgate signal lights (light01_mov..06_mov) cleanly with each barrier arm
+    if (this.tollgates.length > 0) {
+      const lightPos = new THREE.Vector3();
+      this.visualScene.traverse((obj) => {
+        if (!/^light_?mov(?:\d+)?$/i.test(obj.name) && !/^light\d+_mov$/i.test(obj.name)) return;
+        const red = obj.getObjectByName('red_mov');
+        const green = obj.getObjectByName('blue_mov');
+        if (!red && !green) return;
+        obj.getWorldPosition(lightPos);
+        let nearest = this.tollgates[0];
+        let bestDistSq = lightPos.distanceToSquared(nearest.triggerWorldPos);
+        for (let t = 1; t < this.tollgates.length; t++) {
+          const dSq = lightPos.distanceToSquared(this.tollgates[t].triggerWorldPos);
+          if (dSq < bestDistSq) {
+            bestDistSq = dSq;
+            nearest = this.tollgates[t];
+          }
+        }
+        if (red) {
+          red.visible = true;
+          nearest.redLights.push(red);
+        }
+        if (green) {
+          green.visible = false;
+          nearest.greenLights.push(green);
+        }
+      });
+    }
+  }
+
+  private bindFactoryClaws(): void {
+    if (baseTrackKey(this.meta.id) !== 'factory') return;
+    const armNode = this.visualScene.getObjectByName('arm');
+    if (!armNode) return;
+    const anchorWorld = new THREE.Vector3();
+    armNode.getWorldPosition(anchorWorld);
+
+    const ironArm = this.visualScene.getObjectByName('iron_arm') ?? this.visualScene;
+    let clawMesh: THREE.Mesh | null = null;
+    ironArm.traverse((obj) => {
+      if (!clawMesh && obj instanceof THREE.Mesh && obj.geometry) {
+        clawMesh = obj;
+      }
+    });
+    if (!clawMesh) return;
+
+    const origMesh = clawMesh as THREE.Mesh;
+    const origGeom = origMesh.geometry;
+    const nonIndexed = origGeom.index ? origGeom.toNonIndexed() : origGeom.clone();
+    const posAttr = nonIndexed.getAttribute('position');
+    if (!posAttr || posAttr.count < 9) return;
+    const nrmAttr = nonIndexed.getAttribute('normal');
+    const uvAttr = nonIndexed.getAttribute('uv');
+
+    origMesh.updateMatrixWorld(true);
+    const vA = new THREE.Vector3();
+    const vB = new THREE.Vector3();
+    const vC = new THREE.Vector3();
+    const nTmp = new THREE.Vector3();
+    const nrmMatrix = new THREE.Matrix3().getNormalMatrix(origMesh.matrixWorld);
+
+    const railPos: number[] = [];
+    const railNrm: number[] = [];
+    const railUv: number[] = [];
+    const clawPos: number[] = [];
+    const clawNrm: number[] = [];
+    const clawUv: number[] = [];
+
+    const endPosSum = new THREE.Vector3();
+    let endPosCnt = 0;
+    const endNegSum = new THREE.Vector3();
+    let endNegCnt = 0;
+    let minClawY = Infinity;
+
+    for (let i = 0; i + 2 < posAttr.count; i += 3) {
+      vA.fromBufferAttribute(posAttr, i).applyMatrix4(origMesh.matrixWorld);
+      vB.fromBufferAttribute(posAttr, i + 1).applyMatrix4(origMesh.matrixWorld);
+      vC.fromBufferAttribute(posAttr, i + 2).applyMatrix4(origMesh.matrixWorld);
+      const cx = (vA.x + vB.x + vC.x) / 3;
+      const cz = (vA.z + vB.z + vC.z) / 3;
+      const distHorz = Math.hypot(cx - anchorWorld.x, cz - anchorWorld.z);
+      const isClaw = distHorz <= 8.5;
+
+      const tPos = isClaw ? clawPos : railPos;
+      const tNrm = isClaw ? clawNrm : railNrm;
+      const tUv = isClaw ? clawUv : railUv;
+      const verts = [vA, vB, vC];
+
+      for (let k = 0; k < 3; k++) {
+        const vw = verts[k];
+        if (isClaw) {
+          minClawY = Math.min(minClawY, vw.y);
+          tPos.push(vw.x - anchorWorld.x, vw.y - anchorWorld.y, vw.z - anchorWorld.z);
+        } else {
+          if (vw.z > anchorWorld.z + 10) {
+            endPosSum.add(vw);
+            endPosCnt++;
+          } else if (vw.z < anchorWorld.z - 10) {
+            endNegSum.add(vw);
+            endNegCnt++;
+          }
+          tPos.push(vw.x, vw.y, vw.z);
+        }
+        if (nrmAttr) {
+          nTmp.fromBufferAttribute(nrmAttr, i + k).applyMatrix3(nrmMatrix).normalize();
+          tNrm.push(nTmp.x, nTmp.y, nTmp.z);
+        }
+        if (uvAttr) {
+          tUv.push(uvAttr.getX(i + k), uvAttr.getY(i + k));
+        }
+      }
+    }
+
+    if (clawPos.length < 9) return;
+
+    const axisWorld = new THREE.Vector3(0.425, 0, -0.905);
+    if (endPosCnt > 0 && endNegCnt > 0) {
+      endPosSum.multiplyScalar(1 / endPosCnt);
+      endNegSum.multiplyScalar(1 / endNegCnt);
+      axisWorld.set(endNegSum.x - endPosSum.x, 0, endNegSum.z - endPosSum.z).normalize();
+    }
+    const perpWorld = new THREE.Vector3(-axisWorld.z, 0, axisWorld.x).normalize();
+
+    const buildGeom = (p: number[], n: number[], u: number[]): THREE.BufferGeometry => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+      if (n.length === p.length) g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3));
+      else g.computeVertexNormals();
+      if (u.length * 3 === p.length * 2) g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2));
+      return g;
+    };
+
+    // Keep stationary overhead rail in world coordinates directly under visualScene
+    const railGeom = buildGeom(railPos, railNrm, railUv);
+    if (railPos.length > 0) {
+      railGeom.applyMatrix4(origMesh.matrixWorld.clone().invert().multiply(this.visualScene.matrixWorld));
+      origMesh.geometry = railGeom;
+    }
+
+    // Create movable claw pivot oscillating smoothly along overhead rail
+    const clawGeom = buildGeom(clawPos, clawNrm, clawUv);
+    const pivot = new THREE.Group();
+    pivot.name = 'factory-claw-mover';
+    const clawRenderMesh = new THREE.Mesh(clawGeom, origMesh.material);
+    pivot.add(clawRenderMesh);
+    pivot.position.copy(this.visualScene.worldToLocal(anchorWorld.clone()));
+    this.visualScene.add(pivot);
+
+    this.claws.push({
+      pivot,
+      origMesh,
+      origGeom,
+      railGeom,
+      clawGeom,
+      anchorWorld,
+      axisWorld,
+      perpWorld,
+      swingSpan: 10.5,
+      pincerY: Number.isFinite(minClawY) ? minClawY : anchorWorld.y - 14.5,
+      hitCooldown: 0,
+    });
+  }
+
+  public update(clock: number, karts: KartEntity[], dt: number): void {
+    const mirror = this.visualScene.scale.x < 0 ? -1 : 1;
+
+    for (const actor of this.creatures) {
+      const { npc, rest, movement, patrol, velocity } = actor;
+      if (actor.hitCooldown > 0) actor.hitCooldown = Math.max(0, actor.hitCooldown - dt);
+      if (actor.ambushCooldown > 0) actor.ambushCooldown = Math.max(0, actor.ambushCooldown - dt);
+
+      // Find nearest active kart in horizontal + vertical tracking window
+      let nearestKart: KartEntity | undefined;
+      let nearestDistSq = Infinity;
+      const verticalWindow = movement.archetype === 'ambusher' || movement.archetype === 'aerial' ? 16 : 6.0;
+      for (let i = 0; i < karts.length; i++) {
+        const k = karts[i];
+        if (k.finished || k.respawnBlinkTimer > 0) continue;
+        if (Math.abs(k.pos.y - rest.y) > verticalWindow) continue;
+        const dx = k.pos.x - rest.x;
+        const dz = k.pos.z - rest.z;
+        const dSq = dx * dx + dz * dz;
+        if (dSq < nearestDistSq) {
+          nearestDistSq = dSq;
+          nearestKart = k;
+        }
+      }
+
+      const aggroSq = movement.aggroRange * movement.aggroRange;
+      const leashSq = movement.leashRange * movement.leashRange;
+      const withinAggro = !!nearestKart && nearestDistSq <= aggroSq && actor.hitCooldown <= 0;
+      const chasing = movement.archetype === 'chaser' && withinAggro && nearestDistSq <= leashSq;
+      const intercepting = movement.archetype === 'herder' && withinAggro;
+
+      const flying = movement.archetype === 'aerial';
+      const waterPatrol = movement.archetype === 'water';
+      const dragon = npc.kind === 'pterosaur';
+      const patrolTime = clock * (dragon ? 0.42 : waterPatrol ? 0.55 : 0.48) + actor.phase;
+
+      let desiredState: CreatureState = 'idle';
+      this.target.copy(rest);
+
+      if (actor.hitCooldown > 0 && actor.actions.knock) {
+        desiredState = 'knock';
+      } else if (movement.archetype === 'ambusher') {
+        const kartDist = nearestKart ? Math.hypot(nearestKart.pos.x - npc.pos[0], nearestKart.pos.z - npc.pos[2]) : Infinity;
+        desiredState = kartDist <= movement.attackRange ? 'attack' : 'idle';
+        if (nearestKart && kartDist <= movement.aggroRange) {
+          const wanted = Math.atan2((nearestKart.pos.x - npc.pos[0]) * mirror, nearestKart.pos.z - npc.pos[2]);
+          const turn = Math.atan2(Math.sin(wanted - actor.heading), Math.cos(wanted - actor.heading));
+          actor.heading += turn * (1 - Math.exp(-5.5 * dt));
+        } else {
+          const turn = Math.atan2(Math.sin(actor.baseYaw - actor.heading), Math.cos(actor.baseYaw - actor.heading));
+          actor.heading += turn * (1 - Math.exp(-3.0 * dt));
+        }
+        actor.node.rotation.y = actor.heading;
+
+        // Calm burrow ambush for mole: idle peek at hole unless a kart enters ambush trigger
+        if (npc.kind === 'mole') {
+          const jumpAct = actor.actions.attack;
+          if (kartDist <= movement.attackRange && actor.ambushCooldown <= 0 && jumpAct) {
+            jumpAct.reset();
+            jumpAct.enabled = true;
+            jumpAct.paused = false;
+            jumpAct.play();
+            actor.ambushCooldown = Math.max(3.6, actor.moleJumpDuration + 1.8);
+          } else if (jumpAct && !jumpAct.paused && jumpAct.time >= actor.moleJumpDuration - 0.04) {
+            jumpAct.paused = true;
+            jumpAct.time = 0;
+          }
+          const bob = jumpAct && !jumpAct.paused ? 0 : Math.sin(clock * 2.2 + actor.phase) * 0.06;
+          this.tmpVec.set(rest.x, rest.y + bob, rest.z);
+          actor.node.position.copy(this.visualScene.worldToLocal(this.tmpVec));
+        }
+      } else if (chasing && nearestKart) {
+        this.target.copy(nearestKart.pos).addScaledVector(nearestKart.vel, 0.25);
+        const curDist = Math.hypot(nearestKart.pos.x - npc.pos[0], nearestKart.pos.z - npc.pos[2]);
+        desiredState = curDist <= movement.attackRange ? 'attack' : 'run';
+      } else if (intercepting && nearestKart) {
+        this.target.copy(nearestKart.pos).addScaledVector(nearestKart.vel, 0.18);
+        desiredState = 'walk';
+      } else if (movement.span > 0) {
+        const along = Math.sin(patrolTime) * movement.span;
+        const across = Math.sin(patrolTime * 2 - 0.6) * movement.span * 0.48;
+        this.target.x += patrol.x * along + patrol.z * across;
+        this.target.z += patrol.z * along - patrol.x * across;
+        desiredState = dragon && withinAggro ? 'attack' : 'walk';
+      }
+
+      if (movement.archetype !== 'ambusher' && actor.hitCooldown <= 0) {
+        this.tmpVec.set(...npc.pos);
+        this.tmpLocal.copy(this.target).sub(this.tmpVec).setY(0);
+        const distance = this.tmpLocal.length();
+        const pace = chasing ? movement.chaseSpeed : intercepting ? movement.chaseSpeed : movement.speed;
+        const stepSpeed = Math.min(pace, distance * (chasing ? 3.4 : 1.8));
+        this.tmpLocal.multiplyScalar(stepSpeed / Math.max(distance, 0.001));
+        velocity.lerp(this.tmpLocal, 1 - Math.exp(-(chasing ? 7.0 : 4.6) * dt));
+        this.tmpVec.addScaledVector(velocity, dt);
+        if (chasing) {
+          this.collision.resolveWalls(this.tmpVec, velocity, npc.radius * 0.7);
+        }
+
+        const ground = this.collision.raycastGround(this.tmpVec.x, Math.max(npc.pos[1], rest.y) + 8.0, this.tmpVec.z, 24);
+        const walkable = ground.hit && ground.surface !== 'death' && ground.surface !== 'water_deep';
+        const hover = flying ? movement.hover + Math.sin(patrolTime * 2.9) * movement.lift : 0;
+        if (waterPatrol || flying) {
+          this.tmpVec.y = rest.y + (flying ? hover - movement.hover : Math.sin(patrolTime * 3.1) * movement.lift);
+        } else if (walkable) {
+          const minSafeY = Math.max(ground.y, rest.y - 6.0);
+          this.tmpVec.y = minSafeY + (npc.kind === 'ghost' || npc.kind === 'robot' ? Math.sin(patrolTime * 3.2) * 0.14 : 0);
+        } else if (npc.kind === 'seal' || npc.kind === 'cow' || npc.kind === 'horse') {
+          this.tmpVec.y = Math.max(npc.pos[1], rest.y);
+        } else {
+          // Stay on safe ground and steer back toward rest anchor
+          this.tmpVec.x = npc.pos[0];
+          this.tmpVec.z = npc.pos[2];
+          this.tmpVec.y = Math.max(npc.pos[1], rest.y);
+          velocity.multiplyScalar(Math.exp(-12 * dt));
+        }
+
+        const traveled = Math.hypot(this.tmpVec.x - npc.pos[0], this.tmpVec.z - npc.pos[2]);
+        const speed = traveled / Math.max(dt, 0.001);
+        const aim = speed > 0.08 ? velocity : this.tmpLocal;
+        const legacyFlip = !actor.mixer && (npc.kind === 'qiqi' || npc.kind === 'rock') ? Math.PI : 0;
+        const wanted = Math.atan2(aim.x * mirror, aim.z) + legacyFlip;
+        const turn = Math.atan2(Math.sin(wanted - actor.heading), Math.cos(wanted - actor.heading));
+        const blend = 1 - Math.exp(-7.5 * dt);
+        if (aim.lengthSq() > 0.03) actor.heading += turn * blend;
+
+        const y = THREE.MathUtils.lerp(npc.pos[1], this.tmpVec.y, 1 - Math.exp(-(flying ? 4 : 15) * dt));
+        npc.pos[0] = this.tmpVec.x;
+        npc.pos[1] = y;
+        npc.pos[2] = this.tmpVec.z;
+
+        actor.gait += (dragon ? 7.2 + speed * 0.3 : speed * movement.stride) * dt;
+        const strength = flying ? 0.85 : Math.min(1, speed / Math.max(0.5, movement.speed));
+        actor.effort += (strength - actor.effort) * blend;
+        const proceduralLift = actor.mixer ? 0 : (flying ? 0 : Math.pow(Math.abs(Math.sin(actor.gait)), 1.75) * movement.lift * actor.effort);
+
+        this.tmpVec.y = y + proceduralLift;
+        actor.node.position.copy(this.visualScene.worldToLocal(this.tmpVec));
+        actor.node.rotation.y = actor.heading;
+        const lean = flying ? Math.sin(turn) * -0.2 : 0;
+        actor.node.rotation.z = THREE.MathUtils.lerp(actor.node.rotation.z, lean, blend);
+
+        if (!actor.mixer) {
+          for (const { bone, rest: bind, axis, phase, amplitude, idle } of actor.joints) {
+            const stride = Math.sin(actor.gait + phase) * amplitude * actor.effort;
+            const breathing = idle ? Math.sin(clock * 2.15 + phase + actor.phase) * amplitude * 0.35 : 0;
+            bone.quaternion.copy(bind).multiply(this.strideQuat.setFromAxisAngle(axis, stride + breathing));
+          }
+        }
+      }
+
+      if (actor.mixer) {
+        if (npc.kind !== 'mole' || actor.hitCooldown > 0) {
+          this.setCreatureState(actor, desiredState);
+        }
+        const speedMul = desiredState === 'run' ? 1.25 : 1.0;
+        actor.mixer.update(dt * speedMul);
+      }
+    }
+
+    // Interactive Maple tollgate barrier arms
+    const blend = Math.min(1, Math.max(0.01, dt * 6.5));
+    for (let i = 0; i < this.tollgates.length; i++) {
+      const gate = this.tollgates[i];
+      let anyNear = false;
+      for (let kIdx = 0; kIdx < karts.length; kIdx++) {
+        const kp = karts[kIdx].pos;
+        const dx = kp.x - gate.triggerWorldPos.x;
+        const dz = kp.z - gate.triggerWorldPos.z;
+        if (dx * dx + dz * dz <= TOLLGATE_TRIGGER_DIST_SQ && Math.abs(kp.y - gate.triggerWorldPos.y) < 8) {
+          anyNear = true;
+          break;
+        }
+      }
+
+      const targetAngle = anyNear ? TOLLGATE_LIFT_RAD : 0;
+      gate.currentAngle += (targetAngle - gate.currentAngle) * blend;
+      this.tmpQuat.setFromAxisAngle(gate.liftAxisInParent, gate.currentAngle);
+      gate.armNode.quaternion.copy(this.tmpQuat).multiply(gate.restLocalQuat);
+
+      const isOpen = anyNear || gate.currentAngle > 0.22;
+      for (const r of gate.redLights) r.visible = !isOpen;
+      for (const g of gate.greenLights) g.visible = isOpen;
+    }
+
+    // Oscillating overhead mechanical claws on Factory & MK1 Factory
+    for (const claw of this.claws) {
+      if (claw.hitCooldown > 0) claw.hitCooldown = Math.max(0, claw.hitCooldown - dt);
+      const slide = Math.sin(clock * 1.15) * claw.swingSpan;
+      const sway = Math.cos(clock * 1.15) * 0.08;
+      this.tmpVec.copy(claw.anchorWorld).addScaledVector(claw.axisWorld, slide);
+      claw.pivot.position.copy(this.visualScene.worldToLocal(this.tmpVec.clone()));
+      claw.pivot.quaternion.setFromAxisAngle(claw.perpWorld, sway);
+
+      if (claw.hitCooldown <= 0) {
+        for (const k of karts) {
+          if (k.finished || k.invincibleTimer > 0 || k.scaleBigTimer > 0 || k.spinoutTimer > 0) continue;
+          if (k.pos.y < claw.pincerY - 1.8 || k.pos.y > claw.pincerY + 5.2) continue;
+          const dx = k.pos.x - this.tmpVec.x;
+          const dz = k.pos.z - this.tmpVec.z;
+          if (dx * dx + dz * dz < 2.8 * 2.8) {
+            const d = Math.max(0.05, Math.hypot(dx, dz));
+            k.pos.x = this.tmpVec.x + (dx / d) * 3.0;
+            k.pos.z = this.tmpVec.z + (dz / d) * 3.0;
+            k.forwardSpeed *= 0.32;
+            k.spinoutTimer = 0.85;
+            claw.hitCooldown = 0.95;
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  public dispose(): void {
+    for (const actor of this.creatures) {
+      const { node, npc, rest } = actor;
+      actor.mixer?.stopAllAction();
+      node.position.copy(this.visualScene.worldToLocal(rest.clone()));
+      node.rotation.y = actor.baseYaw;
+      node.rotation.z = 0;
+      npc.pos = rest.toArray();
+      for (const joint of actor.joints) joint.bone.quaternion.copy(joint.rest);
+      node.updateMatrixWorld(true);
+    }
+    for (let i = 0; i < this.tollgates.length; i++) {
+      const g = this.tollgates[i];
+      g.armNode.position.copy(g.restLocalPos);
+      g.armNode.quaternion.copy(g.restLocalQuat);
+      g.armNode.updateMatrixWorld(true);
+    }
+    this.creatures.length = 0;
+    this.tollgates.length = 0;
+    for (const claw of this.claws) {
+      claw.origMesh.geometry = claw.origGeom;
+      claw.railGeom.dispose();
+      claw.clawGeom.dispose();
+      claw.pivot.removeFromParent();
+    }
+    this.claws.length = 0;
+  }
+}

@@ -1,0 +1,6450 @@
+{
+  "id": "cavern",
+  "levelId": 1110,
+  "name": "幽邃地窟",
+  "laps": 3,
+  "totalTime": 430,
+  "bgmId": 10901,
+  "raceGraph": {
+    "nodes": [
+      {
+        "index": 0,
+        "x": -132,
+        "z": -126,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 1,
+        "x": -127.67188,
+        "z": -126,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 2,
+        "x": -123,
+        "z": -126,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 3,
+        "x": -118.07813,
+        "z": -126,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 4,
+        "x": -113,
+        "z": -126,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 5,
+        "x": -107.85938,
+        "z": -126,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 6,
+        "x": -102.75,
+        "z": -126,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 7,
+        "x": -97.76563,
+        "z": -126,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 8,
+        "x": -93,
+        "z": -126,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 9,
+        "x": -88.41309,
+        "z": -126.0957,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 10,
+        "x": -83.89844,
+        "z": -126.32813,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 11,
+        "x": -79.4502,
+        "z": -126.61523,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 12,
+        "x": -75.0625,
+        "z": -126.875,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 13,
+        "x": -70.72949,
+        "z": -127.02539,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 14,
+        "x": -66.44531,
+        "z": -126.98438,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 15,
+        "x": -62.2041,
+        "z": -126.66992,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 16,
+        "x": -58,
+        "z": -126,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 17,
+        "x": -53.23615,
+        "z": -124.90087,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 18,
+        "x": -48.52187,
+        "z": -123.57434,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 19,
+        "x": -43.86589,
+        "z": -121.97668,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 20,
+        "x": -39.27697,
+        "z": -120.06414,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 21,
+        "x": -34.76385,
+        "z": -117.793,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 22,
+        "x": -30.33528,
+        "z": -115.11953,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 23,
+        "x": -26,
+        "z": -112,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": 27
+      },
+      {
+        "index": 24,
+        "x": -22.70233,
+        "z": -109.00823,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": 27
+      },
+      {
+        "index": 25,
+        "x": -19.47051,
+        "z": -105.38683,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": 27
+      },
+      {
+        "index": 26,
+        "x": -16.2963,
+        "z": -101.33333,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": 27
+      },
+      {
+        "index": 27,
+        "x": -13.17147,
+        "z": -97.04527,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": 27
+      },
+      {
+        "index": 28,
+        "x": -10.08779,
+        "z": -92.72016,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": 27
+      },
+      {
+        "index": 29,
+        "x": -7.03704,
+        "z": -88.55556,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": 27
+      },
+      {
+        "index": 30,
+        "x": -4.01097,
+        "z": -84.74897,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": 27
+      },
+      {
+        "index": 31,
+        "x": -1.00137,
+        "z": -81.49794,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": 27
+      },
+      {
+        "index": 32,
+        "x": 2,
+        "z": -79,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": 27
+      },
+      {
+        "index": 33,
+        "x": 6.42593,
+        "z": -76.26157,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": 27
+      },
+      {
+        "index": 34,
+        "x": 10.74074,
+        "z": -74.25926,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": 27
+      },
+      {
+        "index": 35,
+        "x": 15,
+        "z": -73.0625,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": 27
+      },
+      {
+        "index": 36,
+        "x": 19.25926,
+        "z": -72.74074,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": 27
+      },
+      {
+        "index": 37,
+        "x": 23.57407,
+        "z": -73.36343,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": 27
+      },
+      {
+        "index": 38,
+        "x": 28,
+        "z": -75,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": 27
+      },
+      {
+        "index": 39,
+        "x": 31.02881,
+        "z": -76.92867,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": 27
+      },
+      {
+        "index": 40,
+        "x": 34.107,
+        "z": -79.68861,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": 27
+      },
+      {
+        "index": 41,
+        "x": 37.22222,
+        "z": -83.07407,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": 27
+      },
+      {
+        "index": 42,
+        "x": 40.36214,
+        "z": -86.87929,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": 27
+      },
+      {
+        "index": 43,
+        "x": 43.5144,
+        "z": -90.89849,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": 27
+      },
+      {
+        "index": 44,
+        "x": 46.66667,
+        "z": -94.92593,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": 27
+      },
+      {
+        "index": 45,
+        "x": 49.80658,
+        "z": -98.75583,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": 27
+      },
+      {
+        "index": 46,
+        "x": 52.92181,
+        "z": -102.18244,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": 27
+      },
+      {
+        "index": 47,
+        "x": 56,
+        "z": -105,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": 27
+      },
+      {
+        "index": 48,
+        "x": 59.88338,
+        "z": -108.05831,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": 27
+      },
+      {
+        "index": 49,
+        "x": 63.69971,
+        "z": -110.89504,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": 27
+      },
+      {
+        "index": 50,
+        "x": 67.48397,
+        "z": -113.43149,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": 27
+      },
+      {
+        "index": 51,
+        "x": 71.27114,
+        "z": -115.58892,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": 27
+      },
+      {
+        "index": 52,
+        "x": 75.09621,
+        "z": -117.28863,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": 27
+      },
+      {
+        "index": 53,
+        "x": 78.99417,
+        "z": -118.4519,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": 27
+      },
+      {
+        "index": 54,
+        "x": 83,
+        "z": -119,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": 27
+      },
+      {
+        "index": 55,
+        "x": 87.12828,
+        "z": -118.78426,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": 27
+      },
+      {
+        "index": 56,
+        "x": 91.35277,
+        "z": -117.82507,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": 27
+      },
+      {
+        "index": 57,
+        "x": 95.64723,
+        "z": -116.29738,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": 27
+      },
+      {
+        "index": 58,
+        "x": 99.98542,
+        "z": -114.37609,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": 27
+      },
+      {
+        "index": 59,
+        "x": 104.34111,
+        "z": -112.23615,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": 27
+      },
+      {
+        "index": 60,
+        "x": 108.68805,
+        "z": -110.05248,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": 27
+      },
+      {
+        "index": 61,
+        "x": 113,
+        "z": -108,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 62,
+        "x": 117.35569,
+        "z": -106.12536,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 63,
+        "x": 121.80466,
+        "z": -104.28863,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 64,
+        "x": 126.27697,
+        "z": -102.38484,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 65,
+        "x": 130.70262,
+        "z": -100.30904,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 66,
+        "x": 135.01166,
+        "z": -97.95627,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 67,
+        "x": 139.13411,
+        "z": -95.22157,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 68,
+        "x": 143,
+        "z": -92,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 69,
+        "x": 146.29688,
+        "z": -88.70898,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 70,
+        "x": 149.625,
+        "z": -85.01563,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 71,
+        "x": 152.89063,
+        "z": -81.00195,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 72,
+        "x": 156,
+        "z": -76.75,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 73,
+        "x": 158.85938,
+        "z": -72.3418,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 74,
+        "x": 161.375,
+        "z": -67.85938,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 75,
+        "x": 163.45313,
+        "z": -63.38477,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 76,
+        "x": 165,
+        "z": -59,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 77,
+        "x": 165.97363,
+        "z": -54.60938,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 78,
+        "x": 166.44531,
+        "z": -50.09375,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 79,
+        "x": 166.49121,
+        "z": -45.5,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 80,
+        "x": 166.1875,
+        "z": -40.875,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 81,
+        "x": 165.61035,
+        "z": -36.26563,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 82,
+        "x": 164.83594,
+        "z": -31.71875,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 83,
+        "x": 163.94043,
+        "z": -27.28125,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 84,
+        "x": 163,
+        "z": -23,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 85,
+        "x": 161.72886,
+        "z": -18.29155,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 86,
+        "x": 160.11662,
+        "z": -13.72012,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 87,
+        "x": 158.25073,
+        "z": -9.25948,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 88,
+        "x": 156.21866,
+        "z": -4.88338,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 89,
+        "x": 154.10787,
+        "z": -0.5656,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 90,
+        "x": 152.00583,
+        "z": 3.72012,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 91,
+        "x": 150,
+        "z": 8,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 92,
+        "x": 148.07872,
+        "z": 12.17784,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 93,
+        "x": 146.16035,
+        "z": 16.19825,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 94,
+        "x": 144.22741,
+        "z": 20.14869,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 95,
+        "x": 142.26239,
+        "z": 24.11662,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 96,
+        "x": 140.24781,
+        "z": 28.1895,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 97,
+        "x": 138.16618,
+        "z": 32.45481,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 98,
+        "x": 136,
+        "z": 37,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 99,
+        "x": 134.34156,
+        "z": 40.76543,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 100,
+        "x": 132.76955,
+        "z": 44.7037,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 101,
+        "x": 131.22222,
+        "z": 48.77778,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 102,
+        "x": 129.63786,
+        "z": 52.95062,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 103,
+        "x": 127.95473,
+        "z": 57.18519,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 104,
+        "x": 126.11111,
+        "z": 61.44444,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 105,
+        "x": 124.04527,
+        "z": 65.69136,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 106,
+        "x": 121.69547,
+        "z": 69.88889,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 107,
+        "x": 119,
+        "z": 74,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 108,
+        "x": 116.52817,
+        "z": 77.38542,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 109,
+        "x": 113.85349,
+        "z": 80.87678,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 110,
+        "x": 110.99624,
+        "z": 84.43125,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 111,
+        "x": 107.97671,
+        "z": 88.00601,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 112,
+        "x": 104.81518,
+        "z": 91.55823,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 113,
+        "x": 101.53193,
+        "z": 95.04508,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 114,
+        "x": 98.14726,
+        "z": 98.42374,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 115,
+        "x": 94.68144,
+        "z": 101.65139,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 116,
+        "x": 91.15477,
+        "z": 104.6852,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 117,
+        "x": 87.58753,
+        "z": 107.48234,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 118,
+        "x": 84,
+        "z": 110,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 119,
+        "x": 79.9465,
+        "z": 112.473,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 120,
+        "x": 75.712,
+        "z": 114.704,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 121,
+        "x": 71.3355,
+        "z": 116.711,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 122,
+        "x": 66.856,
+        "z": 118.512,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 123,
+        "x": 62.3125,
+        "z": 120.125,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 124,
+        "x": 57.744,
+        "z": 121.568,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 125,
+        "x": 53.1895,
+        "z": 122.859,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 126,
+        "x": 48.688,
+        "z": 124.016,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 127,
+        "x": 44.2785,
+        "z": 125.057,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 128,
+        "x": 40,
+        "z": 126,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 129,
+        "x": 35.40741,
+        "z": 126.84774,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 130,
+        "x": 30.93827,
+        "z": 127.42387,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 131,
+        "x": 26.55556,
+        "z": 127.77778,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 132,
+        "x": 22.22222,
+        "z": 127.95885,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 133,
+        "x": 17.90123,
+        "z": 128.01646,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 134,
+        "x": 13.55556,
+        "z": 128,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 135,
+        "x": 9.14815,
+        "z": 127.95885,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 136,
+        "x": 4.64198,
+        "z": 127.94239,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 137,
+        "x": 0,
+        "z": 128,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 138,
+        "x": -4.80247,
+        "z": 128.08779,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 139,
+        "x": -9.74074,
+        "z": 128.13443,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 140,
+        "x": -14.77778,
+        "z": 128.14815,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 141,
+        "x": -19.87654,
+        "z": 128.13717,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 142,
+        "x": -25,
+        "z": 128.10974,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 143,
+        "x": -30.11111,
+        "z": 128.07407,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 144,
+        "x": -35.17284,
+        "z": 128.03841,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 145,
+        "x": -40.14815,
+        "z": 128.01097,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 146,
+        "x": -45,
+        "z": 128,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 147,
+        "x": -49.73663,
+        "z": 128,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 148,
+        "x": -54.39918,
+        "z": 128,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 149,
+        "x": -59,
+        "z": 128,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 150,
+        "x": -63.55144,
+        "z": 128,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 151,
+        "x": -68.06584,
+        "z": 128,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 152,
+        "x": -72.55556,
+        "z": 128,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 153,
+        "x": -77.03292,
+        "z": 128,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 154,
+        "x": -81.51029,
+        "z": 128,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 155,
+        "x": -86,
+        "z": 128,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 156,
+        "x": -91.06152,
+        "z": 128.0752,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 157,
+        "x": -96.11719,
+        "z": 128.25781,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 158,
+        "x": -101.16113,
+        "z": 128.4834,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 159,
+        "x": -106.1875,
+        "z": 128.6875,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 160,
+        "x": -111.19043,
+        "z": 128.80566,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 161,
+        "x": -116.16406,
+        "z": 128.77344,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 162,
+        "x": -121.10254,
+        "z": 128.52637,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 163,
+        "x": -126,
+        "z": 128,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 164,
+        "x": -130.87988,
+        "z": 127.29492,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 165,
+        "x": -135.75781,
+        "z": 126.51563,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 166,
+        "x": -140.61621,
+        "z": 125.60352,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 167,
+        "x": -145.4375,
+        "z": 124.5,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 168,
+        "x": -150.2041,
+        "z": 123.14648,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 169,
+        "x": -154.89844,
+        "z": 121.48438,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 170,
+        "x": -159.50293,
+        "z": 119.45508,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 171,
+        "x": -164,
+        "z": 117,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 172,
+        "x": -167.6195,
+        "z": 114.7,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 173,
+        "x": -171.336,
+        "z": 112.12,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 174,
+        "x": -175.0865,
+        "z": 109.29,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 175,
+        "x": -178.808,
+        "z": 106.24,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 176,
+        "x": -182.4375,
+        "z": 103,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 177,
+        "x": -185.912,
+        "z": 99.6,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 178,
+        "x": -189.1685,
+        "z": 96.07,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 179,
+        "x": -192.144,
+        "z": 92.44,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 180,
+        "x": -194.7755,
+        "z": 88.74,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 181,
+        "x": -197,
+        "z": 85,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 182,
+        "x": -199.03429,
+        "z": 80.67215,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 183,
+        "x": -200.70645,
+        "z": 76.06859,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 184,
+        "x": -202.03704,
+        "z": 71.25926,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 185,
+        "x": -203.04664,
+        "z": 66.31413,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 186,
+        "x": -203.75583,
+        "z": 61.30316,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 187,
+        "x": -204.18519,
+        "z": 56.2963,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 188,
+        "x": -204.35528,
+        "z": 51.36351,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 189,
+        "x": -204.28669,
+        "z": 46.57476,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 190,
+        "x": -204,
+        "z": 42,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 191,
+        "x": -203.35059,
+        "z": 37.0332,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 192,
+        "x": -202.30469,
+        "z": 32.14063,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 193,
+        "x": -200.90332,
+        "z": 27.33398,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 194,
+        "x": -199.1875,
+        "z": 22.625,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 195,
+        "x": -197.19824,
+        "z": 18.02539,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 196,
+        "x": -194.97656,
+        "z": 13.54688,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 197,
+        "x": -192.56348,
+        "z": 9.20117,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 198,
+        "x": -190,
+        "z": 5,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 199,
+        "x": -187.42112,
+        "z": 1.44307,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 200,
+        "x": -184.43073,
+        "z": -1.92455,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 201,
+        "x": -181.14815,
+        "z": -5.14815,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 202,
+        "x": -177.69273,
+        "z": -8.27298,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 203,
+        "x": -174.18381,
+        "z": -11.34431,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 204,
+        "x": -170.74074,
+        "z": -14.40741,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 205,
+        "x": -167.48285,
+        "z": -17.50754,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 206,
+        "x": -164.52949,
+        "z": -20.68999,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 207,
+        "x": -162,
+        "z": -24,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 208,
+        "x": -159.11079,
+        "z": -28.45773,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 209,
+        "x": -156.37609,
+        "z": -33.06997,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 210,
+        "x": -153.90962,
+        "z": -37.76676,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 211,
+        "x": -151.82507,
+        "z": -42.47813,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 212,
+        "x": -150.23615,
+        "z": -47.13411,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 213,
+        "x": -149.25656,
+        "z": -51.66472,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 214,
+        "x": -149,
+        "z": -56,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 215,
+        "x": -149.74344,
+        "z": -60.14577,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 216,
+        "x": -151.47813,
+        "z": -64.16618,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 217,
+        "x": -153.88921,
+        "z": -68.07872,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 218,
+        "x": -156.66181,
+        "z": -71.90087,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 219,
+        "x": -159.48105,
+        "z": -75.65015,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 220,
+        "x": -162.03207,
+        "z": -79.34402,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 221,
+        "x": -164,
+        "z": -83,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 222,
+        "x": -165.84954,
+        "z": -87.23148,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 223,
+        "x": -167.62963,
+        "z": -91.40741,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 224,
+        "x": -169.1875,
+        "z": -95.5,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 225,
+        "x": -170.37037,
+        "z": -99.48148,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 226,
+        "x": -171.02546,
+        "z": -103.32407,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 227,
+        "x": -171,
+        "z": -107,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 228,
+        "x": -170.056,
+        "z": -111.424,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 229,
+        "x": -168.288,
+        "z": -115.872,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 230,
+        "x": -165.792,
+        "z": -120.008,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 231,
+        "x": -162.664,
+        "z": -123.496,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 232,
+        "x": -159,
+        "z": -126,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 233,
+        "x": -155.50694,
+        "z": -127.09954,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 234,
+        "x": -151.55556,
+        "z": -127.40741,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 235,
+        "x": -147.1875,
+        "z": -127.1875,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 236,
+        "x": -142.44444,
+        "z": -126.7037,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 237,
+        "x": -137.36806,
+        "z": -126.21991,
+        "lwidth": 9.7,
+        "rwidth": 9.7,
+        "maxSpeed": null
+      },
+      {
+        "index": 238,
+        "x": 114.46759,
+        "z": -105.31481,
+        "lwidth": 4.8,
+        "rwidth": 4.8,
+        "maxSpeed": null
+      },
+      {
+        "index": 239,
+        "x": 116.62963,
+        "z": -101.62963,
+        "lwidth": 4.8,
+        "rwidth": 4.8,
+        "maxSpeed": null
+      },
+      {
+        "index": 240,
+        "x": 119.125,
+        "z": -97.25,
+        "lwidth": 4.8,
+        "rwidth": 4.8,
+        "maxSpeed": null
+      },
+      {
+        "index": 241,
+        "x": 121.59259,
+        "z": -92.48148,
+        "lwidth": 4.8,
+        "rwidth": 4.8,
+        "maxSpeed": null
+      },
+      {
+        "index": 242,
+        "x": 123.6713,
+        "z": -87.62963,
+        "lwidth": 4.8,
+        "rwidth": 4.8,
+        "maxSpeed": null
+      },
+      {
+        "index": 243,
+        "x": 125,
+        "z": -83,
+        "lwidth": 4.8,
+        "rwidth": 4.8,
+        "maxSpeed": null
+      },
+      {
+        "index": 244,
+        "x": 125.55787,
+        "z": -78.49537,
+        "lwidth": 4.8,
+        "rwidth": 4.8,
+        "maxSpeed": null
+      },
+      {
+        "index": 245,
+        "x": 125.62963,
+        "z": -73.85185,
+        "lwidth": 4.8,
+        "rwidth": 4.8,
+        "maxSpeed": null
+      },
+      {
+        "index": 246,
+        "x": 125.3125,
+        "z": -69.125,
+        "lwidth": 4.8,
+        "rwidth": 4.8,
+        "maxSpeed": null
+      },
+      {
+        "index": 247,
+        "x": 124.7037,
+        "z": -64.37037,
+        "lwidth": 4.8,
+        "rwidth": 4.8,
+        "maxSpeed": null
+      },
+      {
+        "index": 248,
+        "x": 123.90046,
+        "z": -59.64352,
+        "lwidth": 4.8,
+        "rwidth": 4.8,
+        "maxSpeed": null
+      },
+      {
+        "index": 249,
+        "x": 123,
+        "z": -55,
+        "lwidth": 4.8,
+        "rwidth": 4.8,
+        "maxSpeed": null
+      },
+      {
+        "index": 250,
+        "x": 121.8125,
+        "z": -50.4537,
+        "lwidth": 4.8,
+        "rwidth": 4.8,
+        "maxSpeed": null
+      },
+      {
+        "index": 251,
+        "x": 120.22222,
+        "z": -45.96296,
+        "lwidth": 4.8,
+        "rwidth": 4.8,
+        "maxSpeed": null
+      },
+      {
+        "index": 252,
+        "x": 118.4375,
+        "z": -41.5,
+        "lwidth": 4.8,
+        "rwidth": 4.8,
+        "maxSpeed": null
+      },
+      {
+        "index": 253,
+        "x": 116.66667,
+        "z": -37.03704,
+        "lwidth": 4.8,
+        "rwidth": 4.8,
+        "maxSpeed": null
+      },
+      {
+        "index": 254,
+        "x": 115.11806,
+        "z": -32.5463,
+        "lwidth": 4.8,
+        "rwidth": 4.8,
+        "maxSpeed": null
+      },
+      {
+        "index": 255,
+        "x": 114,
+        "z": -28,
+        "lwidth": 4.8,
+        "rwidth": 4.8,
+        "maxSpeed": null
+      },
+      {
+        "index": 256,
+        "x": 113.23148,
+        "z": -23.34491,
+        "lwidth": 4.8,
+        "rwidth": 4.8,
+        "maxSpeed": null
+      },
+      {
+        "index": 257,
+        "x": 112.62963,
+        "z": -18.59259,
+        "lwidth": 4.8,
+        "rwidth": 4.8,
+        "maxSpeed": null
+      },
+      {
+        "index": 258,
+        "x": 112.25,
+        "z": -13.8125,
+        "lwidth": 4.8,
+        "rwidth": 4.8,
+        "maxSpeed": null
+      },
+      {
+        "index": 259,
+        "x": 112.14815,
+        "z": -9.07407,
+        "lwidth": 4.8,
+        "rwidth": 4.8,
+        "maxSpeed": null
+      },
+      {
+        "index": 260,
+        "x": 112.37963,
+        "z": -4.44676,
+        "lwidth": 4.8,
+        "rwidth": 4.8,
+        "maxSpeed": null
+      },
+      {
+        "index": 261,
+        "x": 113,
+        "z": 0,
+        "lwidth": 4.8,
+        "rwidth": 4.8,
+        "maxSpeed": null
+      },
+      {
+        "index": 262,
+        "x": 114.12731,
+        "z": 4.3588,
+        "lwidth": 4.8,
+        "rwidth": 4.8,
+        "maxSpeed": null
+      },
+      {
+        "index": 263,
+        "x": 115.74074,
+        "z": 8.7037,
+        "lwidth": 4.8,
+        "rwidth": 4.8,
+        "maxSpeed": null
+      },
+      {
+        "index": 264,
+        "x": 117.6875,
+        "z": 12.9375,
+        "lwidth": 4.8,
+        "rwidth": 4.8,
+        "maxSpeed": null
+      },
+      {
+        "index": 265,
+        "x": 119.81481,
+        "z": 16.96296,
+        "lwidth": 4.8,
+        "rwidth": 4.8,
+        "maxSpeed": null
+      },
+      {
+        "index": 266,
+        "x": 121.96991,
+        "z": 20.68287,
+        "lwidth": 4.8,
+        "rwidth": 4.8,
+        "maxSpeed": null
+      },
+      {
+        "index": 267,
+        "x": 124,
+        "z": 24,
+        "lwidth": 4.8,
+        "rwidth": 4.8,
+        "maxSpeed": null
+      },
+      {
+        "index": 268,
+        "x": 127.21094,
+        "z": 28.32813,
+        "lwidth": 4.8,
+        "rwidth": 4.8,
+        "maxSpeed": null
+      },
+      {
+        "index": 269,
+        "x": 130.6875,
+        "z": 32,
+        "lwidth": 4.8,
+        "rwidth": 4.8,
+        "maxSpeed": null
+      },
+      {
+        "index": 270,
+        "x": 133.82031,
+        "z": 34.92188,
+        "lwidth": 4.8,
+        "rwidth": 4.8,
+        "maxSpeed": null
+      },
+      {
+        "index": 271,
+        "x": 37.65278,
+        "z": 124.49306,
+        "lwidth": 5.2,
+        "rwidth": 5.2,
+        "maxSpeed": null
+      },
+      {
+        "index": 272,
+        "x": 34.44444,
+        "z": 122.33333,
+        "lwidth": 5.2,
+        "rwidth": 5.2,
+        "maxSpeed": null
+      },
+      {
+        "index": 273,
+        "x": 30.625,
+        "z": 119.8125,
+        "lwidth": 5.2,
+        "rwidth": 5.2,
+        "maxSpeed": null
+      },
+      {
+        "index": 274,
+        "x": 26.44444,
+        "z": 117.22222,
+        "lwidth": 5.2,
+        "rwidth": 5.2,
+        "maxSpeed": null
+      },
+      {
+        "index": 275,
+        "x": 22.15278,
+        "z": 114.85417,
+        "lwidth": 5.2,
+        "rwidth": 5.2,
+        "maxSpeed": null
+      },
+      {
+        "index": 276,
+        "x": 18,
+        "z": 113,
+        "lwidth": 5.2,
+        "rwidth": 5.2,
+        "maxSpeed": null
+      },
+      {
+        "index": 277,
+        "x": 13.80556,
+        "z": 111.64583,
+        "lwidth": 5.2,
+        "rwidth": 5.2,
+        "maxSpeed": null
+      },
+      {
+        "index": 278,
+        "x": 9.33333,
+        "z": 110.55556,
+        "lwidth": 5.2,
+        "rwidth": 5.2,
+        "maxSpeed": null
+      },
+      {
+        "index": 279,
+        "x": 4.75,
+        "z": 109.6875,
+        "lwidth": 5.2,
+        "rwidth": 5.2,
+        "maxSpeed": null
+      },
+      {
+        "index": 280,
+        "x": 0.22222,
+        "z": 109,
+        "lwidth": 5.2,
+        "rwidth": 5.2,
+        "maxSpeed": null
+      },
+      {
+        "index": 281,
+        "x": -4.08333,
+        "z": 108.45139,
+        "lwidth": 5.2,
+        "rwidth": 5.2,
+        "maxSpeed": null
+      },
+      {
+        "index": 282,
+        "x": -8,
+        "z": 108,
+        "lwidth": 5.2,
+        "rwidth": 5.2,
+        "maxSpeed": null
+      },
+      {
+        "index": 283,
+        "x": -13.15625,
+        "z": 107.64844,
+        "lwidth": 5.2,
+        "rwidth": 5.2,
+        "maxSpeed": null
+      },
+      {
+        "index": 284,
+        "x": -17.75,
+        "z": 107.6875,
+        "lwidth": 5.60139,
+        "rwidth": 5.60139,
+        "maxSpeed": null
+      },
+      {
+        "index": 285,
+        "x": -21.96875,
+        "z": 107.88281,
+        "lwidth": 5.99983,
+        "rwidth": 5.99983,
+        "maxSpeed": null
+      },
+      {
+        "index": 286,
+        "x": -26,
+        "z": 108,
+        "lwidth": 6.05,
+        "rwidth": 6.05,
+        "maxSpeed": null
+      },
+      {
+        "index": 287,
+        "x": -31.16667,
+        "z": 108,
+        "lwidth": 6.05,
+        "rwidth": 6.05,
+        "maxSpeed": null
+      },
+      {
+        "index": 288,
+        "x": -35.88889,
+        "z": 108,
+        "lwidth": 6.05,
+        "rwidth": 6.05,
+        "maxSpeed": null
+      },
+      {
+        "index": 289,
+        "x": -40,
+        "z": 108,
+        "lwidth": 6.05,
+        "rwidth": 6.05,
+        "maxSpeed": null
+      },
+      {
+        "index": 290,
+        "x": -43,
+        "z": 108,
+        "lwidth": 5.78438,
+        "rwidth": 5.78438,
+        "maxSpeed": null
+      },
+      {
+        "index": 291,
+        "x": -45.38889,
+        "z": 108,
+        "lwidth": 5.53056,
+        "rwidth": 5.53056,
+        "maxSpeed": null
+      },
+      {
+        "index": 292,
+        "x": -48.5,
+        "z": 108,
+        "lwidth": 5.2,
+        "rwidth": 5.2,
+        "maxSpeed": null
+      },
+      {
+        "index": 293,
+        "x": -63.5,
+        "z": 108,
+        "lwidth": 5.2,
+        "rwidth": 5.2,
+        "maxSpeed": null
+      },
+      {
+        "index": 294,
+        "x": -66.42593,
+        "z": 108,
+        "lwidth": 5.51088,
+        "rwidth": 5.51088,
+        "maxSpeed": null
+      },
+      {
+        "index": 295,
+        "x": -68.62963,
+        "z": 108,
+        "lwidth": 5.74502,
+        "rwidth": 5.74502,
+        "maxSpeed": null
+      },
+      {
+        "index": 296,
+        "x": -72,
+        "z": 108,
+        "lwidth": 6.05,
+        "rwidth": 6.05,
+        "maxSpeed": null
+      },
+      {
+        "index": 297,
+        "x": -76.08203,
+        "z": 107.92969,
+        "lwidth": 6.05,
+        "rwidth": 6.05,
+        "maxSpeed": null
+      },
+      {
+        "index": 298,
+        "x": -81.03125,
+        "z": 107.8125,
+        "lwidth": 6.05,
+        "rwidth": 6.05,
+        "maxSpeed": null
+      },
+      {
+        "index": 299,
+        "x": -86.21484,
+        "z": 107.78906,
+        "lwidth": 6.05,
+        "rwidth": 6.05,
+        "maxSpeed": null
+      },
+      {
+        "index": 300,
+        "x": -91,
+        "z": 108,
+        "lwidth": 5.90833,
+        "rwidth": 5.90833,
+        "maxSpeed": null
+      },
+      {
+        "index": 301,
+        "x": -95.375,
+        "z": 108.39844,
+        "lwidth": 5.49514,
+        "rwidth": 5.49514,
+        "maxSpeed": null
+      },
+      {
+        "index": 302,
+        "x": -99.625,
+        "z": 108.9375,
+        "lwidth": 5.2,
+        "rwidth": 5.2,
+        "maxSpeed": null
+      },
+      {
+        "index": 303,
+        "x": -103.5625,
+        "z": 109.75781,
+        "lwidth": 5.2,
+        "rwidth": 5.2,
+        "maxSpeed": null
+      },
+      {
+        "index": 304,
+        "x": -107,
+        "z": 111,
+        "lwidth": 5.2,
+        "rwidth": 5.2,
+        "maxSpeed": null
+      },
+      {
+        "index": 305,
+        "x": -110.48148,
+        "z": 113.59259,
+        "lwidth": 5.2,
+        "rwidth": 5.2,
+        "maxSpeed": null
+      },
+      {
+        "index": 306,
+        "x": -113.18519,
+        "z": 116.85185,
+        "lwidth": 5.2,
+        "rwidth": 5.2,
+        "maxSpeed": null
+      },
+      {
+        "index": 307,
+        "x": -116,
+        "z": 120,
+        "lwidth": 5.2,
+        "rwidth": 5.2,
+        "maxSpeed": null
+      },
+      {
+        "index": 308,
+        "x": -119.62963,
+        "z": 123.03704,
+        "lwidth": 5.2,
+        "rwidth": 5.2,
+        "maxSpeed": null
+      },
+      {
+        "index": 309,
+        "x": -123.37037,
+        "z": 125.96296,
+        "lwidth": 5.2,
+        "rwidth": 5.2,
+        "maxSpeed": null
+      }
+    ],
+    "edges": [
+      [
+        0,
+        1
+      ],
+      [
+        1,
+        2
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        3,
+        4
+      ],
+      [
+        4,
+        5
+      ],
+      [
+        5,
+        6
+      ],
+      [
+        6,
+        7
+      ],
+      [
+        7,
+        8
+      ],
+      [
+        8,
+        9
+      ],
+      [
+        9,
+        10
+      ],
+      [
+        10,
+        11
+      ],
+      [
+        11,
+        12
+      ],
+      [
+        12,
+        13
+      ],
+      [
+        13,
+        14
+      ],
+      [
+        14,
+        15
+      ],
+      [
+        15,
+        16
+      ],
+      [
+        16,
+        17
+      ],
+      [
+        17,
+        18
+      ],
+      [
+        18,
+        19
+      ],
+      [
+        19,
+        20
+      ],
+      [
+        20,
+        21
+      ],
+      [
+        21,
+        22
+      ],
+      [
+        22,
+        23
+      ],
+      [
+        23,
+        24
+      ],
+      [
+        24,
+        25
+      ],
+      [
+        25,
+        26
+      ],
+      [
+        26,
+        27
+      ],
+      [
+        27,
+        28
+      ],
+      [
+        28,
+        29
+      ],
+      [
+        29,
+        30
+      ],
+      [
+        30,
+        31
+      ],
+      [
+        31,
+        32
+      ],
+      [
+        32,
+        33
+      ],
+      [
+        33,
+        34
+      ],
+      [
+        34,
+        35
+      ],
+      [
+        35,
+        36
+      ],
+      [
+        36,
+        37
+      ],
+      [
+        37,
+        38
+      ],
+      [
+        38,
+        39
+      ],
+      [
+        39,
+        40
+      ],
+      [
+        40,
+        41
+      ],
+      [
+        41,
+        42
+      ],
+      [
+        42,
+        43
+      ],
+      [
+        43,
+        44
+      ],
+      [
+        44,
+        45
+      ],
+      [
+        45,
+        46
+      ],
+      [
+        46,
+        47
+      ],
+      [
+        47,
+        48
+      ],
+      [
+        48,
+        49
+      ],
+      [
+        49,
+        50
+      ],
+      [
+        50,
+        51
+      ],
+      [
+        51,
+        52
+      ],
+      [
+        52,
+        53
+      ],
+      [
+        53,
+        54
+      ],
+      [
+        54,
+        55
+      ],
+      [
+        55,
+        56
+      ],
+      [
+        56,
+        57
+      ],
+      [
+        57,
+        58
+      ],
+      [
+        58,
+        59
+      ],
+      [
+        59,
+        60
+      ],
+      [
+        60,
+        61
+      ],
+      [
+        61,
+        62
+      ],
+      [
+        62,
+        63
+      ],
+      [
+        63,
+        64
+      ],
+      [
+        64,
+        65
+      ],
+      [
+        65,
+        66
+      ],
+      [
+        66,
+        67
+      ],
+      [
+        67,
+        68
+      ],
+      [
+        68,
+        69
+      ],
+      [
+        69,
+        70
+      ],
+      [
+        70,
+        71
+      ],
+      [
+        71,
+        72
+      ],
+      [
+        72,
+        73
+      ],
+      [
+        73,
+        74
+      ],
+      [
+        74,
+        75
+      ],
+      [
+        75,
+        76
+      ],
+      [
+        76,
+        77
+      ],
+      [
+        77,
+        78
+      ],
+      [
+        78,
+        79
+      ],
+      [
+        79,
+        80
+      ],
+      [
+        80,
+        81
+      ],
+      [
+        81,
+        82
+      ],
+      [
+        82,
+        83
+      ],
+      [
+        83,
+        84
+      ],
+      [
+        84,
+        85
+      ],
+      [
+        85,
+        86
+      ],
+      [
+        86,
+        87
+      ],
+      [
+        87,
+        88
+      ],
+      [
+        88,
+        89
+      ],
+      [
+        89,
+        90
+      ],
+      [
+        90,
+        91
+      ],
+      [
+        91,
+        92
+      ],
+      [
+        92,
+        93
+      ],
+      [
+        93,
+        94
+      ],
+      [
+        94,
+        95
+      ],
+      [
+        95,
+        96
+      ],
+      [
+        96,
+        97
+      ],
+      [
+        97,
+        98
+      ],
+      [
+        98,
+        99
+      ],
+      [
+        99,
+        100
+      ],
+      [
+        100,
+        101
+      ],
+      [
+        101,
+        102
+      ],
+      [
+        102,
+        103
+      ],
+      [
+        103,
+        104
+      ],
+      [
+        104,
+        105
+      ],
+      [
+        105,
+        106
+      ],
+      [
+        106,
+        107
+      ],
+      [
+        107,
+        108
+      ],
+      [
+        108,
+        109
+      ],
+      [
+        109,
+        110
+      ],
+      [
+        110,
+        111
+      ],
+      [
+        111,
+        112
+      ],
+      [
+        112,
+        113
+      ],
+      [
+        113,
+        114
+      ],
+      [
+        114,
+        115
+      ],
+      [
+        115,
+        116
+      ],
+      [
+        116,
+        117
+      ],
+      [
+        117,
+        118
+      ],
+      [
+        118,
+        119
+      ],
+      [
+        119,
+        120
+      ],
+      [
+        120,
+        121
+      ],
+      [
+        121,
+        122
+      ],
+      [
+        122,
+        123
+      ],
+      [
+        123,
+        124
+      ],
+      [
+        124,
+        125
+      ],
+      [
+        125,
+        126
+      ],
+      [
+        126,
+        127
+      ],
+      [
+        127,
+        128
+      ],
+      [
+        128,
+        129
+      ],
+      [
+        129,
+        130
+      ],
+      [
+        130,
+        131
+      ],
+      [
+        131,
+        132
+      ],
+      [
+        132,
+        133
+      ],
+      [
+        133,
+        134
+      ],
+      [
+        134,
+        135
+      ],
+      [
+        135,
+        136
+      ],
+      [
+        136,
+        137
+      ],
+      [
+        137,
+        138
+      ],
+      [
+        138,
+        139
+      ],
+      [
+        139,
+        140
+      ],
+      [
+        140,
+        141
+      ],
+      [
+        141,
+        142
+      ],
+      [
+        142,
+        143
+      ],
+      [
+        143,
+        144
+      ],
+      [
+        144,
+        145
+      ],
+      [
+        145,
+        146
+      ],
+      [
+        146,
+        147
+      ],
+      [
+        147,
+        148
+      ],
+      [
+        148,
+        149
+      ],
+      [
+        149,
+        150
+      ],
+      [
+        150,
+        151
+      ],
+      [
+        151,
+        152
+      ],
+      [
+        152,
+        153
+      ],
+      [
+        153,
+        154
+      ],
+      [
+        154,
+        155
+      ],
+      [
+        155,
+        156
+      ],
+      [
+        156,
+        157
+      ],
+      [
+        157,
+        158
+      ],
+      [
+        158,
+        159
+      ],
+      [
+        159,
+        160
+      ],
+      [
+        160,
+        161
+      ],
+      [
+        161,
+        162
+      ],
+      [
+        162,
+        163
+      ],
+      [
+        163,
+        164
+      ],
+      [
+        164,
+        165
+      ],
+      [
+        165,
+        166
+      ],
+      [
+        166,
+        167
+      ],
+      [
+        167,
+        168
+      ],
+      [
+        168,
+        169
+      ],
+      [
+        169,
+        170
+      ],
+      [
+        170,
+        171
+      ],
+      [
+        171,
+        172
+      ],
+      [
+        172,
+        173
+      ],
+      [
+        173,
+        174
+      ],
+      [
+        174,
+        175
+      ],
+      [
+        175,
+        176
+      ],
+      [
+        176,
+        177
+      ],
+      [
+        177,
+        178
+      ],
+      [
+        178,
+        179
+      ],
+      [
+        179,
+        180
+      ],
+      [
+        180,
+        181
+      ],
+      [
+        181,
+        182
+      ],
+      [
+        182,
+        183
+      ],
+      [
+        183,
+        184
+      ],
+      [
+        184,
+        185
+      ],
+      [
+        185,
+        186
+      ],
+      [
+        186,
+        187
+      ],
+      [
+        187,
+        188
+      ],
+      [
+        188,
+        189
+      ],
+      [
+        189,
+        190
+      ],
+      [
+        190,
+        191
+      ],
+      [
+        191,
+        192
+      ],
+      [
+        192,
+        193
+      ],
+      [
+        193,
+        194
+      ],
+      [
+        194,
+        195
+      ],
+      [
+        195,
+        196
+      ],
+      [
+        196,
+        197
+      ],
+      [
+        197,
+        198
+      ],
+      [
+        198,
+        199
+      ],
+      [
+        199,
+        200
+      ],
+      [
+        200,
+        201
+      ],
+      [
+        201,
+        202
+      ],
+      [
+        202,
+        203
+      ],
+      [
+        203,
+        204
+      ],
+      [
+        204,
+        205
+      ],
+      [
+        205,
+        206
+      ],
+      [
+        206,
+        207
+      ],
+      [
+        207,
+        208
+      ],
+      [
+        208,
+        209
+      ],
+      [
+        209,
+        210
+      ],
+      [
+        210,
+        211
+      ],
+      [
+        211,
+        212
+      ],
+      [
+        212,
+        213
+      ],
+      [
+        213,
+        214
+      ],
+      [
+        214,
+        215
+      ],
+      [
+        215,
+        216
+      ],
+      [
+        216,
+        217
+      ],
+      [
+        217,
+        218
+      ],
+      [
+        218,
+        219
+      ],
+      [
+        219,
+        220
+      ],
+      [
+        220,
+        221
+      ],
+      [
+        221,
+        222
+      ],
+      [
+        222,
+        223
+      ],
+      [
+        223,
+        224
+      ],
+      [
+        224,
+        225
+      ],
+      [
+        225,
+        226
+      ],
+      [
+        226,
+        227
+      ],
+      [
+        227,
+        228
+      ],
+      [
+        228,
+        229
+      ],
+      [
+        229,
+        230
+      ],
+      [
+        230,
+        231
+      ],
+      [
+        231,
+        232
+      ],
+      [
+        232,
+        233
+      ],
+      [
+        233,
+        234
+      ],
+      [
+        234,
+        235
+      ],
+      [
+        235,
+        236
+      ],
+      [
+        236,
+        237
+      ],
+      [
+        237,
+        0
+      ],
+      [
+        61,
+        238
+      ],
+      [
+        238,
+        239
+      ],
+      [
+        239,
+        240
+      ],
+      [
+        240,
+        241
+      ],
+      [
+        241,
+        242
+      ],
+      [
+        242,
+        243
+      ],
+      [
+        243,
+        244
+      ],
+      [
+        244,
+        245
+      ],
+      [
+        245,
+        246
+      ],
+      [
+        246,
+        247
+      ],
+      [
+        247,
+        248
+      ],
+      [
+        248,
+        249
+      ],
+      [
+        249,
+        250
+      ],
+      [
+        250,
+        251
+      ],
+      [
+        251,
+        252
+      ],
+      [
+        252,
+        253
+      ],
+      [
+        253,
+        254
+      ],
+      [
+        254,
+        255
+      ],
+      [
+        255,
+        256
+      ],
+      [
+        256,
+        257
+      ],
+      [
+        257,
+        258
+      ],
+      [
+        258,
+        259
+      ],
+      [
+        259,
+        260
+      ],
+      [
+        260,
+        261
+      ],
+      [
+        261,
+        262
+      ],
+      [
+        262,
+        263
+      ],
+      [
+        263,
+        264
+      ],
+      [
+        264,
+        265
+      ],
+      [
+        265,
+        266
+      ],
+      [
+        266,
+        267
+      ],
+      [
+        267,
+        268
+      ],
+      [
+        268,
+        269
+      ],
+      [
+        269,
+        270
+      ],
+      [
+        270,
+        98
+      ],
+      [
+        128,
+        271
+      ],
+      [
+        271,
+        272
+      ],
+      [
+        272,
+        273
+      ],
+      [
+        273,
+        274
+      ],
+      [
+        274,
+        275
+      ],
+      [
+        275,
+        276
+      ],
+      [
+        276,
+        277
+      ],
+      [
+        277,
+        278
+      ],
+      [
+        278,
+        279
+      ],
+      [
+        279,
+        280
+      ],
+      [
+        280,
+        281
+      ],
+      [
+        281,
+        282
+      ],
+      [
+        282,
+        283
+      ],
+      [
+        283,
+        284
+      ],
+      [
+        284,
+        285
+      ],
+      [
+        285,
+        286
+      ],
+      [
+        286,
+        287
+      ],
+      [
+        287,
+        288
+      ],
+      [
+        288,
+        289
+      ],
+      [
+        289,
+        290
+      ],
+      [
+        290,
+        291
+      ],
+      [
+        291,
+        292
+      ],
+      [
+        292,
+        293
+      ],
+      [
+        293,
+        294
+      ],
+      [
+        294,
+        295
+      ],
+      [
+        295,
+        296
+      ],
+      [
+        296,
+        297
+      ],
+      [
+        297,
+        298
+      ],
+      [
+        298,
+        299
+      ],
+      [
+        299,
+        300
+      ],
+      [
+        300,
+        301
+      ],
+      [
+        301,
+        302
+      ],
+      [
+        302,
+        303
+      ],
+      [
+        303,
+        304
+      ],
+      [
+        304,
+        305
+      ],
+      [
+        305,
+        306
+      ],
+      [
+        306,
+        307
+      ],
+      [
+        307,
+        308
+      ],
+      [
+        308,
+        309
+      ],
+      [
+        309,
+        163
+      ]
+    ],
+    "crossOver": {
+      "p1": [
+        -132,
+        -135.7
+      ],
+      "p2": [
+        -132,
+        -116.3
+      ]
+    },
+    "time1": [],
+    "time2": []
+  },
+  "propBoxes": [
+    [
+      -59.277,
+      12.9,
+      -119.525
+    ],
+    [
+      -58.426,
+      12.9,
+      -123.842
+    ],
+    [
+      -57.574,
+      12.9,
+      -128.158
+    ],
+    [
+      -56.723,
+      12.9,
+      -132.475
+    ],
+    [
+      30.848,
+      6.7,
+      -69.046
+    ],
+    [
+      28.949,
+      6.7,
+      -73.015
+    ],
+    [
+      27.051,
+      6.7,
+      -76.985
+    ],
+    [
+      25.152,
+      6.7,
+      -80.954
+    ],
+    [
+      158.656,
+      2.3,
+      -57.178
+    ],
+    [
+      162.885,
+      2.3,
+      -58.393
+    ],
+    [
+      167.115,
+      2.3,
+      -59.607
+    ],
+    [
+      171.344,
+      2.3,
+      -60.822
+    ],
+    [
+      113.566,
+      -2.7,
+      70.254
+    ],
+    [
+      117.189,
+      -2.7,
+      72.751
+    ],
+    [
+      120.811,
+      -2.7,
+      75.249
+    ],
+    [
+      124.434,
+      -2.7,
+      77.746
+    ],
+    [
+      -44.992,
+      -2.7,
+      121.4
+    ],
+    [
+      -44.997,
+      -2.7,
+      125.8
+    ],
+    [
+      -45.003,
+      -2.7,
+      130.2
+    ],
+    [
+      -45.008,
+      -2.7,
+      134.6
+    ],
+    [
+      -197.432,
+      2.3,
+      42.644
+    ],
+    [
+      -201.811,
+      2.3,
+      42.215
+    ],
+    [
+      -206.189,
+      2.3,
+      41.785
+    ],
+    [
+      -210.568,
+      2.3,
+      41.356
+    ],
+    [
+      -142.411,
+      11.3,
+      -56.378
+    ],
+    [
+      -146.804,
+      11.3,
+      -56.126
+    ],
+    [
+      -151.196,
+      11.3,
+      -55.874
+    ],
+    [
+      -155.589,
+      11.3,
+      -55.622
+    ],
+    [
+      122.864,
+      3.13,
+      -78.31
+    ],
+    [
+      125.558,
+      3.13,
+      -78.495
+    ],
+    [
+      128.251,
+      3.13,
+      -78.681
+    ],
+    [
+      9.904,
+      -2.7,
+      107.917
+    ],
+    [
+      9.333,
+      -2.7,
+      110.556
+    ],
+    [
+      8.763,
+      -2.7,
+      113.195
+    ]
+  ],
+  "waypoints": [
+    [
+      -132,
+      12,
+      -126
+    ],
+    [
+      -127.67188,
+      12.00273,
+      -126
+    ],
+    [
+      -123,
+      12.00938,
+      -126
+    ],
+    [
+      -118.07813,
+      12.01758,
+      -126
+    ],
+    [
+      -113,
+      12.025,
+      -126
+    ],
+    [
+      -107.85938,
+      12.0293,
+      -126
+    ],
+    [
+      -102.75,
+      12.02812,
+      -126
+    ],
+    [
+      -97.76563,
+      12.01914,
+      -126
+    ],
+    [
+      -93,
+      12,
+      -126
+    ],
+    [
+      -88.41309,
+      11.98008,
+      -126.0957
+    ],
+    [
+      -83.89844,
+      11.96563,
+      -126.32813
+    ],
+    [
+      -79.4502,
+      11.94961,
+      -126.61523
+    ],
+    [
+      -75.0625,
+      11.925,
+      -126.875
+    ],
+    [
+      -70.72949,
+      11.88477,
+      -127.02539
+    ],
+    [
+      -66.44531,
+      11.82187,
+      -126.98438
+    ],
+    [
+      -62.2041,
+      11.7293,
+      -126.66992
+    ],
+    [
+      -58,
+      11.6,
+      -126
+    ],
+    [
+      -53.23615,
+      11.40262,
+      -124.90087
+    ],
+    [
+      -48.52187,
+      11.15977,
+      -123.57434
+    ],
+    [
+      -43.86589,
+      10.88105,
+      -121.97668
+    ],
+    [
+      -39.27697,
+      10.57609,
+      -120.06414
+    ],
+    [
+      -34.76385,
+      10.25452,
+      -117.793
+    ],
+    [
+      -30.33528,
+      9.92595,
+      -115.11953
+    ],
+    [
+      -26,
+      9.6,
+      -112
+    ],
+    [
+      -22.70233,
+      9.33978,
+      -109.00823
+    ],
+    [
+      -19.47051,
+      9.06269,
+      -105.38683
+    ],
+    [
+      -16.2963,
+      8.77407,
+      -101.33333
+    ],
+    [
+      -13.17147,
+      8.47929,
+      -97.04527
+    ],
+    [
+      -10.08779,
+      8.18368,
+      -92.72016
+    ],
+    [
+      -7.03704,
+      7.89259,
+      -88.55556
+    ],
+    [
+      -4.01097,
+      7.61139,
+      -84.74897
+    ],
+    [
+      -1.00137,
+      7.3454,
+      -81.49794
+    ],
+    [
+      2,
+      7.1,
+      -79
+    ],
+    [
+      6.42593,
+      6.76458,
+      -76.26157
+    ],
+    [
+      10.74074,
+      6.45556,
+      -74.25926
+    ],
+    [
+      15,
+      6.16875,
+      -73.0625
+    ],
+    [
+      19.25926,
+      5.9,
+      -72.74074
+    ],
+    [
+      23.57407,
+      5.64514,
+      -73.36343
+    ],
+    [
+      28,
+      5.4,
+      -75
+    ],
+    [
+      31.02881,
+      5.24362,
+      -76.92867
+    ],
+    [
+      34.107,
+      5.09588,
+      -79.68861
+    ],
+    [
+      37.22222,
+      4.95556,
+      -83.07407
+    ],
+    [
+      40.36214,
+      4.8214,
+      -86.87929
+    ],
+    [
+      43.5144,
+      4.69218,
+      -90.89849
+    ],
+    [
+      46.66667,
+      4.56667,
+      -94.92593
+    ],
+    [
+      49.80658,
+      4.44362,
+      -98.75583
+    ],
+    [
+      52.92181,
+      4.32181,
+      -102.18244
+    ],
+    [
+      56,
+      4.2,
+      -105
+    ],
+    [
+      59.88338,
+      4.0484,
+      -108.05831
+    ],
+    [
+      63.69971,
+      3.90554,
+      -110.89504
+    ],
+    [
+      67.48397,
+      3.76793,
+      -113.43149
+    ],
+    [
+      71.27114,
+      3.63207,
+      -115.58892
+    ],
+    [
+      75.09621,
+      3.49446,
+      -117.28863
+    ],
+    [
+      78.99417,
+      3.3516,
+      -118.4519
+    ],
+    [
+      83,
+      3.2,
+      -119
+    ],
+    [
+      87.12828,
+      3.03382,
+      -118.78426
+    ],
+    [
+      91.35277,
+      2.85423,
+      -117.82507
+    ],
+    [
+      95.64723,
+      2.66822,
+      -116.29738
+    ],
+    [
+      99.98542,
+      2.4828,
+      -114.37609
+    ],
+    [
+      104.34111,
+      2.30496,
+      -112.23615
+    ],
+    [
+      108.68805,
+      2.14169,
+      -110.05248
+    ],
+    [
+      113,
+      2,
+      -108
+    ],
+    [
+      117.35569,
+      1.88105,
+      -106.12536
+    ],
+    [
+      121.80466,
+      1.77901,
+      -104.28863
+    ],
+    [
+      126.27697,
+      1.69038,
+      -102.38484
+    ],
+    [
+      130.70262,
+      1.61166,
+      -100.30904
+    ],
+    [
+      135.01166,
+      1.53936,
+      -97.95627
+    ],
+    [
+      139.13411,
+      1.46997,
+      -95.22157
+    ],
+    [
+      143,
+      1.4,
+      -92
+    ],
+    [
+      146.29688,
+      1.34453,
+      -88.70898
+    ],
+    [
+      149.625,
+      1.3,
+      -85.01563
+    ],
+    [
+      152.89063,
+      1.26172,
+      -81.00195
+    ],
+    [
+      156,
+      1.225,
+      -76.75
+    ],
+    [
+      158.85938,
+      1.18516,
+      -72.3418
+    ],
+    [
+      161.375,
+      1.1375,
+      -67.85938
+    ],
+    [
+      163.45313,
+      1.07734,
+      -63.38477
+    ],
+    [
+      165,
+      1,
+      -59
+    ],
+    [
+      165.97363,
+      0.91055,
+      -54.60938
+    ],
+    [
+      166.44531,
+      0.81563,
+      -50.09375
+    ],
+    [
+      166.49121,
+      0.71289,
+      -45.5
+    ],
+    [
+      166.1875,
+      0.6,
+      -40.875
+    ],
+    [
+      165.61035,
+      0.47461,
+      -36.26563
+    ],
+    [
+      164.83594,
+      0.33437,
+      -31.71875
+    ],
+    [
+      163.94043,
+      0.17695,
+      -27.28125
+    ],
+    [
+      163,
+      0,
+      -23
+    ],
+    [
+      161.72886,
+      -0.23324,
+      -18.29155
+    ],
+    [
+      160.11662,
+      -0.49854,
+      -13.72012
+    ],
+    [
+      158.25073,
+      -0.78717,
+      -9.25948
+    ],
+    [
+      156.21866,
+      -1.09038,
+      -4.88338
+    ],
+    [
+      154.10787,
+      -1.39942,
+      -0.5656
+    ],
+    [
+      152.00583,
+      -1.70554,
+      3.72012
+    ],
+    [
+      150,
+      -2,
+      8
+    ],
+    [
+      148.07872,
+      -2.30321,
+      12.17784
+    ],
+    [
+      146.16035,
+      -2.62974,
+      16.19825
+    ],
+    [
+      144.22741,
+      -2.9621,
+      20.14869
+    ],
+    [
+      142.26239,
+      -3.2828,
+      24.11662
+    ],
+    [
+      140.24781,
+      -3.57434,
+      28.1895
+    ],
+    [
+      138.16618,
+      -3.81924,
+      32.45481
+    ],
+    [
+      136,
+      -4,
+      37
+    ],
+    [
+      134.34156,
+      -4.08779,
+      40.76543
+    ],
+    [
+      132.76955,
+      -4.13443,
+      44.7037
+    ],
+    [
+      131.22222,
+      -4.14815,
+      48.77778
+    ],
+    [
+      129.63786,
+      -4.13717,
+      52.95062
+    ],
+    [
+      127.95473,
+      -4.10974,
+      57.18519
+    ],
+    [
+      126.11111,
+      -4.07407,
+      61.44444
+    ],
+    [
+      124.04527,
+      -4.03841,
+      65.69136
+    ],
+    [
+      121.69547,
+      -4.01097,
+      69.88889
+    ],
+    [
+      119,
+      -4,
+      74
+    ],
+    [
+      116.52817,
+      -4,
+      77.38542
+    ],
+    [
+      113.85349,
+      -4,
+      80.87678
+    ],
+    [
+      110.99624,
+      -4,
+      84.43125
+    ],
+    [
+      107.97671,
+      -4,
+      88.00601
+    ],
+    [
+      104.81518,
+      -4,
+      91.55823
+    ],
+    [
+      101.53193,
+      -4,
+      95.04508
+    ],
+    [
+      98.14726,
+      -4,
+      98.42374
+    ],
+    [
+      94.68144,
+      -4,
+      101.65139
+    ],
+    [
+      91.15477,
+      -4,
+      104.6852
+    ],
+    [
+      87.58753,
+      -4,
+      107.48234
+    ],
+    [
+      84,
+      -4,
+      110
+    ],
+    [
+      79.9465,
+      -4,
+      112.473
+    ],
+    [
+      75.712,
+      -4,
+      114.704
+    ],
+    [
+      71.3355,
+      -4,
+      116.711
+    ],
+    [
+      66.856,
+      -4,
+      118.512
+    ],
+    [
+      62.3125,
+      -4,
+      120.125
+    ],
+    [
+      57.744,
+      -4,
+      121.568
+    ],
+    [
+      53.1895,
+      -4,
+      122.859
+    ],
+    [
+      48.688,
+      -4,
+      124.016
+    ],
+    [
+      44.2785,
+      -4,
+      125.057
+    ],
+    [
+      40,
+      -4,
+      126
+    ],
+    [
+      35.40741,
+      -4,
+      126.84774
+    ],
+    [
+      30.93827,
+      -4,
+      127.42387
+    ],
+    [
+      26.55556,
+      -4,
+      127.77778
+    ],
+    [
+      22.22222,
+      -4,
+      127.95885
+    ],
+    [
+      17.90123,
+      -4,
+      128.01646
+    ],
+    [
+      13.55556,
+      -4,
+      128
+    ],
+    [
+      9.14815,
+      -4,
+      127.95885
+    ],
+    [
+      4.64198,
+      -4,
+      127.94239
+    ],
+    [
+      0,
+      -4,
+      128
+    ],
+    [
+      -4.80247,
+      -4,
+      128.08779
+    ],
+    [
+      -9.74074,
+      -4,
+      128.13443
+    ],
+    [
+      -14.77778,
+      -4,
+      128.14815
+    ],
+    [
+      -19.87654,
+      -4,
+      128.13717
+    ],
+    [
+      -25,
+      -4,
+      128.10974
+    ],
+    [
+      -30.11111,
+      -4,
+      128.07407
+    ],
+    [
+      -35.17284,
+      -4,
+      128.03841
+    ],
+    [
+      -40.14815,
+      -4,
+      128.01097
+    ],
+    [
+      -45,
+      -4,
+      128
+    ],
+    [
+      -49.73663,
+      -4,
+      128
+    ],
+    [
+      -54.39918,
+      -4,
+      128
+    ],
+    [
+      -59,
+      -4,
+      128
+    ],
+    [
+      -63.55144,
+      -4,
+      128
+    ],
+    [
+      -68.06584,
+      -4,
+      128
+    ],
+    [
+      -72.55556,
+      -4,
+      128
+    ],
+    [
+      -77.03292,
+      -4,
+      128
+    ],
+    [
+      -81.51029,
+      -4,
+      128
+    ],
+    [
+      -86,
+      -4,
+      128
+    ],
+    [
+      -91.06152,
+      -4,
+      128.0752
+    ],
+    [
+      -96.11719,
+      -4,
+      128.25781
+    ],
+    [
+      -101.16113,
+      -4,
+      128.4834
+    ],
+    [
+      -106.1875,
+      -4,
+      128.6875
+    ],
+    [
+      -111.19043,
+      -4,
+      128.80566
+    ],
+    [
+      -116.16406,
+      -4,
+      128.77344
+    ],
+    [
+      -121.10254,
+      -4,
+      128.52637
+    ],
+    [
+      -126,
+      -4,
+      128
+    ],
+    [
+      -130.87988,
+      -4.01367,
+      127.29492
+    ],
+    [
+      -135.75781,
+      -4.04688,
+      126.51563
+    ],
+    [
+      -140.61621,
+      -4.08789,
+      125.60352
+    ],
+    [
+      -145.4375,
+      -4.125,
+      124.5
+    ],
+    [
+      -150.2041,
+      -4.14648,
+      123.14648
+    ],
+    [
+      -154.89844,
+      -4.14063,
+      121.48438
+    ],
+    [
+      -159.50293,
+      -4.0957,
+      119.45508
+    ],
+    [
+      -164,
+      -4,
+      117
+    ],
+    [
+      -167.6195,
+      -3.8855,
+      114.7
+    ],
+    [
+      -171.336,
+      -3.744,
+      112.12
+    ],
+    [
+      -175.0865,
+      -3.5785,
+      109.29
+    ],
+    [
+      -178.808,
+      -3.392,
+      106.24
+    ],
+    [
+      -182.4375,
+      -3.1875,
+      103
+    ],
+    [
+      -185.912,
+      -2.968,
+      99.6
+    ],
+    [
+      -189.1685,
+      -2.7365,
+      96.07
+    ],
+    [
+      -192.144,
+      -2.496,
+      92.44
+    ],
+    [
+      -194.7755,
+      -2.2495,
+      88.74
+    ],
+    [
+      -197,
+      -2,
+      85
+    ],
+    [
+      -199.03429,
+      -1.71605,
+      80.67215
+    ],
+    [
+      -200.70645,
+      -1.41975,
+      76.06859
+    ],
+    [
+      -202.03704,
+      -1.11111,
+      71.25926
+    ],
+    [
+      -203.04664,
+      -0.79012,
+      66.31413
+    ],
+    [
+      -203.75583,
+      -0.45679,
+      61.30316
+    ],
+    [
+      -204.18519,
+      -0.11111,
+      56.2963
+    ],
+    [
+      -204.35528,
+      0.24691,
+      51.36351
+    ],
+    [
+      -204.28669,
+      0.61728,
+      46.57476
+    ],
+    [
+      -204,
+      1,
+      42
+    ],
+    [
+      -203.35059,
+      1.45898,
+      37.0332
+    ],
+    [
+      -202.30469,
+      1.95313,
+      32.14063
+    ],
+    [
+      -200.90332,
+      2.4707,
+      27.33398
+    ],
+    [
+      -199.1875,
+      3,
+      22.625
+    ],
+    [
+      -197.19824,
+      3.5293,
+      18.02539
+    ],
+    [
+      -194.97656,
+      4.04688,
+      13.54688
+    ],
+    [
+      -192.56348,
+      4.54102,
+      9.20117
+    ],
+    [
+      -190,
+      5,
+      5
+    ],
+    [
+      -187.42112,
+      5.38272,
+      1.44307
+    ],
+    [
+      -184.43073,
+      5.75309,
+      -1.92455
+    ],
+    [
+      -181.14815,
+      6.11111,
+      -5.14815
+    ],
+    [
+      -177.69273,
+      6.45679,
+      -8.27298
+    ],
+    [
+      -174.18381,
+      6.79012,
+      -11.34431
+    ],
+    [
+      -170.74074,
+      7.11111,
+      -14.40741
+    ],
+    [
+      -167.48285,
+      7.41975,
+      -17.50754
+    ],
+    [
+      -164.52949,
+      7.71605,
+      -20.68999
+    ],
+    [
+      -162,
+      8,
+      -24
+    ],
+    [
+      -159.11079,
+      8.34519,
+      -28.45773
+    ],
+    [
+      -156.37609,
+      8.66764,
+      -33.06997
+    ],
+    [
+      -153.90962,
+      8.9691,
+      -37.76676
+    ],
+    [
+      -151.82507,
+      9.25131,
+      -42.47813
+    ],
+    [
+      -150.23615,
+      9.51603,
+      -47.13411
+    ],
+    [
+      -149.25656,
+      9.76501,
+      -51.66472
+    ],
+    [
+      -149,
+      10,
+      -56
+    ],
+    [
+      -149.74344,
+      10.21778,
+      -60.14577
+    ],
+    [
+      -151.47813,
+      10.41574,
+      -64.16618
+    ],
+    [
+      -153.88921,
+      10.5965,
+      -68.07872
+    ],
+    [
+      -156.66181,
+      10.76268,
+      -71.90087
+    ],
+    [
+      -159.48105,
+      10.91691,
+      -75.65015
+    ],
+    [
+      -162.03207,
+      11.06181,
+      -79.34402
+    ],
+    [
+      -164,
+      11.2,
+      -83
+    ],
+    [
+      -165.84954,
+      11.35255,
+      -87.23148
+    ],
+    [
+      -167.62963,
+      11.49259,
+      -91.40741
+    ],
+    [
+      -169.1875,
+      11.61875,
+      -95.5
+    ],
+    [
+      -170.37037,
+      11.72963,
+      -99.48148
+    ],
+    [
+      -171.02546,
+      11.82384,
+      -103.32407
+    ],
+    [
+      -171,
+      11.9,
+      -107
+    ],
+    [
+      -170.056,
+      11.96,
+      -111.424
+    ],
+    [
+      -168.288,
+      11.988,
+      -115.872
+    ],
+    [
+      -165.792,
+      11.996,
+      -120.008
+    ],
+    [
+      -162.664,
+      11.996,
+      -123.496
+    ],
+    [
+      -159,
+      12,
+      -126
+    ],
+    [
+      -155.50694,
+      12.00579,
+      -127.09954
+    ],
+    [
+      -151.55556,
+      12.00741,
+      -127.40741
+    ],
+    [
+      -147.1875,
+      12.00625,
+      -127.1875
+    ],
+    [
+      -142.44444,
+      12.0037,
+      -126.7037
+    ],
+    [
+      -137.36806,
+      12.00116,
+      -126.21991
+    ]
+  ],
+  "startGrid": [
+    {
+      "slot": "0",
+      "pos": [
+        -137.2,
+        12.05,
+        -132.75
+      ],
+      "forward": [
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "slot": "1",
+      "pos": [
+        -137.2,
+        12.05,
+        -130.05
+      ],
+      "forward": [
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "slot": "2",
+      "pos": [
+        -137.2,
+        12.05,
+        -127.35
+      ],
+      "forward": [
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "slot": "3",
+      "pos": [
+        -137.2,
+        12.05,
+        -124.65
+      ],
+      "forward": [
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "slot": "4",
+      "pos": [
+        -137.2,
+        12.05,
+        -121.95
+      ],
+      "forward": [
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "slot": "5",
+      "pos": [
+        -137.2,
+        12.05,
+        -119.25
+      ],
+      "forward": [
+        1,
+        0,
+        0
+      ]
+    }
+  ],
+  "recoverPoints": [
+    {
+      "name": "cavern-0",
+      "pos": [
+        -132,
+        12.15,
+        -126
+      ],
+      "forward": [
+        0.99974,
+        0,
+        0.02267
+      ]
+    },
+    {
+      "name": "cavern-1",
+      "pos": [
+        -118.07813,
+        12.16758,
+        -126
+      ],
+      "forward": [
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "cavern-2",
+      "pos": [
+        -102.75,
+        12.17812,
+        -126
+      ],
+      "forward": [
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "cavern-3",
+      "pos": [
+        -88.41309,
+        12.13008,
+        -126.0957
+      ],
+      "forward": [
+        0.99935,
+        0,
+        -0.03603
+      ]
+    },
+    {
+      "name": "cavern-4",
+      "pos": [
+        -75.0625,
+        12.075,
+        -126.875
+      ],
+      "forward": [
+        0.9989,
+        0,
+        -0.04698
+      ]
+    },
+    {
+      "name": "cavern-5",
+      "pos": [
+        -62.2041,
+        11.8793,
+        -126.66992
+      ],
+      "forward": [
+        0.99328,
+        0,
+        0.11577
+      ]
+    },
+    {
+      "name": "cavern-6",
+      "pos": [
+        -48.52187,
+        11.30977,
+        -123.57434
+      ],
+      "forward": [
+        0.9546,
+        0,
+        0.2979
+      ]
+    },
+    {
+      "name": "cavern-7",
+      "pos": [
+        -34.76385,
+        10.40452,
+        -117.793
+      ],
+      "forward": [
+        0.87511,
+        0,
+        0.48392
+      ]
+    },
+    {
+      "name": "cavern-8",
+      "pos": [
+        -22.70233,
+        9.48978,
+        -109.00823
+      ],
+      "forward": [
+        0.70259,
+        0,
+        0.71159
+      ]
+    },
+    {
+      "name": "cavern-9",
+      "pos": [
+        -13.17147,
+        8.62929,
+        -97.04527
+      ],
+      "forward": [
+        0.58474,
+        0,
+        0.81122
+      ]
+    },
+    {
+      "name": "cavern-10",
+      "pos": [
+        -4.01097,
+        7.76139,
+        -84.74897
+      ],
+      "forward": [
+        0.64994,
+        0,
+        0.75999
+      ]
+    },
+    {
+      "name": "cavern-11",
+      "pos": [
+        6.42593,
+        6.91458,
+        -76.26157
+      ],
+      "forward": [
+        0.87903,
+        0,
+        0.47676
+      ]
+    },
+    {
+      "name": "cavern-12",
+      "pos": [
+        19.25926,
+        6.05,
+        -72.74074
+      ],
+      "forward": [
+        0.99938,
+        0,
+        -0.03508
+      ]
+    },
+    {
+      "name": "cavern-13",
+      "pos": [
+        31.02881,
+        5.39362,
+        -76.92867
+      ],
+      "forward": [
+        0.79319,
+        0,
+        -0.60897
+      ]
+    },
+    {
+      "name": "cavern-14",
+      "pos": [
+        40.36214,
+        4.9714,
+        -86.87929
+      ],
+      "forward": [
+        0.62668,
+        0,
+        -0.77928
+      ]
+    },
+    {
+      "name": "cavern-15",
+      "pos": [
+        49.80658,
+        4.59362,
+        -98.75583
+      ],
+      "forward": [
+        0.65291,
+        0,
+        -0.75743
+      ]
+    },
+    {
+      "name": "cavern-16",
+      "pos": [
+        59.88338,
+        4.1984,
+        -108.05831
+      ],
+      "forward": [
+        0.79401,
+        0,
+        -0.60791
+      ]
+    },
+    {
+      "name": "cavern-17",
+      "pos": [
+        71.27114,
+        3.78207,
+        -115.58892
+      ],
+      "forward": [
+        0.89202,
+        0,
+        -0.45199
+      ]
+    },
+    {
+      "name": "cavern-18",
+      "pos": [
+        83,
+        3.35,
+        -119
+      ],
+      "forward": [
+        0.99917,
+        0,
+        -0.04083
+      ]
+    },
+    {
+      "name": "cavern-19",
+      "pos": [
+        95.64723,
+        2.81822,
+        -116.29738
+      ],
+      "forward": [
+        0.92863,
+        0,
+        0.37101
+      ]
+    },
+    {
+      "name": "cavern-20",
+      "pos": [
+        108.68805,
+        2.29169,
+        -110.05248
+      ],
+      "forward": [
+        0.89826,
+        0,
+        0.43945
+      ]
+    },
+    {
+      "name": "cavern-21",
+      "pos": [
+        121.80466,
+        1.92901,
+        -104.28863
+      ],
+      "forward": [
+        0.92222,
+        0,
+        0.38667
+      ]
+    },
+    {
+      "name": "cavern-22",
+      "pos": [
+        135.01166,
+        1.68936,
+        -97.95627
+      ],
+      "forward": [
+        0.85621,
+        0,
+        0.51663
+      ]
+    },
+    {
+      "name": "cavern-23",
+      "pos": [
+        146.29688,
+        1.49453,
+        -88.70898
+      ],
+      "forward": [
+        0.68819,
+        0,
+        0.72553
+      ]
+    },
+    {
+      "name": "cavern-24",
+      "pos": [
+        156,
+        1.375,
+        -76.75
+      ],
+      "forward": [
+        0.56749,
+        0,
+        0.82338
+      ]
+    },
+    {
+      "name": "cavern-25",
+      "pos": [
+        163.45313,
+        1.22734,
+        -63.38477
+      ],
+      "forward": [
+        0.3787,
+        0,
+        0.92552
+      ]
+    },
+    {
+      "name": "cavern-26",
+      "pos": [
+        166.44531,
+        0.96563,
+        -50.09375
+      ],
+      "forward": [
+        0.05673,
+        0,
+        0.99839
+      ]
+    },
+    {
+      "name": "cavern-27",
+      "pos": [
+        165.61035,
+        0.62461,
+        -36.26563
+      ],
+      "forward": [
+        -0.14603,
+        0,
+        0.98928
+      ]
+    },
+    {
+      "name": "cavern-28",
+      "pos": [
+        163,
+        0.15,
+        -23
+      ],
+      "forward": [
+        -0.23889,
+        0,
+        0.97105
+      ]
+    },
+    {
+      "name": "cavern-29",
+      "pos": [
+        158.25073,
+        -0.63717,
+        -9.25948
+      ],
+      "forward": [
+        -0.40359,
+        0,
+        0.91494
+      ]
+    },
+    {
+      "name": "cavern-30",
+      "pos": [
+        152.00583,
+        -1.55554,
+        3.72012
+      ],
+      "forward": [
+        -0.43242,
+        0,
+        0.90167
+      ]
+    },
+    {
+      "name": "cavern-31",
+      "pos": [
+        146.16035,
+        -2.47974,
+        16.19825
+      ],
+      "forward": [
+        -0.43505,
+        0,
+        0.9004
+      ]
+    },
+    {
+      "name": "cavern-32",
+      "pos": [
+        140.24781,
+        -3.42434,
+        28.1895
+      ],
+      "forward": [
+        -0.44093,
+        0,
+        0.89754
+      ]
+    },
+    {
+      "name": "cavern-33",
+      "pos": [
+        134.34156,
+        -3.93779,
+        40.76543
+      ],
+      "forward": [
+        -0.38671,
+        0,
+        0.9222
+      ]
+    },
+    {
+      "name": "cavern-34",
+      "pos": [
+        129.63786,
+        -3.98717,
+        52.95062
+      ],
+      "forward": [
+        -0.36225,
+        0,
+        0.93208
+      ]
+    },
+    {
+      "name": "cavern-35",
+      "pos": [
+        124.04527,
+        -3.88841,
+        65.69136
+      ],
+      "forward": [
+        -0.46338,
+        0,
+        0.88616
+      ]
+    },
+    {
+      "name": "cavern-36",
+      "pos": [
+        116.52817,
+        -3.85,
+        77.38542
+      ],
+      "forward": [
+        -0.59917,
+        0,
+        0.80062
+      ]
+    },
+    {
+      "name": "cavern-37",
+      "pos": [
+        107.97671,
+        -3.85,
+        88.00601
+      ],
+      "forward": [
+        -0.65519,
+        0,
+        0.75546
+      ]
+    },
+    {
+      "name": "cavern-38",
+      "pos": [
+        98.14726,
+        -3.85,
+        98.42374
+      ],
+      "forward": [
+        -0.71982,
+        0,
+        0.69416
+      ]
+    },
+    {
+      "name": "cavern-39",
+      "pos": [
+        87.58753,
+        -3.85,
+        107.48234
+      ],
+      "forward": [
+        -0.80275,
+        0,
+        0.59631
+      ]
+    },
+    {
+      "name": "cavern-40",
+      "pos": [
+        75.712,
+        -3.85,
+        114.704
+      ],
+      "forward": [
+        -0.89722,
+        0,
+        0.44158
+      ]
+    },
+    {
+      "name": "cavern-41",
+      "pos": [
+        62.3125,
+        -3.85,
+        120.125
+      ],
+      "forward": [
+        -0.9481,
+        0,
+        0.31798
+      ]
+    },
+    {
+      "name": "cavern-42",
+      "pos": [
+        48.688,
+        -3.85,
+        124.016
+      ],
+      "forward": [
+        -0.9709,
+        0,
+        0.23948
+      ]
+    },
+    {
+      "name": "cavern-43",
+      "pos": [
+        35.40741,
+        -3.85,
+        126.84774
+      ],
+      "forward": [
+        -0.98788,
+        0,
+        0.15523
+      ]
+    },
+    {
+      "name": "cavern-44",
+      "pos": [
+        22.22222,
+        -3.85,
+        127.95885
+      ],
+      "forward": [
+        -0.99962,
+        0,
+        0.02757
+      ]
+    },
+    {
+      "name": "cavern-45",
+      "pos": [
+        9.14815,
+        -3.85,
+        127.95885
+      ],
+      "forward": [
+        -0.99998,
+        0,
+        -0.00646
+      ]
+    },
+    {
+      "name": "cavern-46",
+      "pos": [
+        -4.80247,
+        -3.85,
+        128.08779
+      ],
+      "forward": [
+        -0.9999,
+        0,
+        0.0138
+      ]
+    },
+    {
+      "name": "cavern-47",
+      "pos": [
+        -19.87654,
+        -3.85,
+        128.13717
+      ],
+      "forward": [
+        -0.99999,
+        0,
+        -0.00376
+      ]
+    },
+    {
+      "name": "cavern-48",
+      "pos": [
+        -35.17284,
+        -3.85,
+        128.03841
+      ],
+      "forward": [
+        -0.99998,
+        0,
+        -0.00629
+      ]
+    },
+    {
+      "name": "cavern-49",
+      "pos": [
+        -49.73663,
+        -3.85,
+        128
+      ],
+      "forward": [
+        -1,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "cavern-50",
+      "pos": [
+        -63.55144,
+        -3.85,
+        128
+      ],
+      "forward": [
+        -1,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "cavern-51",
+      "pos": [
+        -77.03292,
+        -3.85,
+        128
+      ],
+      "forward": [
+        -1,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "cavern-52",
+      "pos": [
+        -91.06152,
+        -3.85,
+        128.0752
+      ],
+      "forward": [
+        -0.99968,
+        0,
+        0.02547
+      ]
+    },
+    {
+      "name": "cavern-53",
+      "pos": [
+        -106.1875,
+        -3.85,
+        128.6875
+      ],
+      "forward": [
+        -0.99948,
+        0,
+        0.03212
+      ]
+    },
+    {
+      "name": "cavern-54",
+      "pos": [
+        -121.10254,
+        -3.85,
+        128.52637
+      ],
+      "forward": [
+        -0.99692,
+        0,
+        -0.07839
+      ]
+    },
+    {
+      "name": "cavern-55",
+      "pos": [
+        -135.75781,
+        -3.89688,
+        126.51563
+      ],
+      "forward": [
+        -0.98524,
+        0,
+        -0.17116
+      ]
+    },
+    {
+      "name": "cavern-56",
+      "pos": [
+        -150.2041,
+        -3.99648,
+        123.14648
+      ],
+      "forward": [
+        -0.95277,
+        0,
+        -0.30369
+      ]
+    },
+    {
+      "name": "cavern-57",
+      "pos": [
+        -164,
+        -3.85,
+        117
+      ],
+      "forward": [
+        -0.86283,
+        0,
+        -0.50549
+      ]
+    },
+    {
+      "name": "cavern-58",
+      "pos": [
+        -175.0865,
+        -3.4285,
+        109.29
+      ],
+      "forward": [
+        -0.78585,
+        0,
+        -0.61842
+      ]
+    },
+    {
+      "name": "cavern-59",
+      "pos": [
+        -185.912,
+        -2.818,
+        99.6
+      ],
+      "forward": [
+        -0.69673,
+        0,
+        -0.71733
+      ]
+    },
+    {
+      "name": "cavern-60",
+      "pos": [
+        -194.7755,
+        -2.0995,
+        88.74
+      ],
+      "forward": [
+        -0.54657,
+        0,
+        -0.83741
+      ]
+    },
+    {
+      "name": "cavern-61",
+      "pos": [
+        -200.70645,
+        -1.26975,
+        76.06859
+      ],
+      "forward": [
+        -0.30391,
+        0,
+        -0.9527
+      ]
+    },
+    {
+      "name": "cavern-62",
+      "pos": [
+        -203.75583,
+        -0.30679,
+        61.30316
+      ],
+      "forward": [
+        -0.11292,
+        0,
+        -0.9936
+      ]
+    },
+    {
+      "name": "cavern-63",
+      "pos": [
+        -204.28669,
+        0.76728,
+        46.57476
+      ],
+      "forward": [
+        0.03792,
+        0,
+        -0.99928
+      ]
+    },
+    {
+      "name": "cavern-64",
+      "pos": [
+        -202.30469,
+        2.10312,
+        32.14063
+      ],
+      "forward": [
+        0.24465,
+        0,
+        -0.96961
+      ]
+    },
+    {
+      "name": "cavern-65",
+      "pos": [
+        -197.19824,
+        3.6793,
+        18.02539
+      ],
+      "forward": [
+        0.42079,
+        0,
+        -0.90716
+      ]
+    },
+    {
+      "name": "cavern-66",
+      "pos": [
+        -190,
+        5.15,
+        5
+      ],
+      "forward": [
+        0.55249,
+        0,
+        -0.83352
+      ]
+    },
+    {
+      "name": "cavern-67",
+      "pos": [
+        -181.14815,
+        6.26111,
+        -5.14815
+      ],
+      "forward": [
+        0.72783,
+        0,
+        -0.68575
+      ]
+    },
+    {
+      "name": "cavern-68",
+      "pos": [
+        -170.74074,
+        7.26111,
+        -14.40741
+      ],
+      "forward": [
+        0.73602,
+        0,
+        -0.67696
+      ]
+    },
+    {
+      "name": "cavern-69",
+      "pos": [
+        -162,
+        8.15,
+        -24
+      ],
+      "forward": [
+        0.57214,
+        0,
+        -0.82016
+      ]
+    },
+    {
+      "name": "cavern-70",
+      "pos": [
+        -153.90962,
+        9.1191,
+        -37.76676
+      ],
+      "forward": [
+        0.43546,
+        0,
+        -0.90021
+      ]
+    },
+    {
+      "name": "cavern-71",
+      "pos": [
+        -149.25656,
+        9.91501,
+        -51.66472
+      ],
+      "forward": [
+        0.13809,
+        0,
+        -0.99042
+      ]
+    },
+    {
+      "name": "cavern-72",
+      "pos": [
+        -151.47813,
+        10.56574,
+        -64.16618
+      ],
+      "forward": [
+        -0.46317,
+        0,
+        -0.88627
+      ]
+    },
+    {
+      "name": "cavern-73",
+      "pos": [
+        -159.48105,
+        11.06691,
+        -75.65015
+      ],
+      "forward": [
+        -0.58511,
+        0,
+        -0.81096
+      ]
+    },
+    {
+      "name": "cavern-74",
+      "pos": [
+        -165.84954,
+        11.50255,
+        -87.23148
+      ],
+      "forward": [
+        -0.39636,
+        0,
+        -0.9181
+      ]
+    },
+    {
+      "name": "cavern-75",
+      "pos": [
+        -170.37037,
+        11.87963,
+        -99.48148
+      ],
+      "forward": [
+        -0.22869,
+        0,
+        -0.9735
+      ]
+    },
+    {
+      "name": "cavern-76",
+      "pos": [
+        -170.056,
+        12.11,
+        -111.424
+      ],
+      "forward": [
+        0.29233,
+        0,
+        -0.95632
+      ]
+    },
+    {
+      "name": "cavern-77",
+      "pos": [
+        -162.664,
+        12.146,
+        -123.496
+      ],
+      "forward": [
+        0.74989,
+        0,
+        -0.66156
+      ]
+    },
+    {
+      "name": "cavern-78",
+      "pos": [
+        -151.55556,
+        12.15741,
+        -127.40741
+      ],
+      "forward": [
+        0.99994,
+        0,
+        -0.01057
+      ]
+    },
+    {
+      "name": "cavern-79",
+      "pos": [
+        -137.36806,
+        12.15116,
+        -126.21991
+      ],
+      "forward": [
+        0.99774,
+        0,
+        0.06722
+      ]
+    }
+  ],
+  "speedUps": [
+    {
+      "pos": [
+        56,
+        4.2,
+        -105
+      ],
+      "size": [
+        9.20107,
+        1.4,
+        9.96382
+      ],
+      "forward": [
+        0.76418,
+        0,
+        -0.645
+      ]
+    },
+    {
+      "pos": [
+        163,
+        0,
+        -23
+      ],
+      "size": [
+        10.57047,
+        1.4,
+        5.88465
+      ],
+      "forward": [
+        -0.23889,
+        0,
+        0.97105
+      ]
+    },
+    {
+      "pos": [
+        -86,
+        -4,
+        128
+      ],
+      "size": [
+        3.67861,
+        1.4,
+        10.02803
+      ],
+      "forward": [
+        -0.99997,
+        0,
+        0.00787
+      ]
+    },
+    {
+      "pos": [
+        -190,
+        5,
+        5
+      ],
+      "size": [
+        10.32417,
+        1.4,
+        8.52556
+      ],
+      "forward": [
+        0.55249,
+        0,
+        -0.83352
+      ]
+    },
+    {
+      "pos": [
+        -164,
+        11.2,
+        -83
+      ],
+      "size": [
+        10.5695,
+        1.4,
+        7.59691
+      ],
+      "forward": [
+        -0.43565,
+        0,
+        -0.90012
+      ]
+    }
+  ],
+  "jumpPlatforms": [
+    {
+      "pos": [
+        -47.4,
+        -3.4,
+        108
+      ],
+      "size": [
+        1.35,
+        1.8,
+        8.8
+      ],
+      "forward": [
+        -1,
+        0,
+        0
+      ],
+      "hSpeed": 33,
+      "vSpeed": 10.1,
+      "approachOnly": true
+    },
+    {
+      "pos": [
+        -64.6,
+        -3.4,
+        108
+      ],
+      "size": [
+        1.35,
+        1.8,
+        8.8
+      ],
+      "forward": [
+        -1.0,
+        0,
+        0.0
+      ],
+      "hSpeed": 33,
+      "vSpeed": 10.1,
+      "approachOnly": true
+    }
+  ],
+  "bouncePads": [],
+  "hazards": [],
+  "stunNpcs": [
+    {
+      "kind": "barrier",
+      "name": "mine-sawhorse-2",
+      "pos": [
+        -50.31345,
+        11.15977,
+        -117.8334
+      ],
+      "radius": 1.06,
+      "height": 1.11
+    },
+    {
+      "kind": "barrier",
+      "name": "mine-sawhorse-7",
+      "pos": [
+        93.03806,
+        2.85423,
+        -123.59811
+      ],
+      "radius": 1.06,
+      "height": 1.11
+    },
+    {
+      "kind": "barrier",
+      "name": "mine-sawhorse-14",
+      "pos": [
+        106.35566,
+        -4,
+        80.60592
+      ],
+      "radius": 1.06,
+      "height": 1.11
+    },
+    {
+      "kind": "barrier",
+      "name": "mine-sawhorse-22",
+      "pos": [
+        -207.88509,
+        -1.11111,
+        72.66227
+      ],
+      "radius": 1.06,
+      "height": 1.11
+    },
+    {
+      "kind": "barrier",
+      "name": "mine-sawhorse-26",
+      "pos": [
+        -146.1481,
+        10.41574,
+        -66.95167
+      ],
+      "radius": 1.06,
+      "height": 1.11
+    }
+  ],
+  "renderSettings": {
+    "ambient": [
+      0.38,
+      0.4,
+      0.55
+    ],
+    "fog": true,
+    "fogColor": [
+      0.07,
+      0.11,
+      0.2
+    ],
+    "fogDensity": 0.0061,
+    "fogStart": 31,
+    "fogEnd": 180,
+    "skybox": null,
+    "backgroundColor": [
+      0.045,
+      0.075,
+      0.15
+    ]
+  }
+}

@@ -1,0 +1,39 @@
+import './styles/main.css';
+import './styles/arcade.css';
+import './styles/theme-mk1.css';
+import './styles/theme-mk2.css';
+import './styles/theme-online.css';
+import './styles/hud.css';
+import { GameEngine } from './game/GameEngine';
+import { UIManager } from './ui/UIManager';
+
+async function bootstrap() {
+  const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
+  const engine = new GameEngine(canvas);
+  await engine.init();
+
+  const ui = new UIManager(engine);
+  ui.init();
+  (window as unknown as { __kdcwEngine?: GameEngine }).__kdcwEngine = engine;
+}
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  const isLocal = window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost';
+  if (window.location.protocol === 'https:' || isLocal) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {
+        // Ignore registration errors in restricted browser contexts
+      });
+    });
+  }
+}
+
+bootstrap().catch((err) => {
+  console.error('Failed to initialize Mole Kart Web:', err);
+  document.getElementById('screen-title')?.classList.remove('active');
+  document.getElementById('screen-loading')?.classList.add('active');
+  document.getElementById('loading-track-name')!.textContent = '游戏资源加载失败';
+  document.getElementById('loading-error')?.classList.remove('hidden');
+  document.getElementById('btn-load-back')?.classList.add('hidden');
+  document.getElementById('btn-load-retry')!.onclick = () => window.location.reload();
+});

@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="摩尔卡丁车" />
+    <meta name="theme-color" content="#0e1a36" />
+    <title>摩尔卡丁车 Web 版 — Mole Kart</title>
+    <link rel="icon" type="image/png" href="assets/ui/ui_icon_72.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+  </head>
+  <body>
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Portrait Orientation Lock (Mobile Only) -->
+    <div id="portrait-lock" class="portrait-lock hidden" role="dialog" aria-modal="true" aria-label="请横屏游玩">
+      <div class="portrait-card mole-panel">
+        <svg class="portrait-phone-svg" viewBox="0 0 64 64" aria-hidden="true">
+          <rect x="20" y="8" width="24" height="48" rx="4" fill="none" stroke="currentColor" stroke-width="3.2" />
+          <line x1="28" y1="13" x2="36" y2="13" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+          <circle cx="32" cy="50" r="2.2" fill="currentColor" />
+        </svg>
+        <h2>请横屏游玩</h2>
+        <p>请将手机横置以开始摩尔卡丁车竞速</p>
+      </div>
+    </div>
+
+    <!-- Title Screen -->
+    <section id="screen-title" class="screen screen-title active">
+      <div class="title-bg"></div>
+      <div class="title-signature" aria-label="By NyxKy">
+        <span class="sig-prefix">By</span>
+        <span class="sig-name">NyxKy</span>
+      </div>
+      <button id="btn-fs-title" class="btn-mole-pill btn-fs title-fs-btn" type="button">全屏</button>
+      <div class="title-content">
+        <div id="edition-switcher" class="edition-switcher" role="group" aria-label="选择游戏版本">
+          <button id="btn-edition-mk1" class="edition-pill-btn" data-edition="mk1" type="button" aria-pressed="false">
+            <span>摩尔卡丁车 1</span>
+          </button>
+          <button id="btn-edition-mk2" class="edition-pill-btn" data-edition="mk2" type="button" aria-pressed="true">
+            <span>摩尔卡丁车 2</span>
+          </button>
+        </div>
+        <div class="title-hero-slot">
+          <img id="title-hero-img" class="title-hero" src="assets/ui/mk2/logo_evo.png" alt="摩尔卡丁车" />
+        </div>
+        <p id="title-subtitle-text" class="title-subtitle">进化版3D竞速 · 5槽位改装配件 · 70关进化剧情 · P2P联机</p>
+        <div class="title-actions">
+          <button id="btn-mode-prop" class="mode-tile" type="button" aria-label="道具竞速赛">
+            <span class="mode-tile-art">
+              <img class="tile-normal" src="assets/ui/sliced/mode_prop.png" alt="" />
+              <img class="tile-active" src="assets/ui/sliced/mode_prop_active.png" alt="" />
+            </span>
+            <span class="mode-tile-footer">道具赛</span>
+          </button>
+
+          <button id="btn-mode-timing" class="mode-tile" type="button" aria-label="计时挑战赛">
+            <span class="mode-tile-art">
+              <img class="tile-normal" src="assets/ui/sliced/mode_timing.png" alt="" />
+              <img class="tile-active" src="assets/ui/sliced/mode_timing_active.png" alt="" />
+            </span>
+            <span class="mode-tile-footer">计时赛</span>
+          </button>
+
+          <button id="btn-open-settings-title" class="mode-tile" type="button" aria-label="游戏设置">
+            <span class="mode-tile-art">
+              <img class="tile-normal" src="assets/ui/sliced/mode_settings.png" alt="" />
+              <img class="tile-active" src="assets/ui/sliced/mode_settings_active.png" alt="" />
+            </span>
+            <span class="mode-tile-footer">设置</span>
+          </button>
+        </div>
+        <button id="btn-mode-online" class="online-portal-btn" type="button" aria-label="在线联机">
+          <strong>在线联机</strong>
+          <small>独立 P2P 跨版本对战 · 创建房间或输入房间码加入</small>
+        </button>
+        <div class="title-extra-actions">
+          <button id="btn-mode-practice" class="btn-mole-pill" type="button">自由练习</button>
+          <button id="btn-open-chapters-title" class="btn-mole-pill btn-mole-pill-evo" type="button">进化剧情</button>
+          <button id="btn-open-records-title" class="btn-mole-pill" type="button">赛道纪录</button>
+          <button id="btn-open-career-title" class="btn-mole-pill" type="button">个人生涯</button>
+          <span id="title-evo-badge" class="evo-progress-pill" aria-label="剧情星级进度">0/210</span>
+        </div>
+        <div class="controls-pill">
+          <span>W/A/S/D 或 方向键：驾驶</span>
+          <span>Shift / K：漂移喷火</span>
+          <span>空格 / J：使用道具（长按拖尾）</span>
+          <span>C：后视镜</span>
+          <span>R：复位</span>
+          <span>Esc：暂停</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Character & Kart Select -->
+    <section id="screen-character" class="screen screen-character">
+      <header class="top-bar">
+        <button id="btn-char-back" class="btn-secondary btn-xs arcade-back" type="button" aria-label="返回主菜单">主菜单</button>
+        <img class="top-bar-title-img" src="assets/ui/sliced/title_char_select.png" alt="人物选择" />
+        <span class="mode-badge" id="char-mode-badge">道具赛</span>
+      </header>
+
+      <div class="char-drag-hint">拖动展示台可旋转视角</div>
+      <div id="char-driver-preview" class="char-driver-preview" role="img" aria-label="车手与座驾 3D 预览"></div>
+
+      <div class="char-layout">
+        <div class="char-grid-wrap">
+          <div id="char-edition-tabs" class="edition-tabs-row" role="tablist" aria-label="人物版本">
+            <button id="btn-chars-mk1" class="btn-xs edition-tab-btn" type="button" aria-pressed="false">摩尔卡丁车 1</button>
+            <button id="btn-chars-mk2" class="btn-xs edition-tab-btn" type="button" aria-pressed="true">摩尔卡丁车 2</button>
+          </div>
+          <div class="char-grid mole-panel" id="char-grid"></div>
+        </div>
+
+        <div class="char-info-panel mole-panel">
+          <img id="char-card-art" class="char-card-art" src="assets/ui/sliced/card_molele.png" alt="车手属性卡" />
+          <div class="char-next-col">
+            <div class="char-mini-identity">
+              <img id="char-detail-portrait" src="assets/ui/icons/char_molele.png" alt="" />
+              <div>
+                <h3 id="char-detail-name">乐乐</h3>
+                <p id="char-detail-car">乐乐卡丁车</p>
+              </div>
+            </div>
+            <div id="char-kart-picker" class="char-kart-picker">
+              <span class="kart-picker-label">座驾混搭</span>
+              <div id="kart-edition-tabs" class="edition-tabs-row edition-tabs-compact" role="tablist" aria-label="座驾版本">
+                <button id="btn-karts-mk1" class="btn-xs edition-tab-btn" type="button" aria-pressed="false">1代经典车</button>
+                <button id="btn-karts-mk2" class="btn-xs edition-tab-btn" type="button" aria-pressed="true">2代进化车</button>
+              </div>
+              <div class="kart-picker-row">
+                <button id="btn-kart-prev" class="btn-kart-step" type="button" aria-label="上一辆座驾">上款</button>
+                <select id="select-kart-override" class="lobby-select char-kart-select" aria-label="选择座驾"></select>
+                <button id="btn-kart-next" class="btn-kart-step" type="button" aria-label="下一辆座驾">下款</button>
+              </div>
+              <div id="char-evo-tiers" class="evo-tier-bar hidden" role="group" aria-label="进化阶段"></div>
+              <details id="char-mk2-accessories" class="mk2-accessories hidden">
+                <summary>2代改装配件 (5槽位)</summary>
+                <div id="mk2-accessories-grid" class="mk2-accessories-grid"></div>
+              </details>
+            </div>
+            <div class="stat-bars" aria-label="座驾性能参数">
+              <div class="stat-row"><span>极速</span><div class="bar"><i id="stat-speed"></i></div></div>
+              <div class="stat-row"><span>加速</span><div class="bar"><i id="stat-accel"></i></div></div>
+              <div class="stat-row"><span>漂移</span><div class="bar"><i id="stat-drift"></i></div></div>
+              <div class="stat-row"><span>重量</span><div class="bar"><i id="stat-mass"></i></div></div>
+            </div>
+            <details class="livery-workshop">
+              <summary>涂装工坊</summary>
+              <div class="paint-options">
+                <label>车身 <input type="color" id="paint-body" value="#48a4ff" /></label>
+                <label>轮毂 <input type="color" id="paint-wheels" value="#c7c9d1" /></label>
+                <label>反光 <input type="range" id="paint-metal" min="0" max="100" value="28" /></label>
+                <label>尾焰 <input type="color" id="paint-flame" value="#33b5ff" /></label>
+              </div>
+              <label>配色代码 <input id="paint-code" type="text" maxlength="20" spellcheck="false" /></label>
+              <button id="btn-paint-apply" class="btn-ghost btn-xs" type="button">应用</button>
+              <button id="btn-paint-reset" class="btn-ghost btn-xs" type="button">恢复</button>
+              <span id="paint-status" role="status"></span>
+            </details>
+            <button id="btn-char-next" class="btn-primary char-next-btn" type="button" aria-label="下一步：选择赛道">选择赛道</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Track Select -->
+    <section id="screen-track" class="screen screen-track">
+      <div class="track-bg-layer"></div>
+      <header class="top-bar">
+        <button id="btn-track-back" class="btn-secondary btn-xs arcade-back" type="button" aria-label="返回人物选择">人物选择</button>
+        <img class="top-bar-title-img" src="assets/ui/sliced/title_track_select.png" alt="赛道选择" />
+        <span class="mode-badge" id="track-mode-badge">道具赛</span>
+      </header>
+
+      <div class="track-setup track-rules-bar">
+        <div class="track-rule-group" role="group" aria-label="比赛规则">
+          <label class="rule-pill">
+            <span>圈数</span>
+            <select id="sp-laps-select" class="lobby-select rule-select">
+              <option value="1">1 圈</option>
+              <option value="2">2 圈</option>
+              <option value="3" selected>3 圈</option>
+              <option value="4">4 圈</option>
+              <option value="5">5 圈</option>
+            </select>
+          </label>
+          <label class="rule-pill" id="sp-ai-diff-wrap">
+            <span>AI 难度</span>
+            <select id="sp-ai-diff-select" class="lobby-select rule-select">
+              <option value="easy">简单</option>
+              <option value="normal" selected>普通</option>
+              <option value="hard">困难</option>
+              <option value="master">大师</option>
+            </select>
+          </label>
+          <label class="rule-pill" id="sp-cup-wrap">
+            <span>单机杯赛</span>
+            <select id="sp-cup" class="lobby-select rule-select">
+              <option value="off">单场</option>
+              <option value="bronze">青铜杯 · 3 场</option>
+              <option value="silver">白银杯 · 3 场</option>
+              <option value="gold">黄金杯 · 4 场</option>
+            </select>
+          </label>
+        </div>
+        <div class="track-rule-group" role="group" aria-label="赛道方向">
+          <label class="rule-pill rule-check">
+            <input id="sp-reverse-toggle" type="checkbox" />
+            <span>反向赛道</span>
+          </label>
+          <label class="rule-pill rule-check">
+            <input id="sp-mirror-toggle" type="checkbox" />
+            <span>镜像赛道</span>
+          </label>
+        </div>
+        <div class="track-rule-group" id="offline-effects-options" role="group" aria-label="道具与天气">
+          <label class="rule-pill rule-check" id="sp-crazy-wrap">
+            <input id="sp-crazy-toggle" type="checkbox" />
+            <span>疯狂道具</span>
+          </label>
+          <label class="rule-pill rule-check">
+            <input id="sp-weather" type="checkbox" />
+            <span>随机天气</span>
+          </label>
+        </div>
+      </div>
+      <div id="track-ghost-status" class="track-ghost-status hidden" role="status"></div>
+      <div class="track-toolbar">
+        <div class="track-categories" aria-label="赛道分类">
+          <button id="btn-tracks-mk1" class="btn-xs track-cat-btn" type="button" aria-pressed="false" aria-controls="track-grid">摩尔卡丁车 1</button>
+          <button id="btn-tracks-mk2" class="btn-xs track-cat-btn" type="button" aria-pressed="true" aria-controls="track-grid">摩尔卡丁车 2</button>
+          <button id="btn-tracks-custom" class="btn-xs track-cat-btn" type="button" aria-pressed="false" aria-controls="track-grid">自定义地图</button>
+        </div>
+        <div class="track-actions">
+          <button id="btn-track-random" class="btn-mole-pill btn-rule-action" type="button">随机赛道</button>
+          <button id="btn-ghost-share" class="btn-mole-pill btn-rule-action hidden" type="button">分享影子车</button>
+          <button id="btn-item-audit" class="btn-mole-pill btn-rule-action" type="button">道具箱巡检</button>
+          <button id="btn-open-records-track" class="btn-mole-pill btn-rule-action" type="button">纪录榜</button>
+        </div>
+      </div>
+      <div class="track-workspace">
+        <div class="track-grid" id="track-grid"></div>
+
+        <aside class="track-preview-panel mole-panel" id="track-preview-panel">
+          <div class="track-preview-frame">
+            <img id="track-preview-img" src="assets/ui/mk2/tracks/preview_novice.png" alt="赛道预览" />
+            <img id="track-preview-medal" class="track-preview-medal" src="assets/ui/sliced/medal_silver.png" alt="" />
+          </div>
+          <div class="track-preview-meta">
+            <div class="track-preview-head">
+              <h3 id="track-preview-name">摩尔小镇</h3>
+              <div id="track-preview-stars" class="track-stars-row"></div>
+            </div>
+            <p id="track-preview-record" class="track-preview-record">3 圈 · 尚无个人纪录</p>
+          </div>
+          <button id="btn-track-start" class="btn-primary btn-lg" type="button">开始比赛</button>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Online Multiplayer Lobby -->
+    <section id="screen-lobby" class="screen screen-lobby">
+      <div class="lobby-bg-layer"></div>
+      <header class="top-bar">
+        <button id="btn-lobby-back" class="btn-secondary btn-xs arcade-back" type="button" aria-label="返回主菜单">主菜单</button>
+        <h2 class="top-bar-heading">在线联机</h2>
+        <div class="top-bar-right">
+          <span id="lobby-ice-badge" class="ice-badge hidden" title="WebRTC 连接通道状态">ICE --</span>
+          <button id="btn-fs-lobby" class="btn-mole-pill btn-fs btn-fs-sm" type="button">全屏</button>
+          <span class="mode-badge" id="lobby-status-badge">P2P 联机</span>
+        </div>
+      </header>
+
+      <div class="lobby-shell">
+        <div id="lobby-notice" class="lobby-notice hidden" role="status"></div>
+
+        <!-- Entry View: Create or Join -->
+        <div id="lobby-entry" class="lobby-entry">
+          <div class="lobby-nick-bar mole-panel">
+            <label for="lobby-nickname">我的昵称</label>
+            <input id="lobby-nickname" class="lobby-input" type="text" maxlength="14" placeholder="输入车手昵称" />
+          </div>
+
+          <div class="lobby-entry-grid">
+            <div class="lobby-card mole-panel">
+              <h3>创建房间</h3>
+              <p>生成 6 位房间码并邀请好友同场竞速。</p>
+              <button id="btn-create-room" class="btn-primary btn-lg" type="button">创建房间</button>
+            </div>
+
+            <div class="lobby-card mole-panel">
+              <h3>加入房间</h3>
+              <p>输入 6 位房间码加入好友对局。</p>
+              <div class="lobby-join-row">
+                <input
+                  id="lobby-room-input"
+                  class="lobby-input lobby-code-input"
+                  type="text"
+                  maxlength="6"
+                  placeholder="ABC123"
+                  autocomplete="off"
+                />
+                <button id="btn-join-room" class="btn-secondary btn-lg" type="button">进入房间</button>
+              </div>
+            </div>
+          </div>
+
+          <p id="lobby-entry-status" class="lobby-entry-status"></p>
+        </div>
+
+        <!-- Room View: Connected Players & Settings -->
+        <div id="lobby-room" class="lobby-room hidden">
+          <div class="lobby-room-col lobby-room-left mole-panel">
+            <div class="lobby-code-bar">
+              <div>
+                <span class="lobby-code-label">房间码</span>
+                <strong id="lobby-code-display" class="lobby-code-val">------</strong>
+              </div>
+              <div class="lobby-code-btns">
+                <button id="btn-copy-code" class="btn-ghost btn-xs" type="button">复制房间码</button>
+                <button id="btn-copy-link" class="btn-secondary btn-xs" type="button">复制分享链接</button>
+              </div>
+            </div>
+
+            <div id="lobby-player-list" class="lobby-player-list"></div>
+
+            <div class="lobby-char-picker">
+              <div class="lobby-char-head">
+                <span class="lobby-section-label">选择车手与座驾</span>
+                <div id="lobby-char-ed-tabs" class="edition-tabs-row edition-tabs-mini" role="tablist" aria-label="联机车手版本">
+                  <button id="btn-lobby-ed-mk1" class="btn-xs edition-tab-btn" type="button" aria-pressed="false">1代</button>
+                  <button id="btn-lobby-ed-mk2" class="btn-xs edition-tab-btn" type="button" aria-pressed="true">2代</button>
+                </div>
+                <select id="lobby-kart-select" class="lobby-select lobby-kart-select" aria-label="选择我的座驾"></select>
+              </div>
+              <div id="lobby-evo-tiers" class="evo-tier-bar evo-tier-bar-lobby hidden" role="group" aria-label="座驾等级"></div>
+              <div id="lobby-char-strip" class="lobby-char-strip"></div>
+              <div id="lobby-driver-preview" class="lobby-driver-preview" role="img" aria-label="车手与座驾 3D 预览"></div>
+            </div>
+
+            <div id="lobby-emote-bar" class="lobby-emote-bar">
+              <button type="button" class="btn-emote" data-emote="准备好了!">准备好了!</button>
+              <button type="button" class="btn-emote" data-emote="快发车!">快发车!</button>
+              <button type="button" class="btn-emote" data-emote="换张图!">换张图!</button>
+              <button type="button" class="btn-emote" data-emote="再来一局!">再来一局!</button>
+            </div>
+          </div>
+
+          <div class="lobby-room-col lobby-room-right mole-panel">
+            <div class="lobby-track-preview">
+              <img id="lobby-track-thumb" src="" alt="" />
+              <div class="lobby-track-meta">
+                <div class="lobby-track-head-row">
+                  <label for="lobby-track-select">比赛赛道</label>
+                  <div id="lobby-track-cats" class="edition-tabs-row edition-tabs-mini" role="group" aria-label="联机赛道分类">
+                    <button id="btn-lobby-tracks-mk1" class="btn-xs lobby-cat-btn" type="button" aria-pressed="false" aria-controls="lobby-track-select">1代</button>
+                    <button id="btn-lobby-tracks-mk2" class="btn-xs lobby-cat-btn" type="button" aria-pressed="true" aria-controls="lobby-track-select">2代</button>
+                    <button id="btn-lobby-tracks-custom" class="btn-xs lobby-cat-btn" type="button" aria-pressed="false" aria-controls="lobby-track-select">自定义</button>
+                  </div>
+                  <button id="btn-lobby-random" class="btn-ghost btn-xs" type="button">随机</button>
+                </div>
+                <select id="lobby-track-select" class="lobby-select"></select>
+              </div>
+            </div>
+
+            <div class="lobby-settings-grid">
+              <div class="lobby-setting-row2">
+                <label class="lobby-setting-compact">
+                  <span>模式</span>
+                  <select id="lobby-mode-select" class="lobby-select">
+                    <option value="prop">道具赛</option>
+                    <option value="timing">计时赛</option>
+                  </select>
+                </label>
+                <label class="lobby-setting-compact">
+                  <span>杯赛</span>
+                  <select id="lobby-cup-select" class="lobby-select">
+                    <option value="0">单场</option>
+                    <option value="3">3 场杯赛</option>
+                    <option value="4">4 场杯赛</option>
+                  </select>
+                </label>
+              </div>
+              <div class="lobby-setting-row2">
+                <label class="lobby-setting-compact">
+                  <span>圈数</span>
+                  <select id="lobby-laps-select" class="lobby-select">
+                    <option value="1">1 圈</option>
+                    <option value="2">2 圈</option>
+                    <option value="3" selected>3 圈</option>
+                    <option value="4">4 圈</option>
+                    <option value="5">5 圈</option>
+                  </select>
+                </label>
+                <label class="lobby-setting-compact">
+                  <span>AI 难度</span>
+                  <select id="lobby-ai-diff-select" class="lobby-select">
+                    <option value="easy">简单</option>
+                    <option value="normal" selected>普通</option>
+                    <option value="hard">困难</option>
+                    <option value="master">大师</option>
+                  </select>
+                </label>
+              </div>
+              <div class="lobby-toggles-row">
+                <label class="lobby-ai-toggle">
+                  <input id="lobby-reverse-toggle" type="checkbox" />
+                  <span>反向赛道</span>
+                </label>
+                <label class="lobby-ai-toggle">
+                  <input id="lobby-mirror-toggle" type="checkbox" />
+                  <span>镜像赛道</span>
+                </label>
+                <label class="lobby-ai-toggle">
+                  <input id="lobby-crazy-toggle" type="checkbox" />
+                  <span>疯狂道具</span>
+                </label>
+              </div>
+              <label class="lobby-ai-toggle">
+                <span>参赛车位</span>
+                <select id="lobby-capacity-select" class="lobby-select">
+                  <option value="6">6 人</option>
+                  <option value="8" selected>8 人</option>
+                  <option value="10">10 人</option>
+                </select>
+              </label>
+              <label class="lobby-ai-toggle">
+                <input id="lobby-ai-fill" type="checkbox" checked />
+                <span>空余车位自动由 AI 补满</span>
+              </label>
+            </div>
+
+            <p id="lobby-wait-hint" class="lobby-wait-hint">等待好友准备...</p>
+
+            <div class="lobby-room-actions">
+              <button id="btn-lobby-ready" class="btn-secondary btn-lg hidden" type="button"><span id="lobby-ready-text">点击准备</span></button>
+              <button id="btn-lobby-start" class="btn-primary btn-lg hidden" type="button"><span>开始比赛</span></button>
+              <button id="btn-lobby-leave" class="btn-ghost" type="button">离开房间</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Loading Overlay -->
+    <section id="screen-loading" class="screen screen-loading">
+      <div class="loading-bg"></div>
+      <div class="loading-card mole-panel">
+        <img id="loading-logo-img" class="loading-logo" src="assets/ui/mk2/logo_evo.png" alt="摩尔卡丁车" />
+        <h3 id="loading-track-name">正在进入赛道...</h3>
+        <div class="loading-bar-wrap">
+          <div class="loading-bar-fill" id="loading-bar-fill"></div>
+        </div>
+        <div class="loading-foot">
+          <img class="loading-text-img" src="assets/ui/loadingtext.png" alt="Loading" />
+          <p id="loading-percent" class="mono">0%</p>
+        </div>
+        <div id="loading-error" class="hidden" role="alert">
+          <p>资源加载失败。请检查网络连接，或返回后选择已加载过的赛道。</p>
+          <button id="btn-load-retry" class="btn-primary" type="button">重试</button>
+          <button id="btn-load-back" class="btn-secondary" type="button">返回</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- In-Race HUD -->
+    <section id="screen-hud" class="screen screen-hud">
+      <!-- Fullscreen FX Overlays -->
+      <aside id="practice-panel" class="practice-panel hidden" aria-label="自由练习">
+        <output id="practice-metrics"></output>
+        <label>练习道具
+          <select id="practice-item" class="lobby-select">
+            <option value="MUSHROOM_ONE">加速蘑菇</option>
+            <option value="BANANA">香蕉</option>
+            <option value="TORTOISE_GREEN">绿龟壳</option>
+            <option value="TORTOISE_RED">红龟壳</option>
+            <option value="MISSILE">钻头</option>
+            <option value="LUCKY_STAR">彩虹星</option>
+          </select>
+        </label>
+        <button id="btn-practice-grant" class="btn-ghost btn-xs" type="button">补充道具 (V)</button>
+        <button id="btn-practice-line" class="btn-ghost btn-xs" type="button" aria-pressed="false">参考走线</button>
+      </aside>
+      <div id="race-controls-tip" class="race-controls-tip hidden" role="status">
+        <span id="race-controls-tip-text"></span>
+        <button id="race-controls-tip-dismiss" type="button" class="btn-ghost btn-xs">跳过</button>
+      </div>
+      <div id="hud-speed-lines" class="hud-speed-lines hidden"></div>
+      <div id="hud-lightning-flash" class="hud-lightning-flash"></div>
+      <div id="hud-ink-overlay" class="hud-ink-overlay hidden"></div>
+      <div id="hud-nameplates" class="hud-nameplates"></div>
+
+      <div class="hud-top">
+        <div class="hud-rank-lap">
+          <span id="hud-rank-number" class="rank-number hidden"></span>
+          <img id="hud-rank-img" class="hud-rank-img" src="assets/ui/sliced/rank_1.png" alt="Rank" />
+          <div class="hud-lap-box">
+            <img class="hud-lap-plate-bg" src="assets/ui/sliced/lap_plate.png" alt="" />
+            <span id="hud-lap-text" class="hud-value mono">1 / 3</span>
+          </div>
+        </div>
+
+        <div class="hud-timer-box">
+          <img class="hud-time-label-img" src="assets/ui/time_text.png" alt="时间" />
+          <span id="hud-time-text" class="hud-value mono" role="img"></span>
+        </div>
+        <div id="hud-chapter-bar" class="hud-chapter-bar hidden" role="status"></div>
+
+        <div class="hud-right-top">
+          <div class="hud-right-controls">
+            <span id="hud-fps" class="hud-fps mono hidden">60 FPS</span>
+            <span id="hud-ice-badge" class="ice-badge hud-ice hidden">ICE</span>
+            <div id="hud-ping" class="hud-ping hidden" aria-label="联机延迟">
+              <span class="ping-dot"></span>
+              <span id="hud-ping-ms">-- ms</span>
+            </div>
+            <button id="btn-fs-hud" class="btn-hud-pause btn-fs btn-fs-hud" type="button" aria-label="切换全屏">全屏</button>
+            <button id="btn-camera-hud" class="btn-hud-pause hud-camera-btn" type="button" aria-label="第一人称" aria-pressed="false" title="第一人称 (B)">
+              <img src="assets/ui/controls/mk2/first-person.png" alt="" />
+            </button>
+            <button id="btn-pause" class="btn-hud-pause" type="button" aria-label="暂停游戏">
+              <span id="hud-pause-glyph" class="hidden" aria-hidden="true">暂停</span>
+              <img id="hud-pause-img" class="hud-pause-img" src="assets/ui/controls/mk2/pause.png" alt="" />
+            </button>
+          </div>
+          <div id="hud-minimap" class="hud-minimap-box"></div>
+        </div>
+      </div>
+
+      <!-- Split-Time Gap Bar -->
+      <div id="hud-gap-bar" class="hud-gap-bar hidden"></div>
+      <div id="hud-ghost-sector" class="hud-ghost-sector hidden" role="status"></div>
+
+      <!-- Spectator Overlay (Mid-race Joiners) -->
+      <div id="hud-spectator" class="hud-spectator hidden">
+        <button id="btn-spec-prev" class="btn-spec" type="button">上一位</button>
+        <div id="spec-target-badge" class="spec-badge">观战中 · --</div>
+        <button id="btn-spec-next" class="btn-spec" type="button">下一位</button>
+      </div>
+
+      <!-- 15-Second Finish Countdown Banner -->
+      <div id="hud-finish-countdown" class="hud-finish-countdown hidden" role="status">
+        <span id="hud-finish-label">已有车手冲线 · 倒计时</span>
+        <strong id="hud-finish-sec" class="mono">15</strong>
+        <span>秒</span>
+      </div>
+
+      <!-- Active Buff Progress Bar -->
+      <div id="hud-buff-bar" class="hud-buff-bar hidden">
+        <span id="hud-buff-label" class="hud-buff-label">幸运星无敌</span>
+        <div class="hud-buff-track">
+          <div id="hud-buff-fill" class="hud-buff-fill"></div>
+        </div>
+      </div>
+
+      <!-- Dynamic Event Banner (Rocket Start / Lap / Final Lap) -->
+      <div id="hud-banner" class="hud-banner hidden" role="status"></div>
+
+      <!-- Sharp Turn Hint Arrow -->
+      <div id="hud-turn-hint" class="hud-turn-hint hidden">
+        <span id="hud-turn-arrow" class="hud-turn-arrow">↱</span>
+      </div>
+
+      <!-- Battle Feed Toasts -->
+      <div id="hud-battle-feed" class="hud-battle-feed"></div>
+
+      <!-- Item Slot -->
+      <div id="hud-item-slot" class="hud-item-slot hidden">
+        <img id="hud-item-img" src="" alt="" />
+        <span id="hud-item-count" class="item-count"></span>
+        <span id="hud-item-name" class="item-name"></span>
+      </div>
+
+      <!-- Center Overlays -->
+      <img id="hud-countdown-img" class="hud-countdown hidden" src="" alt="Countdown" />
+
+      <div id="hud-wrong-way" class="hud-wrong-way hidden">
+        <img src="assets/ui/start_wrong.png" alt="方向相反" />
+        <span>方向相反！请掉头</span>
+      </div>
+
+      <!-- Incoming Red / Blue Shell Warning -->
+      <div id="hud-shell-warning" class="hud-shell-warning hidden">
+        <img id="hud-shell-warn-img" src="assets/ui/icons/prop_TORTOISE_RED.png" alt="" />
+        <span id="hud-shell-warn-text">追踪道具逼近</span>
+      </div>
+
+      <!-- Bottom Speedometer & Drift Bar -->
+      <div class="hud-bottom-right">
+        <div class="drift-box">
+          <span class="drift-label">漂移蓄力</span>
+          <div class="drift-meter" id="hud-drift-meter">
+            <div class="drift-fill" id="hud-drift-fill"></div>
+          </div>
+        </div>
+        <div class="speedo" id="hud-speedo">
+          <span id="hud-speed-num" class="speed-num" role="img"></span>
+          <span class="speed-unit">km/h</span>
+        </div>
+      </div>
+
+      <!-- Mobile / Touch Controls (Auto-drive active; Steering + Drift/Slow + Item + Reset) -->
+      <div id="touch-controls" class="touch-controls hidden">
+        <div id="tc-swipe" class="tc-swipe hidden" aria-label="左右滑动转向">
+          <span class="tc-swipe-thumb" aria-hidden="true"></span>
+        </div>
+        <button id="tc-left" class="tc-btn tc-steer" type="button" aria-label="左转">
+          <img class="tc-art-icon" src="assets/ui/controls/mk2/steer-left.png" alt="" />
+        </button>
+        <button id="tc-right" class="tc-btn tc-steer" type="button" aria-label="右转">
+          <img class="tc-art-icon" src="assets/ui/controls/mk2/steer-right.png" alt="" />
+        </button>
+        <button id="tc-reset" class="tc-btn tc-reset" type="button" aria-label="赛道复位" title="赛道复位">
+          <img class="tc-art-icon" src="assets/ui/controls/mk2/reset.png" alt="" />
+        </button>
+        <button id="tc-lookback" class="tc-btn tc-lookback" type="button" aria-label="后视镜" aria-pressed="false" title="按住查看后方">
+          <img class="tc-art-icon" src="assets/ui/controls/mk2/rear-view.png" alt="" />
+        </button>
+        <button id="tc-item" class="tc-btn tc-item" type="button" aria-label="使用道具（上滑前抛，下滑后丢）" title="使用道具">
+          <svg id="tc-item-svg" viewBox="0 0 24 24" class="tc-icon hidden" aria-hidden="true">
+            <path d="M12 2.8l2.7 5.5 6.1.9-4.4 4.3 1 6-5.4-2.8-5.4 2.8 1-6-4.4-4.3 6.1-.9z" fill="currentColor" />
+          </svg>
+          <img id="tc-item-empty-img" class="tc-item-empty" src="assets/ui/controls/mk2/item-empty.png" alt="" />
+          <img id="tc-item-img" class="tc-item-img hidden" src="" alt="" />
+          <span id="tc-item-count" class="tc-item-count hidden" aria-hidden="true"></span>
+        </button>
+        <button id="tc-drift" class="tc-btn tc-drift" type="button" aria-label="漂移与减速" title="漂移与减速">
+          <img class="tc-art-icon" src="assets/ui/controls/mk2/drift.png" alt="" />
+        </button>
+      </div>
+    </section>
+
+    <!-- Results / Podium -->
+    <section id="screen-results" class="screen screen-results">
+      <div class="results-bg"></div>
+      <div id="results-podium" class="results-podium hidden" aria-label="前三名领奖台" role="img"></div>
+      <div class="results-card mole-panel">
+        <img id="results-banner" class="results-banner" src="assets/ui/ui_rank_zh-hans_finish.png" alt="完成比赛" />
+        <div id="results-record-badge" class="record-badge hidden">
+          <img id="results-record-img" src="assets/ui/ui_rank_zh-hans_new_record.png" alt="刷新个人最佳纪录" />
+        </div>
+        <div id="results-achievements" class="record-badge hidden" role="status">
+          <img src="assets/ui/sliced/medal_gold.png" alt="" /><span></span>
+        </div>
+        <div id="results-evo-summary" class="results-evo-summary hidden"></div>
+        <div id="results-list" class="results-list"></div>
+        <details id="results-laps" class="results-laps hidden">
+          <summary>查看分圈统计</summary>
+          <p id="results-ghost-sector"></p>
+          <div class="results-laps-scroll"><table>
+            <thead><tr><th>圈</th><th>圈速</th><th>一段</th><th>二段</th><th>三段</th><th>最高 km/h</th><th>小喷</th><th>命中</th></tr></thead>
+            <tbody></tbody>
+          </table></div>
+        </details>
+        <div id="results-cup-standings" class="results-cup-standings hidden"></div>
+        <div id="results-actions" class="results-actions">
+          <button id="btn-item-replay" class="btn-ghost hidden" type="button">道具命中回放</button>
+          <button id="btn-results-next-chapter" class="btn-primary btn-lg hidden" type="button">下一关卡</button>
+          <button id="btn-cup-next" class="btn-primary btn-lg hidden" type="button">下一场杯赛</button>
+          <button id="btn-play-again" class="btn-primary" type="button">再玩一次</button>
+          <button id="btn-change-track" class="btn-secondary" type="button">换条赛道</button>
+          <button id="btn-back-title" class="btn-ghost btn-result-back" type="button">返回主页</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Native Pause Modal Dialog -->
+    <dialog id="dialog-pause" class="mole-dialog" aria-labelledby="pause-title">
+      <h1 id="pause-title">游戏暂停</h1>
+      <form method="dialog" class="dialog-stack">
+        <button value="resume" class="btn-skewed btn-skew-gold" autofocus>继续比赛</button>
+        <button value="lobby" class="btn-skewed btn-skew-purple hidden">回到房间</button>
+        <button value="restart" class="btn-skewed btn-skew-purple">重新开始</button>
+        <button value="layout" class="btn-skewed btn-skew-blue">按键布局</button>
+        <button value="settings" class="btn-skewed btn-skew-gold">游戏设置</button>
+        <button value="tracks" class="btn-skewed btn-skew-blue">更换赛道</button>
+        <button value="quit" class="btn-skewed btn-skew-red">结束比赛</button>
+      </form>
+    </dialog>
+
+    <!-- Tracks Records & Medals Modal -->
+    <dialog id="dialog-records" class="mole-dialog mole-dialog-wide" aria-labelledby="records-title">
+      <div class="chapters-header">
+        <h1 id="records-title">全赛道纪录榜</h1>
+        <div id="records-edition-tabs" class="edition-tabs-row edition-tabs-compact" role="tablist" aria-label="纪录版本">
+          <button id="btn-records-mk1" class="btn-xs edition-tab-btn" type="button" aria-pressed="false">摩尔卡丁车 1</button>
+          <button id="btn-records-mk2" class="btn-xs edition-tab-btn" type="button" aria-pressed="true">摩尔卡丁车 2</button>
+          <button id="btn-records-custom" class="btn-xs edition-tab-btn" type="button" aria-pressed="false">自定义</button>
+        </div>
+      </div>
+      <div id="records-list" class="records-list"></div>
+      <form method="dialog" class="dialog-footer">
+        <button value="close" class="btn-primary" autofocus>关闭</button>
+      </form>
+    </dialog>
+
+    <!-- Career Stats Modal -->
+    <dialog id="dialog-career" class="mole-dialog mole-dialog-wide" aria-labelledby="career-title">
+      <h1 id="career-title">个人生涯统计</h1>
+      <div id="career-body" class="career-body"></div>
+      <section id="career-challenges" class="career-body career-challenges"></section>
+      <form method="dialog" class="dialog-footer">
+        <button value="close" class="btn-primary" autofocus>关闭</button>
+      </form>
+    </dialog>
+
+    <!-- Dual-Edition Chapters / Milestones Modal -->
+    <dialog id="dialog-chapters" class="mole-dialog mole-dialog-wide chapters-dialog" aria-labelledby="chapters-title">
+      <div class="chapters-header">
+        <h1 id="chapters-title">进化剧情与挑战</h1>
+        <div id="chapters-edition-tabs" class="edition-tabs-row edition-tabs-compact" role="tablist" aria-label="关卡版本">
+          <button id="btn-chapters-mk1" class="btn-xs edition-tab-btn" type="button" aria-pressed="false">1代奖章巡回</button>
+          <button id="btn-chapters-mk2" class="btn-xs edition-tab-btn" type="button" aria-pressed="true">2代进化剧情</button>
+        </div>
+        <span id="chapters-total-stars" class="evo-progress-pill">0/210</span>
+      </div>
+      <div id="chapters-mk1-panel" class="chapters-mk1-panel hidden"></div>
+      <div id="chapter-arcs-tabs" class="chapter-arcs-tabs" role="tablist" aria-label="车手篇章"></div>
+      <div id="chapter-stages-grid" class="chapter-stages-grid"></div>
+      <form method="dialog" class="dialog-footer">
+        <button value="close" class="btn-primary" autofocus>关闭</button>
+      </form>
+    </dialog>
+
+    <!-- iPhone Safari Add-to-Home-Screen Fullscreen Guide -->
+    <dialog id="dialog-ios-pwa" class="mole-dialog" aria-labelledby="ios-pwa-title">
+      <h1 id="ios-pwa-title">iPhone Safari 真全屏指引</h1>
+      <div class="ios-pwa-steps">
+        <p>iPhone 上的 Safari 浏览器不支持网页内直接隐藏地址栏，将本游戏添加到主屏幕后即可获得无地址栏的真全屏体验：</p>
+        <ol>
+          <li>点击 Safari 工具栏中的 <b>分享</b> 按钮（方框带向上箭头图标）</li>
+          <li>向下滑动菜单，选择 <b>添加到主屏幕</b></li>
+          <li>点击右上角 <b>添加</b>，之后从桌面图标打开游戏即可全屏横屏畅玩</li>
+        </ol>
+      </div>
+      <form method="dialog" class="dialog-footer">
+        <button value="close" class="btn-primary" autofocus>我知道了</button>
+      </form>
+    </dialog>
+
+    <!-- Native Settings Modal Dialog -->
+    <dialog id="dialog-settings" class="mole-dialog" aria-labelledby="settings-title">
+      <h1 id="settings-title">游戏设置</h1>
+      <div class="settings-body">
+        <label class="setting-row">
+          <span>默认游戏版本</span>
+          <select id="set-edition" class="lobby-select setting-select">
+            <option value="mk1">摩尔卡丁车 1 (经典)</option>
+            <option value="mk2">摩尔卡丁车 2 (进化)</option>
+          </select>
+        </label>
+        <label class="setting-row" data-no-translate>
+          <span>语言 / Language</span>
+          <select id="set-language" class="lobby-select setting-select">
+            <option value="zh-CN">简体中文</option>
+            <option value="en">English</option>
+          </select>
+        </label>
+        <label class="setting-row">
+          <span>主音量</span>
+          <input id="set-master-vol" type="range" min="0" max="1" step="0.05" />
+        </label>
+        <label class="setting-row">
+          <span>背景音乐音量</span>
+          <input id="set-bgm-vol" type="range" min="0" max="1" step="0.05" />
+        </label>
+        <label class="setting-row">
+          <span>音效音量</span>
+          <input id="set-sfx-vol" type="range" min="0" max="1" step="0.05" />
+        </label>
+        <label class="setting-row">
+          <span>漂移操控模式</span>
+          <select id="set-control-mode" class="lobby-select setting-select">
+            <option value="manual">手动漂移（进阶）</option>
+            <option value="auto">自动漂移（新手友好）</option>
+          </select>
+        </label>
+        <details class="control-guide">
+          <summary>查看操作示意图</summary>
+          <div class="control-guide-cards">
+            <figure>
+              <img id="guide-img-1" src="assets/ui/mk2/hud/tutorial_1.png" loading="lazy" alt="自动漂移与基本操作图" />
+              <figcaption id="guide-cap-1">自动漂移 · 持续打方向即可起漂</figcaption>
+            </figure>
+            <figure>
+              <img id="guide-img-2" src="assets/ui/mk2/hud/tutorial_2.png" loading="lazy" alt="手动漂移与道具操作图" />
+              <figcaption id="guide-cap-2">手动漂移 · 按住漂移并转向，松手小喷</figcaption>
+            </figure>
+          </div>
+        </details>
+        <label class="setting-row">
+          <span>驾驶手感</span>
+          <select id="set-handling" class="lobby-select setting-select">
+            <option value="grip">稳健抓地</option>
+            <option value="classic">经典惯性</option>
+            <option value="slide">高滑移飘逸</option>
+          </select>
+        </label>
+        <label class="setting-row">
+          <span>驾驶视角</span>
+          <select id="set-camera-mode" class="lobby-select setting-select">
+            <option value="chase">第三人称</option>
+            <option value="first-person">第一人称</option>
+          </select>
+        </label>
+        <label class="setting-row">
+          <span>小地图与时速表大小</span>
+          <input id="set-hud-scale" type="range" min="0.65" max="1.25" step="0.05" />
+        </label>
+        <label class="setting-row">
+          <span>小地图与时速表透明度</span>
+          <input id="set-hud-opacity" type="range" min="0.3" max="1" step="0.05" />
+        </label>
+        <label class="setting-row">
+          <span>渲染画质档位</span>
+          <select id="set-quality" class="lobby-select setting-select">
+            <option value="high">高画质（全特效）</option>
+            <option value="medium">中画质（均衡）</option>
+            <option value="low">低画质（流畅省电）</option>
+          </select>
+        </label>
+        <div class="setting-checks-grid">
+          <label class="setting-check">
+            <input id="set-camera-slope" type="checkbox" checked />
+            <span>镜头跟随坡度</span>
+          </label>
+          <label class="setting-check">
+            <input id="set-muted" type="checkbox" />
+            <span>全部静音</span>
+          </label>
+          <label class="setting-check">
+            <input id="set-touch" type="checkbox" />
+            <span>屏幕触控按键</span>
+          </label>
+          <label class="setting-check">
+            <input id="set-swipe-steer" type="checkbox" />
+            <span>滑动转向</span>
+          </label>
+          <label class="setting-check">
+            <input id="set-fps" type="checkbox" />
+            <span>显示实时帧率</span>
+          </label>
+          <label class="setting-check">
+            <input id="set-turn-hint" type="checkbox" />
+            <span>急弯方向提示</span>
+          </label>
+          <label class="setting-check">
+            <input id="set-tilt-steer" type="checkbox" />
+            <span>重力倾斜转向</span>
+          </label>
+        </div>
+        <button id="btn-open-layout-editor" class="btn-secondary btn-layout-entry" type="button">
+          自定义触控按键布局
+        </button>
+        <button id="btn-open-hud-layout" class="btn-secondary btn-layout-entry" type="button">手机 HUD 布局</button>
+        <div class="keybind-section">
+          <div class="keybind-header">
+            <span>键盘键位设置</span>
+            <button id="btn-reset-keybinds" class="btn-ghost btn-xs" type="button">恢复默认</button>
+          </div>
+          <div id="keybind-grid" class="keybind-grid"></div>
+        </div>
+      </div>
+      <form method="dialog" class="dialog-footer">
+        <button value="close" class="btn-primary" autofocus>保存并关闭</button>
+      </form>
+    </dialog>
+
+    <dialog id="dialog-item-audit" class="mole-dialog" aria-label="道具箱可达性巡检">
+      <h1>道具箱可达性巡检</h1>
+      <p>按选图页当前方向和镜像设置，检查比赛实际使用的落点。</p>
+      <ul id="item-audit-rows" aria-live="polite"></ul>
+      <button id="btn-item-audit-all" class="btn-secondary" type="button">巡检所有赛道</button>
+      <form method="dialog" class="dialog-footer"><button class="btn-primary">关闭</button></form>
+    </dialog>
+    <dialog id="dialog-item-replay" class="mole-dialog item-replay-dialog" aria-label="道具命中回放">
+      <h1>道具命中回放</h1>
+      <label>命中事件 <select id="item-replay-select" class="lobby-select"></select></label>
+      <canvas id="item-replay-canvas" width="640" height="270" role="img" aria-label="道具命中俯视回放"></canvas>
+      <p class="item-replay-legend"><span>进攻车手</span><span>被击中车手</span></p>
+      <label>播放进度 <input id="item-replay-seek" type="range" step="0.01" /></label>
+      <button id="item-replay-play" class="btn-secondary" type="button">重播</button>
+      <form method="dialog" class="dialog-footer"><button class="btn-primary">关闭</button></form>
+    </dialog>
+    <dialog id="dialog-hud-layout" class="mole-dialog hud-layout-dialog" aria-labelledby="hud-layout-title">
+      <h1 id="hud-layout-title">手机 HUD 布局</h1>
+      <p>拖动四个部件定位，或选中后用方向键微调。</p>
+      <div id="hud-layout-stage" class="hud-layout-stage"></div>
+      <div class="hud-layout-sliders">
+        <label>大小 <input id="hud-layout-scale" type="range" min="0.6" max="1.4" step="0.05" /></label>
+        <label>透明度 <input id="hud-layout-opacity" type="range" min="0.35" max="1" step="0.05" /></label>
+        <button id="hud-layout-reset" type="button" class="btn-ghost btn-xs">恢复默认</button>
+      </div>
+      <form method="dialog" class="dialog-footer">
+        <button value="cancel" class="btn-ghost">取消</button>
+        <button value="save" class="btn-primary">保存</button>
+      </form>
+    </dialog>
+    <!-- Fullscreen Touch Layout Editor Overlay -->
+    <div id="layout-editor" class="layout-editor hidden" role="dialog" aria-modal="true" aria-label="自定义触控按键布局">
+      <div class="le-toolbar">
+        <span id="le-selected-name" class="le-badge">点击或拖动按键</span>
+        <div class="le-sliders">
+          <label class="le-slider">大小 <input id="le-scale" type="range" min="0.7" max="1.5" step="0.05" value="1" /></label>
+          <label class="le-slider">透明 <input id="le-opacity" type="range" min="0.4" max="1" step="0.05" value="0.9" /></label>
+        </div>
+        <div class="le-presets">
+          <label>方案
+            <select id="le-slot" class="lobby-select">
+              <option value="0">方案 1</option>
+              <option value="1">方案 2</option>
+              <option value="2">方案 3</option>
+            </select>
+          </label>
+          <button id="le-preset-default" class="btn-ghost btn-xs" type="button">默认</button>
+          <button id="le-preset-mirror" class="btn-ghost btn-xs" type="button">左手镜像</button>
+        </div>
+        <div class="le-actions">
+          <button id="le-cancel" class="btn-ghost btn-xs" type="button">取消</button>
+          <button id="le-save" class="btn-primary btn-xs" type="button">保存</button>
+        </div>
+      </div>
+      <div id="le-stage" class="le-stage">
+        <div class="le-stage-hint">拖动按键调整位置 · 选中后调节大小与透明度</div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,163 @@
+/* ============================================================
+   In-Race HUD, Controls, Minimap, Pause & Results (All 3 Themes)
+   ============================================================ */
+.hud-top {
+  gap: 0.65rem;
+}
+
+.hud-rank-lap {
+  padding: 0.34rem 0.62rem;
+  border-radius: 14px;
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  background: rgba(12, 22, 42, 0.72);
+  backdrop-filter: blur(4px);
+}
+
+.hud-timer-box {
+  padding: 0.34rem 0.78rem;
+  border-radius: 12px;
+  border: 1.5px solid rgba(255, 255, 255, 0.2);
+  background: rgba(12, 22, 42, 0.72);
+  backdrop-filter: blur(4px);
+}
+
+.hud-minimap-box {
+  border-radius: 14px;
+  background: rgba(10, 19, 36, 0.68);
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+.hud-item-slot {
+  background: rgba(12, 22, 42, 0.8);
+  border: 2px solid rgba(226, 178, 72, 0.72);
+  border-radius: 16px;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.4);
+}
+
+.hud-item-slot.roulette {
+  border-color: #6ca8e6;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.drift-fill {
+  background: #4e9ae6;
+}
+.drift-fill.stage1 {
+  background: #6ab2f0;
+  box-shadow: none;
+}
+.drift-fill.stage2 {
+  background: #dca034;
+  box-shadow: none;
+}
+
+.hud-ch-tag {
+  background: rgba(44, 86, 152, 0.78);
+  color: #f4e6b8;
+}
+
+/* MK1 HUD & Controls */
+body[data-race-theme='mk1'] .hud-rank-lap,
+body[data-race-theme='mk1'] .hud-timer-box,
+body[data-race-theme='mk1'] .speedo {
+  background: rgba(14, 28, 58, 0.84);
+  border: 2px solid rgba(216, 170, 68, 0.78);
+}
+
+body[data-race-theme='mk1'] .hud-minimap-box {
+  background: rgba(14, 28, 58, 0.76);
+  border: 2px solid rgba(216, 170, 68, 0.75);
+}
+
+body[data-race-theme='mk1'] .results-card {
+  background: rgba(12, 26, 56, 0.94);
+  border: 2px solid rgba(216, 170, 68, 0.72);
+}
+
+/* MK2 HUD & Controls */
+body[data-race-theme='mk2'] .hud-rank-lap,
+body[data-race-theme='mk2'] .hud-timer-box,
+body[data-race-theme='mk2'] .speedo,
+body[data-race-theme='mk2'] .hud-item-slot {
+  background: rgba(18, 42, 82, 0.86);
+  border: 2px solid #0b1424;
+  outline: 1px solid rgba(132, 186, 238, 0.35);
+}
+
+body[data-race-theme='mk2'] .hud-minimap-box {
+  background: rgba(15, 34, 68, 0.78);
+  border: 2px solid #0b1424;
+  outline: 1px solid rgba(132, 186, 238, 0.35);
+}
+
+body[data-race-theme='mk2'] .results-card {
+  background: rgba(15, 34, 68, 0.95);
+  border: 2px solid #0b1424;
+  outline: 1px solid rgba(132, 186, 238, 0.38);
+}
+
+/* Online HUD & Controls (Minimalist Slate) */
+body[data-race-theme='online'] .hud-rank-lap,
+body[data-race-theme='online'] .hud-timer-box,
+body[data-race-theme='online'] .speedo,
+body[data-race-theme='online'] .hud-item-slot,
+body[data-race-theme='online'] .hud-minimap-box {
+  background: rgba(22, 35, 56, 0.8);
+  border: 1.5px solid #49668c;
+  box-shadow: 0 3px 10px rgba(4, 10, 22, 0.32);
+}
+
+body[data-race-theme='online'] .results-card {
+  background: #1b2d47;
+  border: 1.5px solid #3c587c;
+}
+
+/* Touch Control Buttons: clean icon badges without conflicting arcade borders */
+.touch-controls .tc-btn {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+.touch-controls .tc-btn::before {
+  display: none;
+}
+
+.touch-controls .tc-art-icon,
+.touch-controls .tc-item-empty {
+  width: 86%;
+  height: 86%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.touch-controls .tc-item.aim-fwd {
+  filter: drop-shadow(0 -3px 6px rgba(102, 178, 240, 0.65));
+}
+
+.touch-controls .tc-item.aim-back {
+  filter: drop-shadow(0 3px 6px rgba(220, 112, 88, 0.65));
+}
+
+.hud-camera-btn,
+.btn-hud-pause {
+  background: rgba(14, 28, 52, 0.78);
+  border: 1.5px solid rgba(140, 178, 224, 0.42);
+  border-radius: 10px;
+  color: #edf4fc;
+}
+
+.hud-camera-btn img,
+.hud-pause-img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  display: block;
+}
+
+/* Clean Pause Modal & Result Buttons */
+#dialog-pause .dialog-stack button,
+.results-actions button {
+  box-shadow: none;
+}

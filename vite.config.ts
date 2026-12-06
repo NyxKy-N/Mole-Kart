@@ -1,0 +1,45 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  base: './',
+  plugins: [{
+    name: 'kart-offline-shell',
+    apply: 'build',
+    enforce: 'post',
+    generateBundle(_, bundle) {
+      const assets = Object.keys(bundle).filter(file => /\.(?:[cm]?js|css)$/.test(file)).sort();
+      const source = readFileSync(new URL('./public/sw.js', import.meta.url), 'utf8');
+      const version = createHash('sha256').update(source).update(JSON.stringify(assets)).digest('hex').slice(0, 12);
+      this.emitFile({
+        type: 'asset',
+        fileName: 'sw.js',
+        source: source.replace('mole-kart-dual-build', `mole-kart-dual-${version}`)
+          .replace('const BUILD_ASSETS = [];', `const BUILD_ASSETS = ${JSON.stringify(assets.map(file => `./${file}`))};`),
+      });
+    },
+  }],
+  build: {
+    target: 'esnext',
+    outDir: 'dist',
+    chunkSizeWarningLimit: 1200,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/three') || id.includes('node_modules/three-mesh-bvh')) {
+            return 'three';
+          }
+          if (id.includes('node_modules/peerjs')) {
+            return 'peerjs';
+          }
+          return undefined;
+        },
+      },
+    },
+  },
+  server: {
+    port: 5173,
+    host: '127.0.0.1',
+  },
+});

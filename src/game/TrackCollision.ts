@@ -1,0 +1,819 @@
+import * as THREE from 'three';
+import { MeshBVH, acceleratedRaycast } from 'three-mesh-bvh';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { baseTrackKey, type SurfaceType, type TrackMeta, type TrackTriggerBox } from '../types';
+import type { RaceGraph } from './RaceGraph';
+
+// Patch Mesh raycast for accelerated BVH raycasting
+THREE.Mesh.prototype.raycast = acceleratedRaycast;
+
+export interface GroundHit {
+  hit: boolean;
+  y: number;
+  normal: THREE.Vector3;
+  surface: SurfaceType;
+}
+
+export interface BouncePadInfo {
+  id: number;
+  direction?: THREE.Vector3;
+  mushroom?: boolean;
+  sphereBall?: boolean;
+  surfaceY?: number;
+  center?: THREE.Vector3;
+  radius?: number;
+  landing?: THREE.Vector3;
+  hSpeed: number;
+  vSpeed: number;
+}
+
+interface JumpPadInfo {
+  forward: THREE.Vector3;
+  launch?: { speed: number; lift: number };
+  landing?: THREE.Vector3;
+  flightArc?: number;
+  isCannon?: boolean;
+  cannonMuzzle?: THREE.Vector3;
+}
+
+interface TriggerSphere {
+  approachOnly?: boolean;
+  landing?: THREE.Vector3;
+  flightArc?: number;
+  footprint?: TrackTriggerBox['footprint'];
+  isCannon?: boolean;
+  cannonMuzzle?: THREE.Vector3;
+  pos: THREE.Vector3;
+  halfSize: THREE.Vector3;
+  forward: THREE.Vector3;
+  hSpeed: number;
+  vSpeed: number;
+}
+
+export class TrackCollision {
+  private roadMesh: THREE.Mesh | null = null;
+  private offroadMesh: THREE.Mesh | null = null;
+  private shallowWaterMesh: THREE.Mesh | null = null;
+  private deepWaterMesh: THREE.Mesh | null = null;
+  private wallMesh: THREE.Mesh | null = null;
+  private deathMesh: THREE.Mesh | null = null;
+  private boostMesh: THREE.Mesh | null = null;
+  private mushroomMesh: THREE.Mesh | null = null;
+  private mushroomPadIds = new Set<number>();
+
+  private speedUps: TriggerSphere[] = [];
+  private jumpPads: TriggerSphere[] = [];
+  private bouncePads: TriggerSphere[] = [];
+  private bounceBoosts = new Set<TriggerSphere>();
+  private directedBounces = new Set<TriggerSphere>();
+
+  private raycaster = new THREE.Raycaster();
+  private tmpDown = new THREE.Vector3(0, -1, 0);
+  private tmpOrigin = new THREE.Vector3();
+  private tmpSphere = new THREE.Sphere();
+  private tmpVec = new THREE.Vector3();
+  private tmpClosest = new THREE.Vector3();
+  private tmpTriNormal = new THREE.Vector3();
+  private tmpRayDir = new THREE.Vector3();
+
+  public worldBounds = new THREE.Box3(
+    new THREE.Vector3(-400, -100, -400),
+    new THREE.Vector3(400, 300, 400),
+  );
+
+  constructor(collisionScene: THREE.Group, meta: TrackMeta, graph?: RaceGraph) {
+    collisionScene.updateMatrixWorld(true);
+
+    const buckets: Record<string, THREE.BufferGeometry[]> = {
+      road: [],
+      offroad: [],
+      water_shallow: [],
+      water_deep: [],
+      wall: [],
+      guardrail: [],
+      propwall: [],
+      death: [],
+      boost: [],
+      mushroom: [],
+    };
+
+    collisionScene.traverse((obj) => {
+      if (!(obj as THREE.Mesh).isMesh) return;
+      const mesh = obj as THREE.Mesh;
+      const cat = (mesh.name.split('__')[0] || 'road').toLowerCase();
+      const cap = /^road__mushroom_cap_(\d+)$/.exec(mesh.name);
+      if (cap) this.mushroomPadIds.add(Number(cap[1]));
+      const targetBucket = cap ? buckets.mushroom : buckets[cat] ?? buckets.wall;
+      const geom = mesh.geometry.clone();
+      // Keep only position attribute for fast merging & BVH
+      for (const attr of Object.keys(geom.attributes)) {
+        if (attr !== 'position') {
+          geom.deleteAttribute(attr);
+        }
+      }
+      const nonIndexed = geom.index ? geom.toNonIndexed() : geom;
+      nonIndexed.applyMatrix4(mesh.matrixWorld);
+      if (nonIndexed.attributes.position && nonIndexed.attributes.position.count >= 3) {
+        targetBucket.push(nonIndexed);
+      }
+    });
+
+    const buildBvhMesh = (list: THREE.BufferGeometry[]): THREE.Mesh | null => {
+      if (list.length === 0) return null;
+      const merged = list.length === 1 ? list[0] : mergeGeometries(list, false);
+      if (!merged) return null;
+      (merged as THREE.BufferGeometry & { boundsTree?: MeshBVH }).boundsTree = new MeshBVH(merged);
+      const mat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+      const mesh = new THREE.Mesh(merged, mat);
+      mesh.updateMatrixWorld(true);
+      return mesh;
+    };
+
+    this.roadMesh = buildBvhMesh([...buckets.road, ...buckets.mushroom]);
+    this.mushroomMesh = buildBvhMesh(buckets.mushroom);
+    this.offroadMesh = buildBvhMesh(buckets.offroad);
+    this.shallowWaterMesh = buildBvhMesh(buckets.water_shallow);
+    this.deepWaterMesh = buildBvhMesh(buckets.water_deep);
+    this.deathMesh = buildBvhMesh(buckets.death);
+    this.boostMesh = buildBvhMesh(buckets.boost);
+    const filteredWalls = this.filterWallGeometries(buckets.wall, graph);
+    const filteredPropWalls = this.filterPropWallGeometries(buckets.propwall);
+    this.wallMesh = buildBvhMesh([...filteredWalls, ...filteredPropWalls, ...buckets.guardrail]);
+
+    // Compute bounds from road/wall
+    const box = new THREE.Box3();
+    for (const m of [this.roadMesh, this.offroadMesh, this.wallMesh]) {
+      if (m) {
+        m.geometry.computeBoundingBox();
+        if (m.geometry.boundingBox) box.union(m.geometry.boundingBox);
+      }
+    }
+    if (!box.isEmpty()) {
+      this.worldBounds.copy(box).expandByScalar(40);
+      this.worldBounds.max.y += 120;
+    }
+
+    const toTriggers = (arr: TrackTriggerBox[]): TriggerSphere[] =>
+      arr.map((t) => ({
+        pos: new THREE.Vector3(t.pos[0], t.pos[1], t.pos[2]),
+        halfSize: new THREE.Vector3(
+          Math.max(1.5, t.size[0] * 0.5),
+          Math.max(1.5, t.size[1] * 0.5),
+          Math.max(1.5, t.size[2] * 0.5),
+        ),
+        forward: t.forward
+          ? new THREE.Vector3(t.forward[0], t.forward[1], t.forward[2]).normalize()
+          : new THREE.Vector3(0, 0, -1),
+        approachOnly: t.approachOnly,
+        landing: t.landing ? new THREE.Vector3(...t.landing) : undefined,
+        flightArc: t.flightArc,
+        footprint: t.footprint,
+        isCannon: t.isCannon,
+        cannonMuzzle: t.cannonMuzzle ? new THREE.Vector3(...t.cannonMuzzle) : undefined,
+        hSpeed: t.hSpeed ?? 35,
+        vSpeed: t.vSpeed ?? 35,
+      }));
+
+    this.speedUps = toTriggers(meta.speedUps || []);
+    this.jumpPads = toTriggers(meta.jumpPlatforms || []);
+    if (graph) {
+      for (const j of this.jumpPads) {
+        if (j.approachOnly) continue;
+        const sample = graph.projectPosition(j.pos.x, j.pos.z);
+        const fh = Math.hypot(j.forward.x, j.forward.z);
+        const dot = fh > 1e-4 ? (j.forward.x * sample.tangentX + j.forward.z * sample.tangentZ) / fh : 0;
+        if (dot < 0.6) {
+          j.forward.set(sample.tangentX, 0, sample.tangentZ).normalize();
+        }
+      }
+    }
+    this.bouncePads = toTriggers(meta.bouncePads || []);
+    if (baseTrackKey(meta.id) === 'volcano') {
+      this.directedBounces = new Set(this.bouncePads.filter((_, index) => !!meta.bouncePads[index].forward));
+    }
+    this.bounceBoosts = new Set(this.speedUps.filter(boost =>
+      this.bouncePads.some(bounce => bounce.pos.distanceToSquared(boost.pos) < 16)));
+
+  }
+
+  dispose(): void {
+    for (const mesh of [this.roadMesh, this.offroadMesh, this.shallowWaterMesh, this.deepWaterMesh,
+      this.wallMesh, this.deathMesh, this.boostMesh, this.mushroomMesh]) {
+      if (!mesh) continue;
+      mesh.geometry.dispose();
+      (mesh.material as THREE.Material).dispose();
+    }
+  }
+
+  sweepMushroomLanding(from: THREE.Vector3, to: THREE.Vector3): GroundHit | null {
+    if (!this.mushroomMesh || to.y >= from.y) return null;
+    this.tmpRayDir.subVectors(to, from);
+    const length = this.tmpRayDir.length();
+    if (length <= 0.001) return null;
+    this.raycaster.set(from, this.tmpRayDir.divideScalar(length));
+    this.raycaster.near = 0;
+    this.raycaster.far = length + 0.035;
+    (this.raycaster as THREE.Raycaster & { firstHitOnly: boolean }).firstHitOnly = true;
+    const hit = this.raycaster.intersectObject(this.mushroomMesh, false)[0];
+    if (!hit) return null;
+    const normal = hit.face?.normal.clone() ?? new THREE.Vector3(0, 1, 0);
+    if (normal.y < 0) normal.negate();
+    return { hit: true, y: hit.point.y, normal, surface: 'road' };
+  }
+
+  private isOnMushroomTop(pos: THREE.Vector3): boolean {
+    if (!this.mushroomMesh) return false;
+    this.tmpOrigin.set(pos.x, pos.y + 0.55, pos.z);
+    this.raycaster.set(this.tmpOrigin, this.tmpDown);
+    this.raycaster.near = 0;
+    this.raycaster.far = 1.15;
+    (this.raycaster as THREE.Raycaster & { firstHitOnly: boolean }).firstHitOnly = true;
+    return this.raycaster.intersectObject(this.mushroomMesh, false).length !== 0;
+  }
+
+  private filterWallGeometries(
+    list: THREE.BufferGeometry[],
+    graph?: RaceGraph,
+  ): THREE.BufferGeometry[] {
+    if (list.length === 0) return list;
+    const outPositions: number[] = [];
+    const a = new THREE.Vector3();
+    const b = new THREE.Vector3();
+    const c = new THREE.Vector3();
+    const e1 = new THREE.Vector3();
+    const e2 = new THREE.Vector3();
+    const nrm = new THREE.Vector3();
+
+    for (const geom of list) {
+      const posAttr = geom.getAttribute('position');
+      if (!posAttr) continue;
+      for (let i = 0; i + 2 < posAttr.count; i += 3) {
+        a.fromBufferAttribute(posAttr, i);
+        b.fromBufferAttribute(posAttr, i + 1);
+        c.fromBufferAttribute(posAttr, i + 2);
+        e1.subVectors(b, a);
+        e2.subVectors(c, a);
+        nrm.crossVectors(e1, e2);
+        if (nrm.lengthSq() < 1e-10) continue;
+        nrm.normalize();
+
+        // Filter out ramp/ground-like surfaces inside wall mesh
+        if (Math.abs(nrm.y) > 0.48) continue;
+
+        const cx = (a.x + b.x + c.x) / 3;
+        const cz = (a.z + b.z + c.z) / 3;
+        const triMaxY = Math.max(a.y, b.y, c.y);
+
+        const hit = this.raycastRoadOnly(cx, triMaxY + 3.0, cz, 12);
+        if (hit.hit) {
+          // Discard road lips, ramp seams, and bridge skirts below guardrail lip height
+          if (triMaxY <= hit.y + 0.38) continue;
+          if (graph) {
+            const sample = graph.projectPosition(cx, cz);
+            const crossRoadAlign = Math.abs(nrm.x * sample.tangentX + nrm.z * sample.tangentZ);
+            if (
+              Math.abs(sample.lateralOffset) < sample.roadWidth * 0.45 &&
+              crossRoadAlign > 0.55 &&
+              triMaxY <= hit.y + 3.6
+            ) {
+              continue;
+            }
+          }
+        }
+
+        outPositions.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+      }
+    }
+
+    if (outPositions.length === 0) return [];
+    const filtered = new THREE.BufferGeometry();
+    filtered.setAttribute('position', new THREE.Float32BufferAttribute(outPositions, 3));
+    return [filtered];
+  }
+
+  private filterPropWallGeometries(list: THREE.BufferGeometry[]): THREE.BufferGeometry[] {
+    if (list.length === 0) return list;
+    const outPositions: number[] = [];
+    const a = new THREE.Vector3();
+    const b = new THREE.Vector3();
+    const c = new THREE.Vector3();
+    const e1 = new THREE.Vector3();
+    const e2 = new THREE.Vector3();
+    const nrm = new THREE.Vector3();
+
+    for (const geom of list) {
+      const posAttr = geom.getAttribute('position');
+      if (!posAttr) continue;
+      for (let i = 0; i + 2 < posAttr.count; i += 3) {
+        a.fromBufferAttribute(posAttr, i);
+        b.fromBufferAttribute(posAttr, i + 1);
+        c.fromBufferAttribute(posAttr, i + 2);
+        e1.subVectors(b, a);
+        e2.subVectors(c, a);
+        nrm.crossVectors(e1, e2);
+        if (nrm.lengthSq() < 1e-10) continue;
+        nrm.normalize();
+        // Keep only non-horizontal faces of solid prop colliders (trees, statues, buildings)
+        if (Math.abs(nrm.y) > 0.48) continue;
+        outPositions.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+      }
+    }
+
+    if (outPositions.length === 0) return [];
+    const filtered = new THREE.BufferGeometry();
+    filtered.setAttribute('position', new THREE.Float32BufferAttribute(outPositions, 3));
+    return [filtered];
+  }
+
+  raycastGround(x: number, y: number, z: number, maxDist = 25): GroundHit {
+    const startY = y + 1.65;
+    this.tmpOrigin.set(x, startY, z);
+    this.raycaster.set(this.tmpOrigin, this.tmpDown);
+    this.raycaster.near = 0;
+    this.raycaster.far = maxDist + 1.65;
+    (this.raycaster as THREE.Raycaster & { firstHitOnly: boolean }).firstHitOnly = true;
+
+    let bestY = -Infinity;
+    let bestNormal = new THREE.Vector3(0, 1, 0);
+    let bestSurface: SurfaceType = 'air';
+
+    const testMesh = (mesh: THREE.Mesh | null, surface: SurfaceType) => {
+      if (!mesh) return;
+      const hits = this.raycaster.intersectObject(mesh, false);
+      if (hits.length > 0) {
+        const h = hits[0];
+        if (h.point.y > bestY) {
+          bestY = h.point.y;
+          bestSurface = surface;
+          if (h.face) {
+            bestNormal.copy(h.face.normal);
+            if (bestNormal.y < 0) bestNormal.negate();
+          } else {
+            bestNormal.set(0, 1, 0);
+          }
+        }
+      }
+    };
+
+    testMesh(this.roadMesh, 'road');
+    testMesh(this.boostMesh, 'boost');
+    testMesh(this.offroadMesh, 'offroad');
+    testMesh(this.shallowWaterMesh, 'water_shallow');
+    testMesh(this.deepWaterMesh, 'water_deep');
+    testMesh(this.deathMesh, 'death');
+
+    if (bestSurface === 'air') {
+      return { hit: false, y: -999, normal: new THREE.Vector3(0, 1, 0), surface: 'air' };
+    }
+    return { hit: true, y: bestY, normal: bestNormal.normalize(), surface: bestSurface };
+  }
+
+  raycastRoadOnly(x: number, y: number, z: number, maxDist = 40): GroundHit {
+    const startY = y + 3.0;
+    this.tmpOrigin.set(x, startY, z);
+    this.raycaster.set(this.tmpOrigin, this.tmpDown);
+    this.raycaster.near = 0;
+    this.raycaster.far = maxDist + 3.0;
+    (this.raycaster as THREE.Raycaster & { firstHitOnly: boolean }).firstHitOnly = true;
+
+    let bestY = -Infinity;
+    let bestNormal = new THREE.Vector3(0, 1, 0);
+    let bestSurface: SurfaceType = 'air';
+
+    const testMesh = (mesh: THREE.Mesh | null, surface: SurfaceType) => {
+      if (!mesh) return;
+      const hits = this.raycaster.intersectObject(mesh, false);
+      if (hits.length > 0 && hits[0].point.y > bestY) {
+        bestY = hits[0].point.y;
+        bestSurface = surface;
+        if (hits[0].face) {
+          bestNormal.copy(hits[0].face.normal);
+          if (bestNormal.y < 0) bestNormal.negate();
+        } else {
+          bestNormal.set(0, 1, 0);
+        }
+      }
+    };
+
+    testMesh(this.roadMesh, 'road');
+    testMesh(this.boostMesh, 'boost');
+
+    if (bestSurface === 'air') {
+      return { hit: false, y: -999, normal: new THREE.Vector3(0, 1, 0), surface: 'air' };
+    }
+    return { hit: true, y: bestY, normal: bestNormal.normalize(), surface: bestSurface };
+  }
+
+  public raycastRoadColumn(x: number, z: number, preferredY?: number): GroundHit {
+    const startY = this.worldBounds.max.y + 30;
+    const totalSpan = this.worldBounds.max.y - this.worldBounds.min.y + 60;
+    this.tmpOrigin.set(x, startY, z);
+    this.raycaster.set(this.tmpOrigin, this.tmpDown);
+    this.raycaster.near = 0;
+    this.raycaster.far = totalSpan;
+    const rc = this.raycaster as THREE.Raycaster & { firstHitOnly: boolean };
+    rc.firstHitOnly = false;
+
+    let bestHit = false;
+    let bestY = -Infinity;
+    let bestScore = Infinity;
+    const bestNormal = new THREE.Vector3(0, 1, 0);
+    let bestSurface: SurfaceType = 'air';
+
+    const testMesh = (mesh: THREE.Mesh | null, surface: SurfaceType) => {
+      if (!mesh) return;
+      const hits = this.raycaster.intersectObject(mesh, false);
+      for (const h of hits) {
+        const score = preferredY !== undefined ? Math.abs(h.point.y - preferredY) : -h.point.y;
+        if (!bestHit || score < bestScore) {
+          bestHit = true;
+          bestScore = score;
+          bestY = h.point.y;
+          bestSurface = surface;
+          if (h.face) {
+            bestNormal.copy(h.face.normal);
+            if (bestNormal.y < 0) bestNormal.negate();
+          } else {
+            bestNormal.set(0, 1, 0);
+          }
+        }
+      }
+    };
+
+    try {
+      testMesh(this.roadMesh, 'road');
+      testMesh(this.boostMesh, 'boost');
+    } finally {
+      rc.firstHitOnly = true;
+    }
+
+    if (!bestHit) {
+      return { hit: false, y: -999, normal: new THREE.Vector3(0, 1, 0), surface: 'air' };
+    }
+    return { hit: true, y: bestY, normal: bestNormal.normalize(), surface: bestSurface };
+  }
+
+  public hasDrivableBelow(x: number, y: number, z: number, maxDist = 75): boolean {
+    this.tmpOrigin.set(x, y + 1.0, z);
+    this.raycaster.set(this.tmpOrigin, this.tmpDown);
+    this.raycaster.near = 0;
+    this.raycaster.far = maxDist + 1.0;
+    const rc = this.raycaster as THREE.Raycaster & { firstHitOnly: boolean };
+    rc.firstHitOnly = true;
+    for (const mesh of [this.roadMesh, this.boostMesh, this.offroadMesh]) {
+      if (mesh && this.raycaster.intersectObject(mesh, false).length > 0) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  public sweepGroundLanding(from: THREE.Vector3, to: THREE.Vector3): GroundHit | null {
+    if (to.y >= from.y) return null;
+    this.tmpOrigin.set(from.x, from.y + 0.3, from.z);
+    this.tmpRayDir.set(to.x - from.x, (to.y - 0.25) - (from.y + 0.3), to.z - from.z);
+    const length = this.tmpRayDir.length();
+    if (length <= 0.01) return null;
+    this.raycaster.set(this.tmpOrigin, this.tmpRayDir.divideScalar(length));
+    this.raycaster.near = 0;
+    this.raycaster.far = length + 0.05;
+    (this.raycaster as THREE.Raycaster & { firstHitOnly: boolean }).firstHitOnly = true;
+
+    let bestY = -Infinity;
+    const bestNormal = new THREE.Vector3(0, 1, 0);
+    let bestSurface: SurfaceType = 'air';
+    const test = (mesh: THREE.Mesh | null, surface: SurfaceType) => {
+      if (!mesh) return;
+      const hits = this.raycaster.intersectObject(mesh, false);
+      if (hits.length > 0 && hits[0].point.y > bestY) {
+        bestY = hits[0].point.y;
+        bestSurface = surface;
+        if (hits[0].face) {
+          bestNormal.copy(hits[0].face.normal);
+          if (bestNormal.y < 0) bestNormal.negate();
+        } else {
+          bestNormal.set(0, 1, 0);
+        }
+      }
+    };
+    test(this.roadMesh, 'road');
+    test(this.boostMesh, 'boost');
+    test(this.offroadMesh, 'offroad');
+    if (bestSurface === 'air') return null;
+    return { hit: true, y: bestY, normal: bestNormal.normalize(), surface: bestSurface };
+  }
+
+  public sweepWallSegment(from: THREE.Vector3, to: THREE.Vector3, vel: THREE.Vector3, radius: number): boolean {
+    if (!this.wallMesh) return false;
+    const dx = to.x - from.x;
+    const dz = to.z - from.z;
+    const segLen = Math.hypot(dx, dz);
+    if (segLen < 1e-4) return false;
+    this.tmpRayDir.set(dx / segLen, 0, dz / segLen);
+    const r = Math.min(radius, 1.05);
+    const maxRay = segLen + r * 0.72;
+    const rc = this.raycaster as THREE.Raycaster & { firstHitOnly: boolean };
+    rc.firstHitOnly = true;
+
+    let earliestHit: THREE.Intersection | null = null;
+    for (const hOff of [0.55, 1.05]) {
+      this.tmpOrigin.set(from.x, from.y + hOff, from.z);
+      this.raycaster.set(this.tmpOrigin, this.tmpRayDir);
+      this.raycaster.near = 0;
+      this.raycaster.far = maxRay;
+      const hits = this.raycaster.intersectObject(this.wallMesh, false);
+      if (hits.length > 0 && (!earliestHit || hits[0].distance < earliestHit.distance)) {
+        earliestHit = hits[0];
+      }
+    }
+    if (!earliestHit) return false;
+
+    const nrm = this.tmpTriNormal;
+    if (earliestHit.face) {
+      nrm.copy(earliestHit.face.normal);
+    } else {
+      nrm.copy(this.tmpRayDir).negate();
+    }
+    nrm.y = 0;
+    if (nrm.lengthSq() < 1e-6) {
+      nrm.copy(this.tmpRayDir).negate();
+    } else {
+      nrm.normalize();
+      if (nrm.dot(this.tmpRayDir) > 0) nrm.negate();
+    }
+    const safeDist = Math.max(0, earliestHit.distance - r * 0.65);
+    if (safeDist < segLen) {
+      to.x = from.x + this.tmpRayDir.x * safeDist + nrm.x * 0.05;
+      to.z = from.z + this.tmpRayDir.z * safeDist + nrm.z * 0.05;
+    } else {
+      const push = r * 0.65 - (earliestHit.distance - segLen);
+      if (push > 0) {
+        to.x += nrm.x * push;
+        to.z += nrm.z * push;
+      }
+    }
+    const vn = vel.x * nrm.x + vel.z * nrm.z;
+    if (vn < 0) {
+      vel.x -= 1.2 * vn * nrm.x;
+      vel.z -= 1.2 * vn * nrm.z;
+      vel.x *= 0.9;
+      vel.z *= 0.9;
+    }
+    return true;
+  }
+
+  public raycastWall(origin: THREE.Vector3, dir: THREE.Vector3, maxDist: number): number {
+    if (!this.wallMesh || maxDist <= 0) return maxDist;
+    const lenSq = dir.lengthSq();
+    if (lenSq < 1e-10) return maxDist;
+    this.tmpRayDir.copy(dir).divideScalar(Math.sqrt(lenSq));
+    this.raycaster.set(origin, this.tmpRayDir);
+    this.raycaster.near = 0;
+    this.raycaster.far = maxDist;
+    const rc = this.raycaster as THREE.Raycaster & { firstHitOnly: boolean };
+    rc.firstHitOnly = true;
+    const hits = this.raycaster.intersectObject(this.wallMesh, false);
+    if (hits.length > 0 && hits[0].distance <= maxDist) {
+      return hits[0].distance;
+    }
+    return maxDist;
+  }
+
+  public raycastCameraObstacles(origin: THREE.Vector3, direction: THREE.Vector3, distance: number): number {
+    this.raycaster.set(origin, direction);
+    this.raycaster.near = 0.015;
+    this.raycaster.far = distance;
+    (this.raycaster as THREE.Raycaster & { firstHitOnly: boolean }).firstHitOnly = true;
+    for (const mesh of [this.wallMesh, this.roadMesh, this.offroadMesh, this.boostMesh]) {
+      if (!mesh) continue;
+      const hit = this.raycaster.intersectObject(mesh, false)[0];
+      if (hit) this.raycaster.far = Math.min(this.raycaster.far, hit.distance);
+    }
+    return this.raycaster.far;
+  }
+
+  checkDeathVolume(pos: THREE.Vector3): boolean {
+    if (pos.y < this.worldBounds.min.y - 10) return true;
+    if (!this.deathMesh) return false;
+    // Tight ray so road surfaces right above lava/death planes do not false-trigger
+    this.tmpOrigin.set(pos.x, pos.y + 0.45, pos.z);
+    this.raycaster.set(this.tmpOrigin, this.tmpDown);
+    this.raycaster.near = 0;
+    this.raycaster.far = 0.95;
+    (this.raycaster as THREE.Raycaster & { firstHitOnly: boolean }).firstHitOnly = true;
+    const hits = this.raycaster.intersectObject(this.deathMesh, false);
+    return hits.length > 0;
+  }
+
+  resolveWalls(pos: THREE.Vector3, vel: THREE.Vector3, radius: number): boolean {
+    if (!this.wallMesh) return false;
+    const bvh = (this.wallMesh.geometry as THREE.BufferGeometry & { boundsTree?: MeshBVH }).boundsTree;
+    if (!bvh) return false;
+
+    let hitAny = false;
+    const r = Math.min(radius, 1.05);
+    const checkPos = this.tmpOrigin.set(pos.x, pos.y + 1.05, pos.z);
+    this.tmpSphere.set(checkPos, r);
+
+    const pushAccum = new THREE.Vector3();
+
+    bvh.shapecast({
+      intersectsBounds: (box) => box.intersectsSphere(this.tmpSphere),
+      intersectsTriangle: (tri) => {
+        tri.getNormal(this.tmpTriNormal);
+        // Skip sloped ramp/ground-like triangles inside wall mesh
+        if (Math.abs(this.tmpTriNormal.y) > 0.48) return false;
+        const triMaxY = Math.max(tri.a.y, tri.b.y, tri.c.y);
+        if (triMaxY <= pos.y + 0.38) return false;
+
+        tri.closestPointToPoint(this.tmpSphere.center, this.tmpClosest);
+        if (this.tmpClosest.y <= pos.y + 0.18) return false;
+        this.tmpVec.subVectors(this.tmpSphere.center, this.tmpClosest);
+        // Horizontal push primarily
+        this.tmpVec.y *= 0.2;
+        const distSq = this.tmpVec.lengthSq();
+        if (distSq < r * r && distSq > 1e-8) {
+          const dist = Math.sqrt(distSq);
+          const pen = r - dist;
+          this.tmpVec.divideScalar(dist);
+          this.tmpVec.y = 0;
+          if (this.tmpVec.lengthSq() > 1e-6) {
+            this.tmpVec.normalize();
+            pushAccum.addScaledVector(this.tmpVec, pen);
+            // Slide velocity along wall
+            const vn = vel.x * this.tmpVec.x + vel.z * this.tmpVec.z;
+            if (vn < 0) {
+              vel.x -= 1.25 * vn * this.tmpVec.x;
+              vel.z -= 1.25 * vn * this.tmpVec.z;
+              vel.x *= 0.9;
+              vel.z *= 0.9;
+            }
+            hitAny = true;
+          }
+        }
+        return false;
+      },
+    });
+
+    if (hitAny) {
+      // Clamp maximum single-frame push to avoid tunneling jumps
+      const len = pushAccum.length();
+      if (len > r * 1.5) {
+        pushAccum.multiplyScalar((r * 1.5) / len);
+      }
+      pos.x += pushAccum.x;
+      pos.z += pushAccum.z;
+    }
+    return hitAny;
+  }
+
+  checkBoostPad(pos: THREE.Vector3, surface: SurfaceType): boolean {
+    if (surface === 'boost') return true;
+    for (const b of this.speedUps) {
+      if (surface !== 'road' && (surface !== 'offroad' || !this.bounceBoosts.has(b))) continue;
+      if (
+        Math.abs(pos.x - b.pos.x) <= b.halfSize.x + 1.0 &&
+        Math.abs(pos.y - b.pos.y) <= b.halfSize.y + 0.6 &&
+        Math.abs(pos.z - b.pos.z) <= b.halfSize.z + 1.0
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  checkJumpPad(pos: THREE.Vector3, yaw = 0, grounded = true): JumpPadInfo | null {
+    for (const j of this.jumpPads) {
+      if (j.approachOnly && (!grounded || j.forward.x * Math.sin(yaw) + j.forward.z * Math.cos(yaw) < 0.65)) continue;
+      const margin = j.approachOnly ? 0.35 : 2;
+      const dx = pos.x - j.pos.x, dz = pos.z - j.pos.z;
+      if (Math.abs(pos.y - j.pos.y) > j.halfSize.y + 2.8) continue;
+      if (j.footprint) {
+        const along = dx * j.forward.x + dz * j.forward.z;
+        const across = dx * j.forward.z - dz * j.forward.x;
+        if (Math.abs(along) > j.footprint.length / 2 + margin || Math.abs(across) > j.footprint.width / 2 + margin) continue;
+      } else if (Math.abs(dx) > j.halfSize.x + margin || Math.abs(dz) > j.halfSize.z + margin) continue;
+      return {
+        forward: j.forward,
+        launch: j.approachOnly ? { speed: j.hSpeed, lift: j.vSpeed } : undefined,
+        landing: j.landing,
+        flightArc: j.flightArc,
+        isCannon: j.isCannon,
+        cannonMuzzle: j.cannonMuzzle,
+      };
+    }
+    return null;
+  }
+
+  mushroomLaunchVerticalSpeed(
+    pos: THREE.Vector3, yaw: number, padId: number, horizontalSpeed: number, defaultSpeed: number,
+  ): number {
+    const x = Math.sin(yaw), z = Math.cos(yaw);
+    let closest = Infinity;
+    let speed = defaultSpeed;
+    for (const id of this.mushroomPadIds) {
+      if (id === padId) continue;
+      const pad = this.bouncePads[id];
+      const dx = pad.pos.x - pos.x, dz = pad.pos.z - pos.z;
+      const distance = Math.hypot(dx, dz);
+      const ahead = dx * x + dz * z;
+      const sideways = dx * z - dz * x;
+      if (ahead < 14 || ahead >= closest || distance > 78 || ahead < distance * 0.9 ||
+          Math.abs(sideways) > Math.min(pad.halfSize.x, pad.halfSize.z) * 0.57) continue;
+      const landing = this.raycastRoadColumn(pad.pos.x, pad.pos.z, pad.pos.y + 4);
+      if (!landing.hit) continue;
+      const height = landing.y - pos.y;
+      const discriminant = defaultSpeed ** 2 - 56 * height;
+      const expectedDistance = discriminant >= 0
+        ? horizontalSpeed * (defaultSpeed + Math.sqrt(discriminant)) / 28 : 0;
+      const landingMargin = Math.min(pad.halfSize.x, pad.halfSize.z) * 0.48;
+      const time = ahead / horizontalSpeed;
+      let landingSpeed = 14 * time + height / time;
+      if (landingSpeed < 10.5 && expectedDistance > ahead) {
+        const farHalfTime = (ahead + landingMargin * 0.7) / horizontalSpeed;
+        landingSpeed = 14 * farHalfTime + height / farHalfTime;
+      }
+      if (Math.abs(expectedDistance - ahead) <= landingMargin) {
+        closest = ahead;
+        speed = defaultSpeed;
+      } else if (landingSpeed >= 7.5 && landingSpeed <= 34) {
+        closest = ahead;
+        speed = landingSpeed;
+      }
+    }
+    return speed;
+  }
+
+  resolveSphereBouncePushout(pos: THREE.Vector3, vel: THREE.Vector3, kartRadius = 0.75): boolean {
+    let pushed = false;
+    for (const [id, bp] of this.bouncePads.entries()) {
+      if (this.mushroomPadIds.has(id) || bp.halfSize.y < 10 || bp.halfSize.x < 10) continue;
+      const r = Math.max(bp.halfSize.x, bp.halfSize.y, bp.halfSize.z) + kartRadius;
+      this.tmpVec.subVectors(pos, bp.pos);
+      const dSq = this.tmpVec.lengthSq();
+      if (dSq >= r * r) continue;
+      const d = Math.sqrt(dSq);
+      if (d > 1e-4) {
+        this.tmpVec.divideScalar(d);
+      } else {
+        this.tmpVec.set(0, 1, 0);
+      }
+      pos.copy(bp.pos).addScaledVector(this.tmpVec, r);
+      const vn = vel.dot(this.tmpVec);
+      if (vn < 0) {
+        vel.addScaledVector(this.tmpVec, -1.6 * vn);
+      }
+      pushed = true;
+    }
+    return pushed;
+  }
+
+  checkBouncePad(pos: THREE.Vector3, grounded = true): BouncePadInfo | null {
+    for (const [id, bp] of this.bouncePads.entries()) {
+      const mushroom = this.mushroomPadIds.has(id);
+      const sphereBall = !mushroom && bp.halfSize.y >= 10 && bp.halfSize.x >= 10;
+      if (sphereBall) {
+        const sphereR = Math.max(bp.halfSize.x, bp.halfSize.y, bp.halfSize.z) + 0.45;
+        const triggerR = sphereR + 1.1;
+        const dx = pos.x - bp.pos.x;
+        const dy = pos.y - bp.pos.y;
+        const dz = pos.z - bp.pos.z;
+        const distSq = dx * dx + dy * dy + dz * dz;
+        if (distSq <= triggerR * triggerR) {
+          const horizSq = Math.min(sphereR * sphereR * 0.9, dx * dx + dz * dz);
+          const domeY = bp.pos.y + Math.sqrt(Math.max(0.08, sphereR * sphereR - horizSq));
+          return {
+            id,
+            mushroom: false,
+            sphereBall: true,
+            surfaceY: Math.max(domeY, pos.y),
+            center: bp.pos,
+            radius: sphereR,
+            hSpeed: bp.hSpeed,
+            vSpeed: bp.vSpeed,
+            direction: this.directedBounces.has(bp) ? bp.forward : undefined,
+            landing: bp.landing,
+          };
+        }
+        continue;
+      }
+      if (!grounded && !bp.landing) continue;
+      if (
+        Math.abs(pos.x - bp.pos.x) <= bp.halfSize.x + 1.4 &&
+        Math.abs(pos.y - bp.pos.y) <= (mushroom ? 6.4 : bp.halfSize.y + 2.4) &&
+        Math.abs(pos.z - bp.pos.z) <= bp.halfSize.z + 1.4 &&
+        (!mushroom || this.isOnMushroomTop(pos))
+      ) {
+        return {
+          id,
+          mushroom,
+          hSpeed: bp.hSpeed,
+          vSpeed: bp.vSpeed,
+          direction: this.directedBounces.has(bp) ? bp.forward : undefined,
+          landing: bp.landing,
+        };
+      }
+    }
+    return null;
+  }
+}

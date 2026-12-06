@@ -1,0 +1,25 @@
+{
+  "name": "摩尔卡丁车 Web 版 - Mole Kart",
+  "short_name": "摩尔卡丁车",
+  "description": "经典绝版3D竞速网页版，支持在线联机、AI对战与手机全屏体验。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#0e1a36",
+  "theme_color": "#0e1a36",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

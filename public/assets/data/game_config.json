@@ -1,0 +1,8387 @@
+{
+  "characters": [
+    {
+      "id": 3003,
+      "key": "molele",
+      "name": "乐乐",
+      "carId": 2003,
+      "carKey": "molelecar01",
+      "carName": "乐乐卡丁车",
+      "color": "#ff6b35",
+      "selectSound": 30501,
+      "stats": {
+        "desp": "Mole Car",
+        "lowMode": "vehicles/molelecar01",
+        "mass": 2000.0,
+        "maxSpeed": 30.0,
+        "shiftMaxSpeed": 31.0,
+        "shiftMinSteer": 0.4,
+        "shiftMaxSteer": 4.0,
+        "shiftBoostSpeed0": 35.0,
+        "shiftBoostSpeed1": 36.0,
+        "shiftBoostTime0": 0.8,
+        "shiftBoostTime1": 1.3,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.2,
+        "shiftStiffnessFactor": 10.0,
+        "steering": [
+          [
+            10.1,
+            3.0
+          ],
+          [
+            4.1,
+            15.0
+          ],
+          [
+            2.50598,
+            20.0
+          ],
+          [
+            2.40598,
+            25.0
+          ],
+          [
+            2.30222,
+            27.0
+          ],
+          [
+            2.20222,
+            29.0
+          ],
+          [
+            2.20222,
+            29.5
+          ],
+          [
+            2.00222,
+            34.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1300.0,
+            1000.0
+          ],
+          [
+            1100.0,
+            2300.0
+          ],
+          [
+            800.0,
+            3000.0
+          ],
+          [
+            600.0,
+            4000.0
+          ],
+          [
+            550.0,
+            4300.0
+          ],
+          [
+            500.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk1"
+    },
+    {
+      "id": 3001,
+      "key": "momo",
+      "name": "么么",
+      "carId": 2001,
+      "carKey": "momocar01",
+      "carName": "么么公主号",
+      "color": "#ff5fa2",
+      "selectSound": 30101,
+      "stats": {
+        "desp": "MoMo Car",
+        "lowMode": "vehicles/momocar01",
+        "mass": 2000.0,
+        "maxSpeed": 32.0,
+        "shiftMaxSpeed": 32.0,
+        "shiftMinSteer": 0.5,
+        "shiftMaxSteer": 4.5,
+        "shiftBoostSpeed0": 35.0,
+        "shiftBoostSpeed1": 37.0,
+        "shiftBoostTime0": 0.6,
+        "shiftBoostTime1": 0.9,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.2,
+        "shiftStiffnessFactor": 10.0,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            15.0
+          ],
+          [
+            3.80598,
+            20.0
+          ],
+          [
+            3.30598,
+            25.0
+          ],
+          [
+            3.02222,
+            27.0
+          ],
+          [
+            2.90222,
+            29.0
+          ],
+          [
+            2.70222,
+            31.0
+          ],
+          [
+            2.50222,
+            32.5
+          ],
+          [
+            2.40222,
+            34.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1200.0,
+            1000.0
+          ],
+          [
+            1100.0,
+            2300.0
+          ],
+          [
+            800.0,
+            3000.0
+          ],
+          [
+            600.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            580.0,
+            4600.0
+          ],
+          [
+            550.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk1"
+    },
+    {
+      "id": 3002,
+      "key": "rk",
+      "key2": "rk",
+      "name": "RK",
+      "carId": 2002,
+      "carKey": "rkcar01",
+      "carName": "RK幽灵车",
+      "color": "#7b4dff",
+      "selectSound": 30201,
+      "stats": {
+        "desp": "RK Car",
+        "lowMode": "vehicles/rkcar01",
+        "mass": 2000.0,
+        "maxSpeed": 34.0,
+        "shiftMaxSpeed": 33.5,
+        "shiftMinSteer": 0.3,
+        "shiftMaxSteer": 5.0,
+        "shiftBoostSpeed0": 35.0,
+        "shiftBoostSpeed1": 38.0,
+        "shiftBoostTime0": 0.7,
+        "shiftBoostTime1": 1.8,
+        "shiftBoostSmallTime": 1.5,
+        "shiftBoostBigTime": 2.2,
+        "shiftStiffnessFactor": 8.0,
+        "steering": [
+          [
+            8.4712,
+            3.0
+          ],
+          [
+            3.000185,
+            15.0
+          ],
+          [
+            2.50598,
+            20.0
+          ],
+          [
+            2.00598,
+            25.0
+          ],
+          [
+            1.92222,
+            27.0
+          ],
+          [
+            1.80222,
+            29.0
+          ],
+          [
+            1.70222,
+            31.0
+          ],
+          [
+            1.65222,
+            34.0
+          ],
+          [
+            1.50222,
+            35.5
+          ],
+          [
+            1.40222,
+            38.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1000.0,
+            1000.0
+          ],
+          [
+            1000.0,
+            2300.0
+          ],
+          [
+            800.0,
+            3000.0
+          ],
+          [
+            850.0,
+            4000.0
+          ],
+          [
+            700.0,
+            4300.0
+          ],
+          [
+            650.0,
+            4600.0
+          ],
+          [
+            650.0,
+            5000.0
+          ],
+          [
+            500.0,
+            6000.0
+          ]
+        ]
+      },
+      "edition": "mk1"
+    },
+    {
+      "id": 3004,
+      "key": "kula",
+      "name": "库拉",
+      "carId": 2004,
+      "carKey": "kulacar01",
+      "carName": "库拉重装车",
+      "color": "#45b8ac",
+      "selectSound": 30601,
+      "stats": {
+        "desp": "Kula Car",
+        "lowMode": "vehicles/kulacar01",
+        "mass": 3500.0,
+        "maxSpeed": 31.0,
+        "shiftMaxSpeed": 31.0,
+        "shiftMinSteer": 0.3,
+        "shiftMaxSteer": 3.6,
+        "shiftBoostSpeed0": 35.0,
+        "shiftBoostSpeed1": 37.0,
+        "shiftBoostTime0": 1.0,
+        "shiftBoostTime1": 1.3,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.2,
+        "shiftStiffnessFactor": 10.0,
+        "steering": [
+          [
+            11.1,
+            3.0
+          ],
+          [
+            3.2,
+            15.0
+          ],
+          [
+            2.80598,
+            20.0
+          ],
+          [
+            2.50598,
+            25.0
+          ],
+          [
+            2.45222,
+            27.0
+          ],
+          [
+            2.1022,
+            29.0
+          ],
+          [
+            2.0822,
+            31.0
+          ],
+          [
+            1.922,
+            34.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1100.0,
+            1000.0
+          ],
+          [
+            1000.0,
+            2300.0
+          ],
+          [
+            650.0,
+            3000.0
+          ],
+          [
+            600.0,
+            4000.0
+          ],
+          [
+            580.0,
+            4300.0
+          ],
+          [
+            550.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk1"
+    },
+    {
+      "id": 3005,
+      "key": "puti",
+      "name": "菩提",
+      "carId": 2005,
+      "carKey": "puticar01",
+      "carName": "菩提大师号",
+      "color": "#f7b731",
+      "selectSound": 30701,
+      "stats": {
+        "desp": "Puti Car",
+        "lowMode": "vehicles/puticar01",
+        "mass": 4000.0,
+        "maxSpeed": 32.0,
+        "shiftMaxSpeed": 32.5,
+        "shiftMinSteer": 0.2,
+        "shiftMaxSteer": 3.7,
+        "shiftBoostSpeed0": 36.0,
+        "shiftBoostSpeed1": 39.0,
+        "shiftBoostTime0": 1.4,
+        "shiftBoostTime1": 1.9,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 1.7,
+        "shiftStiffnessFactor": 20.0,
+        "steering": [
+          [
+            11.001,
+            3.0
+          ],
+          [
+            3.5,
+            15.0
+          ],
+          [
+            3.30598,
+            20.0
+          ],
+          [
+            3.20598,
+            25.0
+          ],
+          [
+            2.95222,
+            27.0
+          ],
+          [
+            2.6022,
+            29.0
+          ],
+          [
+            2.4822,
+            31.0
+          ],
+          [
+            1.9822,
+            34.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1300.0,
+            1000.0
+          ],
+          [
+            1300.0,
+            2300.0
+          ],
+          [
+            650.0,
+            3000.0
+          ],
+          [
+            600.0,
+            4000.0
+          ],
+          [
+            590.0,
+            4300.0
+          ],
+          [
+            560.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk1"
+    },
+    {
+      "id": 3006,
+      "key": "yali",
+      "name": "丫丽",
+      "carId": 2006,
+      "carKey": "yalicar01",
+      "carName": "丫丽甜心号",
+      "color": "#ff85a1",
+      "selectSound": 30801,
+      "stats": {
+        "desp": "Yali Car",
+        "lowMode": "vehicles/yalicar01",
+        "mass": 2000.0,
+        "maxSpeed": 31.0,
+        "shiftMaxSpeed": 31.0,
+        "shiftMinSteer": 0.5,
+        "shiftMaxSteer": 4.0,
+        "shiftBoostSpeed0": 34.0,
+        "shiftBoostSpeed1": 36.0,
+        "shiftBoostTime0": 0.6,
+        "shiftBoostTime1": 0.9,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 20.0,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            15.0
+          ],
+          [
+            3.20598,
+            20.0
+          ],
+          [
+            2.8598,
+            25.0
+          ],
+          [
+            2.52222,
+            27.0
+          ],
+          [
+            2.50222,
+            29.0
+          ],
+          [
+            2.40222,
+            31.0
+          ],
+          [
+            2.30222,
+            32.5
+          ],
+          [
+            1.50222,
+            34.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1100.0,
+            1000.0
+          ],
+          [
+            1000.0,
+            2300.0
+          ],
+          [
+            800.0,
+            3000.0
+          ],
+          [
+            600.0,
+            4000.0
+          ],
+          [
+            620.0,
+            4300.0
+          ],
+          [
+            570.0,
+            4600.0
+          ],
+          [
+            550.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk1"
+    },
+    {
+      "id": 3101,
+      "key": "fred",
+      "name": "弗雷德",
+      "carId": 2101,
+      "carKey": "fredcar01",
+      "carName": "大白熊号",
+      "color": "#38ada9",
+      "selectSound": 30301,
+      "stats": {
+        "desp": "Fred Car",
+        "lowMode": "vehicles/fredcar01",
+        "mass": 3000.0,
+        "maxSpeed": 29.0,
+        "shiftMaxSpeed": 31.0,
+        "shiftMinSteer": 0.5,
+        "shiftMaxSteer": 3.8,
+        "shiftBoostSpeed0": 36.0,
+        "shiftBoostSpeed1": 39.0,
+        "shiftBoostTime0": 1.4,
+        "shiftBoostTime1": 1.9,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 1.9,
+        "shiftStiffnessFactor": 15.0,
+        "steering": [
+          [
+            14.1,
+            3.0
+          ],
+          [
+            3.2,
+            15.0
+          ],
+          [
+            2.80598,
+            20.0
+          ],
+          [
+            2.50598,
+            25.0
+          ],
+          [
+            2.35222,
+            27.0
+          ],
+          [
+            2.0022,
+            29.0
+          ],
+          [
+            1.9822,
+            31.0
+          ],
+          [
+            1.7822,
+            34.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1300.0,
+            1000.0
+          ],
+          [
+            1200.0,
+            2300.0
+          ],
+          [
+            700.0,
+            3000.0
+          ],
+          [
+            500.0,
+            4000.0
+          ],
+          [
+            480.0,
+            4300.0
+          ],
+          [
+            500.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk1"
+    },
+    {
+      "id": 3201,
+      "key": "mmt",
+      "name": "小毛毛头",
+      "carId": 2201,
+      "carKey": "mmtcar01",
+      "carName": "毛毛头飞车",
+      "color": "#3c9dff",
+      "selectSound": 30405,
+      "stats": {
+        "desp": "MMT Car",
+        "lowMode": "vehicles/mmtcar01",
+        "mass": 1000.0,
+        "maxSpeed": 32.5,
+        "shiftMaxSpeed": 32.0,
+        "shiftMinSteer": 0.5,
+        "shiftMaxSteer": 4.2,
+        "shiftBoostSpeed0": 35.0,
+        "shiftBoostSpeed1": 38.0,
+        "shiftBoostTime0": 1.0,
+        "shiftBoostTime1": 1.5,
+        "shiftBoostSmallTime": 1.2,
+        "shiftBoostBigTime": 2.4,
+        "shiftStiffnessFactor": 8.0,
+        "steering": [
+          [
+            15.1,
+            3.0
+          ],
+          [
+            5.1,
+            15.0
+          ],
+          [
+            3.8598,
+            20.0
+          ],
+          [
+            3.40598,
+            25.0
+          ],
+          [
+            3.00222,
+            27.0
+          ],
+          [
+            2.90222,
+            29.0
+          ],
+          [
+            2.80222,
+            31.0
+          ],
+          [
+            2.65222,
+            33.0
+          ],
+          [
+            1.80222,
+            38.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1500.0,
+            1000.0
+          ],
+          [
+            1300.5,
+            2300.0
+          ],
+          [
+            1000.0,
+            3000.0
+          ],
+          [
+            850.0,
+            4000.0
+          ],
+          [
+            650.0,
+            4300.0
+          ],
+          [
+            600.0,
+            4600.0
+          ]
+        ]
+      },
+      "edition": "mk1"
+    },
+    {
+      "id": 3306,
+      "key": "evo_lele",
+      "name": "乐乐",
+      "edition": "mk2",
+      "carId": 1001001,
+      "carKey": "car_lele_1",
+      "carName": "乐乐疾风Evo",
+      "color": "#ff6b35",
+      "selectSound": 30501,
+      "stats": {
+        "desp": "Mole Car",
+        "lowMode": "car-p02/car_lele_1_lod0",
+        "mass": 2017.0,
+        "maxSpeed": 29.76,
+        "shiftMaxSpeed": 29.38,
+        "shiftMinSteer": 0.6,
+        "shiftMaxSteer": 3.7,
+        "shiftBoostSpeed0": 33.01,
+        "shiftBoostSpeed1": 35.01,
+        "shiftBoostTime0": 1.0,
+        "shiftBoostTime1": 1.4,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.30598,
+            15.0
+          ],
+          [
+            3.10598,
+            20.0
+          ],
+          [
+            3.02222,
+            25.0
+          ],
+          [
+            2.90222,
+            30.0
+          ],
+          [
+            2.50222,
+            35.0
+          ],
+          [
+            2.50222,
+            40.5
+          ],
+          [
+            2.50222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1100.0,
+            1000.0
+          ],
+          [
+            1100.0,
+            2300.0
+          ],
+          [
+            800.0,
+            3000.0
+          ],
+          [
+            700.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            590.0,
+            4600.0
+          ],
+          [
+            560.0,
+            5000.0
+          ]
+        ]
+      },
+      "voices": null
+    },
+    {
+      "id": 3307,
+      "key": "evo_momo",
+      "name": "么么",
+      "edition": "mk2",
+      "carId": 1002001,
+      "carKey": "car_momo_1",
+      "carName": "么么公主Evo",
+      "color": "#ff5fa2",
+      "selectSound": 30101,
+      "stats": {
+        "desp": "MoMo Car",
+        "lowMode": "car-p02/car_momo_1_lod0",
+        "mass": 1683.0,
+        "maxSpeed": 29.13,
+        "shiftMaxSpeed": 28.72,
+        "shiftMinSteer": 0.5,
+        "shiftMaxSteer": 4.0,
+        "shiftBoostSpeed0": 32.3,
+        "shiftBoostSpeed1": 34.3,
+        "shiftBoostTime0": 1.0,
+        "shiftBoostTime1": 1.5,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.80598,
+            15.0
+          ],
+          [
+            3.30598,
+            20.0
+          ],
+          [
+            3.22222,
+            25.0
+          ],
+          [
+            3.00222,
+            30.0
+          ],
+          [
+            2.50222,
+            35.0
+          ],
+          [
+            2.50222,
+            40.5
+          ],
+          [
+            2.50222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1200.0,
+            1000.0
+          ],
+          [
+            1100.0,
+            2300.0
+          ],
+          [
+            800.0,
+            3000.0
+          ],
+          [
+            600.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            580.0,
+            4600.0
+          ],
+          [
+            550.0,
+            5000.0
+          ]
+        ]
+      },
+      "voices": null
+    },
+    {
+      "id": 3308,
+      "key": "evo_rk",
+      "name": "RK",
+      "edition": "mk2",
+      "carId": 1004001,
+      "carKey": "car_rk_1",
+      "carName": "RK幽灵Evo",
+      "color": "#5b6cff",
+      "selectSound": 30201,
+      "stats": {
+        "desp": "RK Car",
+        "lowMode": "car-p02/car_rk_1_lod0",
+        "mass": 1933.0,
+        "maxSpeed": 30.39,
+        "shiftMaxSpeed": 30.05,
+        "shiftMinSteer": 0.7,
+        "shiftMaxSteer": 3.6,
+        "shiftBoostSpeed0": 33.71,
+        "shiftBoostSpeed1": 35.71,
+        "shiftBoostTime0": 1.1,
+        "shiftBoostTime1": 1.5,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.20598,
+            15.0
+          ],
+          [
+            3.00598,
+            20.0
+          ],
+          [
+            2.72222,
+            25.0
+          ],
+          [
+            2.50222,
+            30.0
+          ],
+          [
+            2.40222,
+            35.0
+          ],
+          [
+            2.40222,
+            40.5
+          ],
+          [
+            2.40222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            900.0,
+            1000.0
+          ],
+          [
+            900.0,
+            2300.0
+          ],
+          [
+            900.0,
+            3000.0
+          ],
+          [
+            700.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            590.0,
+            4600.0
+          ],
+          [
+            560.0,
+            5000.0
+          ]
+        ]
+      },
+      "voices": null
+    },
+    {
+      "id": 3309,
+      "key": "evo_kula",
+      "name": "库拉",
+      "edition": "mk2",
+      "carId": 1003001,
+      "carKey": "car_kula_1",
+      "carName": "库拉重装Evo",
+      "color": "#9d4edd",
+      "selectSound": 30601,
+      "stats": {
+        "desp": "Kula Car",
+        "lowMode": "car-p02/car_kula_1_lod0",
+        "mass": 2683.0,
+        "maxSpeed": 30.39,
+        "shiftMaxSpeed": 30.05,
+        "shiftMinSteer": 0.6,
+        "shiftMaxSteer": 3.6,
+        "shiftBoostSpeed0": 33.71,
+        "shiftBoostSpeed1": 35.71,
+        "shiftBoostTime0": 0.8,
+        "shiftBoostTime1": 1.0,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.080185,
+            10.0
+          ],
+          [
+            3.50598,
+            15.0
+          ],
+          [
+            3.20598,
+            20.0
+          ],
+          [
+            2.65222,
+            25.0
+          ],
+          [
+            2.45222,
+            30.0
+          ],
+          [
+            2.20222,
+            35.0
+          ],
+          [
+            2.20222,
+            40.5
+          ],
+          [
+            2.20222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            850.0,
+            1000.0
+          ],
+          [
+            850.0,
+            2300.0
+          ],
+          [
+            850.0,
+            3000.0
+          ],
+          [
+            800.0,
+            4000.0
+          ],
+          [
+            780.0,
+            4300.0
+          ],
+          [
+            700.0,
+            5000.0
+          ]
+        ]
+      },
+      "voices": null
+    },
+    {
+      "id": 3310,
+      "key": "evo_puti",
+      "name": "菩提",
+      "edition": "mk2",
+      "carId": 1005001,
+      "carKey": "car_puti_1",
+      "carName": "菩提大师Evo",
+      "color": "#f4a261",
+      "selectSound": 30701,
+      "stats": {
+        "desp": "Puti Car",
+        "lowMode": "car-p02/car_puti_1_lod0",
+        "mass": 2100.0,
+        "maxSpeed": 29.76,
+        "shiftMaxSpeed": 29.38,
+        "shiftMinSteer": 0.7,
+        "shiftMaxSteer": 3.7,
+        "shiftBoostSpeed0": 33.01,
+        "shiftBoostSpeed1": 35.01,
+        "shiftBoostTime0": 1.0,
+        "shiftBoostTime1": 1.2,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.40598,
+            15.0
+          ],
+          [
+            3.20598,
+            20.0
+          ],
+          [
+            3.02222,
+            25.0
+          ],
+          [
+            2.70222,
+            30.0
+          ],
+          [
+            2.40222,
+            35.0
+          ],
+          [
+            2.40222,
+            40.5
+          ],
+          [
+            2.40222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1150.0,
+            1000.0
+          ],
+          [
+            1150.0,
+            2300.0
+          ],
+          [
+            900.0,
+            3000.0
+          ],
+          [
+            700.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            590.0,
+            4600.0
+          ],
+          [
+            560.0,
+            5000.0
+          ]
+        ]
+      },
+      "voices": null
+    },
+    {
+      "id": 3311,
+      "key": "evo_yali",
+      "name": "丫丽",
+      "edition": "mk2",
+      "carId": 1008001,
+      "carKey": "car_yali_1",
+      "carName": "丫丽甜心Evo",
+      "color": "#ff758f",
+      "selectSound": 30801,
+      "stats": {
+        "desp": "Yali Car",
+        "lowMode": "car-p02/car_yali_1_lod0",
+        "mass": 1600.0,
+        "maxSpeed": 28.5,
+        "shiftMaxSpeed": 28.05,
+        "shiftMinSteer": 0.5,
+        "shiftMaxSteer": 4.0,
+        "shiftBoostSpeed0": 31.6,
+        "shiftBoostSpeed1": 33.6,
+        "shiftBoostTime0": 1.1,
+        "shiftBoostTime1": 1.6,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.80598,
+            15.0
+          ],
+          [
+            3.40598,
+            20.0
+          ],
+          [
+            3.32222,
+            25.0
+          ],
+          [
+            3.10222,
+            30.0
+          ],
+          [
+            2.70222,
+            35.0
+          ],
+          [
+            2.50222,
+            40.5
+          ],
+          [
+            2.50222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1250.0,
+            1000.0
+          ],
+          [
+            1150.0,
+            2300.0
+          ],
+          [
+            850.0,
+            3000.0
+          ],
+          [
+            650.0,
+            4000.0
+          ],
+          [
+            650.0,
+            4300.0
+          ],
+          [
+            600.0,
+            4600.0
+          ],
+          [
+            580.0,
+            5000.0
+          ]
+        ]
+      },
+      "voices": null
+    },
+    {
+      "id": 3301,
+      "key": "xiaoen",
+      "name": "肖恩",
+      "carId": 1006001,
+      "carKey": "car_xiaoen_1",
+      "carName": "肖恩雷霆号 Lv.1",
+      "color": "#28b8ff",
+      "selectSound": 30901,
+      "stats": {
+        "desp": "Shawn Car",
+        "lowMode": "car-p02/car_xiaoen_1_lod0",
+        "mass": 2600.0,
+        "maxSpeed": 30.39,
+        "shiftMaxSpeed": 30.05,
+        "shiftMinSteer": 0.7,
+        "shiftMaxSteer": 3.5,
+        "shiftBoostSpeed0": 33.71,
+        "shiftBoostSpeed1": 35.71,
+        "shiftBoostTime0": 0.9,
+        "shiftBoostTime1": 1.1,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.40598,
+            15.0
+          ],
+          [
+            3.20598,
+            20.0
+          ],
+          [
+            2.92222,
+            25.0
+          ],
+          [
+            2.60222,
+            30.0
+          ],
+          [
+            2.60222,
+            35.0
+          ],
+          [
+            2.40222,
+            40.5
+          ],
+          [
+            2.40222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            900.0,
+            1000.0
+          ],
+          [
+            900.0,
+            2300.0
+          ],
+          [
+            800.0,
+            3000.0
+          ],
+          [
+            700.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            590.0,
+            4600.0
+          ],
+          [
+            560.0,
+            5000.0
+          ]
+        ]
+      },
+      "voices": {
+        "select": 30901,
+        "screamLow": 30902,
+        "screamHigh": 30903,
+        "success": 30904,
+        "fail": 30905,
+        "happy": [
+          30906,
+          30907,
+          30908
+        ],
+        "throwProp": 30909
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 3302,
+      "key": "ben",
+      "name": "本",
+      "carId": 1007001,
+      "carKey": "car_ben_1",
+      "carName": "本重炮战车 Lv.1",
+      "color": "#ff9e1b",
+      "selectSound": 30701,
+      "stats": {
+        "desp": "Ben Car",
+        "lowMode": "car-p02/car_ben_1_lod0",
+        "mass": 2767.0,
+        "maxSpeed": 31.02,
+        "shiftMaxSpeed": 30.72,
+        "shiftMinSteer": 0.8,
+        "shiftMaxSteer": 3.5,
+        "shiftBoostSpeed0": 34.42,
+        "shiftBoostSpeed1": 36.42,
+        "shiftBoostTime0": 0.8,
+        "shiftBoostTime1": 1.1,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.50598,
+            15.0
+          ],
+          [
+            3.00598,
+            20.0
+          ],
+          [
+            2.52222,
+            25.0
+          ],
+          [
+            2.40222,
+            30.0
+          ],
+          [
+            2.20222,
+            35.0
+          ],
+          [
+            2.20222,
+            40.5
+          ],
+          [
+            2.20222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            850.0,
+            1000.0
+          ],
+          [
+            850.0,
+            2300.0
+          ],
+          [
+            850.0,
+            3000.0
+          ],
+          [
+            800.0,
+            4000.0
+          ],
+          [
+            780.0,
+            4300.0
+          ],
+          [
+            700.0,
+            5000.0
+          ]
+        ]
+      },
+      "voices": {
+        "select": 30701,
+        "screamLow": 30702,
+        "screamHigh": 30703,
+        "success": 30704,
+        "fail": 30705,
+        "happy": [
+          30706,
+          30707,
+          30708
+        ],
+        "throwProp": 30709
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 3303,
+      "key": "heidi",
+      "name": "海蒂",
+      "carId": 1009001,
+      "carKey": "car_heidi_1",
+      "carName": "海蒂魅影号 Lv.1",
+      "color": "#c44dff",
+      "selectSound": 30901,
+      "stats": {
+        "desp": "Heidi Car",
+        "lowMode": "car-p02/car_heidi_1_lod0",
+        "mass": 2350.0,
+        "maxSpeed": 29.13,
+        "shiftMaxSpeed": 28.72,
+        "shiftMinSteer": 0.5,
+        "shiftMaxSteer": 4.0,
+        "shiftBoostSpeed0": 32.3,
+        "shiftBoostSpeed1": 34.3,
+        "shiftBoostTime0": 1.0,
+        "shiftBoostTime1": 1.5,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.80598,
+            15.0
+          ],
+          [
+            3.30598,
+            20.0
+          ],
+          [
+            3.22222,
+            25.0
+          ],
+          [
+            3.00222,
+            30.0
+          ],
+          [
+            2.50222,
+            35.0
+          ],
+          [
+            2.50222,
+            40.5
+          ],
+          [
+            2.50222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1100.0,
+            1000.0
+          ],
+          [
+            1100.0,
+            2300.0
+          ],
+          [
+            800.0,
+            3000.0
+          ],
+          [
+            600.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            580.0,
+            4600.0
+          ],
+          [
+            550.0,
+            5000.0
+          ]
+        ]
+      },
+      "voices": {
+        "select": 30901,
+        "screamLow": 30902,
+        "screamHigh": 30903,
+        "success": 30904,
+        "fail": 30905,
+        "happy": [
+          30906,
+          30907,
+          30908
+        ],
+        "throwProp": 30909
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 3304,
+      "key": "santa",
+      "name": "圣诞老人",
+      "carId": 1010001,
+      "carKey": "car_santa_1",
+      "carName": "圣诞雪橇号 Lv.1",
+      "color": "#ff4b5c",
+      "selectSound": 31001,
+      "stats": {
+        "desp": "Santa Car",
+        "lowMode": "car-p02/car_santa_lod0",
+        "mass": 3183.0,
+        "maxSpeed": 32.28,
+        "shiftMaxSpeed": 32.05,
+        "shiftMinSteer": 0.6,
+        "shiftMaxSteer": 3.8,
+        "shiftBoostSpeed0": 35.82,
+        "shiftBoostSpeed1": 37.82,
+        "shiftBoostTime0": 1.2,
+        "shiftBoostTime1": 1.6,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.40598,
+            15.0
+          ],
+          [
+            3.10598,
+            20.0
+          ],
+          [
+            2.92222,
+            25.0
+          ],
+          [
+            2.70222,
+            30.0
+          ],
+          [
+            2.50222,
+            35.0
+          ],
+          [
+            2.50222,
+            40.5
+          ],
+          [
+            2.50222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1150.0,
+            1000.0
+          ],
+          [
+            1150.0,
+            2300.0
+          ],
+          [
+            850.0,
+            3000.0
+          ],
+          [
+            700.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            590.0,
+            4600.0
+          ],
+          [
+            560.0,
+            5000.0
+          ]
+        ]
+      },
+      "voices": {
+        "select": 31001,
+        "screamLow": 31002,
+        "screamHigh": 31003,
+        "success": 31004,
+        "fail": 31005,
+        "happy": [
+          31006,
+          31007,
+          31008
+        ],
+        "throwProp": 31009
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 3305,
+      "key": "nikola",
+      "name": "尼古拉",
+      "carId": 1011001,
+      "carKey": "car_nikola_1",
+      "carName": "尼古拉机械号 Lv.1",
+      "color": "#45d9b8",
+      "selectSound": 30501,
+      "stats": {
+        "desp": "Shawn Car",
+        "lowMode": "car-p02/car_xiaoen_1_lod0",
+        "mass": 2600.0,
+        "maxSpeed": 30.39,
+        "shiftMaxSpeed": 30.05,
+        "shiftMinSteer": 0.7,
+        "shiftMaxSteer": 3.5,
+        "shiftBoostSpeed0": 33.71,
+        "shiftBoostSpeed1": 35.71,
+        "shiftBoostTime0": 0.9,
+        "shiftBoostTime1": 1.1,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.40598,
+            15.0
+          ],
+          [
+            3.20598,
+            20.0
+          ],
+          [
+            2.92222,
+            25.0
+          ],
+          [
+            2.60222,
+            30.0
+          ],
+          [
+            2.60222,
+            35.0
+          ],
+          [
+            2.40222,
+            40.5
+          ],
+          [
+            2.40222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            900.0,
+            1000.0
+          ],
+          [
+            900.0,
+            2300.0
+          ],
+          [
+            800.0,
+            3000.0
+          ],
+          [
+            700.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            590.0,
+            4600.0
+          ],
+          [
+            560.0,
+            5000.0
+          ]
+        ]
+      },
+      "voices": {
+        "select": 30501,
+        "screamLow": 30502,
+        "screamHigh": 30503,
+        "success": 30504,
+        "fail": 30505,
+        "happy": [
+          30506,
+          30507,
+          30508
+        ],
+        "throwProp": 30509
+      },
+      "edition": "mk2"
+    }
+  ],
+  "tracks": [
+    {
+      "id": "mk1_port",
+      "levelId": 1108,
+      "levelFile": "port_zh-Hans",
+      "name": "摩尔海湾",
+      "edition": "mk1",
+      "difficulty": 1,
+      "laps": 3,
+      "totalTime": 360,
+      "bgmId": 10101,
+      "thumb": "mk1/tracks/mk1_port.png",
+      "assetRevision": "mk1v1",
+      "minimap": "mk1/minimaps/mk1_port.png",
+      "waypoint": "waypoint_port",
+      "medalTimes": null
+    },
+    {
+      "id": "mk1_farm",
+      "levelId": 1110,
+      "levelFile": "farm_zh-Hans",
+      "name": "阳光牧场",
+      "edition": "mk1",
+      "difficulty": 1,
+      "laps": 3,
+      "totalTime": 360,
+      "bgmId": 10201,
+      "thumb": "mk1/tracks/mk1_farm.png",
+      "assetRevision": "mk1v1",
+      "minimap": "mk1/minimaps/mk1_farm.png",
+      "waypoint": "waypoint_farm",
+      "medalTimes": null
+    },
+    {
+      "id": "mogu",
+      "levelId": 1103,
+      "levelFile": "level10",
+      "name": "蘑菇森林",
+      "difficulty": 2,
+      "laps": 3,
+      "totalTime": 300,
+      "bgmId": 10301,
+      "thumb": "mk1/tracks/mogu.png",
+      "minimap": "mk1/minimaps/mogu.png",
+      "waypoint": "waypoint_mogu",
+      "assetRevision": "mk1v1",
+      "edition": "mk1"
+    },
+    {
+      "id": "mk1_sky",
+      "levelId": 1104,
+      "levelFile": "sky_zh-Hans",
+      "name": "云端仙境",
+      "edition": "mk1",
+      "difficulty": 2,
+      "laps": 3,
+      "totalTime": 360,
+      "bgmId": 10401,
+      "thumb": "mk1/tracks/mk1_sky.png",
+      "assetRevision": "mk1v1",
+      "minimap": "mk1/minimaps/mk1_sky.png",
+      "waypoint": "waypoint_sky",
+      "medalTimes": null
+    },
+    {
+      "id": "mk1_volcano",
+      "levelId": 1105,
+      "levelFile": "volcano_zh-Hans",
+      "name": "烈焰火山",
+      "edition": "mk1",
+      "difficulty": 3,
+      "laps": 3,
+      "totalTime": 360,
+      "bgmId": 10501,
+      "thumb": "mk1/tracks/mk1_volcano.png",
+      "assetRevision": "mk1v1",
+      "minimap": "mk1/minimaps/mk1_volcano.png",
+      "waypoint": "waypoint_volcano",
+      "medalTimes": null
+    },
+    {
+      "id": "mk1_ice",
+      "levelId": 1106,
+      "levelFile": "ice_zh-Hans",
+      "name": "极地冰川",
+      "edition": "mk1",
+      "difficulty": 3,
+      "laps": 3,
+      "totalTime": 360,
+      "bgmId": 10601,
+      "thumb": "mk1/tracks/mk1_ice.png",
+      "assetRevision": "mk1v1",
+      "minimap": "mk1/minimaps/mk1_ice.png",
+      "waypoint": "waypoint_ice",
+      "medalTimes": null
+    },
+    {
+      "id": "mk1_manor",
+      "levelId": 1111,
+      "levelFile": "manor_zh-Hans",
+      "name": "神秘古堡",
+      "edition": "mk1",
+      "difficulty": 4,
+      "laps": 3,
+      "totalTime": 360,
+      "bgmId": 10701,
+      "thumb": "mk1/tracks/mk1_manor.png",
+      "assetRevision": "mk1v1",
+      "minimap": "mk1/minimaps/mk1_manor.png",
+      "waypoint": "waypoint_manor",
+      "medalTimes": null
+    },
+    {
+      "id": "mk1_maple",
+      "levelId": 1109,
+      "levelFile": "maple_zh-Hans",
+      "name": "红叶林道",
+      "edition": "mk1",
+      "difficulty": 4,
+      "laps": 3,
+      "totalTime": 360,
+      "bgmId": 10801,
+      "thumb": "mk1/tracks/mk1_maple.png",
+      "assetRevision": "mk1v1",
+      "minimap": "mk1/minimaps/mk1_maple.png",
+      "waypoint": "waypoint_maple",
+      "medalTimes": null
+    },
+    {
+      "id": "mk1_factory",
+      "levelId": 1112,
+      "levelFile": "factory_zh-Hans",
+      "name": "机械工厂",
+      "edition": "mk1",
+      "difficulty": 5,
+      "laps": 3,
+      "totalTime": 360,
+      "bgmId": 10901,
+      "thumb": "mk1/tracks/mk1_factory.png",
+      "assetRevision": "mk1v1",
+      "minimap": "mk1/minimaps/mk1_factory.png",
+      "waypoint": "waypoint_factory",
+      "medalTimes": null
+    },
+    {
+      "id": "novice",
+      "levelId": 1110,
+      "levelFile": "level17",
+      "name": "摩尔小镇",
+      "difficulty": 1,
+      "laps": 3,
+      "totalTime": 300,
+      "bgmId": 10301,
+      "thumb": "mk2/tracks/thumb_novice.png",
+      "minimap": "mk2/minimaps/novice.png",
+      "waypoint": "waypoint_novice",
+      "assetRevision": "evo3",
+      "minimapTransform": {
+        "posX": 0,
+        "posY": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "mapScale": 1,
+        "minX": -167.24,
+        "maxX": 142.74,
+        "minY": -99.74,
+        "maxY": 60.43
+      },
+      "medalTimes": {
+        "gold": 58,
+        "silver": 72,
+        "bronze": 90
+      },
+      "edition": "mk2",
+      "cover": "mk2/tracks/preview_novice.png"
+    },
+    {
+      "id": "port",
+      "levelId": 1101,
+      "levelFile": "level8",
+      "name": "摩尔海湾",
+      "difficulty": 1,
+      "laps": 3,
+      "totalTime": 300,
+      "bgmId": 10101,
+      "thumb": "mk2/tracks/thumb_port.png",
+      "minimap": "mk2/minimaps/port.png",
+      "waypoint": "waypoint_bay",
+      "assetRevision": "evo3",
+      "edition": "mk2",
+      "cover": "mk2/tracks/preview_port.png"
+    },
+    {
+      "id": "farm",
+      "levelId": 1102,
+      "levelFile": "level9",
+      "name": "阳光牧场",
+      "difficulty": 1,
+      "laps": 3,
+      "totalTime": 300,
+      "bgmId": 10201,
+      "thumb": "mk2/tracks/thumb_farm.png",
+      "minimap": "mk2/minimaps/farm.png",
+      "waypoint": "waypoint_farm",
+      "assetRevision": "evo3",
+      "edition": "mk2",
+      "cover": "mk2/tracks/preview_farm.png"
+    },
+    {
+      "id": "sky",
+      "levelId": 1104,
+      "levelFile": "level11",
+      "name": "云端仙境",
+      "difficulty": 2,
+      "laps": 3,
+      "totalTime": 300,
+      "bgmId": 10401,
+      "thumb": "mk2/tracks/thumb_sky.png",
+      "minimap": "mk2/minimaps/sky.png",
+      "waypoint": "waypoint_sky",
+      "assetRevision": "evo3",
+      "edition": "mk2",
+      "cover": "mk2/tracks/preview_sky.png"
+    },
+    {
+      "id": "volcano",
+      "levelId": 1105,
+      "levelFile": "level12",
+      "name": "烈焰火山",
+      "difficulty": 3,
+      "laps": 3,
+      "totalTime": 480,
+      "bgmId": 10501,
+      "thumb": "mk2/tracks/thumb_volcano.png",
+      "minimap": "mk2/minimaps/volcano.png",
+      "waypoint": "waypoint_volcano",
+      "assetRevision": "evo3",
+      "edition": "mk2",
+      "cover": "mk2/tracks/preview_volcano.png"
+    },
+    {
+      "id": "ice",
+      "levelId": 1106,
+      "levelFile": "level14",
+      "name": "极地冰川",
+      "difficulty": 3,
+      "laps": 3,
+      "totalTime": 300,
+      "bgmId": 10601,
+      "thumb": "mk2/tracks/thumb_ice.png",
+      "minimap": "mk2/minimaps/ice.png",
+      "waypoint": "waypoint_ice",
+      "assetRevision": "evo3",
+      "edition": "mk2",
+      "cover": "mk2/tracks/preview_ice.png"
+    },
+    {
+      "id": "manor",
+      "levelId": 1107,
+      "levelFile": "level15",
+      "name": "神秘古堡",
+      "difficulty": 4,
+      "laps": 3,
+      "totalTime": 300,
+      "bgmId": 10701,
+      "thumb": "mk2/tracks/thumb_manor.png",
+      "minimap": "mk2/minimaps/manor.png",
+      "waypoint": "waypoint_manor",
+      "assetRevision": "evo3",
+      "edition": "mk2",
+      "cover": "mk2/tracks/preview_manor.png"
+    },
+    {
+      "id": "maple",
+      "levelId": 1108,
+      "levelFile": "level17",
+      "name": "红叶林道",
+      "difficulty": 4,
+      "laps": 3,
+      "totalTime": 300,
+      "bgmId": 10801,
+      "thumb": "mk2/tracks/thumb_maple.png",
+      "minimap": "mk2/minimaps/maple.png",
+      "waypoint": "waypoint_maple",
+      "assetRevision": "evo3",
+      "edition": "mk2",
+      "cover": "mk2/tracks/preview_maple.png"
+    },
+    {
+      "id": "factory",
+      "levelId": 1109,
+      "levelFile": "level19",
+      "name": "机械工厂",
+      "difficulty": 5,
+      "laps": 3,
+      "totalTime": 420,
+      "bgmId": 10901,
+      "thumb": "mk2/tracks/thumb_factory.png",
+      "minimap": "mk2/minimaps/factory.png",
+      "waypoint": "waypoint_factory",
+      "assetRevision": "evo3",
+      "edition": "mk2",
+      "cover": "mk2/tracks/preview_factory.png"
+    },
+    {
+      "id": "remains",
+      "levelId": 1111,
+      "levelFile": "level21",
+      "name": "神秘遗迹",
+      "difficulty": 4,
+      "laps": 3,
+      "totalTime": 360,
+      "bgmId": 11001,
+      "thumb": "mk2/tracks/thumb_remains.png",
+      "minimap": "mk2/minimaps/remains.png",
+      "waypoint": "waypoint_remains",
+      "assetRevision": "evo3",
+      "minimapTransform": {
+        "posX": 0,
+        "posY": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "mapScale": 1,
+        "minX": -219.26,
+        "maxX": 172.09,
+        "minY": -107.28,
+        "maxY": 417.49
+      },
+      "medalTimes": {
+        "gold": 120,
+        "silver": 145,
+        "bronze": 175
+      },
+      "edition": "mk2",
+      "cover": "mk2/tracks/preview_remains.png"
+    },
+    {
+      "id": "pirate_ship",
+      "levelId": 1112,
+      "levelFile": "level26",
+      "name": "海盗船",
+      "difficulty": 5,
+      "laps": 3,
+      "totalTime": 360,
+      "bgmId": 11002,
+      "thumb": "mk2/tracks/thumb_pirate_ship.png",
+      "minimap": "mk2/minimaps/pirate_ship.png",
+      "waypoint": "waypoint_pirate_ship",
+      "assetRevision": "evo3",
+      "minimapTransform": {
+        "posX": 0,
+        "posY": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "mapScale": 1,
+        "minX": -183.75,
+        "maxX": 135.56,
+        "minY": -536.38,
+        "maxY": 252.39
+      },
+      "medalTimes": {
+        "gold": 135,
+        "silver": 160,
+        "bronze": 190
+      },
+      "edition": "mk2",
+      "cover": "mk2/tracks/preview_pirate_ship.png"
+    },
+    {
+      "id": "cavern",
+      "levelId": 1110,
+      "levelFile": "cavern",
+      "name": "幽邃地窟",
+      "difficulty": 4,
+      "laps": 3,
+      "totalTime": 430,
+      "bgmId": 10901,
+      "thumb": "cavern.png",
+      "cover": "cavern-cover.jpg",
+      "titleArt": "cavern-title.png",
+      "minimap": "MapMat_cavern.png",
+      "waypoint": "waypoint_cavern",
+      "custom": true,
+      "assetRevision": "evo3",
+      "medalTimes": {
+        "gold": 135,
+        "silver": 165,
+        "bronze": 205
+      }
+    },
+    {
+      "id": "abyss",
+      "levelId": 1111,
+      "levelFile": "abyss",
+      "name": "深海回廊",
+      "difficulty": 5,
+      "laps": 1,
+      "totalTime": 1050,
+      "bgmId": 10901,
+      "thumb": "abyss-cover.jpg",
+      "cover": "abyss-cover.jpg",
+      "titleArt": "abyss-title.png",
+      "minimap": "MapMat_abyss.png",
+      "waypoint": "waypoint_abyss",
+      "custom": true,
+      "assetRevision": "evo3",
+      "medalTimes": {
+        "gold": 195,
+        "silver": 240,
+        "bronze": 295
+      }
+    },
+    {
+      "id": "apk_port",
+      "levelId": 1201,
+      "levelFile": "level8",
+      "name": "海边 (KDCW2)",
+      "difficulty": 1,
+      "laps": 3,
+      "totalTime": 300,
+      "bgmId": 10101,
+      "thumb": "kdcw2_port.png",
+      "cover": "kdcw2_port.png",
+      "minimap": "MapMat_kdcw2_port.png",
+      "waypoint": "waypoint_bay",
+      "custom": true,
+      "assetRevision": "kdcw2-v1",
+      "medalTimes": {
+        "gold": 75,
+        "silver": 95,
+        "bronze": 120
+      }
+    },
+    {
+      "id": "apk_volcano",
+      "levelId": 1205,
+      "levelFile": "level12",
+      "name": "火山 (KDCW2)",
+      "difficulty": 4,
+      "laps": 3,
+      "totalTime": 480,
+      "bgmId": 10501,
+      "thumb": "kdcw2_volcano.png",
+      "cover": "kdcw2_volcano.png",
+      "minimap": "MapMat_kdcw2_volcano.png",
+      "waypoint": "waypoint_volcano",
+      "custom": true,
+      "assetRevision": "kdcw2-v1",
+      "medalTimes": {
+        "gold": 115,
+        "silver": 140,
+        "bronze": 175
+      }
+    },
+    {
+      "id": "apk_ice",
+      "levelId": 1206,
+      "levelFile": "level14",
+      "name": "冰川 (KDCW2)",
+      "difficulty": 3,
+      "laps": 3,
+      "totalTime": 300,
+      "bgmId": 10601,
+      "thumb": "kdcw2_ice.png",
+      "cover": "kdcw2_ice.png",
+      "minimap": "MapMat_kdcw2_ice.png",
+      "waypoint": "waypoint_ice",
+      "custom": true,
+      "assetRevision": "kdcw2-v1",
+      "medalTimes": {
+        "gold": 105,
+        "silver": 130,
+        "bronze": 160
+      }
+    },
+    {
+      "id": "apk_manor",
+      "levelId": 1207,
+      "levelFile": "level15",
+      "name": "庄园 (KDCW2)",
+      "difficulty": 4,
+      "laps": 3,
+      "totalTime": 300,
+      "bgmId": 10701,
+      "thumb": "kdcw2_manor.png",
+      "cover": "kdcw2_manor.png",
+      "minimap": "MapMat_kdcw2_manor.png",
+      "waypoint": "waypoint_manor",
+      "custom": true,
+      "assetRevision": "kdcw2-v1",
+      "medalTimes": {
+        "gold": 125,
+        "silver": 155,
+        "bronze": 190
+      }
+    }
+  ],
+  "propWeightsByRank": {
+    "1": {
+      "BANANA": 20,
+      "BANANA_THREE": 10,
+      "TORTOISE_RED": 10,
+      "TORTOISE_GREEN": 20,
+      "TORTOISE_GREEN_THREE": 10,
+      "BOMB": 5,
+      "CHEAT_BOX": 25
+    },
+    "2": {
+      "BANANA": 10,
+      "BANANA_THREE": 5,
+      "TORTOISE_RED": 10,
+      "TORTOISE_RED_THREE": 5,
+      "TORTOISE_GREEN": 10,
+      "TORTOISE_GREEN_THREE": 10,
+      "TORTOISE_BLUE": 5,
+      "MUSHROOM_ONE": 10,
+      "MUSHROOM_THREE": 5,
+      "LUCKY_STAR": 5,
+      "BOMB": 10,
+      "CHEAT_BOX": 5,
+      "MUSHROOM_BIG": 5,
+      "THUNDER_CLOUD": 5
+    },
+    "3": {
+      "BANANA_THREE": 5,
+      "TORTOISE_RED": 10,
+      "TORTOISE_RED_THREE": 10,
+      "TORTOISE_GREEN": 5,
+      "TORTOISE_GREEN_THREE": 5,
+      "TORTOISE_BLUE": 5,
+      "MUSHROOM_ONE": 10,
+      "MUSHROOM_THREE": 10,
+      "LUCKY_STAR": 5,
+      "BOMB": 10,
+      "CUTTLE_FISH": 5,
+      "CHEAT_BOX": 5,
+      "MUSHROOM_BIG": 5,
+      "THUNDER_CLOUD": 10
+    },
+    "4": {
+      "TORTOISE_RED": 10,
+      "TORTOISE_RED_THREE": 10,
+      "TORTOISE_GREEN_THREE": 5,
+      "TORTOISE_BLUE": 5,
+      "MUSHROOM_ONE": 5,
+      "MUSHROOM_THREE": 10,
+      "MUSHROOM_GOLDERN": 10,
+      "LUCKY_STAR": 5,
+      "MISSILE": 5,
+      "BOMB": 10,
+      "LIGHTNING": 5,
+      "CUTTLE_FISH": 5,
+      "MUSHROOM_BIG": 5,
+      "QUAKE": 5,
+      "THUNDER_CLOUD": 5
+    },
+    "5": {
+      "TORTOISE_RED_THREE": 10,
+      "MUSHROOM_ONE": 15,
+      "MUSHROOM_THREE": 15,
+      "MUSHROOM_GOLDERN": 10,
+      "LUCKY_STAR": 15,
+      "MISSILE": 10,
+      "LIGHTNING": 5,
+      "MUSHROOM_BIG": 10,
+      "QUAKE": 10
+    },
+    "6": {
+      "MUSHROOM_ONE": 10,
+      "MUSHROOM_THREE": 20,
+      "MUSHROOM_GOLDERN": 10,
+      "LUCKY_STAR": 20,
+      "MISSILE": 25,
+      "LIGHTNING": 10,
+      "QUAKE": 5
+    }
+  },
+  "cars": [
+    {
+      "id": 2003,
+      "key": "molelecar01",
+      "name": "乐乐卡丁车",
+      "edition": "mk1",
+      "series": "classic",
+      "tier": 1,
+      "evo": false,
+      "stats": {
+        "desp": "Mole Car",
+        "lowMode": "vehicles/molelecar01",
+        "mass": 2000.0,
+        "maxSpeed": 30.0,
+        "shiftMaxSpeed": 31.0,
+        "shiftMinSteer": 0.4,
+        "shiftMaxSteer": 4.0,
+        "shiftBoostSpeed0": 35.0,
+        "shiftBoostSpeed1": 36.0,
+        "shiftBoostTime0": 0.8,
+        "shiftBoostTime1": 1.3,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.2,
+        "shiftStiffnessFactor": 10.0,
+        "steering": [
+          [
+            10.1,
+            3.0
+          ],
+          [
+            4.1,
+            15.0
+          ],
+          [
+            2.50598,
+            20.0
+          ],
+          [
+            2.40598,
+            25.0
+          ],
+          [
+            2.30222,
+            27.0
+          ],
+          [
+            2.20222,
+            29.0
+          ],
+          [
+            2.20222,
+            29.5
+          ],
+          [
+            2.00222,
+            34.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1300.0,
+            1000.0
+          ],
+          [
+            1100.0,
+            2300.0
+          ],
+          [
+            800.0,
+            3000.0
+          ],
+          [
+            600.0,
+            4000.0
+          ],
+          [
+            550.0,
+            4300.0
+          ],
+          [
+            500.0,
+            5000.0
+          ]
+        ]
+      }
+    },
+    {
+      "id": 2001,
+      "key": "momocar01",
+      "name": "么么公主号",
+      "edition": "mk1",
+      "series": "classic",
+      "tier": 1,
+      "evo": false,
+      "stats": {
+        "desp": "MoMo Car",
+        "lowMode": "vehicles/momocar01",
+        "mass": 2000.0,
+        "maxSpeed": 32.0,
+        "shiftMaxSpeed": 32.0,
+        "shiftMinSteer": 0.5,
+        "shiftMaxSteer": 4.5,
+        "shiftBoostSpeed0": 35.0,
+        "shiftBoostSpeed1": 37.0,
+        "shiftBoostTime0": 0.6,
+        "shiftBoostTime1": 0.9,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.2,
+        "shiftStiffnessFactor": 10.0,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            15.0
+          ],
+          [
+            3.80598,
+            20.0
+          ],
+          [
+            3.30598,
+            25.0
+          ],
+          [
+            3.02222,
+            27.0
+          ],
+          [
+            2.90222,
+            29.0
+          ],
+          [
+            2.70222,
+            31.0
+          ],
+          [
+            2.50222,
+            32.5
+          ],
+          [
+            2.40222,
+            34.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1200.0,
+            1000.0
+          ],
+          [
+            1100.0,
+            2300.0
+          ],
+          [
+            800.0,
+            3000.0
+          ],
+          [
+            600.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            580.0,
+            4600.0
+          ],
+          [
+            550.0,
+            5000.0
+          ]
+        ]
+      }
+    },
+    {
+      "id": 2002,
+      "key": "rkcar01",
+      "name": "RK幽灵车",
+      "edition": "mk1",
+      "series": "classic",
+      "tier": 1,
+      "evo": false,
+      "stats": {
+        "desp": "RK Car",
+        "lowMode": "vehicles/rkcar01",
+        "mass": 2000.0,
+        "maxSpeed": 34.0,
+        "shiftMaxSpeed": 33.5,
+        "shiftMinSteer": 0.3,
+        "shiftMaxSteer": 5.0,
+        "shiftBoostSpeed0": 35.0,
+        "shiftBoostSpeed1": 38.0,
+        "shiftBoostTime0": 0.7,
+        "shiftBoostTime1": 1.8,
+        "shiftBoostSmallTime": 1.5,
+        "shiftBoostBigTime": 2.2,
+        "shiftStiffnessFactor": 8.0,
+        "steering": [
+          [
+            8.4712,
+            3.0
+          ],
+          [
+            3.000185,
+            15.0
+          ],
+          [
+            2.50598,
+            20.0
+          ],
+          [
+            2.00598,
+            25.0
+          ],
+          [
+            1.92222,
+            27.0
+          ],
+          [
+            1.80222,
+            29.0
+          ],
+          [
+            1.70222,
+            31.0
+          ],
+          [
+            1.65222,
+            34.0
+          ],
+          [
+            1.50222,
+            35.5
+          ],
+          [
+            1.40222,
+            38.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1000.0,
+            1000.0
+          ],
+          [
+            1000.0,
+            2300.0
+          ],
+          [
+            800.0,
+            3000.0
+          ],
+          [
+            850.0,
+            4000.0
+          ],
+          [
+            700.0,
+            4300.0
+          ],
+          [
+            650.0,
+            4600.0
+          ],
+          [
+            650.0,
+            5000.0
+          ],
+          [
+            500.0,
+            6000.0
+          ]
+        ]
+      }
+    },
+    {
+      "id": 2004,
+      "key": "kulacar01",
+      "name": "库拉重装车",
+      "edition": "mk1",
+      "series": "classic",
+      "tier": 1,
+      "evo": false,
+      "stats": {
+        "desp": "Kula Car",
+        "lowMode": "vehicles/kulacar01",
+        "mass": 3500.0,
+        "maxSpeed": 31.0,
+        "shiftMaxSpeed": 31.0,
+        "shiftMinSteer": 0.3,
+        "shiftMaxSteer": 3.6,
+        "shiftBoostSpeed0": 35.0,
+        "shiftBoostSpeed1": 37.0,
+        "shiftBoostTime0": 1.0,
+        "shiftBoostTime1": 1.3,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.2,
+        "shiftStiffnessFactor": 10.0,
+        "steering": [
+          [
+            11.1,
+            3.0
+          ],
+          [
+            3.2,
+            15.0
+          ],
+          [
+            2.80598,
+            20.0
+          ],
+          [
+            2.50598,
+            25.0
+          ],
+          [
+            2.45222,
+            27.0
+          ],
+          [
+            2.1022,
+            29.0
+          ],
+          [
+            2.0822,
+            31.0
+          ],
+          [
+            1.922,
+            34.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1100.0,
+            1000.0
+          ],
+          [
+            1000.0,
+            2300.0
+          ],
+          [
+            650.0,
+            3000.0
+          ],
+          [
+            600.0,
+            4000.0
+          ],
+          [
+            580.0,
+            4300.0
+          ],
+          [
+            550.0,
+            5000.0
+          ]
+        ]
+      }
+    },
+    {
+      "id": 2005,
+      "key": "puticar01",
+      "name": "菩提大师号",
+      "edition": "mk1",
+      "series": "classic",
+      "tier": 1,
+      "evo": false,
+      "stats": {
+        "desp": "Puti Car",
+        "lowMode": "vehicles/puticar01",
+        "mass": 4000.0,
+        "maxSpeed": 32.0,
+        "shiftMaxSpeed": 32.5,
+        "shiftMinSteer": 0.2,
+        "shiftMaxSteer": 3.7,
+        "shiftBoostSpeed0": 36.0,
+        "shiftBoostSpeed1": 39.0,
+        "shiftBoostTime0": 1.4,
+        "shiftBoostTime1": 1.9,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 1.7,
+        "shiftStiffnessFactor": 20.0,
+        "steering": [
+          [
+            11.001,
+            3.0
+          ],
+          [
+            3.5,
+            15.0
+          ],
+          [
+            3.30598,
+            20.0
+          ],
+          [
+            3.20598,
+            25.0
+          ],
+          [
+            2.95222,
+            27.0
+          ],
+          [
+            2.6022,
+            29.0
+          ],
+          [
+            2.4822,
+            31.0
+          ],
+          [
+            1.9822,
+            34.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1300.0,
+            1000.0
+          ],
+          [
+            1300.0,
+            2300.0
+          ],
+          [
+            650.0,
+            3000.0
+          ],
+          [
+            600.0,
+            4000.0
+          ],
+          [
+            590.0,
+            4300.0
+          ],
+          [
+            560.0,
+            5000.0
+          ]
+        ]
+      }
+    },
+    {
+      "id": 2006,
+      "key": "yalicar01",
+      "name": "丫丽甜心号",
+      "edition": "mk1",
+      "series": "classic",
+      "tier": 1,
+      "evo": false,
+      "stats": {
+        "desp": "Yali Car",
+        "lowMode": "vehicles/yalicar01",
+        "mass": 2000.0,
+        "maxSpeed": 31.0,
+        "shiftMaxSpeed": 31.0,
+        "shiftMinSteer": 0.5,
+        "shiftMaxSteer": 4.0,
+        "shiftBoostSpeed0": 34.0,
+        "shiftBoostSpeed1": 36.0,
+        "shiftBoostTime0": 0.6,
+        "shiftBoostTime1": 0.9,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 20.0,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            15.0
+          ],
+          [
+            3.20598,
+            20.0
+          ],
+          [
+            2.8598,
+            25.0
+          ],
+          [
+            2.52222,
+            27.0
+          ],
+          [
+            2.50222,
+            29.0
+          ],
+          [
+            2.40222,
+            31.0
+          ],
+          [
+            2.30222,
+            32.5
+          ],
+          [
+            1.50222,
+            34.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1100.0,
+            1000.0
+          ],
+          [
+            1000.0,
+            2300.0
+          ],
+          [
+            800.0,
+            3000.0
+          ],
+          [
+            600.0,
+            4000.0
+          ],
+          [
+            620.0,
+            4300.0
+          ],
+          [
+            570.0,
+            4600.0
+          ],
+          [
+            550.0,
+            5000.0
+          ]
+        ]
+      }
+    },
+    {
+      "id": 2101,
+      "key": "fredcar01",
+      "name": "大白熊号",
+      "edition": "mk1",
+      "series": "classic",
+      "tier": 1,
+      "evo": false,
+      "stats": {
+        "desp": "Fred Car",
+        "lowMode": "vehicles/fredcar01",
+        "mass": 3000.0,
+        "maxSpeed": 29.0,
+        "shiftMaxSpeed": 31.0,
+        "shiftMinSteer": 0.5,
+        "shiftMaxSteer": 3.8,
+        "shiftBoostSpeed0": 36.0,
+        "shiftBoostSpeed1": 39.0,
+        "shiftBoostTime0": 1.4,
+        "shiftBoostTime1": 1.9,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 1.9,
+        "shiftStiffnessFactor": 15.0,
+        "steering": [
+          [
+            14.1,
+            3.0
+          ],
+          [
+            3.2,
+            15.0
+          ],
+          [
+            2.80598,
+            20.0
+          ],
+          [
+            2.50598,
+            25.0
+          ],
+          [
+            2.35222,
+            27.0
+          ],
+          [
+            2.0022,
+            29.0
+          ],
+          [
+            1.9822,
+            31.0
+          ],
+          [
+            1.7822,
+            34.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1300.0,
+            1000.0
+          ],
+          [
+            1200.0,
+            2300.0
+          ],
+          [
+            700.0,
+            3000.0
+          ],
+          [
+            500.0,
+            4000.0
+          ],
+          [
+            480.0,
+            4300.0
+          ],
+          [
+            500.0,
+            5000.0
+          ]
+        ]
+      }
+    },
+    {
+      "id": 2201,
+      "key": "mmtcar01",
+      "name": "毛毛头飞车",
+      "edition": "mk1",
+      "series": "classic",
+      "tier": 1,
+      "evo": false,
+      "stats": {
+        "desp": "MMT Car",
+        "lowMode": "vehicles/mmtcar01",
+        "mass": 1000.0,
+        "maxSpeed": 32.5,
+        "shiftMaxSpeed": 32.0,
+        "shiftMinSteer": 0.5,
+        "shiftMaxSteer": 4.2,
+        "shiftBoostSpeed0": 35.0,
+        "shiftBoostSpeed1": 38.0,
+        "shiftBoostTime0": 1.0,
+        "shiftBoostTime1": 1.5,
+        "shiftBoostSmallTime": 1.2,
+        "shiftBoostBigTime": 2.4,
+        "shiftStiffnessFactor": 8.0,
+        "steering": [
+          [
+            15.1,
+            3.0
+          ],
+          [
+            5.1,
+            15.0
+          ],
+          [
+            3.8598,
+            20.0
+          ],
+          [
+            3.40598,
+            25.0
+          ],
+          [
+            3.00222,
+            27.0
+          ],
+          [
+            2.90222,
+            29.0
+          ],
+          [
+            2.80222,
+            31.0
+          ],
+          [
+            2.65222,
+            33.0
+          ],
+          [
+            1.80222,
+            38.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1500.0,
+            1000.0
+          ],
+          [
+            1300.5,
+            2300.0
+          ],
+          [
+            1000.0,
+            3000.0
+          ],
+          [
+            850.0,
+            4000.0
+          ],
+          [
+            650.0,
+            4300.0
+          ],
+          [
+            600.0,
+            4600.0
+          ]
+        ]
+      }
+    },
+    {
+      "id": 1002001,
+      "key": "car_momo_1",
+      "name": "么么公主Evo Lv.1",
+      "series": "momo_evo",
+      "tier": 1,
+      "evo": true,
+      "stats": {
+        "desp": "MoMo Car",
+        "lowMode": "car-p02/car_momo_1_lod0",
+        "mass": 1683.0,
+        "maxSpeed": 29.13,
+        "shiftMaxSpeed": 28.72,
+        "shiftMinSteer": 0.5,
+        "shiftMaxSteer": 4.0,
+        "shiftBoostSpeed0": 32.3,
+        "shiftBoostSpeed1": 34.3,
+        "shiftBoostTime0": 1.0,
+        "shiftBoostTime1": 1.5,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.80598,
+            15.0
+          ],
+          [
+            3.30598,
+            20.0
+          ],
+          [
+            3.22222,
+            25.0
+          ],
+          [
+            3.00222,
+            30.0
+          ],
+          [
+            2.50222,
+            35.0
+          ],
+          [
+            2.50222,
+            40.5
+          ],
+          [
+            2.50222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1200.0,
+            1000.0
+          ],
+          [
+            1100.0,
+            2300.0
+          ],
+          [
+            800.0,
+            3000.0
+          ],
+          [
+            600.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            580.0,
+            4600.0
+          ],
+          [
+            550.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1002002,
+      "key": "car_momo_2",
+      "name": "么么公主Evo Lv.2",
+      "series": "momo_evo",
+      "tier": 2,
+      "evo": true,
+      "stats": {
+        "desp": "MoMo Car",
+        "lowMode": "car-p02/car_momo_2_lod0",
+        "mass": 1767.0,
+        "maxSpeed": 30.39,
+        "shiftMaxSpeed": 30.05,
+        "shiftMinSteer": 0.5,
+        "shiftMaxSteer": 4.1,
+        "shiftBoostSpeed0": 33.71,
+        "shiftBoostSpeed1": 35.71,
+        "shiftBoostTime0": 1.2,
+        "shiftBoostTime1": 1.7,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.80598,
+            15.0
+          ],
+          [
+            3.40598,
+            20.0
+          ],
+          [
+            3.32222,
+            25.0
+          ],
+          [
+            3.20222,
+            30.0
+          ],
+          [
+            2.50222,
+            35.0
+          ],
+          [
+            2.50222,
+            40.5
+          ],
+          [
+            2.50222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1300.0,
+            1000.0
+          ],
+          [
+            1200.0,
+            2300.0
+          ],
+          [
+            800.0,
+            3000.0
+          ],
+          [
+            600.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            580.0,
+            4600.0
+          ],
+          [
+            550.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1002003,
+      "key": "car_momo_3",
+      "name": "么么公主Evo Lv.3",
+      "series": "momo_evo",
+      "tier": 3,
+      "evo": true,
+      "stats": {
+        "desp": "MoMo Car",
+        "lowMode": "car-p02/car_momo_3_lod0",
+        "mass": 1933.0,
+        "maxSpeed": 31.65,
+        "shiftMaxSpeed": 31.38,
+        "shiftMinSteer": 0.5,
+        "shiftMaxSteer": 4.2,
+        "shiftBoostSpeed0": 35.12,
+        "shiftBoostSpeed1": 37.12,
+        "shiftBoostTime0": 1.3,
+        "shiftBoostTime1": 1.8,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.80598,
+            15.0
+          ],
+          [
+            3.50598,
+            20.0
+          ],
+          [
+            3.42222,
+            25.0
+          ],
+          [
+            3.30222,
+            30.0
+          ],
+          [
+            2.70222,
+            35.0
+          ],
+          [
+            2.50222,
+            40.5
+          ],
+          [
+            2.50222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1300.0,
+            1000.0
+          ],
+          [
+            1200.0,
+            2300.0
+          ],
+          [
+            900.0,
+            3000.0
+          ],
+          [
+            700.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            580.0,
+            4600.0
+          ],
+          [
+            550.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1002004,
+      "key": "car_momo_4",
+      "name": "么么公主Evo Lv.4",
+      "series": "momo_evo",
+      "tier": 4,
+      "evo": true,
+      "stats": {
+        "desp": "MoMo Car",
+        "lowMode": "car-p02/car_momo_4_lod0",
+        "mass": 2350.0,
+        "maxSpeed": 32.28,
+        "shiftMaxSpeed": 32.05,
+        "shiftMinSteer": 0.5,
+        "shiftMaxSteer": 4.2,
+        "shiftBoostSpeed0": 35.82,
+        "shiftBoostSpeed1": 37.82,
+        "shiftBoostTime0": 1.6,
+        "shiftBoostTime1": 2.1,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.80598,
+            15.0
+          ],
+          [
+            3.50598,
+            20.0
+          ],
+          [
+            3.42222,
+            25.0
+          ],
+          [
+            3.30222,
+            30.0
+          ],
+          [
+            2.70222,
+            35.0
+          ],
+          [
+            2.50222,
+            40.5
+          ],
+          [
+            2.50222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1350.0,
+            1000.0
+          ],
+          [
+            1300.0,
+            2300.0
+          ],
+          [
+            900.0,
+            3000.0
+          ],
+          [
+            700.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            590.0,
+            4600.0
+          ],
+          [
+            560.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1005001,
+      "key": "car_puti_1",
+      "name": "菩提大师Evo Lv.1",
+      "series": "puti_evo",
+      "tier": 1,
+      "evo": true,
+      "stats": {
+        "desp": "Puti Car",
+        "lowMode": "car-p02/car_puti_1_lod0",
+        "mass": 2100.0,
+        "maxSpeed": 29.76,
+        "shiftMaxSpeed": 29.38,
+        "shiftMinSteer": 0.7,
+        "shiftMaxSteer": 3.7,
+        "shiftBoostSpeed0": 33.01,
+        "shiftBoostSpeed1": 35.01,
+        "shiftBoostTime0": 1.0,
+        "shiftBoostTime1": 1.2,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.40598,
+            15.0
+          ],
+          [
+            3.20598,
+            20.0
+          ],
+          [
+            3.02222,
+            25.0
+          ],
+          [
+            2.70222,
+            30.0
+          ],
+          [
+            2.40222,
+            35.0
+          ],
+          [
+            2.40222,
+            40.5
+          ],
+          [
+            2.40222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1150.0,
+            1000.0
+          ],
+          [
+            1150.0,
+            2300.0
+          ],
+          [
+            900.0,
+            3000.0
+          ],
+          [
+            700.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            590.0,
+            4600.0
+          ],
+          [
+            560.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1005002,
+      "key": "car_puti_2",
+      "name": "菩提大师Evo Lv.2",
+      "series": "puti_evo",
+      "tier": 2,
+      "evo": true,
+      "stats": {
+        "desp": "Puti Car",
+        "lowMode": "car-p02/car_puti_2_lod0",
+        "mass": 2433.0,
+        "maxSpeed": 31.02,
+        "shiftMaxSpeed": 30.72,
+        "shiftMinSteer": 0.7,
+        "shiftMaxSteer": 3.7,
+        "shiftBoostSpeed0": 34.42,
+        "shiftBoostSpeed1": 36.42,
+        "shiftBoostTime0": 1.0,
+        "shiftBoostTime1": 1.4,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.40598,
+            15.0
+          ],
+          [
+            3.20598,
+            20.0
+          ],
+          [
+            3.02222,
+            25.0
+          ],
+          [
+            2.70222,
+            30.0
+          ],
+          [
+            2.40222,
+            35.0
+          ],
+          [
+            2.40222,
+            40.5
+          ],
+          [
+            2.40222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1200.0,
+            1000.0
+          ],
+          [
+            1200.0,
+            2300.0
+          ],
+          [
+            900.0,
+            3000.0
+          ],
+          [
+            700.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            590.0,
+            4600.0
+          ],
+          [
+            560.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1005003,
+      "key": "car_puti_3",
+      "name": "菩提大师Evo Lv.3",
+      "series": "puti_evo",
+      "tier": 3,
+      "evo": true,
+      "stats": {
+        "desp": "Puti Car",
+        "lowMode": "car-p02/car_puti_3_lod0",
+        "mass": 2767.0,
+        "maxSpeed": 32.28,
+        "shiftMaxSpeed": 32.05,
+        "shiftMinSteer": 0.6,
+        "shiftMaxSteer": 3.8,
+        "shiftBoostSpeed0": 35.82,
+        "shiftBoostSpeed1": 37.82,
+        "shiftBoostTime0": 1.2,
+        "shiftBoostTime1": 1.6,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.40598,
+            15.0
+          ],
+          [
+            3.20598,
+            20.0
+          ],
+          [
+            3.02222,
+            25.0
+          ],
+          [
+            3.00222,
+            30.0
+          ],
+          [
+            2.40222,
+            35.0
+          ],
+          [
+            2.40222,
+            40.5
+          ],
+          [
+            2.40222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1250.0,
+            1000.0
+          ],
+          [
+            1250.0,
+            2300.0
+          ],
+          [
+            900.0,
+            3000.0
+          ],
+          [
+            700.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            590.0,
+            4600.0
+          ],
+          [
+            560.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1005004,
+      "key": "car_puti_4",
+      "name": "菩提大师Evo Lv.4",
+      "series": "puti_evo",
+      "tier": 4,
+      "evo": true,
+      "stats": {
+        "desp": "Puti Car",
+        "lowMode": "car-p02/car_puti_4_lod0",
+        "mass": 3017.0,
+        "maxSpeed": 33.54,
+        "shiftMaxSpeed": 33.39,
+        "shiftMinSteer": 0.6,
+        "shiftMaxSteer": 3.8,
+        "shiftBoostSpeed0": 37.23,
+        "shiftBoostSpeed1": 39.23,
+        "shiftBoostTime0": 1.4,
+        "shiftBoostTime1": 1.8,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.40598,
+            15.0
+          ],
+          [
+            3.20598,
+            20.0
+          ],
+          [
+            3.02222,
+            25.0
+          ],
+          [
+            3.00222,
+            30.0
+          ],
+          [
+            2.40222,
+            35.0
+          ],
+          [
+            2.40222,
+            40.5
+          ],
+          [
+            2.40222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1250.0,
+            1000.0
+          ],
+          [
+            1250.0,
+            2300.0
+          ],
+          [
+            900.0,
+            3000.0
+          ],
+          [
+            700.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            590.0,
+            4600.0
+          ],
+          [
+            560.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1008001,
+      "key": "car_yali_1",
+      "name": "丫丽甜心Evo Lv.1",
+      "series": "yali_evo",
+      "tier": 1,
+      "evo": true,
+      "stats": {
+        "desp": "Yali Car",
+        "lowMode": "car-p02/car_yali_1_lod0",
+        "mass": 1600.0,
+        "maxSpeed": 28.5,
+        "shiftMaxSpeed": 28.05,
+        "shiftMinSteer": 0.5,
+        "shiftMaxSteer": 4.0,
+        "shiftBoostSpeed0": 31.6,
+        "shiftBoostSpeed1": 33.6,
+        "shiftBoostTime0": 1.1,
+        "shiftBoostTime1": 1.6,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.80598,
+            15.0
+          ],
+          [
+            3.40598,
+            20.0
+          ],
+          [
+            3.32222,
+            25.0
+          ],
+          [
+            3.10222,
+            30.0
+          ],
+          [
+            2.70222,
+            35.0
+          ],
+          [
+            2.50222,
+            40.5
+          ],
+          [
+            2.50222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1250.0,
+            1000.0
+          ],
+          [
+            1150.0,
+            2300.0
+          ],
+          [
+            850.0,
+            3000.0
+          ],
+          [
+            650.0,
+            4000.0
+          ],
+          [
+            650.0,
+            4300.0
+          ],
+          [
+            600.0,
+            4600.0
+          ],
+          [
+            580.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1008002,
+      "key": "car_yali_2",
+      "name": "丫丽甜心Evo Lv.2",
+      "series": "yali_evo",
+      "tier": 2,
+      "evo": true,
+      "stats": {
+        "desp": "Yali Car",
+        "lowMode": "car-p02/car_yali_2_lod0",
+        "mass": 1683.0,
+        "maxSpeed": 29.76,
+        "shiftMaxSpeed": 29.38,
+        "shiftMinSteer": 0.5,
+        "shiftMaxSteer": 4.0,
+        "shiftBoostSpeed0": 33.01,
+        "shiftBoostSpeed1": 35.01,
+        "shiftBoostTime0": 1.1,
+        "shiftBoostTime1": 1.6,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.80598,
+            15.0
+          ],
+          [
+            3.40598,
+            20.0
+          ],
+          [
+            3.32222,
+            25.0
+          ],
+          [
+            3.10222,
+            30.0
+          ],
+          [
+            2.70222,
+            35.0
+          ],
+          [
+            2.50222,
+            40.5
+          ],
+          [
+            2.50222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1250.0,
+            1000.0
+          ],
+          [
+            1150.0,
+            2300.0
+          ],
+          [
+            850.0,
+            3000.0
+          ],
+          [
+            650.0,
+            4000.0
+          ],
+          [
+            650.0,
+            4300.0
+          ],
+          [
+            600.0,
+            4600.0
+          ],
+          [
+            580.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1008003,
+      "key": "car_yali_3",
+      "name": "丫丽甜心Evo Lv.3",
+      "series": "yali_evo",
+      "tier": 3,
+      "evo": true,
+      "stats": {
+        "desp": "Yali Car",
+        "lowMode": "car-p02/car_yali_3_lod0",
+        "mass": 1850.0,
+        "maxSpeed": 30.39,
+        "shiftMaxSpeed": 30.05,
+        "shiftMinSteer": 0.5,
+        "shiftMaxSteer": 4.1,
+        "shiftBoostSpeed0": 33.71,
+        "shiftBoostSpeed1": 35.71,
+        "shiftBoostTime0": 1.5,
+        "shiftBoostTime1": 2.0,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.80598,
+            15.0
+          ],
+          [
+            3.60598,
+            20.0
+          ],
+          [
+            3.42222,
+            25.0
+          ],
+          [
+            3.30222,
+            30.0
+          ],
+          [
+            2.70222,
+            35.0
+          ],
+          [
+            2.50222,
+            40.5
+          ],
+          [
+            2.50222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1350.0,
+            1000.0
+          ],
+          [
+            1250.0,
+            2300.0
+          ],
+          [
+            950.0,
+            3000.0
+          ],
+          [
+            750.0,
+            4000.0
+          ],
+          [
+            700.0,
+            4300.0
+          ],
+          [
+            600.0,
+            4600.0
+          ],
+          [
+            580.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1008004,
+      "key": "car_yali_4",
+      "name": "丫丽甜心Evo Lv.4",
+      "series": "yali_evo",
+      "tier": 4,
+      "evo": true,
+      "stats": {
+        "desp": "Yali Car",
+        "lowMode": "car-p02/car_yali_4_lod0",
+        "mass": 2183.0,
+        "maxSpeed": 31.65,
+        "shiftMaxSpeed": 31.38,
+        "shiftMinSteer": 0.5,
+        "shiftMaxSteer": 4.2,
+        "shiftBoostSpeed0": 35.12,
+        "shiftBoostSpeed1": 37.12,
+        "shiftBoostTime0": 1.8,
+        "shiftBoostTime1": 2.3,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.80598,
+            15.0
+          ],
+          [
+            3.60598,
+            20.0
+          ],
+          [
+            3.42222,
+            25.0
+          ],
+          [
+            3.30222,
+            30.0
+          ],
+          [
+            2.70222,
+            35.0
+          ],
+          [
+            2.50222,
+            40.5
+          ],
+          [
+            2.50222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1400.0,
+            1000.0
+          ],
+          [
+            1300.0,
+            2300.0
+          ],
+          [
+            950.0,
+            3000.0
+          ],
+          [
+            750.0,
+            4000.0
+          ],
+          [
+            700.0,
+            4300.0
+          ],
+          [
+            600.0,
+            4600.0
+          ],
+          [
+            580.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1001001,
+      "key": "car_lele_1",
+      "name": "乐乐疾风Evo Lv.1",
+      "series": "lele_evo",
+      "tier": 1,
+      "evo": true,
+      "stats": {
+        "desp": "Mole Car",
+        "lowMode": "car-p02/car_lele_1_lod0",
+        "mass": 2017.0,
+        "maxSpeed": 29.76,
+        "shiftMaxSpeed": 29.38,
+        "shiftMinSteer": 0.6,
+        "shiftMaxSteer": 3.7,
+        "shiftBoostSpeed0": 33.01,
+        "shiftBoostSpeed1": 35.01,
+        "shiftBoostTime0": 1.0,
+        "shiftBoostTime1": 1.4,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.30598,
+            15.0
+          ],
+          [
+            3.10598,
+            20.0
+          ],
+          [
+            3.02222,
+            25.0
+          ],
+          [
+            2.90222,
+            30.0
+          ],
+          [
+            2.50222,
+            35.0
+          ],
+          [
+            2.50222,
+            40.5
+          ],
+          [
+            2.50222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1100.0,
+            1000.0
+          ],
+          [
+            1100.0,
+            2300.0
+          ],
+          [
+            800.0,
+            3000.0
+          ],
+          [
+            700.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            590.0,
+            4600.0
+          ],
+          [
+            560.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1001002,
+      "key": "car_lele_2",
+      "name": "乐乐疾风Evo Lv.2",
+      "series": "lele_evo",
+      "tier": 2,
+      "evo": true,
+      "stats": {
+        "desp": "Mole Car",
+        "lowMode": "car-p02/car_lele_2_lod0",
+        "mass": 2183.0,
+        "maxSpeed": 31.02,
+        "shiftMaxSpeed": 30.72,
+        "shiftMinSteer": 0.6,
+        "shiftMaxSteer": 3.8,
+        "shiftBoostSpeed0": 34.42,
+        "shiftBoostSpeed1": 36.42,
+        "shiftBoostTime0": 1.1,
+        "shiftBoostTime1": 1.6,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.40598,
+            15.0
+          ],
+          [
+            3.20598,
+            20.0
+          ],
+          [
+            3.12222,
+            25.0
+          ],
+          [
+            3.00222,
+            30.0
+          ],
+          [
+            2.50222,
+            35.0
+          ],
+          [
+            2.50222,
+            40.5
+          ],
+          [
+            2.50222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1150.0,
+            1000.0
+          ],
+          [
+            1150.0,
+            2300.0
+          ],
+          [
+            850.0,
+            3000.0
+          ],
+          [
+            700.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            590.0,
+            4600.0
+          ],
+          [
+            560.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1001003,
+      "key": "car_lele_3",
+      "name": "乐乐疾风Evo Lv.3",
+      "series": "lele_evo",
+      "tier": 3,
+      "evo": true,
+      "stats": {
+        "desp": "Mole Car",
+        "lowMode": "car-p02/car_lele_3_lod0",
+        "mass": 2517.0,
+        "maxSpeed": 32.28,
+        "shiftMaxSpeed": 32.05,
+        "shiftMinSteer": 0.6,
+        "shiftMaxSteer": 3.8,
+        "shiftBoostSpeed0": 35.82,
+        "shiftBoostSpeed1": 37.82,
+        "shiftBoostTime0": 1.3,
+        "shiftBoostTime1": 1.8,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.40598,
+            15.0
+          ],
+          [
+            3.20598,
+            20.0
+          ],
+          [
+            3.12222,
+            25.0
+          ],
+          [
+            3.00222,
+            30.0
+          ],
+          [
+            2.50222,
+            35.0
+          ],
+          [
+            2.50222,
+            40.5
+          ],
+          [
+            2.50222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1150.0,
+            1000.0
+          ],
+          [
+            1150.0,
+            2300.0
+          ],
+          [
+            850.0,
+            3000.0
+          ],
+          [
+            700.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            590.0,
+            4600.0
+          ],
+          [
+            560.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1001004,
+      "key": "car_lele_4",
+      "name": "乐乐疾风Evo Lv.4",
+      "series": "lele_evo",
+      "tier": 4,
+      "evo": true,
+      "stats": {
+        "desp": "Mole Car",
+        "lowMode": "car-p02/car_lele_4_lod0",
+        "mass": 2850.0,
+        "maxSpeed": 33.54,
+        "shiftMaxSpeed": 33.39,
+        "shiftMinSteer": 0.6,
+        "shiftMaxSteer": 3.9,
+        "shiftBoostSpeed0": 37.23,
+        "shiftBoostSpeed1": 39.23,
+        "shiftBoostTime0": 1.5,
+        "shiftBoostTime1": 2.0,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.50598,
+            15.0
+          ],
+          [
+            3.30598,
+            20.0
+          ],
+          [
+            3.22222,
+            25.0
+          ],
+          [
+            3.10222,
+            30.0
+          ],
+          [
+            2.50222,
+            35.0
+          ],
+          [
+            2.50222,
+            40.5
+          ],
+          [
+            2.50222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1200.0,
+            1000.0
+          ],
+          [
+            1200.0,
+            2300.0
+          ],
+          [
+            900.0,
+            3000.0
+          ],
+          [
+            700.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            590.0,
+            4600.0
+          ],
+          [
+            560.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1006001,
+      "key": "car_xiaoen_1",
+      "name": "肖恩雷霆号 Lv.1",
+      "series": "xiaoen_evo",
+      "tier": 1,
+      "evo": true,
+      "stats": {
+        "desp": "Shawn Car",
+        "lowMode": "car-p02/car_xiaoen_1_lod0",
+        "mass": 2600.0,
+        "maxSpeed": 30.39,
+        "shiftMaxSpeed": 30.05,
+        "shiftMinSteer": 0.7,
+        "shiftMaxSteer": 3.5,
+        "shiftBoostSpeed0": 33.71,
+        "shiftBoostSpeed1": 35.71,
+        "shiftBoostTime0": 0.9,
+        "shiftBoostTime1": 1.1,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.40598,
+            15.0
+          ],
+          [
+            3.20598,
+            20.0
+          ],
+          [
+            2.92222,
+            25.0
+          ],
+          [
+            2.60222,
+            30.0
+          ],
+          [
+            2.60222,
+            35.0
+          ],
+          [
+            2.40222,
+            40.5
+          ],
+          [
+            2.40222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            900.0,
+            1000.0
+          ],
+          [
+            900.0,
+            2300.0
+          ],
+          [
+            800.0,
+            3000.0
+          ],
+          [
+            700.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            590.0,
+            4600.0
+          ],
+          [
+            560.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1006002,
+      "key": "car_xiaoen_2",
+      "name": "肖恩雷霆号 Lv.2",
+      "series": "xiaoen_evo",
+      "tier": 2,
+      "evo": true,
+      "stats": {
+        "desp": "Shawn Car",
+        "lowMode": "car-p02/car_xiaoen_2_lod0",
+        "mass": 2767.0,
+        "maxSpeed": 31.65,
+        "shiftMaxSpeed": 31.38,
+        "shiftMinSteer": 0.7,
+        "shiftMaxSteer": 3.6,
+        "shiftBoostSpeed0": 35.12,
+        "shiftBoostSpeed1": 37.12,
+        "shiftBoostTime0": 1.0,
+        "shiftBoostTime1": 1.3,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.40598,
+            15.0
+          ],
+          [
+            3.20598,
+            20.0
+          ],
+          [
+            3.12222,
+            25.0
+          ],
+          [
+            2.70222,
+            30.0
+          ],
+          [
+            2.60222,
+            35.0
+          ],
+          [
+            2.40222,
+            40.5
+          ],
+          [
+            2.40222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1000.0,
+            1000.0
+          ],
+          [
+            1000.0,
+            2300.0
+          ],
+          [
+            850.0,
+            3000.0
+          ],
+          [
+            700.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            590.0,
+            4600.0
+          ],
+          [
+            560.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1006003,
+      "key": "car_xiaoen_3",
+      "name": "肖恩雷霆号 Lv.3",
+      "series": "xiaoen_evo",
+      "tier": 3,
+      "evo": true,
+      "stats": {
+        "desp": "Shawn Car",
+        "lowMode": "car-p02/car_xiaoen_3_lod0",
+        "mass": 3183.0,
+        "maxSpeed": 32.91,
+        "shiftMaxSpeed": 32.72,
+        "shiftMinSteer": 0.6,
+        "shiftMaxSteer": 3.6,
+        "shiftBoostSpeed0": 36.53,
+        "shiftBoostSpeed1": 38.53,
+        "shiftBoostTime0": 1.0,
+        "shiftBoostTime1": 1.3,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.40598,
+            15.0
+          ],
+          [
+            3.20598,
+            20.0
+          ],
+          [
+            3.12222,
+            25.0
+          ],
+          [
+            3.00222,
+            30.0
+          ],
+          [
+            2.70222,
+            35.0
+          ],
+          [
+            2.40222,
+            40.5
+          ],
+          [
+            2.40222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1000.0,
+            1000.0
+          ],
+          [
+            1000.0,
+            2300.0
+          ],
+          [
+            850.0,
+            3000.0
+          ],
+          [
+            700.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            590.0,
+            4600.0
+          ],
+          [
+            560.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1006004,
+      "key": "car_xiaoen_4",
+      "name": "肖恩雷霆号 Lv.4",
+      "series": "xiaoen_evo",
+      "tier": 4,
+      "evo": true,
+      "stats": {
+        "desp": "Shawn Car",
+        "lowMode": "car-p02/car_xiaoen_4_lod0",
+        "mass": 3350.0,
+        "maxSpeed": 34.17,
+        "shiftMaxSpeed": 34.05,
+        "shiftMinSteer": 0.6,
+        "shiftMaxSteer": 3.7,
+        "shiftBoostSpeed0": 37.94,
+        "shiftBoostSpeed1": 39.94,
+        "shiftBoostTime0": 1.2,
+        "shiftBoostTime1": 1.5,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.40598,
+            15.0
+          ],
+          [
+            3.20598,
+            20.0
+          ],
+          [
+            3.12222,
+            25.0
+          ],
+          [
+            3.00222,
+            30.0
+          ],
+          [
+            2.70222,
+            35.0
+          ],
+          [
+            2.40222,
+            40.5
+          ],
+          [
+            2.40222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1100.0,
+            1000.0
+          ],
+          [
+            1100.0,
+            2300.0
+          ],
+          [
+            900.0,
+            3000.0
+          ],
+          [
+            700.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            590.0,
+            4600.0
+          ],
+          [
+            560.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1007001,
+      "key": "car_ben_1",
+      "name": "本重炮战车 Lv.1",
+      "series": "ben_evo",
+      "tier": 1,
+      "evo": true,
+      "stats": {
+        "desp": "Ben Car",
+        "lowMode": "car-p02/car_ben_1_lod0",
+        "mass": 2767.0,
+        "maxSpeed": 31.02,
+        "shiftMaxSpeed": 30.72,
+        "shiftMinSteer": 0.8,
+        "shiftMaxSteer": 3.5,
+        "shiftBoostSpeed0": 34.42,
+        "shiftBoostSpeed1": 36.42,
+        "shiftBoostTime0": 0.8,
+        "shiftBoostTime1": 1.1,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.50598,
+            15.0
+          ],
+          [
+            3.00598,
+            20.0
+          ],
+          [
+            2.52222,
+            25.0
+          ],
+          [
+            2.40222,
+            30.0
+          ],
+          [
+            2.20222,
+            35.0
+          ],
+          [
+            2.20222,
+            40.5
+          ],
+          [
+            2.20222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            850.0,
+            1000.0
+          ],
+          [
+            850.0,
+            2300.0
+          ],
+          [
+            850.0,
+            3000.0
+          ],
+          [
+            800.0,
+            4000.0
+          ],
+          [
+            780.0,
+            4300.0
+          ],
+          [
+            700.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1007002,
+      "key": "car_ben_2",
+      "name": "本重炮战车 Lv.2",
+      "series": "ben_evo",
+      "tier": 2,
+      "evo": true,
+      "stats": {
+        "desp": "Ben Car",
+        "lowMode": "car-p02/car_ben_2_lod0",
+        "mass": 3183.0,
+        "maxSpeed": 32.28,
+        "shiftMaxSpeed": 32.05,
+        "shiftMinSteer": 0.8,
+        "shiftMaxSteer": 3.6,
+        "shiftBoostSpeed0": 35.82,
+        "shiftBoostSpeed1": 37.82,
+        "shiftBoostTime0": 0.9,
+        "shiftBoostTime1": 1.2,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.50598,
+            15.0
+          ],
+          [
+            3.00598,
+            20.0
+          ],
+          [
+            2.52222,
+            25.0
+          ],
+          [
+            2.40222,
+            30.0
+          ],
+          [
+            2.20222,
+            35.0
+          ],
+          [
+            2.20222,
+            40.5
+          ],
+          [
+            2.20222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            850.0,
+            1000.0
+          ],
+          [
+            850.0,
+            2300.0
+          ],
+          [
+            850.0,
+            3000.0
+          ],
+          [
+            800.0,
+            4000.0
+          ],
+          [
+            780.0,
+            4300.0
+          ],
+          [
+            700.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1007003,
+      "key": "car_ben_3",
+      "name": "本重炮战车 Lv.3",
+      "series": "ben_evo",
+      "tier": 3,
+      "evo": true,
+      "stats": {
+        "desp": "Ben Car",
+        "lowMode": "car-p02/car_ben_3_lod0",
+        "mass": 3350.0,
+        "maxSpeed": 33.54,
+        "shiftMaxSpeed": 33.39,
+        "shiftMinSteer": 0.8,
+        "shiftMaxSteer": 3.6,
+        "shiftBoostSpeed0": 37.23,
+        "shiftBoostSpeed1": 39.23,
+        "shiftBoostTime0": 1.0,
+        "shiftBoostTime1": 1.3,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.70598,
+            15.0
+          ],
+          [
+            3.20598,
+            20.0
+          ],
+          [
+            2.72222,
+            25.0
+          ],
+          [
+            2.50222,
+            30.0
+          ],
+          [
+            2.30222,
+            35.0
+          ],
+          [
+            2.20222,
+            40.5
+          ],
+          [
+            2.20222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            900.0,
+            1000.0
+          ],
+          [
+            900.0,
+            2300.0
+          ],
+          [
+            900.0,
+            3000.0
+          ],
+          [
+            800.0,
+            4000.0
+          ],
+          [
+            780.0,
+            4300.0
+          ],
+          [
+            700.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1007004,
+      "key": "car_ben_4",
+      "name": "本重炮战车 Lv.4",
+      "series": "ben_evo",
+      "tier": 4,
+      "evo": true,
+      "stats": {
+        "desp": "Ben Car",
+        "lowMode": "car-p02/car_ben_4_lod0",
+        "mass": 3600.0,
+        "maxSpeed": 34.8,
+        "shiftMaxSpeed": 34.72,
+        "shiftMinSteer": 0.8,
+        "shiftMaxSteer": 3.6,
+        "shiftBoostSpeed0": 38.64,
+        "shiftBoostSpeed1": 40.64,
+        "shiftBoostTime0": 1.0,
+        "shiftBoostTime1": 1.3,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.70598,
+            15.0
+          ],
+          [
+            3.20598,
+            20.0
+          ],
+          [
+            2.72222,
+            25.0
+          ],
+          [
+            2.50222,
+            30.0
+          ],
+          [
+            2.30222,
+            35.0
+          ],
+          [
+            2.20222,
+            40.5
+          ],
+          [
+            2.20222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            900.0,
+            1000.0
+          ],
+          [
+            900.0,
+            2300.0
+          ],
+          [
+            900.0,
+            3000.0
+          ],
+          [
+            800.0,
+            4000.0
+          ],
+          [
+            780.0,
+            4300.0
+          ],
+          [
+            700.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1003001,
+      "key": "car_kula_1",
+      "name": "库拉重装Evo Lv.1",
+      "series": "kula_evo",
+      "tier": 1,
+      "evo": true,
+      "stats": {
+        "desp": "Kula Car",
+        "lowMode": "car-p02/car_kula_1_lod0",
+        "mass": 2683.0,
+        "maxSpeed": 30.39,
+        "shiftMaxSpeed": 30.05,
+        "shiftMinSteer": 0.6,
+        "shiftMaxSteer": 3.6,
+        "shiftBoostSpeed0": 33.71,
+        "shiftBoostSpeed1": 35.71,
+        "shiftBoostTime0": 0.8,
+        "shiftBoostTime1": 1.0,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.080185,
+            10.0
+          ],
+          [
+            3.50598,
+            15.0
+          ],
+          [
+            3.20598,
+            20.0
+          ],
+          [
+            2.65222,
+            25.0
+          ],
+          [
+            2.45222,
+            30.0
+          ],
+          [
+            2.20222,
+            35.0
+          ],
+          [
+            2.20222,
+            40.5
+          ],
+          [
+            2.20222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            850.0,
+            1000.0
+          ],
+          [
+            850.0,
+            2300.0
+          ],
+          [
+            850.0,
+            3000.0
+          ],
+          [
+            800.0,
+            4000.0
+          ],
+          [
+            780.0,
+            4300.0
+          ],
+          [
+            700.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1003002,
+      "key": "car_kula_2",
+      "name": "库拉重装Evo Lv.2",
+      "series": "kula_evo",
+      "tier": 2,
+      "evo": true,
+      "stats": {
+        "desp": "Kula Car",
+        "lowMode": "car-p02/car_kula_2_lod0",
+        "mass": 2933.0,
+        "maxSpeed": 31.65,
+        "shiftMaxSpeed": 31.38,
+        "shiftMinSteer": 0.6,
+        "shiftMaxSteer": 3.7,
+        "shiftBoostSpeed0": 35.12,
+        "shiftBoostSpeed1": 37.12,
+        "shiftBoostTime0": 0.9,
+        "shiftBoostTime1": 1.1,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.080185,
+            10.0
+          ],
+          [
+            3.50598,
+            15.0
+          ],
+          [
+            3.20598,
+            20.0
+          ],
+          [
+            2.65222,
+            25.0
+          ],
+          [
+            2.45222,
+            30.0
+          ],
+          [
+            2.20222,
+            35.0
+          ],
+          [
+            2.20222,
+            40.5
+          ],
+          [
+            2.20222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            850.0,
+            1000.0
+          ],
+          [
+            850.0,
+            2300.0
+          ],
+          [
+            850.0,
+            3000.0
+          ],
+          [
+            800.0,
+            4000.0
+          ],
+          [
+            780.0,
+            4300.0
+          ],
+          [
+            700.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1003003,
+      "key": "car_kula_3",
+      "name": "库拉重装Evo Lv.3",
+      "series": "kula_evo",
+      "tier": 3,
+      "evo": true,
+      "stats": {
+        "desp": "Kula Car",
+        "lowMode": "car-p02/car_kula_3_lod0",
+        "mass": 3267.0,
+        "maxSpeed": 32.91,
+        "shiftMaxSpeed": 32.72,
+        "shiftMinSteer": 0.6,
+        "shiftMaxSteer": 3.7,
+        "shiftBoostSpeed0": 36.53,
+        "shiftBoostSpeed1": 38.53,
+        "shiftBoostTime0": 1.0,
+        "shiftBoostTime1": 1.2,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.080185,
+            10.0
+          ],
+          [
+            3.70598,
+            15.0
+          ],
+          [
+            3.30598,
+            20.0
+          ],
+          [
+            2.75222,
+            25.0
+          ],
+          [
+            2.55222,
+            30.0
+          ],
+          [
+            2.30222,
+            35.0
+          ],
+          [
+            2.20222,
+            40.5
+          ],
+          [
+            2.20222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            900.0,
+            1000.0
+          ],
+          [
+            900.0,
+            2300.0
+          ],
+          [
+            900.0,
+            3000.0
+          ],
+          [
+            800.0,
+            4000.0
+          ],
+          [
+            780.0,
+            4300.0
+          ],
+          [
+            700.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1003004,
+      "key": "car_kula_4",
+      "name": "库拉重装Evo Lv.4",
+      "series": "kula_evo",
+      "tier": 4,
+      "evo": true,
+      "stats": {
+        "desp": "Kula Car",
+        "lowMode": "car-p02/car_kula_4_lod0",
+        "mass": 3433.0,
+        "maxSpeed": 34.17,
+        "shiftMaxSpeed": 34.05,
+        "shiftMinSteer": 0.6,
+        "shiftMaxSteer": 3.7,
+        "shiftBoostSpeed0": 37.94,
+        "shiftBoostSpeed1": 39.94,
+        "shiftBoostTime0": 1.1,
+        "shiftBoostTime1": 1.4,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.080185,
+            10.0
+          ],
+          [
+            3.70598,
+            15.0
+          ],
+          [
+            3.30598,
+            20.0
+          ],
+          [
+            2.75222,
+            25.0
+          ],
+          [
+            2.55222,
+            30.0
+          ],
+          [
+            2.30222,
+            35.0
+          ],
+          [
+            2.20222,
+            40.5
+          ],
+          [
+            2.20222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            900.0,
+            1000.0
+          ],
+          [
+            900.0,
+            2300.0
+          ],
+          [
+            900.0,
+            3000.0
+          ],
+          [
+            800.0,
+            4000.0
+          ],
+          [
+            650.0,
+            4300.0
+          ],
+          [
+            560.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1004001,
+      "key": "car_rk_1",
+      "name": "RK幽灵Evo Lv.1",
+      "series": "rk_evo",
+      "tier": 1,
+      "evo": true,
+      "stats": {
+        "desp": "RK Car",
+        "lowMode": "car-p02/car_rk_1_lod0",
+        "mass": 1933.0,
+        "maxSpeed": 30.39,
+        "shiftMaxSpeed": 30.05,
+        "shiftMinSteer": 0.7,
+        "shiftMaxSteer": 3.6,
+        "shiftBoostSpeed0": 33.71,
+        "shiftBoostSpeed1": 35.71,
+        "shiftBoostTime0": 1.1,
+        "shiftBoostTime1": 1.5,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.20598,
+            15.0
+          ],
+          [
+            3.00598,
+            20.0
+          ],
+          [
+            2.72222,
+            25.0
+          ],
+          [
+            2.50222,
+            30.0
+          ],
+          [
+            2.40222,
+            35.0
+          ],
+          [
+            2.40222,
+            40.5
+          ],
+          [
+            2.40222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            900.0,
+            1000.0
+          ],
+          [
+            900.0,
+            2300.0
+          ],
+          [
+            900.0,
+            3000.0
+          ],
+          [
+            700.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            590.0,
+            4600.0
+          ],
+          [
+            560.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1004002,
+      "key": "car_rk_2",
+      "name": "RK幽灵Evo Lv.2",
+      "series": "rk_evo",
+      "tier": 2,
+      "evo": true,
+      "stats": {
+        "desp": "RK Car",
+        "lowMode": "car-p02/car_rk_2_lod0",
+        "mass": 2267.0,
+        "maxSpeed": 31.65,
+        "shiftMaxSpeed": 33.38,
+        "shiftMinSteer": 0.7,
+        "shiftMaxSteer": 3.7,
+        "shiftBoostSpeed0": 35.12,
+        "shiftBoostSpeed1": 37.12,
+        "shiftBoostTime0": 1.2,
+        "shiftBoostTime1": 1.5,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.20598,
+            15.0
+          ],
+          [
+            3.00598,
+            20.0
+          ],
+          [
+            2.92222,
+            25.0
+          ],
+          [
+            2.70222,
+            30.0
+          ],
+          [
+            2.40222,
+            35.0
+          ],
+          [
+            2.40222,
+            40.5
+          ],
+          [
+            2.40222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1000.0,
+            1000.0
+          ],
+          [
+            1000.0,
+            2300.0
+          ],
+          [
+            900.0,
+            3000.0
+          ],
+          [
+            700.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            590.0,
+            4600.0
+          ],
+          [
+            560.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1004003,
+      "key": "car_rk_3",
+      "name": "RK幽灵Evo Lv.3",
+      "series": "rk_evo",
+      "tier": 3,
+      "evo": true,
+      "stats": {
+        "desp": "RK Car",
+        "lowMode": "car-p02/car_rk_3_lod0",
+        "mass": 2600.0,
+        "maxSpeed": 32.91,
+        "shiftMaxSpeed": 32.72,
+        "shiftMinSteer": 0.7,
+        "shiftMaxSteer": 3.7,
+        "shiftBoostSpeed0": 36.53,
+        "shiftBoostSpeed1": 38.53,
+        "shiftBoostTime0": 1.4,
+        "shiftBoostTime1": 1.8,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.30598,
+            15.0
+          ],
+          [
+            3.10598,
+            20.0
+          ],
+          [
+            3.02222,
+            25.0
+          ],
+          [
+            2.80222,
+            30.0
+          ],
+          [
+            2.40222,
+            35.0
+          ],
+          [
+            2.40222,
+            40.5
+          ],
+          [
+            2.40222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1000.0,
+            1000.0
+          ],
+          [
+            1000.0,
+            2300.0
+          ],
+          [
+            900.0,
+            3000.0
+          ],
+          [
+            700.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            590.0,
+            4600.0
+          ],
+          [
+            560.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1004004,
+      "key": "car_rk_4",
+      "name": "RK幽灵Evo Lv.4",
+      "series": "rk_evo",
+      "tier": 4,
+      "evo": true,
+      "stats": {
+        "desp": "RK Car",
+        "lowMode": "car-p02/car_rk_4_lod0",
+        "mass": 2767.0,
+        "maxSpeed": 34.17,
+        "shiftMaxSpeed": 34.05,
+        "shiftMinSteer": 0.6,
+        "shiftMaxSteer": 3.8,
+        "shiftBoostSpeed0": 37.94,
+        "shiftBoostSpeed1": 39.94,
+        "shiftBoostTime0": 1.6,
+        "shiftBoostTime1": 2.1,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.40598,
+            15.0
+          ],
+          [
+            3.20598,
+            20.0
+          ],
+          [
+            3.12222,
+            25.0
+          ],
+          [
+            3.00222,
+            30.0
+          ],
+          [
+            2.90222,
+            35.0
+          ],
+          [
+            2.40222,
+            40.5
+          ],
+          [
+            2.40222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1100.0,
+            1000.0
+          ],
+          [
+            1100.0,
+            2300.0
+          ],
+          [
+            900.0,
+            3000.0
+          ],
+          [
+            700.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            590.0,
+            4600.0
+          ],
+          [
+            560.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1009001,
+      "key": "car_heidi_1",
+      "name": "海蒂魅影号 Lv.1",
+      "series": "heidi_evo",
+      "tier": 1,
+      "evo": true,
+      "stats": {
+        "desp": "Heidi Car",
+        "lowMode": "car-p02/car_heidi_1_lod0",
+        "mass": 2350.0,
+        "maxSpeed": 29.13,
+        "shiftMaxSpeed": 28.72,
+        "shiftMinSteer": 0.5,
+        "shiftMaxSteer": 4.0,
+        "shiftBoostSpeed0": 32.3,
+        "shiftBoostSpeed1": 34.3,
+        "shiftBoostTime0": 1.0,
+        "shiftBoostTime1": 1.5,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.80598,
+            15.0
+          ],
+          [
+            3.30598,
+            20.0
+          ],
+          [
+            3.22222,
+            25.0
+          ],
+          [
+            3.00222,
+            30.0
+          ],
+          [
+            2.50222,
+            35.0
+          ],
+          [
+            2.50222,
+            40.5
+          ],
+          [
+            2.50222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1100.0,
+            1000.0
+          ],
+          [
+            1100.0,
+            2300.0
+          ],
+          [
+            800.0,
+            3000.0
+          ],
+          [
+            600.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            580.0,
+            4600.0
+          ],
+          [
+            550.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1009002,
+      "key": "car_heidi_2",
+      "name": "海蒂魅影号 Lv.2",
+      "series": "heidi_evo",
+      "tier": 2,
+      "evo": true,
+      "stats": {
+        "desp": "Heidi Car",
+        "lowMode": "car-p02/car_heidi_2_lod0",
+        "mass": 2433.0,
+        "maxSpeed": 30.39,
+        "shiftMaxSpeed": 30.05,
+        "shiftMinSteer": 0.5,
+        "shiftMaxSteer": 4.1,
+        "shiftBoostSpeed0": 33.71,
+        "shiftBoostSpeed1": 35.71,
+        "shiftBoostTime0": 1.2,
+        "shiftBoostTime1": 1.7,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.80598,
+            15.0
+          ],
+          [
+            3.40598,
+            20.0
+          ],
+          [
+            3.32222,
+            25.0
+          ],
+          [
+            3.20222,
+            30.0
+          ],
+          [
+            2.50222,
+            35.0
+          ],
+          [
+            2.50222,
+            40.5
+          ],
+          [
+            2.50222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1200.0,
+            1000.0
+          ],
+          [
+            1100.0,
+            2300.0
+          ],
+          [
+            800.0,
+            3000.0
+          ],
+          [
+            600.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            580.0,
+            4600.0
+          ],
+          [
+            550.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1009003,
+      "key": "car_heidi_3",
+      "name": "海蒂魅影号 Lv.3",
+      "series": "heidi_evo",
+      "tier": 3,
+      "evo": true,
+      "stats": {
+        "desp": "Heidi Car",
+        "lowMode": "car-p02/car_heidi_3_lod0",
+        "mass": 2600.0,
+        "maxSpeed": 31.65,
+        "shiftMaxSpeed": 31.38,
+        "shiftMinSteer": 0.5,
+        "shiftMaxSteer": 4.2,
+        "shiftBoostSpeed0": 35.12,
+        "shiftBoostSpeed1": 37.12,
+        "shiftBoostTime0": 1.3,
+        "shiftBoostTime1": 1.8,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.80598,
+            15.0
+          ],
+          [
+            3.50598,
+            20.0
+          ],
+          [
+            3.42222,
+            25.0
+          ],
+          [
+            3.30222,
+            30.0
+          ],
+          [
+            2.70222,
+            35.0
+          ],
+          [
+            2.50222,
+            40.5
+          ],
+          [
+            2.50222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1300.0,
+            1000.0
+          ],
+          [
+            1200.0,
+            2300.0
+          ],
+          [
+            900.0,
+            3000.0
+          ],
+          [
+            700.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            580.0,
+            4600.0
+          ],
+          [
+            550.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1009004,
+      "key": "car_heidi_4",
+      "name": "海蒂魅影号 Lv.4",
+      "series": "heidi_evo",
+      "tier": 4,
+      "evo": true,
+      "stats": {
+        "desp": "Heidi Car",
+        "lowMode": "car-p02/car_heidi_4_lod0",
+        "mass": 2767.0,
+        "maxSpeed": 32.91,
+        "shiftMaxSpeed": 31.72,
+        "shiftMinSteer": 0.5,
+        "shiftMaxSteer": 4.2,
+        "shiftBoostSpeed0": 36.53,
+        "shiftBoostSpeed1": 38.53,
+        "shiftBoostTime0": 1.6,
+        "shiftBoostTime1": 2.1,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.80598,
+            15.0
+          ],
+          [
+            3.50598,
+            20.0
+          ],
+          [
+            3.42222,
+            25.0
+          ],
+          [
+            3.30222,
+            30.0
+          ],
+          [
+            2.70222,
+            35.0
+          ],
+          [
+            2.50222,
+            40.5
+          ],
+          [
+            2.50222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1400.0,
+            1000.0
+          ],
+          [
+            1300.0,
+            2300.0
+          ],
+          [
+            900.0,
+            3000.0
+          ],
+          [
+            700.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            590.0,
+            4600.0
+          ],
+          [
+            560.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1010001,
+      "key": "car_santa_1",
+      "name": "圣诞雪橇号 Lv.1",
+      "series": "santa_evo",
+      "tier": 1,
+      "evo": true,
+      "stats": {
+        "desp": "Santa Car",
+        "lowMode": "car-p02/car_santa_lod0",
+        "mass": 3183.0,
+        "maxSpeed": 32.28,
+        "shiftMaxSpeed": 32.05,
+        "shiftMinSteer": 0.6,
+        "shiftMaxSteer": 3.8,
+        "shiftBoostSpeed0": 35.82,
+        "shiftBoostSpeed1": 37.82,
+        "shiftBoostTime0": 1.2,
+        "shiftBoostTime1": 1.6,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.40598,
+            15.0
+          ],
+          [
+            3.10598,
+            20.0
+          ],
+          [
+            2.92222,
+            25.0
+          ],
+          [
+            2.70222,
+            30.0
+          ],
+          [
+            2.50222,
+            35.0
+          ],
+          [
+            2.50222,
+            40.5
+          ],
+          [
+            2.50222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1150.0,
+            1000.0
+          ],
+          [
+            1150.0,
+            2300.0
+          ],
+          [
+            850.0,
+            3000.0
+          ],
+          [
+            700.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            590.0,
+            4600.0
+          ],
+          [
+            560.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1010002,
+      "key": "car_santa_1",
+      "name": "圣诞雪橇号 Lv.2",
+      "series": "santa_evo",
+      "tier": 2,
+      "evo": true,
+      "stats": {
+        "desp": "Santa Car",
+        "lowMode": "car-p02/car_santa_lod0",
+        "mass": 3183.0,
+        "maxSpeed": 32.28,
+        "shiftMaxSpeed": 32.05,
+        "shiftMinSteer": 0.6,
+        "shiftMaxSteer": 3.8,
+        "shiftBoostSpeed0": 35.82,
+        "shiftBoostSpeed1": 37.82,
+        "shiftBoostTime0": 1.2,
+        "shiftBoostTime1": 1.6,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.40598,
+            15.0
+          ],
+          [
+            3.10598,
+            20.0
+          ],
+          [
+            2.92222,
+            25.0
+          ],
+          [
+            2.70222,
+            30.0
+          ],
+          [
+            2.50222,
+            35.0
+          ],
+          [
+            2.50222,
+            40.5
+          ],
+          [
+            2.50222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1150.0,
+            1000.0
+          ],
+          [
+            1150.0,
+            2300.0
+          ],
+          [
+            850.0,
+            3000.0
+          ],
+          [
+            700.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            590.0,
+            4600.0
+          ],
+          [
+            560.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1010003,
+      "key": "car_santa_1",
+      "name": "圣诞雪橇号 Lv.3",
+      "series": "santa_evo",
+      "tier": 3,
+      "evo": true,
+      "stats": {
+        "desp": "Santa Car",
+        "lowMode": "car-p02/car_santa_lod0",
+        "mass": 3183.0,
+        "maxSpeed": 32.28,
+        "shiftMaxSpeed": 32.05,
+        "shiftMinSteer": 0.6,
+        "shiftMaxSteer": 3.8,
+        "shiftBoostSpeed0": 35.82,
+        "shiftBoostSpeed1": 37.82,
+        "shiftBoostTime0": 1.2,
+        "shiftBoostTime1": 1.6,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.40598,
+            15.0
+          ],
+          [
+            3.10598,
+            20.0
+          ],
+          [
+            2.92222,
+            25.0
+          ],
+          [
+            2.70222,
+            30.0
+          ],
+          [
+            2.50222,
+            35.0
+          ],
+          [
+            2.50222,
+            40.5
+          ],
+          [
+            2.50222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1150.0,
+            1000.0
+          ],
+          [
+            1150.0,
+            2300.0
+          ],
+          [
+            850.0,
+            3000.0
+          ],
+          [
+            700.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            590.0,
+            4600.0
+          ],
+          [
+            560.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1010004,
+      "key": "car_santa_1",
+      "name": "圣诞雪橇号 Lv.4",
+      "series": "santa_evo",
+      "tier": 4,
+      "evo": true,
+      "stats": {
+        "desp": "Santa Car",
+        "lowMode": "car-p02/car_santa_lod0",
+        "mass": 3183.0,
+        "maxSpeed": 32.28,
+        "shiftMaxSpeed": 32.05,
+        "shiftMinSteer": 0.6,
+        "shiftMaxSteer": 3.8,
+        "shiftBoostSpeed0": 35.82,
+        "shiftBoostSpeed1": 37.82,
+        "shiftBoostTime0": 1.2,
+        "shiftBoostTime1": 1.6,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.40598,
+            15.0
+          ],
+          [
+            3.10598,
+            20.0
+          ],
+          [
+            2.92222,
+            25.0
+          ],
+          [
+            2.70222,
+            30.0
+          ],
+          [
+            2.50222,
+            35.0
+          ],
+          [
+            2.50222,
+            40.5
+          ],
+          [
+            2.50222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            1150.0,
+            1000.0
+          ],
+          [
+            1150.0,
+            2300.0
+          ],
+          [
+            850.0,
+            3000.0
+          ],
+          [
+            700.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            590.0,
+            4600.0
+          ],
+          [
+            560.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1011001,
+      "key": "car_nikola_1",
+      "name": "尼古拉机械号 Lv.1",
+      "series": "nikola_evo",
+      "tier": 1,
+      "evo": true,
+      "stats": {
+        "desp": "Nikola Car Lv.1",
+        "lowMode": "car-p02/car_nikola_1_lod0",
+        "mass": 1800,
+        "maxSpeed": 29.8,
+        "shiftMaxSpeed": 30.1,
+        "shiftMinSteer": 0.7,
+        "shiftMaxSteer": 3.5,
+        "shiftBoostSpeed0": 33.8,
+        "shiftBoostSpeed1": 35.6,
+        "shiftBoostTime0": 0.9,
+        "shiftBoostTime1": 1.1,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.40598,
+            15.0
+          ],
+          [
+            3.20598,
+            20.0
+          ],
+          [
+            2.92222,
+            25.0
+          ],
+          [
+            2.60222,
+            30.0
+          ],
+          [
+            2.60222,
+            35.0
+          ],
+          [
+            2.40222,
+            40.5
+          ],
+          [
+            2.40222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            900.0,
+            1000.0
+          ],
+          [
+            900.0,
+            2300.0
+          ],
+          [
+            800.0,
+            3000.0
+          ],
+          [
+            700.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            590.0,
+            4600.0
+          ],
+          [
+            560.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1011002,
+      "key": "car_nikola_2",
+      "name": "尼古拉机械号 Lv.2",
+      "series": "nikola_evo",
+      "tier": 2,
+      "evo": true,
+      "stats": {
+        "desp": "Nikola Car Lv.2",
+        "lowMode": "car-p02/car_nikola_2_lod0",
+        "mass": 2150,
+        "maxSpeed": 31.25,
+        "shiftMaxSpeed": 31.55,
+        "shiftMinSteer": 0.7,
+        "shiftMaxSteer": 3.5,
+        "shiftBoostSpeed0": 35.25,
+        "shiftBoostSpeed1": 37.05,
+        "shiftBoostTime0": 0.9,
+        "shiftBoostTime1": 1.1,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.40598,
+            15.0
+          ],
+          [
+            3.20598,
+            20.0
+          ],
+          [
+            2.92222,
+            25.0
+          ],
+          [
+            2.60222,
+            30.0
+          ],
+          [
+            2.60222,
+            35.0
+          ],
+          [
+            2.40222,
+            40.5
+          ],
+          [
+            2.40222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            900.0,
+            1000.0
+          ],
+          [
+            900.0,
+            2300.0
+          ],
+          [
+            800.0,
+            3000.0
+          ],
+          [
+            700.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            590.0,
+            4600.0
+          ],
+          [
+            560.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1011003,
+      "key": "car_nikola_3",
+      "name": "尼古拉机械号 Lv.3",
+      "series": "nikola_evo",
+      "tier": 3,
+      "evo": true,
+      "stats": {
+        "desp": "Nikola Car Lv.3",
+        "lowMode": "car-p02/car_nikola_3_lod0",
+        "mass": 2500,
+        "maxSpeed": 32.7,
+        "shiftMaxSpeed": 33.0,
+        "shiftMinSteer": 0.7,
+        "shiftMaxSteer": 3.5,
+        "shiftBoostSpeed0": 36.7,
+        "shiftBoostSpeed1": 38.5,
+        "shiftBoostTime0": 0.9,
+        "shiftBoostTime1": 1.1,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.40598,
+            15.0
+          ],
+          [
+            3.20598,
+            20.0
+          ],
+          [
+            2.92222,
+            25.0
+          ],
+          [
+            2.60222,
+            30.0
+          ],
+          [
+            2.60222,
+            35.0
+          ],
+          [
+            2.40222,
+            40.5
+          ],
+          [
+            2.40222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            900.0,
+            1000.0
+          ],
+          [
+            900.0,
+            2300.0
+          ],
+          [
+            800.0,
+            3000.0
+          ],
+          [
+            700.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            590.0,
+            4600.0
+          ],
+          [
+            560.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    },
+    {
+      "id": 1011004,
+      "key": "car_nikola_4",
+      "name": "尼古拉机械号 Lv.4",
+      "series": "nikola_evo",
+      "tier": 4,
+      "evo": true,
+      "stats": {
+        "desp": "Nikola Car Lv.4",
+        "lowMode": "car-p02/car_nikola_4_lod0",
+        "mass": 2850,
+        "maxSpeed": 34.15,
+        "shiftMaxSpeed": 34.45,
+        "shiftMinSteer": 0.7,
+        "shiftMaxSteer": 3.5,
+        "shiftBoostSpeed0": 38.15,
+        "shiftBoostSpeed1": 39.95,
+        "shiftBoostTime0": 0.9,
+        "shiftBoostTime1": 1.1,
+        "shiftBoostSmallTime": 0.8,
+        "shiftBoostBigTime": 2.0,
+        "shiftStiffnessFactor": 10,
+        "steering": [
+          [
+            15.4712,
+            3.0
+          ],
+          [
+            4.180185,
+            10.0
+          ],
+          [
+            3.40598,
+            15.0
+          ],
+          [
+            3.20598,
+            20.0
+          ],
+          [
+            2.92222,
+            25.0
+          ],
+          [
+            2.60222,
+            30.0
+          ],
+          [
+            2.60222,
+            35.0
+          ],
+          [
+            2.40222,
+            40.5
+          ],
+          [
+            2.40222,
+            45.0
+          ]
+        ],
+        "motorForward": [
+          [
+            900.0,
+            1000.0
+          ],
+          [
+            900.0,
+            2300.0
+          ],
+          [
+            800.0,
+            3000.0
+          ],
+          [
+            700.0,
+            4000.0
+          ],
+          [
+            630.0,
+            4300.0
+          ],
+          [
+            590.0,
+            4600.0
+          ],
+          [
+            560.0,
+            5000.0
+          ]
+        ]
+      },
+      "edition": "mk2"
+    }
+  ],
+  "soundsMeta": {
+    "10001": {
+      "volume": 0.8,
+      "loop": true,
+      "type": 0
+    },
+    "10101": {
+      "volume": 0.6,
+      "loop": true,
+      "type": 0
+    },
+    "10201": {
+      "volume": 0.6,
+      "loop": true,
+      "type": 0
+    },
+    "10301": {
+      "volume": 0.6,
+      "loop": true,
+      "type": 0
+    },
+    "10401": {
+      "volume": 0.6,
+      "loop": true,
+      "type": 0
+    },
+    "10501": {
+      "volume": 0.6,
+      "loop": true,
+      "type": 0
+    },
+    "10601": {
+      "volume": 0.6,
+      "loop": true,
+      "type": 0
+    },
+    "10701": {
+      "volume": 0.6,
+      "loop": true,
+      "type": 0
+    },
+    "10801": {
+      "volume": 0.6,
+      "loop": true,
+      "type": 0
+    },
+    "10901": {
+      "volume": 0.6,
+      "loop": true,
+      "type": 0
+    },
+    "11001": {
+      "volume": 0.6,
+      "loop": true,
+      "type": 0
+    },
+    "11002": {
+      "volume": 0.6,
+      "loop": true,
+      "type": 0
+    },
+    "20103": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "20106": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "20202": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "20204": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "20401": {
+      "volume": 1.0,
+      "loop": true,
+      "type": 1
+    },
+    "20404": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "20501": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "20502": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "20601": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "20602": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "20701": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "20702": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "20801": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "20802": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "20901": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "20904": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30101": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    },
+    "30102": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30103": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30104": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30105": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30106": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30107": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30109": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30110": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30201": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    },
+    "30202": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30204": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30205": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30206": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30207": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30208": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30209": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30210": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30301": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    },
+    "30302": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30303": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30304": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30305": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30306": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30307": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30308": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30309": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30310": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30401": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    },
+    "30402": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30403": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30404": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30405": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    },
+    "30406": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30407": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30408": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30409": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30410": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30501": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    },
+    "30502": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30503": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30504": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30505": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30506": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30507": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30508": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30509": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30510": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30601": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    },
+    "30602": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    },
+    "30603": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    },
+    "30604": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    },
+    "30605": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    },
+    "30606": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    },
+    "30607": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    },
+    "30608": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    },
+    "30609": {
+      "volume": 2.0,
+      "loop": false,
+      "type": 1
+    },
+    "30610": {
+      "volume": 2.0,
+      "loop": false,
+      "type": 1
+    },
+    "30701": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    },
+    "30702": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30703": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30704": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30705": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30706": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30707": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30708": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30709": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30710": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30901": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    },
+    "30902": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30903": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30904": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30905": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30906": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30907": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30908": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30909": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30910": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30801": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    },
+    "30802": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30803": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30804": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30805": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30806": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30807": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30808": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30809": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "30810": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "31001": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    },
+    "31002": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    },
+    "31003": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    },
+    "31004": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    },
+    "31005": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    },
+    "31006": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    },
+    "31007": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    },
+    "31008": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    },
+    "31009": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    },
+    "31010": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    },
+    "40002": {
+      "volume": 3.0,
+      "loop": false,
+      "type": 1
+    },
+    "40003": {
+      "volume": 3.0,
+      "loop": false,
+      "type": 0
+    },
+    "40011": {
+      "volume": 3.0,
+      "loop": false,
+      "type": 0
+    },
+    "40012": {
+      "volume": 3.0,
+      "loop": false,
+      "type": 0
+    },
+    "40008": {
+      "volume": 0.05,
+      "loop": false,
+      "type": 1
+    },
+    "40009": {
+      "volume": 0.05,
+      "loop": false,
+      "type": 1
+    },
+    "50001": {
+      "volume": 0.6,
+      "loop": false,
+      "type": 1
+    },
+    "50002": {
+      "volume": 0.6,
+      "loop": false,
+      "type": 0
+    },
+    "51001": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "51002": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "51003": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "51201": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "51202": {
+      "volume": 1.0,
+      "loop": true,
+      "type": 1
+    },
+    "51204": {
+      "volume": 2.0,
+      "loop": false,
+      "type": 1
+    },
+    "51301": {
+      "volume": 0.6,
+      "loop": true,
+      "type": 1
+    },
+    "51601": {
+      "volume": 1.0,
+      "loop": true,
+      "type": 1
+    },
+    "51602": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "51701": {
+      "volume": 0.5,
+      "loop": false,
+      "type": 1
+    },
+    "52001": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    },
+    "52101": {
+      "volume": 1.0,
+      "loop": true,
+      "type": 1
+    },
+    "52102": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "52301": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    },
+    "52401": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    },
+    "52402": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    },
+    "52601": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "52701": {
+      "volume": 4.0,
+      "loop": false,
+      "type": 1
+    },
+    "52702": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    },
+    "52801": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    },
+    "52901": {
+      "volume": 1.0,
+      "loop": true,
+      "type": 1
+    },
+    "60002": {
+      "volume": 0.9,
+      "loop": true,
+      "type": 0
+    },
+    "60003": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    },
+    "60004": {
+      "volume": 0.5,
+      "loop": false,
+      "type": 0
+    },
+    "60014": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    },
+    "60015": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    },
+    "60016": {
+      "volume": 1.3,
+      "loop": true,
+      "type": 0
+    },
+    "40013": {
+      "volume": 0.226,
+      "loop": true,
+      "type": 0
+    },
+    "40014": {
+      "volume": 0.32,
+      "loop": true,
+      "type": 0
+    },
+    "40015": {
+      "volume": 0.312,
+      "loop": true,
+      "type": 0
+    },
+    "40301": {
+      "volume": 0.0,
+      "loop": true,
+      "type": 0
+    },
+    "40302": {
+      "volume": 0.0,
+      "loop": true,
+      "type": 0
+    },
+    "40303": {
+      "volume": 0.0,
+      "loop": true,
+      "type": 0
+    },
+    "40101": {
+      "volume": 0.0,
+      "loop": true,
+      "type": 0
+    },
+    "40102": {
+      "volume": 0.0,
+      "loop": true,
+      "type": 0
+    },
+    "40103": {
+      "volume": 0.0,
+      "loop": true,
+      "type": 0
+    },
+    "40201": {
+      "volume": 0.0,
+      "loop": true,
+      "type": 0
+    },
+    "40202": {
+      "volume": 0.0,
+      "loop": true,
+      "type": 0
+    },
+    "40203": {
+      "volume": 0.0,
+      "loop": true,
+      "type": 0
+    },
+    "40401": {
+      "volume": 0.0,
+      "loop": true,
+      "type": 0
+    },
+    "40402": {
+      "volume": 0.0,
+      "loop": true,
+      "type": 0
+    },
+    "40403": {
+      "volume": 0.0,
+      "loop": true,
+      "type": 0
+    },
+    "40501": {
+      "volume": 0.0,
+      "loop": true,
+      "type": 0
+    },
+    "40502": {
+      "volume": 0.0,
+      "loop": true,
+      "type": 0
+    },
+    "40503": {
+      "volume": 0.0,
+      "loop": true,
+      "type": 0
+    },
+    "40601": {
+      "volume": 0.0,
+      "loop": true,
+      "type": 0
+    },
+    "40602": {
+      "volume": 0.0,
+      "loop": true,
+      "type": 0
+    },
+    "40603": {
+      "volume": 0.0,
+      "loop": true,
+      "type": 0
+    },
+    "40701": {
+      "volume": 0.0,
+      "loop": true,
+      "type": 0
+    },
+    "40702": {
+      "volume": 0.0,
+      "loop": true,
+      "type": 0
+    },
+    "40703": {
+      "volume": 0.0,
+      "loop": true,
+      "type": 0
+    },
+    "40801": {
+      "volume": 0.0,
+      "loop": true,
+      "type": 0
+    },
+    "40802": {
+      "volume": 0.0,
+      "loop": true,
+      "type": 0
+    },
+    "40803": {
+      "volume": 0.0,
+      "loop": true,
+      "type": 0
+    },
+    "40901": {
+      "volume": 10.0,
+      "loop": true,
+      "type": 0
+    },
+    "40902": {
+      "volume": 10.0,
+      "loop": true,
+      "type": 0
+    },
+    "40903": {
+      "volume": 10.0,
+      "loop": true,
+      "type": 0
+    },
+    "41001": {
+      "volume": 10.0,
+      "loop": true,
+      "type": 0
+    },
+    "41002": {
+      "volume": 10.0,
+      "loop": true,
+      "type": 0
+    },
+    "41003": {
+      "volume": 10.0,
+      "loop": true,
+      "type": 0
+    },
+    "60040": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    },
+    "60041": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    },
+    "60025": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    },
+    "21001": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "21002": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "21003": {
+      "volume": 1.0,
+      "loop": true,
+      "type": 1
+    },
+    "21004": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "21005": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 1
+    },
+    "21006": {
+      "volume": 1.0,
+      "loop": true,
+      "type": 1
+    },
+    "21007": {
+      "volume": 1.0,
+      "loop": true,
+      "type": 1
+    },
+    "21008": {
+      "volume": 1.0,
+      "loop": true,
+      "type": 1
+    },
+    "60017": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    },
+    "30811": {
+      "volume": 1.0,
+      "loop": false,
+      "type": 0
+    }
+  },
+  "funmakerMk1": {
+    "refreshTimeLength": 4.0,
+    "visibleInterval": [
+      -50.0,
+      100.0
+    ],
+    "checkPointRatio": 0.8,
+    "finalRushDistance": 300.0,
+    "finalRushSpeedDelta": -5.0,
+    "visibleSpeed": {
+      "0": [
+        18.0,
+        27.0
+      ],
+      "1": [
+        25.0,
+        31.0
+      ],
+      "2": [
+        25.0,
+        34.0
+      ]
+    },
+    "invisibleSpeed": {
+      "0": [
+        14.0,
+        31.0
+      ],
+      "1": [
+        21.0,
+        35.0
+      ],
+      "2": [
+        25.0,
+        40.0
+      ]
+    }
+  },
+  "funmakerMk2": {
+    "refreshTimeLength": 4.0,
+    "visibleInterval": [
+      -50.0,
+      100.0
+    ],
+    "checkPointRatio": 0.8,
+    "finalRushDistance": 300.0,
+    "finalRushSpeedDelta": -5.0,
+    "visibleSpeed": {
+      "0": [
+        20.0,
+        25.0
+      ],
+      "1": [
+        23.0,
+        29.0
+      ],
+      "2": [
+        25.0,
+        33.0
+      ],
+      "3": [
+        23.0,
+        39.0
+      ],
+      "4": [
+        28.0,
+        37.0
+      ]
+    },
+    "invisibleSpeed": {
+      "0": [
+        16.0,
+        30.0
+      ],
+      "1": [
+        18.0,
+        33.0
+      ],
+      "2": [
+        20.0,
+        38.0
+      ],
+      "3": [
+        15.0,
+        55.0
+      ],
+      "4": [
+        26.0,
+        52.0
+      ]
+    }
+  },
+  "funmaker": {
+    "refreshTimeLength": 4.0,
+    "visibleInterval": [
+      -50.0,
+      100.0
+    ],
+    "checkPointRatio": 0.8,
+    "finalRushDistance": 300.0,
+    "finalRushSpeedDelta": -5.0,
+    "visibleSpeed": {
+      "0": [
+        20.0,
+        25.0
+      ],
+      "1": [
+        23.0,
+        29.0
+      ],
+      "2": [
+        25.0,
+        33.0
+      ],
+      "3": [
+        23.0,
+        39.0
+      ],
+      "4": [
+        28.0,
+        37.0
+      ]
+    },
+    "invisibleSpeed": {
+      "0": [
+        16.0,
+        30.0
+      ],
+      "1": [
+        18.0,
+        33.0
+      ],
+      "2": [
+        20.0,
+        38.0
+      ],
+      "3": [
+        15.0,
+        55.0
+      ],
+      "4": [
+        26.0,
+        52.0
+      ]
+    }
+  },
+  "mk1Milestones": {
+    "characters": {},
+    "tracks": {}
+  }
+}

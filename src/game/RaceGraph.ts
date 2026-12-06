@@ -1,0 +1,419 @@
+import * as THREE from 'three';
+import type { RaceNodeData, TrackMeta } from '../types';
+
+export interface GraphEdge {
+  from: number;
+  to: number;
+  ax: number;
+  ay?: number;
+  az: number;
+  bx: number;
+  by?: number;
+  bz: number;
+  length: number;
+  dirX: number;
+  dirZ: number;
+  width: number;
+}
+
+export interface ProgressSample {
+  edgeIndex: number;
+  s: number;           // distance along main loop [0, lapLength)
+  lateralOffset: number;
+  tangentX: number;
+  tangentZ: number;
+  roadWidth: number;
+  maxSpeed: number | null;
+}
+
+export class RaceGraph {
+  public nodes = new Map<number, RaceNodeData>();
+  public edges: GraphEdge[] = [];
+  public adjacency = new Map<number, number[]>();
+  public mainLoop: number[] = [];
+  public nodeS = new Map<number, number>();
+  public lapLength = 100;
+  public readonly hasElevation: boolean;
+  public readonly sectorFractions: [number, number];
+  private readonly timedEdgeLengths = new Map<number, number>();
+
+  public crossOver: { p1: [number, number]; p2: [number, number] } | null = null;
+  public recoverPoints: { pos: THREE.Vector3; forward: THREE.Vector3; s: number }[] = [];
+
+  constructor(meta: TrackMeta) {
+    this.hasElevation = meta.raceGraph.nodes.some(node => node.y !== undefined);
+    for (const n of meta.raceGraph.nodes) {
+      this.nodes.set(n.index, n);
+    }
+    for (const [u, v] of meta.raceGraph.edges) {
+      const nu = this.nodes.get(u);
+      const nv = this.nodes.get(v);
+      if (!nu || !nv) continue;
+      const dx = nv.x - nu.x;
+      const dz = nv.z - nu.z;
+      const length = Math.hypot(dx, dz) || 1;
+      const idx = this.edges.length;
+      this.edges.push({
+        from: u,
+        to: v,
+        ax: nu.x,
+        ay: nu.y,
+        az: nu.z,
+        bx: nv.x,
+        by: nv.y,
+        bz: nv.z,
+        length,
+        dirX: dx / length,
+        dirZ: dz / length,
+        width: (nu.lwidth + nu.rwidth + nv.lwidth + nv.rwidth) * 0.25,
+      });
+      if (!this.adjacency.has(u)) this.adjacency.set(u, []);
+      this.adjacency.get(u)!.push(idx);
+    }
+
+    // Build primary main loop starting from node 0 following first outgoing edge
+    const visited = new Set<number>();
+    let cur = 0;
+    let accumS = 0;
+    if (!this.nodes.has(0) && meta.raceGraph.nodes.length > 0) {
+      cur = meta.raceGraph.nodes[0].index;
+    }
+    for (let step = 0; step < this.edges.length + 5; step++) {
+      if (visited.has(cur)) break;
+      visited.add(cur);
+      this.mainLoop.push(cur);
+      this.nodeS.set(cur, accumS);
+      const outEdges = this.adjacency.get(cur);
+      if (!outEdges || outEdges.length === 0) break;
+      const e = this.edges[outEdges[0]];
+      accumS += e.length;
+      cur = e.to;
+    }
+    this.lapLength = Math.max(accumS, 100);
+
+    // Assign s to any shortcut branch nodes via BFS from mainLoop
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const e of this.edges) {
+        if (this.nodeS.has(e.from) && !this.nodeS.has(e.to)) {
+          this.nodeS.set(e.to, (this.nodeS.get(e.from)! + e.length) % this.lapLength);
+          changed = true;
+        }
+      }
+    }
+
+    this.crossOver = meta.raceGraph.crossOver;
+    if (this.hasElevation) this.alignShortcutProgress();
+    const checkpoints = this.hasElevation
+      ? [meta.raceGraph.time1[0], meta.raceGraph.time2[0]].map(node => this.nodeS.get(node) ?? 0).sort((a, b) => a - b)
+      : [];
+    this.sectorFractions = checkpoints.length === 2 && checkpoints[0] > 0 && checkpoints[1] > checkpoints[0]
+      ? [checkpoints[0] / this.lapLength, checkpoints[1] / this.lapLength]
+      : [1 / 3, 2 / 3];
+
+    // Precompute recover points with their s along the track
+    for (const rp of meta.recoverPoints || []) {
+      const pos = new THREE.Vector3(rp.pos[0], rp.pos[1], rp.pos[2]);
+      const fwd = new THREE.Vector3(rp.forward[0], rp.forward[1], rp.forward[2]).normalize();
+      const sample = this.projectPosition(pos.x, pos.z, pos.y);
+      this.recoverPoints.push({ pos, forward: fwd, s: sample.s });
+    }
+  }
+
+  private alignShortcutProgress(): void {
+    const mainNodes = new Set(this.mainLoop);
+    for (const origin of this.mainLoop) {
+      for (const fork of this.adjacency.get(origin)?.slice(1) ?? []) {
+        const path = [fork], seen = new Set<number>([origin]);
+        let next = this.edges[fork].to;
+        while (!mainNodes.has(next) && !seen.has(next)) {
+          seen.add(next);
+          const following = this.adjacency.get(next)?.[0];
+          if (following === undefined) break;
+          path.push(following);
+          next = this.edges[following].to;
+        }
+        if (!mainNodes.has(next) || next === origin) continue;
+        let s = this.nodeS.get(origin)!;
+        const span = (this.nodeS.get(next)! - s + this.lapLength) % this.lapLength;
+        const length = path.reduce((total, index) => total + this.edges[index].length, 0);
+        for (const index of path) {
+          const edge = this.edges[index], distance = edge.length * span / length;
+          this.nodeS.set(edge.from, s % this.lapLength);
+          this.timedEdgeLengths.set(index, distance);
+          s += distance;
+        }
+      }
+    }
+  }
+
+  projectPosition(x: number, z: number, y?: number): ProgressSample {
+    let bestDistSq = Infinity;
+    let bestEdgeIdx = 0;
+    let bestT = 0;
+
+    for (let i = 0; i < this.edges.length; i++) {
+      const e = this.edges[i];
+      const vx = x - e.ax;
+      const vz = z - e.az;
+      const dx = e.bx - e.ax;
+      const dz = e.bz - e.az;
+      const useHeight = y !== undefined && e.ay !== undefined && e.by !== undefined;
+      const vy = useHeight ? (y - e.ay!) * 1.5 : 0;
+      const dy = useHeight ? (e.by! - e.ay!) * 1.5 : 0;
+      const lenSq = e.length * e.length + dy * dy;
+      let t = (vx * dx + vy * dy + vz * dz) / (lenSq || 1);
+      if (t < 0) t = 0;
+      else if (t > 1) t = 1;
+      const px = e.ax + t * dx;
+      const pz = e.az + t * dz;
+      const dSq = (x - px) * (x - px) + (z - pz) * (z - pz) + (vy - t * dy) ** 2;
+      if (dSq < bestDistSq) {
+        bestDistSq = dSq;
+        bestEdgeIdx = i;
+        bestT = t;
+      }
+    }
+
+    const edge = this.edges[bestEdgeIdx];
+    if (!edge) {
+      return {
+        edgeIndex: 0,
+        s: 0,
+        lateralOffset: 0,
+        tangentX: 0,
+        tangentZ: -1,
+        roadWidth: 12,
+        maxSpeed: null,
+      };
+    }
+    const baseS = this.nodeS.get(edge.from) ?? 0;
+    const s = (baseS + bestT * (this.timedEdgeLengths.get(bestEdgeIdx) ?? edge.length)) % this.lapLength;
+    // Signed lateral offset (right = +)
+    const rightX = -edge.dirZ;
+    const rightZ = edge.dirX;
+    const px = edge.ax + bestT * (edge.bx - edge.ax);
+    const pz = edge.az + bestT * (edge.bz - edge.az);
+    const lateralOffset = (x - px) * rightX + (z - pz) * rightZ;
+    const destNode = this.nodes.get(edge.to);
+
+    return {
+      edgeIndex: bestEdgeIdx,
+      s,
+      lateralOffset,
+      tangentX: edge.dirX,
+      tangentZ: edge.dirZ,
+      roadWidth: edge.width,
+      maxSpeed: destNode?.maxSpeed ?? null,
+    };
+  }
+
+  getLookaheadTarget(
+    currentEdgeIdx: number,
+    x: number,
+    z: number,
+    lookAheadDist: number,
+    laneOffset: number,
+    allowShortcuts = true,
+  ): { x: number; z: number; tangentX: number; tangentZ: number; maxSpeed: number | null } {
+    const startEdge = this.edges[currentEdgeIdx];
+    if (!startEdge) {
+      return { x, z, tangentX: 0, tangentZ: -1, maxSpeed: null };
+    }
+
+    // Find current t on startEdge
+    const dx = startEdge.bx - startEdge.ax;
+    const dz = startEdge.bz - startEdge.az;
+    let t = ((x - startEdge.ax) * dx + (z - startEdge.az) * dz) / (startEdge.length * startEdge.length || 1);
+    t = Math.max(0, Math.min(1, t));
+
+    let rem = lookAheadDist;
+    let edge = startEdge;
+    let edgeDistLeft = (1 - t) * edge.length;
+
+    while (rem > edgeDistLeft) {
+      rem -= edgeDistLeft;
+      const nextList = this.adjacency.get(edge.to);
+      if (!nextList || nextList.length === 0) break;
+      const pick = allowShortcuts && nextList.length > 1 ? nextList[0] : nextList[0];
+      edge = this.edges[pick];
+      edgeDistLeft = edge.length;
+      t = 0;
+    }
+
+    const finalT = Math.min(1, t + rem / (edge.length || 1));
+    const cx = edge.ax + finalT * (edge.bx - edge.ax);
+    const cz = edge.az + finalT * (edge.bz - edge.az);
+    const rightX = -edge.dirZ;
+    const rightZ = edge.dirX;
+    const clampedLane = Math.max(-edge.width * 0.4, Math.min(edge.width * 0.4, laneOffset));
+    const destNode = this.nodes.get(edge.to);
+
+    return {
+      x: cx + rightX * clampedLane,
+      z: cz + rightZ * clampedLane,
+      tangentX: edge.dirX,
+      tangentZ: edge.dirZ,
+      maxSpeed: destNode?.maxSpeed ?? null,
+    };
+  }
+
+  public getUpcomingTurnHint(
+    edgeIndex: number,
+    x: number,
+    z: number,
+  ): { dir: 'left' | 'right'; angleDeg: number } | null {
+    const startEdge = this.edges[edgeIndex];
+    if (!startEdge) return null;
+
+    const dx = startEdge.bx - startEdge.ax;
+    const dz = startEdge.bz - startEdge.az;
+    let t = ((x - startEdge.ax) * dx + (z - startEdge.az) * dz) / (startEdge.length * startEdge.length || 1);
+    t = Math.max(0, Math.min(1, t));
+
+    let edge = startEdge;
+    let dist = (1 - t) * edge.length;
+    let totalRad = 0;
+
+    for (let step = 0; step < this.edges.length + 2; step++) {
+      if (dist > 55) break;
+      const nextList = this.adjacency.get(edge.to);
+      if (!nextList || nextList.length === 0) break;
+      const nextEdge = this.edges[nextList[0]];
+      if (!nextEdge) break;
+
+      if (dist >= 28) {
+        const cross = edge.dirX * nextEdge.dirZ - edge.dirZ * nextEdge.dirX;
+        const dot = edge.dirX * nextEdge.dirX + edge.dirZ * nextEdge.dirZ;
+        totalRad += Math.atan2(cross, dot);
+      }
+
+      edge = nextEdge;
+      dist += edge.length;
+    }
+
+    const angleDeg = (Math.abs(totalRad) * 180) / Math.PI;
+    if (angleDeg <= 38) return null;
+    // In XZ where +Z is yaw=0 and +X is left (steer=+1): cross < 0 is left, cross > 0 is right
+    return {
+      dir: totalRad < 0 ? 'left' : 'right',
+      angleDeg: Math.round(angleDeg),
+    };
+  }
+
+  getMainLoopPointAtS(targetS: number): { pos: THREE.Vector3; tangentX: number; tangentZ: number } {
+    let wrappedS = targetS % this.lapLength;
+    if (wrappedS < 0) wrappedS += this.lapLength;
+    for (let i = 0; i < this.mainLoop.length; i++) {
+      const u = this.mainLoop[i];
+      const outEdges = this.adjacency.get(u);
+      if (!outEdges || outEdges.length === 0) continue;
+      const e = this.edges[outEdges[0]];
+      const s0 = this.nodeS.get(u) ?? 0;
+      if (wrappedS >= s0 && wrappedS <= s0 + e.length) {
+        const t = (wrappedS - s0) / (e.length || 1);
+        return {
+          pos: new THREE.Vector3(e.ax + t * (e.bx - e.ax), THREE.MathUtils.lerp(e.ay ?? 0, e.by ?? 0, t), e.az + t * (e.bz - e.az)),
+          tangentX: e.dirX,
+          tangentZ: e.dirZ,
+        };
+      }
+    }
+    const e0 = this.edges[0];
+    return {
+      pos: new THREE.Vector3(e0?.ax ?? 0, 0, e0?.az ?? 0),
+      tangentX: e0?.dirX ?? 0,
+      tangentZ: e0?.dirZ ?? -1,
+    };
+  }
+
+  getNearestRecoverPoint(pos: THREE.Vector3, currentS: number): { pos: THREE.Vector3; forward: THREE.Vector3 } {
+    let rx: number;
+    let ry: number;
+    let rz: number;
+
+    let pickedRecover = false;
+    if (this.recoverPoints.length > 0) {
+      let best = this.recoverPoints[0];
+      let bestScore = Infinity;
+      for (const rp of this.recoverPoints) {
+        const d = Math.hypot(rp.pos.x - pos.x, rp.pos.z - pos.z);
+        if (this.hasElevation && Math.abs(rp.pos.y - pos.y) > 10) continue;
+        let ds = Math.abs(rp.s - currentS);
+        if (ds > this.lapLength * 0.5) ds = this.lapLength - ds;
+        // Strongly prefer points matching current track progress s
+        const score = ds * 1.6 + d * 0.6;
+        if (score < bestScore) {
+          bestScore = score;
+          best = rp;
+        }
+      }
+      if (bestScore < Infinity && Math.hypot(best.pos.x - pos.x, best.pos.z - pos.z) < 65) {
+        rx = best.pos.x;
+        ry = best.pos.y;
+        rz = best.pos.z;
+        pickedRecover = true;
+      }
+    }
+
+    if (!pickedRecover!) {
+      const ml = this.getMainLoopPointAtS(currentS);
+      rx = ml.pos.x;
+      ry = this.hasElevation ? ml.pos.y : pos.y + 4;
+      rz = ml.pos.z;
+    }
+
+    // Never trust Unity rp.forward (often reversed/sideways); derive heading from RaceGraph lookahead
+    const sample = this.projectPosition(rx!, rz!, ry!);
+    const look = this.getLookaheadTarget(sample.edgeIndex, rx!, rz!, 14, 0, true);
+    const fdx = look.x - rx!;
+    const fdz = look.z - rz!;
+    const flen = Math.hypot(fdx, fdz);
+    const forward =
+      flen > 0.5
+        ? new THREE.Vector3(fdx / flen, 0, fdz / flen)
+        : new THREE.Vector3(sample.tangentX, 0, sample.tangentZ).normalize();
+
+    return { pos: new THREE.Vector3(rx!, ry!, rz!), forward };
+  }
+}
+
+// Transform only the metadata owned by this track variant in the loader cache.
+export function reverseTrackMeta(meta: TrackMeta): void {
+  const graph = new RaceGraph(meta);
+  const loop = graph.mainLoop;
+  const start = graph.nodes.get(loop[0]);
+  if (!start) return;
+
+  // Keep the primary lap first at each fork, including where a shortcut rejoins it.
+  const primary = new Map<number, number>();
+  for (let i = 0; i < loop.length; i++) {
+    primary.set(loop[i], loop[(i + 1) % loop.length]);
+  }
+  const reversed: [number, number][] = [];
+  for (let i = loop.length - 1; i >= 0; i--) {
+    reversed.push([primary.get(loop[i])!, loop[i]]);
+  }
+  for (const [from, to] of meta.raceGraph.edges) {
+    if (primary.get(from) !== to) reversed.push([to, from]);
+  }
+  meta.raceGraph.edges = reversed;
+  for (const node of meta.raceGraph.nodes) {
+    [node.lwidth, node.rwidth] = [node.rwidth, node.lwidth];
+  }
+  // Rotate the grid across the timing line, keeping pole position in front.
+  for (const slot of meta.startGrid) {
+    slot.pos[0] = 2 * start.x - slot.pos[0];
+    slot.pos[2] = 2 * start.z - slot.pos[2];
+    slot.forward[0] *= -1;
+    slot.forward[2] *= -1;
+  }
+  meta.waypoints.reverse();
+  for (const entry of [...meta.recoverPoints, ...meta.jumpPlatforms, ...meta.speedUps, ...meta.bouncePads]) {
+    if (entry.forward && !('approachOnly' in entry && entry.approachOnly)) {
+      entry.forward[0] *= -1;
+      entry.forward[2] *= -1;
+    }
+  }
+}

@@ -1,0 +1,928 @@
+import * as THREE from 'three';
+import { baseTrackKey } from '../types';
+import type { AssembledKart, QualityLevel } from '../types';
+import { ExhaustTrail, createExhaustMaterial } from './ExhaustTrail';
+import type { AssetLoader } from '../assets/AssetLoader';
+import type { KartEntity } from './KartPhysics';
+
+interface Particle {
+  mesh: THREE.Mesh;
+  vel: THREE.Vector3;
+  life: number;
+  maxLife: number;
+  baseScale: number;
+  gravity: number;
+  flutter: boolean;
+  plume: boolean;
+  active: boolean;
+}
+
+const MAX_POOL_SIZE = 180;
+const MAX_SKIDMARKS = 1600;
+
+const QUALITY_POOL_CAP: Record<QualityLevel, number> = {
+  high: 180,
+  medium: 96,
+  low: 40,
+};
+
+export class VfxSystem {
+  private group = new THREE.Group();
+  private shadows: THREE.Mesh[] = [];
+  private clouds: THREE.Mesh[] = [];
+  private dizzyGroups: THREE.Group[] = [];
+  private starHues: number[] = [];
+  private wasRainbow: boolean[] = [];
+  private activeRainbowMats: (AssembledKart['matColors'] | null)[] = [];
+  private tireTrails: { active: boolean; left: THREE.Vector3; right: THREE.Vector3 }[] = [];
+  private trailLeft = new THREE.Vector3();
+  private trailRight = new THREE.Vector3();
+
+  private particles: Particle[] = [];
+  private activePoolLimit = QUALITY_POOL_CAP.high;
+  private skidmarksEnabled = true;
+  private terrainParticlesEnabled = true;
+
+  private skidMesh: THREE.Mesh;
+  private skidCursor = 0;
+  private skidPositions = new THREE.BufferAttribute(new Float32Array(MAX_SKIDMARKS * 18), 3).setUsage(THREE.DynamicDrawUsage);
+
+  private readonly effectGeo = new THREE.PlaneGeometry(1, 1);
+  private readonly effectMaps = new Map<string, THREE.Texture>();
+  private readonly sprites = new Set<THREE.Material>();
+  private readonly driftSmoke = this.sprite('drift', 0xdbcabd, 0.25);
+  private readonly volcanoSmoke = this.makeVolcanoSmoke();
+  private readonly exhaustMaterial = createExhaustMaterial();
+  private readonly exhaust: ExhaustTrail[] = [];
+  private readonly speedStreak = this.sprite('speedy', 0xdff6ff, 0.62, true);
+  private readonly waves: { root: THREE.Object3D; material: THREE.MeshBasicMaterial; life: number }[] = [];
+  private waveSource?: THREE.Group;
+  private disposed = false;
+
+  private sparkGeo = new THREE.SphereGeometry(0.13, 6, 6);
+  private confettiGeo = new THREE.PlaneGeometry(0.22, 0.36);
+  private starGeo = new THREE.OctahedronGeometry(0.16, 0);
+
+  private blueMat = new THREE.MeshBasicMaterial({
+    color: 0x3bd4ff,
+    transparent: true,
+    opacity: 0.9,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  private orangeMat = new THREE.MeshBasicMaterial({
+    color: 0xff7b1c,
+    transparent: true,
+    opacity: 0.95,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  private boostMat = new THREE.MeshBasicMaterial({
+    color: 0xffe44d,
+    transparent: true,
+    opacity: 0.9,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  private boomMat = new THREE.MeshBasicMaterial({
+    color: 0xff451a,
+    transparent: true,
+    opacity: 0.85,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  private volcanoAshMat = new THREE.MeshBasicMaterial({
+    color: 0x3b383d,
+    transparent: true,
+    opacity: 0.56,
+    depthWrite: false,
+  });
+  private icePuffMat = new THREE.MeshBasicMaterial({
+    color: 0xbfe9ff,
+    transparent: true,
+    opacity: 0.72,
+    depthWrite: false,
+  });
+  private volcanoAshTimer = 0;
+  private windMat = new THREE.MeshBasicMaterial({
+    color: 0xdff6ff,
+    transparent: true,
+    opacity: 0.65,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+
+  private grassMat = new THREE.MeshBasicMaterial({ color: 0x5fb847, transparent: true, opacity: 0.88, depthWrite: false });
+  private mudMat = new THREE.MeshBasicMaterial({ color: 0x6b4c2a, transparent: true, opacity: 0.88, depthWrite: false });
+  private sandMat = new THREE.MeshBasicMaterial({ color: 0xd8b46e, transparent: true, opacity: 0.85, depthWrite: false });
+  private snowMat = new THREE.MeshBasicMaterial({ color: 0xdff4ff, transparent: true, opacity: 0.9, depthWrite: false });
+  private waterMat = new THREE.MeshBasicMaterial({ color: 0xaee8ff, transparent: true, opacity: 0.88, depthWrite: false });
+
+  private confettiMats = [
+    new THREE.MeshBasicMaterial({ color: 0xff4d6d, side: THREE.DoubleSide }),
+    new THREE.MeshBasicMaterial({ color: 0xffd166, side: THREE.DoubleSide }),
+    new THREE.MeshBasicMaterial({ color: 0x06d6a0, side: THREE.DoubleSide }),
+    new THREE.MeshBasicMaterial({ color: 0x118ab2, side: THREE.DoubleSide }),
+    new THREE.MeshBasicMaterial({ color: 0xc77dff, side: THREE.DoubleSide }),
+    new THREE.MeshBasicMaterial({ color: 0xff9f1c, side: THREE.DoubleSide }),
+  ];
+
+  private dizzyMat = new THREE.MeshBasicMaterial({ color: 0xffe042 });
+  private shadowGeo: THREE.PlaneGeometry;
+  private shadowMat: THREE.MeshBasicMaterial;
+  private shadowTex: THREE.CanvasTexture;
+  private cloudGeo: THREE.SphereGeometry;
+  private cloudMat: THREE.MeshLambertMaterial;
+  private skidGeo: THREE.BufferGeometry;
+  private skidMat: THREE.MeshBasicMaterial;
+
+  private tmpColor = new THREE.Color();
+  private tmpEmissive = new THREE.Color();
+
+  constructor(scene: THREE.Scene, loader: AssetLoader, kartCount: number) {
+    void loader.loadPropClone('prop_sphere').then(source => {
+      if (!this.disposed) this.waveSource = source;
+    }).catch(() => { /* Keep the fallback sphere if the asset cannot load. */ });
+    scene.add(this.group);
+    for (let i = 0; i < kartCount; i++) this.exhaust.push(new ExhaustTrail(this.group, this.exhaustMaterial));
+
+    // Soft radial dark shadow texture
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d')!;
+    const grad = ctx.createRadialGradient(64, 64, 8, 64, 64, 60);
+    grad.addColorStop(0, 'rgba(0, 0, 0, 0.58)');
+    grad.addColorStop(0.65, 'rgba(0, 0, 0, 0.28)');
+    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 128, 128);
+    this.shadowTex = new THREE.CanvasTexture(c);
+
+    this.shadowGeo = new THREE.PlaneGeometry(2.3, 3.0);
+    this.shadowGeo.rotateX(-Math.PI / 2);
+    this.shadowMat = new THREE.MeshBasicMaterial({
+      map: this.shadowTex,
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+    });
+
+    this.cloudGeo = new THREE.SphereGeometry(0.55, 10, 8);
+    this.cloudGeo.scale(1.5, 0.7, 1.1);
+    this.cloudMat = new THREE.MeshLambertMaterial({ color: 0x454c66, emissive: 0x222638 });
+
+    for (let i = 0; i < kartCount; i++) {
+      const sh = new THREE.Mesh(this.shadowGeo, this.shadowMat);
+      this.group.add(sh);
+      this.shadows.push(sh);
+
+      const cl = new THREE.Mesh(this.cloudGeo, this.cloudMat);
+      cl.visible = false;
+      this.group.add(cl);
+      this.clouds.push(cl);
+
+      const dizzy = new THREE.Group();
+      dizzy.visible = false;
+      for (let s = 0; s < 3; s++) {
+        const ang = (s / 3) * Math.PI * 2;
+        const star = new THREE.Mesh(this.starGeo, this.dizzyMat);
+        star.position.set(Math.cos(ang) * 0.58, 0, Math.sin(ang) * 0.58);
+        dizzy.add(star);
+      }
+      this.group.add(dizzy);
+      this.dizzyGroups.push(dizzy);
+      this.starHues.push(i * 0.15);
+      this.wasRainbow.push(false);
+      this.activeRainbowMats.push(null);
+      for (let wheel = 0; wheel < 2; wheel++) {
+        this.tireTrails.push({ active: false, left: new THREE.Vector3(), right: new THREE.Vector3() });
+      }
+    }
+
+    this.skidGeo = new THREE.BufferGeometry();
+    this.skidGeo.setAttribute('position', this.skidPositions);
+    this.skidGeo.setDrawRange(0, 0);
+    this.skidMat = new THREE.MeshBasicMaterial({
+      color: 0x18181e,
+      transparent: true,
+      opacity: 0.44,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+    });
+    this.skidMat.side = THREE.DoubleSide;
+    this.skidMesh = new THREE.Mesh(this.skidGeo, this.skidMat);
+    this.skidMesh.frustumCulled = false;
+    this.group.add(this.skidMesh);
+
+    // Particle pool
+    for (let i = 0; i < MAX_POOL_SIZE; i++) {
+      const m = new THREE.Mesh(this.sparkGeo, this.boostMat);
+      m.visible = false;
+      this.group.add(m);
+      this.particles.push({
+        mesh: m,
+        vel: new THREE.Vector3(),
+        life: 0,
+        maxLife: 0.25,
+        baseScale: 1,
+        gravity: 0,
+        flutter: false,
+        plume: false,
+        active: false,
+      });
+    }
+  }
+
+  private sprite(name: string, color: number, opacity: number, additive = false): THREE.MeshBasicMaterial {
+    const map = new THREE.TextureLoader().load(`assets/ui/effects_texture_${name}.png`);
+    map.colorSpace = THREE.SRGBColorSpace;
+    this.effectMaps.set(name, map);
+    const material = new THREE.MeshBasicMaterial({
+      map, color, transparent: true, opacity, depthWrite: false,
+      blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+    });
+    this.sprites.add(material);
+    return material;
+  }
+
+  private makeVolcanoSmoke(): THREE.MeshBasicMaterial[] {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 96;
+    const context = canvas.getContext('2d')!;
+    for (const [x, y, radius] of [[48, 47, 43], [33, 54, 25], [56, 31, 26], [61, 58, 25], [34, 33, 20]]) {
+      const gradient = context.createRadialGradient(x, y, 0, x, y, radius);
+      gradient.addColorStop(0, 'rgba(255,255,255,.52)');
+      gradient.addColorStop(0.55, 'rgba(255,255,255,.24)');
+      gradient.addColorStop(1, 'rgba(255,255,255,0)');
+      context.fillStyle = gradient;
+      context.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+    }
+    const map = new THREE.CanvasTexture(canvas);
+    this.effectMaps.set('volcanoSmoke', map);
+    return [0.09, 0.22, 0.41, 0.62].map(opacity => {
+      const smoke = new THREE.MeshBasicMaterial({
+        map, opacity, color: 0x38343a, transparent: true, depthWrite: false,
+      });
+      this.sprites.add(smoke);
+      return smoke;
+    });
+  }
+
+  spawnShockwave(pos: THREE.Vector3): void {
+    const wave = this.waves.find(candidate => candidate.life <= 0);
+    if (wave) {
+      wave.root.position.copy(pos);
+      wave.root.visible = true;
+      wave.life = 0.55;
+      return;
+    }
+    const material = new THREE.MeshBasicMaterial({
+      color: 0xffc28e, map: this.effectMaps.get('speedy'), opacity: 0.36, transparent: true,
+      depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    });
+    const root = this.waveSource?.clone(true) ?? new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12), material);
+    root.traverse(obj => {
+      if (obj instanceof THREE.Mesh) obj.material = material;
+    });
+    const bounds = new THREE.Box3().setFromObject(root);
+    const span = bounds.getSize(new THREE.Vector3());
+    root.scale.set(2 / (span.x || 2), 2 / (span.y || 2), 2 / (span.z || 2));
+    const waveRoot = new THREE.Group();
+    waveRoot.add(root);
+    waveRoot.userData.fallback = root instanceof THREE.Mesh && !this.waveSource;
+    waveRoot.position.copy(pos);
+    this.group.add(waveRoot);
+    this.waves.push({ root: waveRoot, material, life: 0.55 });
+  }
+
+  public setQuality(level: QualityLevel): void {
+    this.activePoolLimit = QUALITY_POOL_CAP[level] ?? QUALITY_POOL_CAP.high;
+    this.skidmarksEnabled = level !== 'low';
+    this.terrainParticlesEnabled = level !== 'low';
+    this.skidMesh.visible = this.skidmarksEnabled;
+    for (const trail of this.exhaust) {
+      trail.mesh.visible = level !== 'low';
+      if (level === 'low') trail.reset();
+    }
+
+    // Deactivate excess particles if downgraded mid-race
+    for (let i = this.activePoolLimit; i < this.particles.length; i++) {
+      if (this.particles[i].active) {
+        this.particles[i].active = false;
+        this.particles[i].mesh.visible = false;
+      }
+    }
+  }
+
+  private emitParticle(
+    x: number,
+    y: number,
+    z: number,
+    vx: number,
+    vy: number,
+    vz: number,
+    life: number,
+    scale: number,
+    mat: THREE.Material,
+    gravity = 0,
+    flutter = false,
+  ): void {
+    const limit = Math.min(this.activePoolLimit, this.particles.length);
+    if (limit <= 0) return;
+
+    let slot = this.particles[0];
+    let minLife = Infinity;
+    for (let i = 0; i < limit; i++) {
+      const p = this.particles[i];
+      if (!p.active) {
+        slot = p;
+        break;
+      }
+      if (p.life < minLife) {
+        minLife = p.life;
+        slot = p;
+      }
+    }
+    slot.active = true;
+    slot.life = life;
+    slot.maxLife = life;
+    slot.baseScale = scale;
+    slot.gravity = gravity;
+    slot.flutter = flutter;
+    slot.plume = mat === this.volcanoSmoke[3];
+    slot.vel.set(vx, vy, vz);
+    slot.mesh.geometry = flutter ? this.confettiGeo : this.sprites.has(mat) ? this.effectGeo : this.sparkGeo;
+    slot.mesh.material = mat;
+    slot.mesh.position.set(x, y, z);
+    slot.mesh.rotation.set(0, 0, 0);
+    slot.mesh.scale.setScalar(scale);
+    slot.mesh.visible = true;
+  }
+
+  private updateTireTrail(wheel: number, kart: KartEntity, offset: number, scale: number): void {
+    const trail = this.tireTrails[wheel];
+    const contact = (point: THREE.Vector3, side: number) => {
+      point.set(offset + side * 0.14 * scale, 0.045, -0.72 * scale)
+        .applyQuaternion(kart.visual.root.quaternion).add(kart.renderPos);
+    };
+    contact(this.trailLeft, -1);
+    contact(this.trailRight, 1);
+    const distanceSq = this.trailLeft.distanceToSquared(trail.left);
+    if (trail.active && distanceSq < 0.16) return;
+    if (trail.active && distanceSq < 100) {
+      let vertex = this.skidCursor * 6;
+      for (const p of [trail.left, trail.right, this.trailLeft, trail.right, this.trailRight, this.trailLeft]) {
+        this.skidPositions.setXYZ(vertex++, p.x, p.y, p.z);
+      }
+      this.skidPositions.needsUpdate = true;
+      this.skidGeo.setDrawRange(0, Math.max(vertex, this.skidGeo.drawRange.count));
+      this.skidCursor = (this.skidCursor + 1) % MAX_SKIDMARKS;
+    }
+    trail.left.copy(this.trailLeft);
+    trail.right.copy(this.trailRight);
+    trail.active = true;
+  }
+
+  spawnExplosion(pos: THREE.Vector3, color = 0xff5a1f): void {
+    const mat = color === 0x2a8cff ? this.blueMat : this.boomMat;
+    for (let i = 0; i < 18; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 5 + Math.random() * 11;
+      this.emitParticle(
+        pos.x,
+        pos.y + 0.6,
+        pos.z,
+        Math.cos(a) * sp,
+        3 + Math.random() * 8,
+        Math.sin(a) * sp,
+        0.45 + Math.random() * 0.25,
+        2.2,
+        mat,
+        -6.0,
+      );
+    }
+  }
+
+  spawnVolcanoImpactSmoke(pos: THREE.Vector3): void {
+    for (let i = 0; i < 8; i++) {
+      this.emitParticle(
+        pos.x + (Math.random() - 0.5) * 7,
+        pos.y + 0.3,
+        pos.z + (Math.random() - 0.5) * 7,
+        (Math.random() - 0.5) * 8.5,
+        4.5 + Math.random() * 4.5,
+        (Math.random() - 0.5) * 8.5,
+        1.25 + Math.random() * 0.4,
+        4.6 + Math.random() * 1.4,
+        this.volcanoSmoke[3],
+        0.55,
+      );
+    }
+  }
+
+  spawnVolcanoImpactSparks(pos: THREE.Vector3): void {
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2 + Math.random() * 0.3;
+      const sp = 5.5 + Math.random() * 9.5;
+      this.emitParticle(
+        pos.x,
+        pos.y + 0.55,
+        pos.z,
+        Math.cos(a) * sp,
+        5.0 + Math.random() * 7.5,
+        Math.sin(a) * sp,
+        0.5 + Math.random() * 0.32,
+        1.5 + Math.random() * 1.1,
+        i % 3 === 0 ? this.boostMat : this.orangeMat,
+        -11.0,
+      );
+    }
+  }
+
+  spawnVolcanoPlume(pos: THREE.Vector3, strength: number): void {
+    const limit = Math.floor(this.activePoolLimit * 0.42);
+    let active = 0;
+    for (const particle of this.particles) {
+      if (particle.active && particle.plume && ++active >= limit) return;
+    }
+    this.emitParticle(pos.x + (Math.random() - 0.5) * 7, pos.y + 1.3, pos.z + (Math.random() - 0.5) * 7,
+      3.5 + Math.random() * 3.0, 11 + Math.random() * 5, 1 + Math.random() * 2.5,
+      4.4 + strength * 1.35, 22 + strength * 18, this.volcanoSmoke[3], -0.65);
+  }
+
+  spawnVolcanoTrail(pos: THREE.Vector3): void {
+    this.emitParticle(pos.x, pos.y, pos.z, (Math.random() - 0.5) * 4.5, 1.2 + Math.random() * 2, (Math.random() - 0.5) * 4.5,
+      0.52, 1.45 + Math.random() * 1.85, this.boomMat, -4.5);
+    if (Math.random() < 0.72) {
+      this.emitParticle(
+        pos.x + (Math.random() - 0.5) * 1.4,
+        pos.y + 0.25,
+        pos.z + (Math.random() - 0.5) * 1.4,
+        (Math.random() - 0.5) * 3.2,
+        3.2 + Math.random() * 2.5,
+        (Math.random() - 0.5) * 3.2,
+        1.1 + Math.random() * 0.55,
+        3.6 + Math.random() * 2.2,
+        this.volcanoSmoke[2],
+        0.75,
+      );
+    }
+  }
+
+  spawnIceSlamPuff(pos: THREE.Vector3): void {
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + Math.random() * 0.2;
+      const sp = 4.0 + Math.random() * 5.2;
+      this.emitParticle(
+        pos.x + Math.cos(a) * 1.1,
+        pos.y + 0.3,
+        pos.z + Math.sin(a) * 1.1,
+        Math.cos(a) * sp,
+        1.4 + Math.random() * 2.4,
+        Math.sin(a) * sp,
+        0.48 + Math.random() * 0.22,
+        1.55 + Math.random() * 0.65,
+        this.icePuffMat,
+        -2.5,
+      );
+    }
+  }
+
+  /**
+   * Emits golden dizzy sparks around a kart when passing through an NPC obstacle.
+   */
+  spawnStunSparks(pos: THREE.Vector3): void {
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const sp = 3.5 + Math.random() * 4.5;
+      this.emitParticle(
+        pos.x,
+        pos.y + 1.0,
+        pos.z,
+        Math.cos(a) * sp,
+        2.5 + Math.random() * 4.0,
+        Math.sin(a) * sp,
+        0.38 + Math.random() * 0.2,
+        1.7,
+        this.boostMat,
+        -4.0,
+      );
+    }
+  }
+
+  spawnFinishConfetti(pos: THREE.Vector3): void {
+    const count = 48;
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 2.5 + Math.random() * 9.5;
+      const mat = this.confettiMats[i % this.confettiMats.length];
+      this.emitParticle(
+        pos.x + (Math.random() - 0.5) * 2.2,
+        pos.y + 1.6 + Math.random() * 1.4,
+        pos.z + (Math.random() - 0.5) * 2.2,
+        Math.cos(a) * sp,
+        7.0 + Math.random() * 8.5,
+        Math.sin(a) * sp,
+        1.4 + Math.random() * 0.9,
+        1.0 + Math.random() * 0.45,
+        mat,
+        -7.2,
+        true,
+      );
+    }
+  }
+
+  private getOffroadTerrainMaterial(trackId?: string): THREE.Material {
+    const key = trackId ? baseTrackKey(trackId) : '';
+    if (key === 'ice') return this.snowMat;
+    if (key === 'port' || key === 'volcano') return this.sandMat;
+    return Math.random() < 0.55 ? this.grassMat : this.mudMat;
+  }
+
+  update(karts: KartEntity[], dt: number, elapsed: number, camera: THREE.Camera, trackId?: string): void {
+    for (const wave of this.waves) {
+      if (wave.life <= 0) continue;
+      wave.life = Math.max(0, wave.life - dt);
+      const progress = 1 - wave.life / 0.55;
+      const radius = 2 + progress * 35;
+      wave.root.scale.set(radius, 1 + progress * 3, radius);
+      wave.material.opacity = (1 - progress) ** 2 * 0.38;
+      wave.root.visible = wave.life > 0;
+    }
+    for (let i = 0; i < karts.length; i++) {
+      const k = karts[i];
+      const v = k.visual;
+
+      // Ground shadow
+      const sh = this.shadows[i];
+      if (sh) {
+        sh.position.set(k.renderPos.x, k.renderPos.y + 0.06, k.renderPos.z);
+        sh.rotation.y = k.renderYaw;
+        const sc = k.scaleBigTimer > 0 ? 1.65 : k.scaleSmallTimer > 0 ? 0.6 : 1.0;
+        sh.scale.setScalar(sc);
+      }
+
+      // 1) Autopilot Missile Transformation
+      const isMissile = k.autopilotTimer > 0;
+      for (let c = 0; c < v.chassisGroup.children.length; c++) {
+        const ch = v.chassisGroup.children[c];
+        if (ch !== v.missileMesh && ch !== v.flameL && ch !== v.flameR) {
+          ch.visible = !isMissile;
+        }
+      }
+      v.driverGroup.visible = !isMissile;
+      if (v.missileMesh) {
+        v.missileMesh.visible = isMissile;
+        if (isMissile) {
+          v.missileMesh.rotation.z += dt * 5.2;
+        }
+      }
+
+      // 2) Thunder Cloud Overhead (real 3D prop_thundercloud mesh if available, else fallback sphere cloud)
+      if (v.cloudMesh) {
+        v.cloudMesh.visible = k.thunderCloudTimer > 0;
+        if (v.cloudMesh.visible) {
+          v.cloudMesh.position.y = 1.95 + Math.sin(elapsed * 8) * 0.14;
+          v.cloudMesh.rotation.y = elapsed * 2.0;
+        }
+        if (this.clouds[i]) this.clouds[i].visible = false;
+      } else {
+        const cl = this.clouds[i];
+        if (cl) {
+          if (k.thunderCloudTimer > 0) {
+            cl.visible = true;
+            cl.position.set(k.renderPos.x, k.renderPos.y + 2.6 + Math.sin(elapsed * 8) * 0.15, k.renderPos.z);
+            cl.rotation.y = elapsed * 2;
+          } else {
+            cl.visible = false;
+          }
+        }
+      }
+
+      // 3) Lucky Star Rainbow Shimmer across matColors
+      if (k.invincibleTimer > 0) {
+        const hue = ((this.starHues[i] ?? 0) + dt * 2.4) % 1;
+        this.starHues[i] = hue;
+        this.tmpColor.setHSL(hue, 0.9, 0.68);
+        this.tmpEmissive.setHSL(hue, 0.95, 0.35);
+        for (let m = 0; m < v.matColors.length; m++) {
+          const mc = v.matColors[m];
+          mc.mat.color.copy(this.tmpColor);
+          if ('emissive' in mc.mat && mc.mat.emissive) {
+            mc.mat.emissive.copy(this.tmpEmissive);
+          }
+        }
+        this.activeRainbowMats[i] = v.matColors;
+        this.wasRainbow[i] = true;
+      } else if (this.wasRainbow[i]) {
+        for (let m = 0; m < v.matColors.length; m++) {
+          const mc = v.matColors[m];
+          mc.mat.color.copy(mc.baseColor);
+          if ('emissive' in mc.mat && mc.mat.emissive && mc.baseEmissive) {
+            mc.mat.emissive.copy(mc.baseEmissive);
+          }
+        }
+        this.activeRainbowMats[i] = null;
+        this.wasRainbow[i] = false;
+      }
+
+      // 4) Exhaust Flames on tailL / tailR
+      const slipstreamActive = Boolean((k as { slipstreamActive?: boolean }).slipstreamActive);
+      const showFlames =
+        k.boostTimer > 0 ||
+        k.invincibleTimer > 0 ||
+        k.autopilotTimer > 0 ||
+        slipstreamActive;
+      if (v.flameL && v.flameR) {
+        v.flameL.visible = showFlames;
+        v.flameR.visible = showFlames;
+        if (showFlames) {
+          const flickZ = 0.78 + Math.random() * 0.62;
+          const flickXY = 0.9 + Math.random() * 0.25;
+          v.flameL.scale.set(flickXY, flickXY, flickZ);
+          v.flameR.scale.set(flickXY, flickXY, flickZ);
+
+          const flameHex = k.invincibleTimer > 0
+            ? 0xffe44d
+            : k.autopilotTimer > 0
+              ? 0xff7020
+              : v.flameColor ?? 0x33b5ff;
+          (v.flameL.material as THREE.MeshBasicMaterial).color.setHex(flameHex);
+          (v.flameR.material as THREE.MeshBasicMaterial).color.setHex(flameHex);
+        }
+      }
+
+      // 5) Jump-Pad Air Trick 360° Flip
+      const airTrickTimer = (k as { airTrickTimer?: number }).airTrickTimer ?? 0;
+      if (airTrickTimer > 0) {
+        const progress = 1 - Math.min(1, airTrickTimer / 0.55);
+        v.chassisGroup.rotation.x = -progress * Math.PI * 2;
+      } else if (v.chassisGroup.rotation.x !== 0) {
+        v.chassisGroup.rotation.x = 0;
+      }
+
+      // 6) Orbiting Dizzy Stars on Spinout / NPC Stun
+      const dizzy = this.dizzyGroups[i];
+      if (dizzy) {
+        const isStunned = k.spinoutTimer > 0 || k.npcStunTimer > 0;
+        dizzy.visible = isStunned;
+        if (isStunned) {
+          const scaleY = k.scaleBigTimer > 0 ? 1.55 : k.scaleSmallTimer > 0 ? 0.65 : k.scaleFlatTimer > 0 ? 0.45 : 1.0;
+          dizzy.position.set(k.renderPos.x, k.renderPos.y + 2.05 * scaleY, k.renderPos.z);
+          dizzy.rotation.y = elapsed * 7.5;
+          for (let s = 0; s < dizzy.children.length; s++) {
+            dizzy.children[s].rotation.y = -elapsed * 10;
+            dizzy.children[s].rotation.x = Math.sin(elapsed * 8 + s) * 0.4;
+          }
+        }
+      }
+
+      const backX = -Math.sin(k.renderYaw);
+      const backZ = -Math.cos(k.renderYaw);
+      const rightX = Math.cos(k.renderYaw);
+      const rightZ = -Math.sin(k.renderYaw);
+
+      if (this.skidmarksEnabled && k.drifting && k.grounded && k.respawnBlinkTimer <= 0 && Math.abs(k.forwardSpeed) > 8) {
+        const scale = k.scaleBigTimer > 0 ? 1.45 : k.scaleSmallTimer > 0 ? 0.65 : 1;
+        this.updateTireTrail(i * 2, k, -0.62 * scale, scale);
+        this.updateTireTrail(i * 2 + 1, k, 0.62 * scale, scale);
+      } else {
+        this.tireTrails[i * 2].active = false;
+        this.tireTrails[i * 2 + 1].active = false;
+      }
+
+      if (this.terrainParticlesEnabled && k.drifting && k.grounded && Math.random() < 1 - Math.exp(-14 * dt)) {
+        this.emitParticle(
+          k.renderPos.x + backX * 0.95, k.renderPos.y + 0.27, k.renderPos.z + backZ * 0.95,
+          backX * 2.2, 0.62, backZ * 2.2, 0.38, 0.85, this.driftSmoke,
+        );
+      }
+
+      if (k.drifting && k.driftLevel > 0 && Math.random() < 0.7) {
+        const mat = k.driftLevel >= 2 ? this.orangeMat : this.blueMat;
+        this.emitParticle(
+          k.renderPos.x + backX * 0.85 + (Math.random() - 0.5) * 0.9,
+          k.renderPos.y + 0.25,
+          k.renderPos.z + backZ * 0.85 + (Math.random() - 0.5) * 0.9,
+          (Math.random() - 0.5) * 3,
+          2.5 + Math.random() * 2,
+          (Math.random() - 0.5) * 3,
+          0.24,
+          1.15,
+          mat,
+        );
+      }
+
+      // 8) Boost / Slipstream Particles
+      if (this.terrainParticlesEnabled) {
+        this.exhaust[i]?.update(k, elapsed, showFlames && Math.abs(k.forwardSpeed) > 7 && k.respawnBlinkTimer <= 0);
+      }
+      if (slipstreamActive && k.boostTimer <= 0 && k.autopilotTimer <= 0 && Math.random() < 1 - Math.exp(-14 * dt)) {
+        const side = (Math.random() < 0.5 ? -1 : 1) * (0.55 + Math.random() * 0.35);
+        this.emitParticle(
+          k.renderPos.x + rightX * side - backX * 0.4,
+          k.renderPos.y + 0.55 + Math.random() * 0.55,
+          k.renderPos.z + rightZ * side - backZ * 0.4,
+          backX * 8,
+          0.2,
+          backZ * 8,
+          0.16,
+          0.8,
+          this.terrainParticlesEnabled ? this.speedStreak : this.windMat,
+        );
+      }
+
+      // 9) Grounded Terrain Particles (Offroad Grass/Mud/Sand/Snow & Shallow Water Splashes)
+      if (this.terrainParticlesEnabled && k.grounded && Math.abs(k.forwardSpeed) > 6 && Math.random() < 0.55) {
+        if (k.surface === 'water_shallow') {
+          for (let w = 0; w < 2; w++) {
+            const side = w === 0 ? -0.58 : 0.58;
+            this.emitParticle(
+              k.renderPos.x + backX * 0.65 + rightX * side + (Math.random() - 0.5) * 0.25,
+              k.renderPos.y + 0.16,
+              k.renderPos.z + backZ * 0.65 + rightZ * side + (Math.random() - 0.5) * 0.25,
+              rightX * side * 2.4 + (Math.random() - 0.5) * 1.5,
+              3.2 + Math.random() * 2.4,
+              rightZ * side * 2.4 + (Math.random() - 0.5) * 1.5,
+              0.32,
+              1.35,
+              this.waterMat,
+              -12.5,
+            );
+          }
+        } else if (k.surface === 'offroad') {
+          const tMat = this.getOffroadTerrainMaterial(trackId);
+          const side = (Math.random() < 0.5 ? -1 : 1) * 0.58;
+          this.emitParticle(
+            k.renderPos.x + backX * 0.72 + rightX * side + (Math.random() - 0.5) * 0.25,
+            k.renderPos.y + 0.14,
+            k.renderPos.z + backZ * 0.72 + rightZ * side + (Math.random() - 0.5) * 0.25,
+            backX * 2.0 + (Math.random() - 0.5) * 2.2,
+            2.4 + Math.random() * 1.8,
+            backZ * 2.0 + (Math.random() - 0.5) * 2.2,
+            0.34,
+            1.1,
+            tMat,
+            -11.0,
+          );
+        }
+      }
+    }
+
+    // Ambient drifting dark-gray volcanic ash & ember haze near camera
+    if (trackId && baseTrackKey(trackId) === 'volcano' && this.activePoolLimit > 48) {
+      this.volcanoAshTimer += dt;
+      while (this.volcanoAshTimer >= 0.085) {
+        this.volcanoAshTimer -= 0.085;
+        const cx = camera.position.x + (Math.random() - 0.5) * 95;
+        const cy = camera.position.y + (Math.random() - 0.35) * 28;
+        const cz = camera.position.z + (Math.random() - 0.5) * 95;
+        const isEmber = Math.random() < 0.22;
+        this.emitParticle(
+          cx,
+          cy,
+          cz,
+          1.8 + (Math.random() - 0.5) * 2.4,
+          isEmber ? 1.4 + Math.random() * 1.6 : -0.45 + Math.random() * 0.65,
+          1.2 + (Math.random() - 0.5) * 2.4,
+          1.8 + Math.random() * 1.3,
+          isEmber ? 0.55 + Math.random() * 0.35 : 0.72 + Math.random() * 0.55,
+          isEmber ? this.orangeMat : this.volcanoAshMat,
+          0,
+          !isEmber,
+        );
+      }
+    }
+
+    // Update particles from pool
+    for (let i = 0; i < this.particles.length; i++) {
+      const p = this.particles[i];
+      if (!p.active) continue;
+      p.life -= dt;
+      if (p.life <= 0) {
+        p.active = false;
+        p.mesh.visible = false;
+      } else {
+        if (p.gravity !== 0) {
+          p.vel.y += p.gravity * dt;
+        }
+        p.mesh.position.addScaledVector(p.vel, dt);
+        if (p.flutter) {
+          p.vel.x += Math.sin(elapsed * 9 + i) * 2.5 * dt;
+          p.vel.z += Math.cos(elapsed * 7 + i) * 2.5 * dt;
+          p.mesh.rotation.x += 7.5 * dt;
+          p.mesh.rotation.y += 5.2 * dt;
+        }
+        const ratio = p.life / p.maxLife;
+        p.mesh.scale.setScalar(ratio * p.baseScale * 1.25);
+        if (p.mesh.geometry === this.effectGeo) {
+          p.mesh.quaternion.copy(camera.quaternion);
+          if (p.mesh.material === this.speedStreak) {
+            p.mesh.rotateZ(Math.PI / 2);
+            p.mesh.scale.x *= 0.9;
+            p.mesh.scale.y *= 0.4;
+          } else if (p.plume) {
+            const fade = Math.min(1, (1 - ratio) * 6, ratio * 2.4);
+            p.mesh.material = this.volcanoSmoke[Math.min(3, Math.floor(fade * 4))];
+            p.mesh.scale.setScalar(p.baseScale * (0.4 + (1 - ratio) * 1.15));
+            p.mesh.scale.y *= 1.13;
+            p.mesh.rotateZ(i * 0.73 + p.life * 0.25);
+          } else if (p.mesh.material === this.driftSmoke) {
+            p.mesh.scale.setScalar(p.baseScale * (0.7 + 0.9 * (1 - ratio)));
+            p.mesh.rotateZ(i * 0.43 + p.life * 0.9);
+          }
+        }
+      }
+    }
+  }
+
+  public reset(karts?: KartEntity[]): void {
+    for (let i = 0; i < this.particles.length; i++) {
+      const p = this.particles[i];
+      p.active = false;
+      p.life = 0;
+      p.mesh.visible = false;
+    }
+
+    for (const trail of this.exhaust) trail.reset();
+    for (const wave of this.waves) {
+      wave.life = 0;
+      wave.root.visible = false;
+    }
+    this.skidCursor = 0;
+    this.skidGeo.setDrawRange(0, 0);
+    for (const trail of this.tireTrails) trail.active = false;
+
+    for (let i = 0; i < this.dizzyGroups.length; i++) {
+      this.dizzyGroups[i].visible = false;
+    }
+    for (let i = 0; i < this.clouds.length; i++) {
+      this.clouds[i].visible = false;
+    }
+
+    const restoreMatColors = (mats: AssembledKart['matColors'] | null | undefined) => {
+      if (!mats) return;
+      for (let m = 0; m < mats.length; m++) {
+        const mc = mats[m];
+        mc.mat.color.copy(mc.baseColor);
+        if ('emissive' in mc.mat && mc.mat.emissive && mc.baseEmissive) {
+          mc.mat.emissive.copy(mc.baseEmissive);
+        }
+      }
+    };
+
+    for (let i = 0; i < this.wasRainbow.length; i++) {
+      if (this.wasRainbow[i]) {
+        restoreMatColors(this.activeRainbowMats[i]);
+        if (karts && karts[i]) {
+          restoreMatColors(karts[i].visual.matColors);
+        }
+      }
+      this.wasRainbow[i] = false;
+      this.activeRainbowMats[i] = null;
+      this.starHues[i] = i * 0.15;
+    }
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    this.group.parent?.remove(this.group);
+    this.effectGeo.dispose();
+    for (const trail of this.exhaust) trail.dispose();
+    this.exhaustMaterial.map?.dispose();
+    this.exhaustMaterial.dispose();
+    for (const map of this.effectMaps.values()) map.dispose();
+    for (const material of this.sprites) material.dispose();
+    for (const wave of this.waves) {
+      wave.material.dispose();
+      if (wave.root.userData.fallback) (wave.root.children[0] as THREE.Mesh).geometry.dispose();
+    }
+    this.sparkGeo.dispose();
+    this.confettiGeo.dispose();
+    this.starGeo.dispose();
+    this.shadowGeo.dispose();
+    this.shadowMat.dispose();
+    this.shadowTex.dispose();
+    this.cloudGeo.dispose();
+    this.cloudMat.dispose();
+    this.skidGeo.dispose();
+    this.skidMat.dispose();
+    this.blueMat.dispose();
+    this.orangeMat.dispose();
+    this.boostMat.dispose();
+    this.boomMat.dispose();
+    this.volcanoAshMat.dispose();
+    this.icePuffMat.dispose();
+    this.windMat.dispose();
+    this.grassMat.dispose();
+    this.mudMat.dispose();
+    this.sandMat.dispose();
+    this.snowMat.dispose();
+    this.waterMat.dispose();
+    this.dizzyMat.dispose();
+    for (const m of this.confettiMats) m.dispose();
+  }
+}

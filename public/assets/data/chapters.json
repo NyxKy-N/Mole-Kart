@@ -1,0 +1,3029 @@
+{
+  "arcs": [
+    {
+      "key": "lele",
+      "name": "乐乐篇",
+      "charId": 3306,
+      "count": 8
+    },
+    {
+      "key": "momo",
+      "name": "么么篇",
+      "charId": 3307,
+      "count": 8
+    },
+    {
+      "key": "kula",
+      "name": "库拉篇",
+      "charId": 3309,
+      "count": 8
+    },
+    {
+      "key": "rk",
+      "name": "RK篇",
+      "charId": 3308,
+      "count": 8
+    },
+    {
+      "key": "puti",
+      "name": "菩提篇",
+      "charId": 3310,
+      "count": 6
+    },
+    {
+      "key": "xiaoen",
+      "name": "肖恩篇",
+      "charId": 3301,
+      "count": 8
+    },
+    {
+      "key": "ben",
+      "name": "本篇",
+      "charId": 3302,
+      "count": 6
+    },
+    {
+      "key": "yali",
+      "name": "丫丽篇",
+      "charId": 3311,
+      "count": 6
+    },
+    {
+      "key": "heidi",
+      "name": "海蒂篇",
+      "charId": 3303,
+      "count": 8
+    },
+    {
+      "key": "santa",
+      "name": "圣诞篇",
+      "charId": 3304,
+      "count": 4
+    }
+  ],
+  "chapters": [
+    {
+      "id": 101001,
+      "arcKey": "lele",
+      "arcName": "乐乐篇",
+      "arcCharId": 3306,
+      "stageIndex": 1,
+      "chapterType": 4,
+      "modeTag": "限时疾驰",
+      "title": "乐乐 · 第1关 · 神秘古堡",
+      "description": "在倒计时内尽可能跑出更远/圈数（限时250秒内达成积分 0/25/50）",
+      "trackId": "manor",
+      "laps": 3,
+      "timeLimitSec": 250,
+      "allowItems": false,
+      "neutralNpcs": [
+        {
+          "role": "puti",
+          "kartTier": 2,
+          "aiLevel": 2,
+          "headStart": 0,
+          "aggression": 0
+        }
+      ],
+      "hostileNpcs": [],
+      "starReq": [
+        0,
+        25,
+        50
+      ],
+      "releasePrev": null
+    },
+    {
+      "id": 101002,
+      "arcKey": "lele",
+      "arcName": "乐乐篇",
+      "arcCharId": 3306,
+      "stageIndex": 2,
+      "chapterType": 9,
+      "modeTag": "加速冲刺",
+      "title": "乐乐 · 第2关 · 阳光牧场",
+      "description": "踩中赛道加速带或释放加速道具（触发加速 10/15/20 次）",
+      "trackId": "farm",
+      "laps": 3,
+      "timeLimitSec": 200,
+      "allowItems": false,
+      "neutralNpcs": [
+        {
+          "role": "puti",
+          "kartTier": 2,
+          "aiLevel": 2,
+          "headStart": 0,
+          "aggression": 0
+        }
+      ],
+      "hostileNpcs": [],
+      "starReq": [
+        10,
+        15,
+        20
+      ],
+      "releasePrev": 101001
+    },
+    {
+      "id": 101003,
+      "arcKey": "lele",
+      "arcName": "乐乐篇",
+      "arcCharId": 3306,
+      "stageIndex": 3,
+      "chapterType": 10,
+      "modeTag": "腾空特技",
+      "title": "乐乐 · 第3关 · 云端仙境",
+      "description": "利用跳台或弹跳板完成空中腾跃（跳台特技 5/8/10 次）",
+      "trackId": "sky",
+      "laps": 3,
+      "timeLimitSec": 90,
+      "allowItems": false,
+      "neutralNpcs": [
+        {
+          "role": "puti",
+          "kartTier": 2,
+          "aiLevel": 2,
+          "headStart": 0,
+          "aggression": 0
+        }
+      ],
+      "hostileNpcs": [],
+      "starReq": [
+        5,
+        8,
+        10
+      ],
+      "releasePrev": 101002
+    },
+    {
+      "id": 101004,
+      "arcKey": "lele",
+      "arcName": "乐乐篇",
+      "arcCharId": 3306,
+      "stageIndex": 4,
+      "chapterType": 8,
+      "modeTag": "漂移大师",
+      "title": "乐乐 · 第4关 · 摩尔小镇",
+      "description": "完成多次有效漂移聚气小喷（完成漂移小喷 5/15/20 次）",
+      "trackId": "novice",
+      "laps": 3,
+      "timeLimitSec": 120,
+      "allowItems": false,
+      "neutralNpcs": [
+        {
+          "role": "puti",
+          "kartTier": 3,
+          "aiLevel": 1,
+          "headStart": 0,
+          "aggression": 0
+        }
+      ],
+      "hostileNpcs": [],
+      "starReq": [
+        5,
+        15,
+        20
+      ],
+      "releasePrev": 101003
+    },
+    {
+      "id": 101005,
+      "arcKey": "lele",
+      "arcName": "乐乐篇",
+      "arcCharId": 3306,
+      "stageIndex": 5,
+      "chapterType": 1,
+      "modeTag": "超越挑战",
+      "title": "乐乐 · 第5关 · 极地冰川",
+      "description": "领先对手并取得前三名冲线（获得第1名得3星，第2名得2星，第3名得1星）",
+      "trackId": "ice",
+      "laps": 2,
+      "timeLimitSec": 200,
+      "allowItems": true,
+      "neutralNpcs": [
+        {
+          "role": "xiaoen",
+          "kartTier": 2,
+          "aiLevel": 1,
+          "headStart": 5,
+          "aggression": 0
+        },
+        {
+          "role": "yali",
+          "kartTier": 5,
+          "aiLevel": 3,
+          "headStart": 45,
+          "aggression": 0
+        },
+        {
+          "role": "rk",
+          "kartTier": 2,
+          "aiLevel": 3,
+          "headStart": 40,
+          "aggression": 0
+        },
+        {
+          "role": "puti",
+          "kartTier": 1,
+          "aiLevel": 2,
+          "headStart": 15,
+          "aggression": 0
+        }
+      ],
+      "hostileNpcs": [
+        {
+          "role": "ben",
+          "kartTier": 1,
+          "aiLevel": 1,
+          "headStart": 30,
+          "aggression": 0
+        }
+      ],
+      "starReq": [
+        3,
+        2,
+        1
+      ],
+      "releasePrev": 101004
+    },
+    {
+      "id": 101006,
+      "arcKey": "lele",
+      "arcName": "乐乐篇",
+      "arcCharId": 3306,
+      "stageIndex": 6,
+      "chapterType": 3,
+      "modeTag": "道具打击",
+      "title": "乐乐 · 第6关 · 红叶林道",
+      "description": "使用道具命中对手赛车（道具命中对手 1/4/6 次）",
+      "trackId": "maple",
+      "laps": 3,
+      "timeLimitSec": 250,
+      "allowItems": true,
+      "neutralNpcs": [],
+      "hostileNpcs": [
+        {
+          "role": "xiaoen",
+          "kartTier": 2,
+          "aiLevel": 1,
+          "headStart": 5,
+          "aggression": 10
+        },
+        {
+          "role": "ben",
+          "kartTier": 2,
+          "aiLevel": 2,
+          "headStart": 10,
+          "aggression": 20
+        },
+        {
+          "role": "kula",
+          "kartTier": 3,
+          "aiLevel": 2,
+          "headStart": 15,
+          "aggression": 20
+        }
+      ],
+      "starReq": [
+        1,
+        4,
+        6
+      ],
+      "releasePrev": 101005
+    },
+    {
+      "id": 101007,
+      "arcKey": "lele",
+      "arcName": "乐乐篇",
+      "arcCharId": 3306,
+      "stageIndex": 7,
+      "chapterType": 1,
+      "modeTag": "超越挑战",
+      "title": "乐乐 · 第7关 · 摩尔海湾",
+      "description": "领先对手并取得前三名冲线（获得第1名得3星，第2名得2星，第3名得1星）",
+      "trackId": "port",
+      "laps": 2,
+      "timeLimitSec": 220,
+      "allowItems": true,
+      "neutralNpcs": [
+        {
+          "role": "rk",
+          "kartTier": 3,
+          "aiLevel": 2,
+          "headStart": 25,
+          "aggression": 0
+        },
+        {
+          "role": "yali",
+          "kartTier": 1,
+          "aiLevel": 1,
+          "headStart": 10,
+          "aggression": 0
+        },
+        {
+          "role": "xiaoen",
+          "kartTier": 1,
+          "aiLevel": 2,
+          "headStart": 15,
+          "aggression": 0
+        },
+        {
+          "role": "ben",
+          "kartTier": 2,
+          "aiLevel": 3,
+          "headStart": 20,
+          "aggression": 0
+        }
+      ],
+      "hostileNpcs": [
+        {
+          "role": "kula",
+          "kartTier": 5,
+          "aiLevel": 3,
+          "headStart": 50,
+          "aggression": 0
+        }
+      ],
+      "starReq": [
+        3,
+        2,
+        1
+      ],
+      "releasePrev": 101006
+    },
+    {
+      "id": 101008,
+      "arcKey": "lele",
+      "arcName": "乐乐篇",
+      "arcCharId": 3306,
+      "stageIndex": 8,
+      "chapterType": 7,
+      "modeTag": "对抗撞击",
+      "title": "乐乐 · 第8关 · 神秘古堡",
+      "description": "正面对抗或道具击退指定次数对手（撞击/击退对手 1/2/4 次）",
+      "trackId": "manor",
+      "laps": 3,
+      "timeLimitSec": 250,
+      "allowItems": true,
+      "neutralNpcs": [],
+      "hostileNpcs": [
+        {
+          "role": "kula",
+          "kartTier": 4,
+          "aiLevel": 2,
+          "headStart": 5,
+          "aggression": 10
+        }
+      ],
+      "starReq": [
+        1,
+        2,
+        4
+      ],
+      "releasePrev": 101007
+    },
+    {
+      "id": 102001,
+      "arcKey": "momo",
+      "arcName": "么么篇",
+      "arcCharId": 3307,
+      "stageIndex": 1,
+      "chapterType": 4,
+      "modeTag": "限时疾驰",
+      "title": "么么 · 第1关 · 摩尔小镇",
+      "description": "在倒计时内尽可能跑出更远/圈数（限时200秒内达成积分 0/20/30）",
+      "trackId": "novice",
+      "laps": 3,
+      "timeLimitSec": 200,
+      "allowItems": true,
+      "neutralNpcs": [
+        {
+          "role": "yali",
+          "kartTier": 1,
+          "aiLevel": 1,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "puti",
+          "kartTier": 1,
+          "aiLevel": 1,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "rk",
+          "kartTier": 1,
+          "aiLevel": 1,
+          "headStart": 0,
+          "aggression": 0
+        }
+      ],
+      "hostileNpcs": [],
+      "starReq": [
+        0,
+        20,
+        30
+      ],
+      "releasePrev": null
+    },
+    {
+      "id": 102002,
+      "arcKey": "momo",
+      "arcName": "么么篇",
+      "arcCharId": 3307,
+      "stageIndex": 2,
+      "chapterType": 6,
+      "modeTag": "疾驰收集",
+      "title": "么么 · 第2关 · 云端仙境",
+      "description": "在限定时间内高速冲刺并突破分段距离指标（限时170秒内达成冲刺积分 5/10/30）",
+      "trackId": "sky",
+      "laps": 3,
+      "timeLimitSec": 170,
+      "allowItems": false,
+      "neutralNpcs": [
+        {
+          "role": "yali",
+          "kartTier": 1,
+          "aiLevel": 1,
+          "headStart": 0,
+          "aggression": 0
+        }
+      ],
+      "hostileNpcs": [
+        {
+          "role": "rk",
+          "kartTier": 1,
+          "aiLevel": 4,
+          "headStart": 0,
+          "aggression": 0
+        }
+      ],
+      "starReq": [
+        5,
+        10,
+        30
+      ],
+      "releasePrev": 102001
+    },
+    {
+      "id": 102003,
+      "arcKey": "momo",
+      "arcName": "么么篇",
+      "arcCharId": 3307,
+      "stageIndex": 3,
+      "chapterType": 3,
+      "modeTag": "道具打击",
+      "title": "么么 · 第3关 · 摩尔小镇",
+      "description": "使用道具命中对手赛车（道具命中对手 1/3/6 次）",
+      "trackId": "novice",
+      "laps": 3,
+      "timeLimitSec": 220,
+      "allowItems": true,
+      "neutralNpcs": [],
+      "hostileNpcs": [
+        {
+          "role": "kula",
+          "kartTier": 1,
+          "aiLevel": 1,
+          "headStart": 10,
+          "aggression": 10
+        },
+        {
+          "role": "xiaoen",
+          "kartTier": 1,
+          "aiLevel": 1,
+          "headStart": 15,
+          "aggression": 10
+        },
+        {
+          "role": "ben",
+          "kartTier": 1,
+          "aiLevel": 1,
+          "headStart": 20,
+          "aggression": 10
+        }
+      ],
+      "starReq": [
+        1,
+        3,
+        6
+      ],
+      "releasePrev": 102002
+    },
+    {
+      "id": 102004,
+      "arcKey": "momo",
+      "arcName": "么么篇",
+      "arcCharId": 3307,
+      "stageIndex": 4,
+      "chapterType": 9,
+      "modeTag": "加速冲刺",
+      "title": "么么 · 第4关 · 红叶林道",
+      "description": "踩中赛道加速带或释放加速道具（触发加速 4/6/8 次）",
+      "trackId": "maple",
+      "laps": 3,
+      "timeLimitSec": 200,
+      "allowItems": false,
+      "neutralNpcs": [
+        {
+          "role": "yali",
+          "kartTier": 1,
+          "aiLevel": 2,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "lele",
+          "kartTier": 1,
+          "aiLevel": 1,
+          "headStart": 0,
+          "aggression": 0
+        }
+      ],
+      "hostileNpcs": [
+        {
+          "role": "kula",
+          "kartTier": 2,
+          "aiLevel": 2,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "xiaoen",
+          "kartTier": 2,
+          "aiLevel": 2,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "ben",
+          "kartTier": 2,
+          "aiLevel": 2,
+          "headStart": 0,
+          "aggression": 0
+        }
+      ],
+      "starReq": [
+        4,
+        6,
+        8
+      ],
+      "releasePrev": 102003
+    },
+    {
+      "id": 102005,
+      "arcKey": "momo",
+      "arcName": "么么篇",
+      "arcCharId": 3307,
+      "stageIndex": 5,
+      "chapterType": 11,
+      "modeTag": "极速突围",
+      "title": "么么 · 第5关 · 阳光牧场",
+      "description": "躲避干扰并在限时内甩开对手（限时260秒内达成积分 0/30/60）",
+      "trackId": "farm",
+      "laps": 3,
+      "timeLimitSec": 260,
+      "allowItems": false,
+      "neutralNpcs": [],
+      "hostileNpcs": [
+        {
+          "role": "kula",
+          "kartTier": 2,
+          "aiLevel": 2,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "xiaoen",
+          "kartTier": 2,
+          "aiLevel": 2,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "ben",
+          "kartTier": 2,
+          "aiLevel": 2,
+          "headStart": 0,
+          "aggression": 0
+        }
+      ],
+      "starReq": [
+        0,
+        30,
+        60
+      ],
+      "releasePrev": 102004
+    },
+    {
+      "id": 102006,
+      "arcKey": "momo",
+      "arcName": "么么篇",
+      "arcCharId": 3307,
+      "stageIndex": 6,
+      "chapterType": 2,
+      "modeTag": "领跑挑战",
+      "title": "么么 · 第6关 · 红叶林道",
+      "description": "保持领跑位置累积领跑积分（保持领跑进度 30/50/90 秒）",
+      "trackId": "maple",
+      "laps": 3,
+      "timeLimitSec": 90,
+      "allowItems": false,
+      "neutralNpcs": [],
+      "hostileNpcs": [],
+      "starReq": [
+        30,
+        50,
+        90
+      ],
+      "releasePrev": 102005
+    },
+    {
+      "id": 102007,
+      "arcKey": "momo",
+      "arcName": "么么篇",
+      "arcCharId": 3307,
+      "stageIndex": 7,
+      "chapterType": 6,
+      "modeTag": "疾驰收集",
+      "title": "么么 · 第7关 · 阳光牧场",
+      "description": "在限定时间内高速冲刺并突破分段距离指标（限时220秒内达成冲刺积分 12/20/45）",
+      "trackId": "farm",
+      "laps": 3,
+      "timeLimitSec": 220,
+      "allowItems": true,
+      "neutralNpcs": [
+        {
+          "role": "yali",
+          "kartTier": 1,
+          "aiLevel": 3,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "lele",
+          "kartTier": 1,
+          "aiLevel": 2,
+          "headStart": 0,
+          "aggression": 0
+        }
+      ],
+      "hostileNpcs": [
+        {
+          "role": "kula",
+          "kartTier": 2,
+          "aiLevel": 3,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "xiaoen",
+          "kartTier": 1,
+          "aiLevel": 3,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "ben",
+          "kartTier": 1,
+          "aiLevel": 3,
+          "headStart": 0,
+          "aggression": 0
+        }
+      ],
+      "starReq": [
+        12,
+        20,
+        45
+      ],
+      "releasePrev": 102006
+    },
+    {
+      "id": 102008,
+      "arcKey": "momo",
+      "arcName": "么么篇",
+      "arcCharId": 3307,
+      "stageIndex": 8,
+      "chapterType": 1,
+      "modeTag": "超越挑战",
+      "title": "么么 · 第8关 · 红叶林道",
+      "description": "领先对手并取得前三名冲线（获得第1名得3星，第2名得2星，第3名得1星）",
+      "trackId": "maple",
+      "laps": 2,
+      "timeLimitSec": 230,
+      "allowItems": true,
+      "neutralNpcs": [],
+      "hostileNpcs": [
+        {
+          "role": "kula",
+          "kartTier": 1,
+          "aiLevel": 2,
+          "headStart": 15,
+          "aggression": 0
+        },
+        {
+          "role": "xiaoen",
+          "kartTier": 1,
+          "aiLevel": 2,
+          "headStart": 5,
+          "aggression": 0
+        },
+        {
+          "role": "ben",
+          "kartTier": 1,
+          "aiLevel": 1,
+          "headStart": 40,
+          "aggression": 0
+        },
+        {
+          "role": "rk",
+          "kartTier": 1,
+          "aiLevel": 1,
+          "headStart": 25,
+          "aggression": 0
+        }
+      ],
+      "starReq": [
+        3,
+        2,
+        1
+      ],
+      "releasePrev": 102007
+    },
+    {
+      "id": 103001,
+      "arcKey": "kula",
+      "arcName": "库拉篇",
+      "arcCharId": 3309,
+      "stageIndex": 1,
+      "chapterType": 4,
+      "modeTag": "限时疾驰",
+      "title": "库拉 · 第1关 · 摩尔海湾",
+      "description": "在倒计时内尽可能跑出更远/圈数（限时190秒内达成积分 0/20/40）",
+      "trackId": "port",
+      "laps": 4,
+      "timeLimitSec": 190,
+      "allowItems": false,
+      "neutralNpcs": [
+        {
+          "role": "ben",
+          "kartTier": 2,
+          "aiLevel": 1,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "xiaoen",
+          "kartTier": 2,
+          "aiLevel": 1,
+          "headStart": 0,
+          "aggression": 0
+        }
+      ],
+      "hostileNpcs": [],
+      "starReq": [
+        0,
+        20,
+        40
+      ],
+      "releasePrev": null
+    },
+    {
+      "id": 103002,
+      "arcKey": "kula",
+      "arcName": "库拉篇",
+      "arcCharId": 3309,
+      "stageIndex": 2,
+      "chapterType": 6,
+      "modeTag": "疾驰收集",
+      "title": "库拉 · 第2关 · 机械工厂",
+      "description": "在限定时间内高速冲刺并突破分段距离指标（限时240秒内达成冲刺积分 60/95/130）",
+      "trackId": "factory",
+      "laps": 3,
+      "timeLimitSec": 240,
+      "allowItems": false,
+      "neutralNpcs": [],
+      "hostileNpcs": [],
+      "starReq": [
+        60,
+        95,
+        130
+      ],
+      "releasePrev": 103001
+    },
+    {
+      "id": 103003,
+      "arcKey": "kula",
+      "arcName": "库拉篇",
+      "arcCharId": 3309,
+      "stageIndex": 3,
+      "chapterType": 7,
+      "modeTag": "对抗撞击",
+      "title": "库拉 · 第3关 · 神秘遗迹",
+      "description": "正面对抗或道具击退指定次数对手（撞击/击退对手 2/4/6 次）",
+      "trackId": "remains",
+      "laps": 3,
+      "timeLimitSec": 240,
+      "allowItems": true,
+      "neutralNpcs": [
+        {
+          "role": "momo",
+          "kartTier": 3,
+          "aiLevel": 2,
+          "headStart": 10,
+          "aggression": 30
+        },
+        {
+          "role": "yali",
+          "kartTier": 1,
+          "aiLevel": 1,
+          "headStart": 3,
+          "aggression": 30
+        },
+        {
+          "role": "lele",
+          "kartTier": 4,
+          "aiLevel": 2,
+          "headStart": 5,
+          "aggression": 30
+        }
+      ],
+      "hostileNpcs": [],
+      "starReq": [
+        2,
+        4,
+        6
+      ],
+      "releasePrev": 103002
+    },
+    {
+      "id": 103004,
+      "arcKey": "kula",
+      "arcName": "库拉篇",
+      "arcCharId": 3309,
+      "stageIndex": 4,
+      "chapterType": 3,
+      "modeTag": "道具打击",
+      "title": "库拉 · 第4关 · 神秘古堡",
+      "description": "使用道具命中对手赛车（道具命中对手 2/4/6 次）",
+      "trackId": "manor",
+      "laps": 3,
+      "timeLimitSec": 240,
+      "allowItems": true,
+      "neutralNpcs": [
+        {
+          "role": "momo",
+          "kartTier": 3,
+          "aiLevel": 3,
+          "headStart": 5,
+          "aggression": 30
+        },
+        {
+          "role": "yali",
+          "kartTier": 2,
+          "aiLevel": 2,
+          "headStart": 10,
+          "aggression": 30
+        },
+        {
+          "role": "lele",
+          "kartTier": 4,
+          "aiLevel": 3,
+          "headStart": 5,
+          "aggression": 30
+        }
+      ],
+      "hostileNpcs": [],
+      "starReq": [
+        2,
+        4,
+        6
+      ],
+      "releasePrev": 103003
+    },
+    {
+      "id": 103005,
+      "arcKey": "kula",
+      "arcName": "库拉篇",
+      "arcCharId": 3309,
+      "stageIndex": 5,
+      "chapterType": 8,
+      "modeTag": "漂移大师",
+      "title": "库拉 · 第5关 · 云端仙境",
+      "description": "完成多次有效漂移聚气小喷（完成漂移小喷 15/20/30 次）",
+      "trackId": "sky",
+      "laps": 3,
+      "timeLimitSec": 180,
+      "allowItems": false,
+      "neutralNpcs": [],
+      "hostileNpcs": [],
+      "starReq": [
+        15,
+        20,
+        30
+      ],
+      "releasePrev": 103004
+    },
+    {
+      "id": 103006,
+      "arcKey": "kula",
+      "arcName": "库拉篇",
+      "arcCharId": 3309,
+      "stageIndex": 6,
+      "chapterType": 6,
+      "modeTag": "疾驰收集",
+      "title": "库拉 · 第6关 · 极地冰川",
+      "description": "在限定时间内高速冲刺并突破分段距离指标（限时240秒内达成冲刺积分 60/80/100）",
+      "trackId": "ice",
+      "laps": 3,
+      "timeLimitSec": 240,
+      "allowItems": true,
+      "neutralNpcs": [
+        {
+          "role": "momo",
+          "kartTier": 3,
+          "aiLevel": 2,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "yali",
+          "kartTier": 1,
+          "aiLevel": 2,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "lele",
+          "kartTier": 4,
+          "aiLevel": 4,
+          "headStart": 0,
+          "aggression": 0
+        }
+      ],
+      "hostileNpcs": [],
+      "starReq": [
+        60,
+        80,
+        100
+      ],
+      "releasePrev": 103005
+    },
+    {
+      "id": 103007,
+      "arcKey": "kula",
+      "arcName": "库拉篇",
+      "arcCharId": 3309,
+      "stageIndex": 7,
+      "chapterType": 5,
+      "modeTag": "名次竞速",
+      "title": "库拉 · 第7关 · 烈焰火山",
+      "description": "全力冲刺夺得更高名次（获得第1名得3星，第2名得2星，第3名得1星）",
+      "trackId": "volcano",
+      "laps": 2,
+      "timeLimitSec": 240,
+      "allowItems": true,
+      "neutralNpcs": [
+        {
+          "role": "lele",
+          "kartTier": 5,
+          "aiLevel": 4,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "yali",
+          "kartTier": 2,
+          "aiLevel": 3,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "puti",
+          "kartTier": 4,
+          "aiLevel": 4,
+          "headStart": 0,
+          "aggression": 0
+        }
+      ],
+      "hostileNpcs": [],
+      "starReq": [
+        3,
+        2,
+        1
+      ],
+      "releasePrev": 103006
+    },
+    {
+      "id": 103008,
+      "arcKey": "kula",
+      "arcName": "库拉篇",
+      "arcCharId": 3309,
+      "stageIndex": 8,
+      "chapterType": 1,
+      "modeTag": "超越挑战",
+      "title": "库拉 · 第8关 · 机械工厂",
+      "description": "领先对手并取得前三名冲线（获得第1名得3星，第2名得2星，第3名得1星）",
+      "trackId": "factory",
+      "laps": 2,
+      "timeLimitSec": 180,
+      "allowItems": true,
+      "neutralNpcs": [
+        {
+          "role": "lele",
+          "kartTier": 5,
+          "aiLevel": 4,
+          "headStart": 55,
+          "aggression": 0
+        },
+        {
+          "role": "yali",
+          "kartTier": 5,
+          "aiLevel": 4,
+          "headStart": 40,
+          "aggression": 0
+        },
+        {
+          "role": "momo",
+          "kartTier": 4,
+          "aiLevel": 4,
+          "headStart": 30,
+          "aggression": 0
+        },
+        {
+          "role": "ben",
+          "kartTier": 3,
+          "aiLevel": 4,
+          "headStart": 25,
+          "aggression": 0
+        },
+        {
+          "role": "xiaoen",
+          "kartTier": 2,
+          "aiLevel": 4,
+          "headStart": 28,
+          "aggression": 0
+        }
+      ],
+      "hostileNpcs": [],
+      "starReq": [
+        3,
+        2,
+        1
+      ],
+      "releasePrev": 103007
+    },
+    {
+      "id": 104001,
+      "arcKey": "rk",
+      "arcName": "RK篇",
+      "arcCharId": 3308,
+      "stageIndex": 1,
+      "chapterType": 4,
+      "modeTag": "限时疾驰",
+      "title": "RK · 第1关 · 烈焰火山",
+      "description": "在倒计时内尽可能跑出更远/圈数（限时190秒内达成积分 0/20/40）",
+      "trackId": "volcano",
+      "laps": 3,
+      "timeLimitSec": 190,
+      "allowItems": false,
+      "neutralNpcs": [],
+      "hostileNpcs": [],
+      "starReq": [
+        0,
+        20,
+        40
+      ],
+      "releasePrev": null
+    },
+    {
+      "id": 104002,
+      "arcKey": "rk",
+      "arcName": "RK篇",
+      "arcCharId": 3308,
+      "stageIndex": 2,
+      "chapterType": 1,
+      "modeTag": "超越挑战",
+      "title": "RK · 第2关 · 神秘古堡",
+      "description": "领先对手并取得前三名冲线（获得第1名得3星，第2名得2星，第3名得1星）",
+      "trackId": "manor",
+      "laps": 2,
+      "timeLimitSec": 240,
+      "allowItems": false,
+      "neutralNpcs": [
+        {
+          "role": "yali",
+          "kartTier": 4,
+          "aiLevel": 3,
+          "headStart": 45,
+          "aggression": 0
+        },
+        {
+          "role": "lele",
+          "kartTier": 3,
+          "aiLevel": 2,
+          "headStart": 30,
+          "aggression": 0
+        },
+        {
+          "role": "momo",
+          "kartTier": 5,
+          "aiLevel": 4,
+          "headStart": 50,
+          "aggression": 0
+        },
+        {
+          "role": "puti",
+          "kartTier": 2,
+          "aiLevel": 2,
+          "headStart": 35,
+          "aggression": 0
+        }
+      ],
+      "hostileNpcs": [],
+      "starReq": [
+        3,
+        2,
+        1
+      ],
+      "releasePrev": 104001
+    },
+    {
+      "id": 104003,
+      "arcKey": "rk",
+      "arcName": "RK篇",
+      "arcCharId": 3308,
+      "stageIndex": 3,
+      "chapterType": 6,
+      "modeTag": "疾驰收集",
+      "title": "RK · 第3关 · 摩尔海湾",
+      "description": "在限定时间内高速冲刺并突破分段距离指标（限时200秒内达成冲刺积分 60/90/120）",
+      "trackId": "port",
+      "laps": 3,
+      "timeLimitSec": 200,
+      "allowItems": true,
+      "neutralNpcs": [
+        {
+          "role": "xiaoen",
+          "kartTier": 1,
+          "aiLevel": 2,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "ben",
+          "kartTier": 2,
+          "aiLevel": 2,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "kula",
+          "kartTier": 3,
+          "aiLevel": 3,
+          "headStart": 0,
+          "aggression": 0
+        }
+      ],
+      "hostileNpcs": [],
+      "starReq": [
+        60,
+        90,
+        120
+      ],
+      "releasePrev": 104002
+    },
+    {
+      "id": 104004,
+      "arcKey": "rk",
+      "arcName": "RK篇",
+      "arcCharId": 3308,
+      "stageIndex": 4,
+      "chapterType": 11,
+      "modeTag": "极速突围",
+      "title": "RK · 第4关 · 烈焰火山",
+      "description": "躲避干扰并在限时内甩开对手（限时300秒内达成积分 0/15/30）",
+      "trackId": "volcano",
+      "laps": 5,
+      "timeLimitSec": 300,
+      "allowItems": false,
+      "neutralNpcs": [],
+      "hostileNpcs": [],
+      "starReq": [
+        0,
+        15,
+        30
+      ],
+      "releasePrev": 104003
+    },
+    {
+      "id": 104005,
+      "arcKey": "rk",
+      "arcName": "RK篇",
+      "arcCharId": 3308,
+      "stageIndex": 5,
+      "chapterType": 2,
+      "modeTag": "领跑挑战",
+      "title": "RK · 第5关 · 机械工厂",
+      "description": "保持领跑位置累积领跑积分（保持领跑进度 80/140/200 秒）",
+      "trackId": "factory",
+      "laps": 3,
+      "timeLimitSec": 200,
+      "allowItems": true,
+      "neutralNpcs": [],
+      "hostileNpcs": [],
+      "starReq": [
+        80,
+        140,
+        200
+      ],
+      "releasePrev": 104004
+    },
+    {
+      "id": 104006,
+      "arcKey": "rk",
+      "arcName": "RK篇",
+      "arcCharId": 3308,
+      "stageIndex": 6,
+      "chapterType": 5,
+      "modeTag": "名次竞速",
+      "title": "RK · 第6关 · 神秘古堡",
+      "description": "全力冲刺夺得更高名次（获得第1名得3星，第2名得2星，第3名得1星）",
+      "trackId": "manor",
+      "laps": 2,
+      "timeLimitSec": 900,
+      "allowItems": true,
+      "neutralNpcs": [
+        {
+          "role": "lele",
+          "kartTier": 4,
+          "aiLevel": 4,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "momo",
+          "kartTier": 5,
+          "aiLevel": 4,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "kula",
+          "kartTier": 5,
+          "aiLevel": 4,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "ben",
+          "kartTier": 2,
+          "aiLevel": 3,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "xiaoen",
+          "kartTier": 1,
+          "aiLevel": 1,
+          "headStart": 0,
+          "aggression": 0
+        }
+      ],
+      "hostileNpcs": [],
+      "starReq": [
+        3,
+        2,
+        1
+      ],
+      "releasePrev": 104005
+    },
+    {
+      "id": 104007,
+      "arcKey": "rk",
+      "arcName": "RK篇",
+      "arcCharId": 3308,
+      "stageIndex": 7,
+      "chapterType": 1,
+      "modeTag": "超越挑战",
+      "title": "RK · 第7关 · 机械工厂",
+      "description": "领先对手并取得前三名冲线（获得第1名得3星，第2名得2星，第3名得1星）",
+      "trackId": "factory",
+      "laps": 2,
+      "timeLimitSec": 200,
+      "allowItems": true,
+      "neutralNpcs": [
+        {
+          "role": "kula",
+          "kartTier": 5,
+          "aiLevel": 4,
+          "headStart": 60,
+          "aggression": 0
+        },
+        {
+          "role": "ben",
+          "kartTier": 3,
+          "aiLevel": 3,
+          "headStart": 20,
+          "aggression": 0
+        },
+        {
+          "role": "xiaoen",
+          "kartTier": 4,
+          "aiLevel": 4,
+          "headStart": 40,
+          "aggression": 0
+        }
+      ],
+      "hostileNpcs": [],
+      "starReq": [
+        3,
+        2,
+        1
+      ],
+      "releasePrev": 104006
+    },
+    {
+      "id": 104008,
+      "arcKey": "rk",
+      "arcName": "RK篇",
+      "arcCharId": 3308,
+      "stageIndex": 8,
+      "chapterType": 2,
+      "modeTag": "领跑挑战",
+      "title": "RK · 第8关 · 神秘遗迹",
+      "description": "保持领跑位置累积领跑积分（保持领跑进度 60/120/180 秒）",
+      "trackId": "remains",
+      "laps": 3,
+      "timeLimitSec": 180,
+      "allowItems": false,
+      "neutralNpcs": [],
+      "hostileNpcs": [],
+      "starReq": [
+        60,
+        120,
+        180
+      ],
+      "releasePrev": 104007
+    },
+    {
+      "id": 105001,
+      "arcKey": "puti",
+      "arcName": "菩提篇",
+      "arcCharId": 3310,
+      "stageIndex": 1,
+      "chapterType": 4,
+      "modeTag": "限时疾驰",
+      "title": "菩提 · 第1关 · 云端仙境",
+      "description": "在倒计时内尽可能跑出更远/圈数（限时260秒内达成积分 0/20/40）",
+      "trackId": "sky",
+      "laps": 3,
+      "timeLimitSec": 260,
+      "allowItems": false,
+      "neutralNpcs": [],
+      "hostileNpcs": [],
+      "starReq": [
+        0,
+        20,
+        40
+      ],
+      "releasePrev": null
+    },
+    {
+      "id": 105002,
+      "arcKey": "puti",
+      "arcName": "菩提篇",
+      "arcCharId": 3310,
+      "stageIndex": 2,
+      "chapterType": 7,
+      "modeTag": "对抗撞击",
+      "title": "菩提 · 第2关 · 极地冰川",
+      "description": "正面对抗或道具击退指定次数对手（撞击/击退对手 1/2/4 次）",
+      "trackId": "ice",
+      "laps": 3,
+      "timeLimitSec": 260,
+      "allowItems": true,
+      "neutralNpcs": [
+        {
+          "role": "rk",
+          "kartTier": 1,
+          "aiLevel": 1,
+          "headStart": 2,
+          "aggression": 6
+        }
+      ],
+      "hostileNpcs": [],
+      "starReq": [
+        1,
+        2,
+        4
+      ],
+      "releasePrev": 105001
+    },
+    {
+      "id": 105003,
+      "arcKey": "puti",
+      "arcName": "菩提篇",
+      "arcCharId": 3310,
+      "stageIndex": 3,
+      "chapterType": 4,
+      "modeTag": "限时疾驰",
+      "title": "菩提 · 第3关 · 极地冰川",
+      "description": "在倒计时内尽可能跑出更远/圈数（限时110秒内达成积分 0/10/30）",
+      "trackId": "ice",
+      "laps": 1,
+      "timeLimitSec": 110,
+      "allowItems": false,
+      "neutralNpcs": [],
+      "hostileNpcs": [],
+      "starReq": [
+        0,
+        10,
+        30
+      ],
+      "releasePrev": 105002
+    },
+    {
+      "id": 105004,
+      "arcKey": "puti",
+      "arcName": "菩提篇",
+      "arcCharId": 3310,
+      "stageIndex": 4,
+      "chapterType": 11,
+      "modeTag": "极速突围",
+      "title": "菩提 · 第4关 · 摩尔小镇",
+      "description": "躲避干扰并在限时内甩开对手（限时165秒内达成积分 0/15/30）",
+      "trackId": "novice",
+      "laps": 4,
+      "timeLimitSec": 165,
+      "allowItems": false,
+      "neutralNpcs": [
+        {
+          "role": "xiaoen",
+          "kartTier": 2,
+          "aiLevel": 1,
+          "headStart": 20,
+          "aggression": 0
+        },
+        {
+          "role": "ben",
+          "kartTier": 2,
+          "aiLevel": 1,
+          "headStart": 10,
+          "aggression": 0
+        }
+      ],
+      "hostileNpcs": [],
+      "starReq": [
+        0,
+        15,
+        30
+      ],
+      "releasePrev": 105003
+    },
+    {
+      "id": 105005,
+      "arcKey": "puti",
+      "arcName": "菩提篇",
+      "arcCharId": 3310,
+      "stageIndex": 5,
+      "chapterType": 2,
+      "modeTag": "领跑挑战",
+      "title": "菩提 · 第5关 · 红叶林道",
+      "description": "保持领跑位置累积领跑积分（保持领跑进度 50/80/120 秒）",
+      "trackId": "maple",
+      "laps": 3,
+      "timeLimitSec": 120,
+      "allowItems": true,
+      "neutralNpcs": [],
+      "hostileNpcs": [],
+      "starReq": [
+        50,
+        80,
+        120
+      ],
+      "releasePrev": 105004
+    },
+    {
+      "id": 105006,
+      "arcKey": "puti",
+      "arcName": "菩提篇",
+      "arcCharId": 3310,
+      "stageIndex": 6,
+      "chapterType": 7,
+      "modeTag": "对抗撞击",
+      "title": "菩提 · 第6关 · 阳光牧场",
+      "description": "正面对抗或道具击退指定次数对手（撞击/击退对手 1/2/3 次）",
+      "trackId": "farm",
+      "laps": 3,
+      "timeLimitSec": 220,
+      "allowItems": true,
+      "neutralNpcs": [
+        {
+          "role": "kula",
+          "kartTier": 2,
+          "aiLevel": 4,
+          "headStart": 13,
+          "aggression": 9
+        },
+        {
+          "role": "yali",
+          "kartTier": 1,
+          "aiLevel": 4,
+          "headStart": 15,
+          "aggression": 0
+        },
+        {
+          "role": "momo",
+          "kartTier": 1,
+          "aiLevel": 4,
+          "headStart": 10,
+          "aggression": 0
+        },
+        {
+          "role": "lele",
+          "kartTier": 2,
+          "aiLevel": 4,
+          "headStart": 20,
+          "aggression": 0
+        }
+      ],
+      "hostileNpcs": [],
+      "starReq": [
+        1,
+        2,
+        3
+      ],
+      "releasePrev": 105005
+    },
+    {
+      "id": 106001,
+      "arcKey": "xiaoen",
+      "arcName": "肖恩篇",
+      "arcCharId": 3301,
+      "stageIndex": 1,
+      "chapterType": 1,
+      "modeTag": "超越挑战",
+      "title": "肖恩 · 第1关 · 神秘遗迹",
+      "description": "领先对手并取得前三名冲线（获得第1名得3星，第2名得2星，第3名得1星）",
+      "trackId": "remains",
+      "laps": 2,
+      "timeLimitSec": 230,
+      "allowItems": true,
+      "neutralNpcs": [
+        {
+          "role": "ben",
+          "kartTier": 1,
+          "aiLevel": 1,
+          "headStart": 10,
+          "aggression": 0
+        },
+        {
+          "role": "yali",
+          "kartTier": 1,
+          "aiLevel": 1,
+          "headStart": 15,
+          "aggression": 0
+        }
+      ],
+      "hostileNpcs": [
+        {
+          "role": "momo",
+          "kartTier": 2,
+          "aiLevel": 1,
+          "headStart": 20,
+          "aggression": 0
+        },
+        {
+          "role": "lele",
+          "kartTier": 5,
+          "aiLevel": 2,
+          "headStart": 40,
+          "aggression": 0
+        },
+        {
+          "role": "puti",
+          "kartTier": 3,
+          "aiLevel": 2,
+          "headStart": 30,
+          "aggression": 0
+        }
+      ],
+      "starReq": [
+        3,
+        2,
+        1
+      ],
+      "releasePrev": null
+    },
+    {
+      "id": 106002,
+      "arcKey": "xiaoen",
+      "arcName": "肖恩篇",
+      "arcCharId": 3301,
+      "stageIndex": 2,
+      "chapterType": 7,
+      "modeTag": "对抗撞击",
+      "title": "肖恩 · 第2关 · 阳光牧场",
+      "description": "正面对抗或道具击退指定次数对手（撞击/击退对手 1/3/5 次）",
+      "trackId": "farm",
+      "laps": 3,
+      "timeLimitSec": 230,
+      "allowItems": true,
+      "neutralNpcs": [],
+      "hostileNpcs": [
+        {
+          "role": "rk",
+          "kartTier": 3,
+          "aiLevel": 2,
+          "headStart": 5,
+          "aggression": 15
+        }
+      ],
+      "starReq": [
+        1,
+        3,
+        5
+      ],
+      "releasePrev": 106001
+    },
+    {
+      "id": 106003,
+      "arcKey": "xiaoen",
+      "arcName": "肖恩篇",
+      "arcCharId": 3301,
+      "stageIndex": 3,
+      "chapterType": 8,
+      "modeTag": "漂移大师",
+      "title": "肖恩 · 第3关 · 红叶林道",
+      "description": "完成多次有效漂移聚气小喷（完成漂移小喷 8/16/28 次）",
+      "trackId": "maple",
+      "laps": 3,
+      "timeLimitSec": 120,
+      "allowItems": false,
+      "neutralNpcs": [],
+      "hostileNpcs": [
+        {
+          "role": "ben",
+          "kartTier": 3,
+          "aiLevel": 2,
+          "headStart": 0,
+          "aggression": 0
+        }
+      ],
+      "starReq": [
+        8,
+        16,
+        28
+      ],
+      "releasePrev": 106002
+    },
+    {
+      "id": 106004,
+      "arcKey": "xiaoen",
+      "arcName": "肖恩篇",
+      "arcCharId": 3301,
+      "stageIndex": 4,
+      "chapterType": 11,
+      "modeTag": "极速突围",
+      "title": "肖恩 · 第4关 · 神秘遗迹",
+      "description": "躲避干扰并在限时内甩开对手（限时260秒内达成积分 0/25/55）",
+      "trackId": "remains",
+      "laps": 3,
+      "timeLimitSec": 260,
+      "allowItems": false,
+      "neutralNpcs": [],
+      "hostileNpcs": [
+        {
+          "role": "rk",
+          "kartTier": 4,
+          "aiLevel": 1,
+          "headStart": 10,
+          "aggression": 0
+        }
+      ],
+      "starReq": [
+        0,
+        25,
+        55
+      ],
+      "releasePrev": 106003
+    },
+    {
+      "id": 106005,
+      "arcKey": "xiaoen",
+      "arcName": "肖恩篇",
+      "arcCharId": 3301,
+      "stageIndex": 5,
+      "chapterType": 6,
+      "modeTag": "疾驰收集",
+      "title": "肖恩 · 第5关 · 极地冰川",
+      "description": "在限定时间内高速冲刺并突破分段距离指标（限时240秒内达成冲刺积分 30/60/90）",
+      "trackId": "ice",
+      "laps": 3,
+      "timeLimitSec": 240,
+      "allowItems": true,
+      "neutralNpcs": [],
+      "hostileNpcs": [
+        {
+          "role": "momo",
+          "kartTier": 2,
+          "aiLevel": 3,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "lele",
+          "kartTier": 4,
+          "aiLevel": 1,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "puti",
+          "kartTier": 3,
+          "aiLevel": 3,
+          "headStart": 0,
+          "aggression": 0
+        }
+      ],
+      "starReq": [
+        30,
+        60,
+        90
+      ],
+      "releasePrev": 106004
+    },
+    {
+      "id": 106006,
+      "arcKey": "xiaoen",
+      "arcName": "肖恩篇",
+      "arcCharId": 3301,
+      "stageIndex": 6,
+      "chapterType": 1,
+      "modeTag": "超越挑战",
+      "title": "肖恩 · 第6关 · 摩尔小镇",
+      "description": "领先对手并取得前三名冲线（获得第1名得3星，第2名得2星，第3名得1星）",
+      "trackId": "novice",
+      "laps": 2,
+      "timeLimitSec": 180,
+      "allowItems": true,
+      "neutralNpcs": [
+        {
+          "role": "rk",
+          "kartTier": 5,
+          "aiLevel": 3,
+          "headStart": 35,
+          "aggression": 0
+        },
+        {
+          "role": "yali",
+          "kartTier": 1,
+          "aiLevel": 3,
+          "headStart": 15,
+          "aggression": 0
+        }
+      ],
+      "hostileNpcs": [
+        {
+          "role": "momo",
+          "kartTier": 2,
+          "aiLevel": 3,
+          "headStart": 60,
+          "aggression": 0
+        },
+        {
+          "role": "lele",
+          "kartTier": 4,
+          "aiLevel": 4,
+          "headStart": 50,
+          "aggression": 0
+        },
+        {
+          "role": "puti",
+          "kartTier": 1,
+          "aiLevel": 2,
+          "headStart": 20,
+          "aggression": 0
+        }
+      ],
+      "starReq": [
+        3,
+        2,
+        1
+      ],
+      "releasePrev": 106005
+    },
+    {
+      "id": 106007,
+      "arcKey": "xiaoen",
+      "arcName": "肖恩篇",
+      "arcCharId": 3301,
+      "stageIndex": 7,
+      "chapterType": 7,
+      "modeTag": "对抗撞击",
+      "title": "肖恩 · 第7关 · 云端仙境",
+      "description": "正面对抗或道具击退指定次数对手（撞击/击退对手 1/3/7 次）",
+      "trackId": "sky",
+      "laps": 3,
+      "timeLimitSec": 220,
+      "allowItems": true,
+      "neutralNpcs": [
+        {
+          "role": "yali",
+          "kartTier": 1,
+          "aiLevel": 3,
+          "headStart": 5,
+          "aggression": 20
+        },
+        {
+          "role": "momo",
+          "kartTier": 2,
+          "aiLevel": 4,
+          "headStart": 15,
+          "aggression": 20
+        },
+        {
+          "role": "lele",
+          "kartTier": 3,
+          "aiLevel": 4,
+          "headStart": 8,
+          "aggression": 20
+        }
+      ],
+      "hostileNpcs": [
+        {
+          "role": "ben",
+          "kartTier": 4,
+          "aiLevel": 2,
+          "headStart": 10,
+          "aggression": 20
+        }
+      ],
+      "starReq": [
+        1,
+        3,
+        7
+      ],
+      "releasePrev": 106006
+    },
+    {
+      "id": 106008,
+      "arcKey": "xiaoen",
+      "arcName": "肖恩篇",
+      "arcCharId": 3301,
+      "stageIndex": 8,
+      "chapterType": 5,
+      "modeTag": "名次竞速",
+      "title": "肖恩 · 第8关 · 神秘遗迹",
+      "description": "全力冲刺夺得更高名次（获得第1名得3星，第2名得2星，第3名得1星）",
+      "trackId": "remains",
+      "laps": 2,
+      "timeLimitSec": 300,
+      "allowItems": true,
+      "neutralNpcs": [
+        {
+          "role": "yali",
+          "kartTier": 1,
+          "aiLevel": 2,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "momo",
+          "kartTier": 2,
+          "aiLevel": 2,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "lele",
+          "kartTier": 4,
+          "aiLevel": 4,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "puti",
+          "kartTier": 3,
+          "aiLevel": 3,
+          "headStart": 0,
+          "aggression": 0
+        }
+      ],
+      "hostileNpcs": [
+        {
+          "role": "kula",
+          "kartTier": 5,
+          "aiLevel": 4,
+          "headStart": 0,
+          "aggression": 0
+        }
+      ],
+      "starReq": [
+        3,
+        2,
+        1
+      ],
+      "releasePrev": 106007
+    },
+    {
+      "id": 107001,
+      "arcKey": "ben",
+      "arcName": "本篇",
+      "arcCharId": 3302,
+      "stageIndex": 1,
+      "chapterType": 6,
+      "modeTag": "疾驰收集",
+      "title": "本 · 第1关 · 烈焰火山",
+      "description": "在限定时间内高速冲刺并突破分段距离指标（限时210秒内达成冲刺积分 40/60/100）",
+      "trackId": "volcano",
+      "laps": 3,
+      "timeLimitSec": 210,
+      "allowItems": false,
+      "neutralNpcs": [
+        {
+          "role": "xiaoen",
+          "kartTier": 2,
+          "aiLevel": 2,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "rk",
+          "kartTier": 2,
+          "aiLevel": 2,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "yali",
+          "kartTier": 3,
+          "aiLevel": 2,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "lele",
+          "kartTier": 2,
+          "aiLevel": 2,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "puti",
+          "kartTier": 1,
+          "aiLevel": 2,
+          "headStart": 0,
+          "aggression": 0
+        }
+      ],
+      "hostileNpcs": [],
+      "starReq": [
+        40,
+        60,
+        100
+      ],
+      "releasePrev": null
+    },
+    {
+      "id": 107002,
+      "arcKey": "ben",
+      "arcName": "本篇",
+      "arcCharId": 3302,
+      "stageIndex": 2,
+      "chapterType": 7,
+      "modeTag": "对抗撞击",
+      "title": "本 · 第2关 · 极地冰川",
+      "description": "正面对抗或道具击退指定次数对手（撞击/击退对手 1/4/6 次）",
+      "trackId": "ice",
+      "laps": 3,
+      "timeLimitSec": 250,
+      "allowItems": true,
+      "neutralNpcs": [
+        {
+          "role": "rk",
+          "kartTier": 2,
+          "aiLevel": 2,
+          "headStart": 5,
+          "aggression": 30
+        },
+        {
+          "role": "puti",
+          "kartTier": 2,
+          "aiLevel": 2,
+          "headStart": 10,
+          "aggression": 30
+        }
+      ],
+      "hostileNpcs": [],
+      "starReq": [
+        1,
+        4,
+        6
+      ],
+      "releasePrev": 107001
+    },
+    {
+      "id": 107003,
+      "arcKey": "ben",
+      "arcName": "本篇",
+      "arcCharId": 3302,
+      "stageIndex": 3,
+      "chapterType": 1,
+      "modeTag": "超越挑战",
+      "title": "本 · 第3关 · 神秘遗迹",
+      "description": "领先对手并取得前三名冲线（获得第1名得3星，第2名得2星，第3名得1星）",
+      "trackId": "remains",
+      "laps": 2,
+      "timeLimitSec": 180,
+      "allowItems": true,
+      "neutralNpcs": [
+        {
+          "role": "momo",
+          "kartTier": 2,
+          "aiLevel": 2,
+          "headStart": 30,
+          "aggression": 0
+        },
+        {
+          "role": "lele",
+          "kartTier": 5,
+          "aiLevel": 3,
+          "headStart": 55,
+          "aggression": 0
+        },
+        {
+          "role": "yali",
+          "kartTier": 2,
+          "aiLevel": 2,
+          "headStart": 35,
+          "aggression": 0
+        },
+        {
+          "role": "puti",
+          "kartTier": 3,
+          "aiLevel": 2,
+          "headStart": 40,
+          "aggression": 0
+        },
+        {
+          "role": "rk",
+          "kartTier": 3,
+          "aiLevel": 3,
+          "headStart": 50,
+          "aggression": 0
+        }
+      ],
+      "hostileNpcs": [],
+      "starReq": [
+        3,
+        2,
+        1
+      ],
+      "releasePrev": 107002
+    },
+    {
+      "id": 107004,
+      "arcKey": "ben",
+      "arcName": "本篇",
+      "arcCharId": 3302,
+      "stageIndex": 4,
+      "chapterType": 2,
+      "modeTag": "领跑挑战",
+      "title": "本 · 第4关 · 极地冰川",
+      "description": "保持领跑位置累积领跑积分（保持领跑进度 60/120/180 秒）",
+      "trackId": "ice",
+      "laps": 3,
+      "timeLimitSec": 180,
+      "allowItems": true,
+      "neutralNpcs": [],
+      "hostileNpcs": [],
+      "starReq": [
+        60,
+        120,
+        180
+      ],
+      "releasePrev": 107003
+    },
+    {
+      "id": 107005,
+      "arcKey": "ben",
+      "arcName": "本篇",
+      "arcCharId": 3302,
+      "stageIndex": 5,
+      "chapterType": 3,
+      "modeTag": "道具打击",
+      "title": "本 · 第5关 · 烈焰火山",
+      "description": "使用道具命中对手赛车（道具命中对手 2/4/6 次）",
+      "trackId": "volcano",
+      "laps": 3,
+      "timeLimitSec": 250,
+      "allowItems": true,
+      "neutralNpcs": [
+        {
+          "role": "kula",
+          "kartTier": 4,
+          "aiLevel": 3,
+          "headStart": 5,
+          "aggression": 30
+        },
+        {
+          "role": "xiaoen",
+          "kartTier": 4,
+          "aiLevel": 3,
+          "headStart": 10,
+          "aggression": 30
+        }
+      ],
+      "hostileNpcs": [],
+      "starReq": [
+        2,
+        4,
+        6
+      ],
+      "releasePrev": 107004
+    },
+    {
+      "id": 107006,
+      "arcKey": "ben",
+      "arcName": "本篇",
+      "arcCharId": 3302,
+      "stageIndex": 6,
+      "chapterType": 6,
+      "modeTag": "疾驰收集",
+      "title": "本 · 第6关 · 神秘遗迹",
+      "description": "在限定时间内高速冲刺并突破分段距离指标（限时220秒内达成冲刺积分 40/70/100）",
+      "trackId": "remains",
+      "laps": 3,
+      "timeLimitSec": 220,
+      "allowItems": true,
+      "neutralNpcs": [
+        {
+          "role": "lele",
+          "kartTier": 2,
+          "aiLevel": 4,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "puti",
+          "kartTier": 2,
+          "aiLevel": 4,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "yali",
+          "kartTier": 1,
+          "aiLevel": 4,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "rk",
+          "kartTier": 2,
+          "aiLevel": 4,
+          "headStart": 0,
+          "aggression": 0
+        }
+      ],
+      "hostileNpcs": [],
+      "starReq": [
+        40,
+        70,
+        100
+      ],
+      "releasePrev": 107005
+    },
+    {
+      "id": 108001,
+      "arcKey": "yali",
+      "arcName": "丫丽篇",
+      "arcCharId": 3311,
+      "stageIndex": 1,
+      "chapterType": 2,
+      "modeTag": "领跑挑战",
+      "title": "丫丽 · 第1关 · 摩尔海湾",
+      "description": "保持领跑位置累积领跑积分（保持领跑进度 40/70/100 秒）",
+      "trackId": "port",
+      "laps": 3,
+      "timeLimitSec": 100,
+      "allowItems": false,
+      "neutralNpcs": [],
+      "hostileNpcs": [],
+      "starReq": [
+        40,
+        70,
+        100
+      ],
+      "releasePrev": null
+    },
+    {
+      "id": 108002,
+      "arcKey": "yali",
+      "arcName": "丫丽篇",
+      "arcCharId": 3311,
+      "stageIndex": 2,
+      "chapterType": 6,
+      "modeTag": "疾驰收集",
+      "title": "丫丽 · 第2关 · 阳光牧场",
+      "description": "在限定时间内高速冲刺并突破分段距离指标（限时200秒内达成冲刺积分 25/50/70）",
+      "trackId": "farm",
+      "laps": 3,
+      "timeLimitSec": 200,
+      "allowItems": false,
+      "neutralNpcs": [],
+      "hostileNpcs": [
+        {
+          "role": "rk",
+          "kartTier": 1,
+          "aiLevel": 4,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "momo",
+          "kartTier": 1,
+          "aiLevel": 2,
+          "headStart": 0,
+          "aggression": 0
+        }
+      ],
+      "starReq": [
+        25,
+        50,
+        70
+      ],
+      "releasePrev": 108001
+    },
+    {
+      "id": 108003,
+      "arcKey": "yali",
+      "arcName": "丫丽篇",
+      "arcCharId": 3311,
+      "stageIndex": 3,
+      "chapterType": 1,
+      "modeTag": "超越挑战",
+      "title": "丫丽 · 第3关 · 云端仙境",
+      "description": "领先对手并取得前三名冲线（获得第1名得3星，第2名得2星，第3名得1星）",
+      "trackId": "sky",
+      "laps": 2,
+      "timeLimitSec": 200,
+      "allowItems": true,
+      "neutralNpcs": [],
+      "hostileNpcs": [
+        {
+          "role": "rk",
+          "kartTier": 2,
+          "aiLevel": 2,
+          "headStart": 50,
+          "aggression": 0
+        },
+        {
+          "role": "xiaoen",
+          "kartTier": 1,
+          "aiLevel": 2,
+          "headStart": 40,
+          "aggression": 0
+        },
+        {
+          "role": "ben",
+          "kartTier": 1,
+          "aiLevel": 2,
+          "headStart": 20,
+          "aggression": 0
+        },
+        {
+          "role": "kula",
+          "kartTier": 3,
+          "aiLevel": 3,
+          "headStart": 30,
+          "aggression": 0
+        }
+      ],
+      "starReq": [
+        3,
+        2,
+        1
+      ],
+      "releasePrev": 108002
+    },
+    {
+      "id": 108004,
+      "arcKey": "yali",
+      "arcName": "丫丽篇",
+      "arcCharId": 3311,
+      "stageIndex": 4,
+      "chapterType": 5,
+      "modeTag": "名次竞速",
+      "title": "丫丽 · 第4关 · 红叶林道",
+      "description": "全力冲刺夺得更高名次（获得第1名得3星，第2名得2星，第3名得1星）",
+      "trackId": "maple",
+      "laps": 2,
+      "timeLimitSec": 0,
+      "allowItems": true,
+      "neutralNpcs": [],
+      "hostileNpcs": [
+        {
+          "role": "rk",
+          "kartTier": 5,
+          "aiLevel": 2,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "lele",
+          "kartTier": 2,
+          "aiLevel": 2,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "xiaoen",
+          "kartTier": 1,
+          "aiLevel": 3,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "ben",
+          "kartTier": 1,
+          "aiLevel": 3,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "puti",
+          "kartTier": 1,
+          "aiLevel": 3,
+          "headStart": 0,
+          "aggression": 0
+        }
+      ],
+      "starReq": [
+        3,
+        2,
+        1
+      ],
+      "releasePrev": 108003
+    },
+    {
+      "id": 108005,
+      "arcKey": "yali",
+      "arcName": "丫丽篇",
+      "arcCharId": 3311,
+      "stageIndex": 5,
+      "chapterType": 4,
+      "modeTag": "限时疾驰",
+      "title": "丫丽 · 第5关 · 摩尔海湾",
+      "description": "在倒计时内尽可能跑出更远/圈数（限时170秒内达成积分 0/20/40）",
+      "trackId": "port",
+      "laps": 3,
+      "timeLimitSec": 170,
+      "allowItems": false,
+      "neutralNpcs": [],
+      "hostileNpcs": [
+        {
+          "role": "rk",
+          "kartTier": 1,
+          "aiLevel": 4,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "lele",
+          "kartTier": 1,
+          "aiLevel": 3,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "puti",
+          "kartTier": 1,
+          "aiLevel": 3,
+          "headStart": 0,
+          "aggression": 0
+        }
+      ],
+      "starReq": [
+        0,
+        20,
+        40
+      ],
+      "releasePrev": 108004
+    },
+    {
+      "id": 108006,
+      "arcKey": "yali",
+      "arcName": "丫丽篇",
+      "arcCharId": 3311,
+      "stageIndex": 6,
+      "chapterType": 3,
+      "modeTag": "道具打击",
+      "title": "丫丽 · 第6关 · 摩尔小镇",
+      "description": "使用道具命中对手赛车（道具命中对手 1/2/4 次）",
+      "trackId": "novice",
+      "laps": 3,
+      "timeLimitSec": 210,
+      "allowItems": true,
+      "neutralNpcs": [],
+      "hostileNpcs": [
+        {
+          "role": "xiaoen",
+          "kartTier": 3,
+          "aiLevel": 4,
+          "headStart": 5,
+          "aggression": 30
+        },
+        {
+          "role": "ben",
+          "kartTier": 2,
+          "aiLevel": 4,
+          "headStart": 10,
+          "aggression": 30
+        },
+        {
+          "role": "kula",
+          "kartTier": 2,
+          "aiLevel": 4,
+          "headStart": 20,
+          "aggression": 30
+        }
+      ],
+      "starReq": [
+        1,
+        2,
+        4
+      ],
+      "releasePrev": 108005
+    },
+    {
+      "id": 109001,
+      "arcKey": "heidi",
+      "arcName": "海蒂篇",
+      "arcCharId": 3303,
+      "stageIndex": 1,
+      "chapterType": 4,
+      "modeTag": "限时疾驰",
+      "title": "海蒂 · 第1关 · 海盗船",
+      "description": "在倒计时内尽可能跑出更远/圈数（限时280秒内达成积分 0/15/30）",
+      "trackId": "pirate_ship",
+      "laps": 3,
+      "timeLimitSec": 280,
+      "allowItems": false,
+      "neutralNpcs": [],
+      "hostileNpcs": [],
+      "starReq": [
+        0,
+        15,
+        30
+      ],
+      "releasePrev": null
+    },
+    {
+      "id": 109002,
+      "arcKey": "heidi",
+      "arcName": "海蒂篇",
+      "arcCharId": 3303,
+      "stageIndex": 2,
+      "chapterType": 6,
+      "modeTag": "疾驰收集",
+      "title": "海蒂 · 第2关 · 红叶林道",
+      "description": "在限定时间内高速冲刺并突破分段距离指标（限时180秒内达成冲刺积分 40/70/80）",
+      "trackId": "maple",
+      "laps": 3,
+      "timeLimitSec": 180,
+      "allowItems": false,
+      "neutralNpcs": [
+        {
+          "role": "lele",
+          "kartTier": 4,
+          "aiLevel": 3,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "momo",
+          "kartTier": 3,
+          "aiLevel": 2,
+          "headStart": 0,
+          "aggression": 0
+        }
+      ],
+      "hostileNpcs": [],
+      "starReq": [
+        40,
+        70,
+        80
+      ],
+      "releasePrev": 109001
+    },
+    {
+      "id": 109003,
+      "arcKey": "heidi",
+      "arcName": "海蒂篇",
+      "arcCharId": 3303,
+      "stageIndex": 3,
+      "chapterType": 5,
+      "modeTag": "名次竞速",
+      "title": "海蒂 · 第3关 · 阳光牧场",
+      "description": "全力冲刺夺得更高名次（获得第1名得3星，第2名得2星，第3名得1星）",
+      "trackId": "farm",
+      "laps": 2,
+      "timeLimitSec": 210,
+      "allowItems": true,
+      "neutralNpcs": [
+        {
+          "role": "lele",
+          "kartTier": 2,
+          "aiLevel": 2,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "puti",
+          "kartTier": 1,
+          "aiLevel": 3,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "ben",
+          "kartTier": 2,
+          "aiLevel": 2,
+          "headStart": 0,
+          "aggression": 0
+        }
+      ],
+      "hostileNpcs": [
+        {
+          "role": "momo",
+          "kartTier": 4,
+          "aiLevel": 3,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "yali",
+          "kartTier": 2,
+          "aiLevel": 3,
+          "headStart": 0,
+          "aggression": 0
+        }
+      ],
+      "starReq": [
+        3,
+        2,
+        1
+      ],
+      "releasePrev": 109002
+    },
+    {
+      "id": 109004,
+      "arcKey": "heidi",
+      "arcName": "海蒂篇",
+      "arcCharId": 3303,
+      "stageIndex": 4,
+      "chapterType": 10,
+      "modeTag": "腾空特技",
+      "title": "海蒂 · 第4关 · 摩尔海湾",
+      "description": "利用跳台或弹跳板完成空中腾跃（跳台特技 5/8/10 次）",
+      "trackId": "port",
+      "laps": 3,
+      "timeLimitSec": 130,
+      "allowItems": false,
+      "neutralNpcs": [
+        {
+          "role": "lele",
+          "kartTier": 2,
+          "aiLevel": 4,
+          "headStart": 0,
+          "aggression": 0
+        }
+      ],
+      "hostileNpcs": [
+        {
+          "role": "momo",
+          "kartTier": 2,
+          "aiLevel": 2,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "yali",
+          "kartTier": 2,
+          "aiLevel": 3,
+          "headStart": 0,
+          "aggression": 0
+        }
+      ],
+      "starReq": [
+        5,
+        8,
+        10
+      ],
+      "releasePrev": 109003
+    },
+    {
+      "id": 109005,
+      "arcKey": "heidi",
+      "arcName": "海蒂篇",
+      "arcCharId": 3303,
+      "stageIndex": 5,
+      "chapterType": 7,
+      "modeTag": "对抗撞击",
+      "title": "海蒂 · 第5关 · 海盗船",
+      "description": "正面对抗或道具击退指定次数对手（撞击/击退对手 1/3/5 次）",
+      "trackId": "pirate_ship",
+      "laps": 3,
+      "timeLimitSec": 220,
+      "allowItems": true,
+      "neutralNpcs": [
+        {
+          "role": "lele",
+          "kartTier": 3,
+          "aiLevel": 3,
+          "headStart": 10,
+          "aggression": 0
+        }
+      ],
+      "hostileNpcs": [
+        {
+          "role": "kula",
+          "kartTier": 4,
+          "aiLevel": 3,
+          "headStart": 2,
+          "aggression": 10
+        },
+        {
+          "role": "xiaoen",
+          "kartTier": 3,
+          "aiLevel": 2,
+          "headStart": 3,
+          "aggression": 10
+        },
+        {
+          "role": "ben",
+          "kartTier": 2,
+          "aiLevel": 3,
+          "headStart": 5,
+          "aggression": 10
+        }
+      ],
+      "starReq": [
+        1,
+        3,
+        5
+      ],
+      "releasePrev": 109004
+    },
+    {
+      "id": 109006,
+      "arcKey": "heidi",
+      "arcName": "海蒂篇",
+      "arcCharId": 3303,
+      "stageIndex": 6,
+      "chapterType": 5,
+      "modeTag": "名次竞速",
+      "title": "海蒂 · 第6关 · 云端仙境",
+      "description": "全力冲刺夺得更高名次（获得第1名得3星，第2名得2星，第3名得1星）",
+      "trackId": "sky",
+      "laps": 2,
+      "timeLimitSec": 220,
+      "allowItems": true,
+      "neutralNpcs": [
+        {
+          "role": "lele",
+          "kartTier": 4,
+          "aiLevel": 4,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "yali",
+          "kartTier": 3,
+          "aiLevel": 3,
+          "headStart": 0,
+          "aggression": 0
+        }
+      ],
+      "hostileNpcs": [
+        {
+          "role": "kula",
+          "kartTier": 4,
+          "aiLevel": 3,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "xiaoen",
+          "kartTier": 2,
+          "aiLevel": 3,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "ben",
+          "kartTier": 3,
+          "aiLevel": 3,
+          "headStart": 0,
+          "aggression": 0
+        }
+      ],
+      "starReq": [
+        3,
+        2,
+        1
+      ],
+      "releasePrev": 109005
+    },
+    {
+      "id": 109007,
+      "arcKey": "heidi",
+      "arcName": "海蒂篇",
+      "arcCharId": 3303,
+      "stageIndex": 7,
+      "chapterType": 3,
+      "modeTag": "道具打击",
+      "title": "海蒂 · 第7关 · 神秘古堡",
+      "description": "使用道具命中对手赛车（道具命中对手 3/5/7 次）",
+      "trackId": "manor",
+      "laps": 3,
+      "timeLimitSec": 180,
+      "allowItems": true,
+      "neutralNpcs": [],
+      "hostileNpcs": [
+        {
+          "role": "kula",
+          "kartTier": 4,
+          "aiLevel": 3,
+          "headStart": 5,
+          "aggression": 20
+        },
+        {
+          "role": "xiaoen",
+          "kartTier": 4,
+          "aiLevel": 4,
+          "headStart": 10,
+          "aggression": 15
+        },
+        {
+          "role": "ben",
+          "kartTier": 3,
+          "aiLevel": 3,
+          "headStart": 12,
+          "aggression": 20
+        }
+      ],
+      "starReq": [
+        3,
+        5,
+        7
+      ],
+      "releasePrev": 109006
+    },
+    {
+      "id": 109008,
+      "arcKey": "heidi",
+      "arcName": "海蒂篇",
+      "arcCharId": 3303,
+      "stageIndex": 8,
+      "chapterType": 2,
+      "modeTag": "领跑挑战",
+      "title": "海蒂 · 第8关 · 海盗船",
+      "description": "保持领跑位置累积领跑积分（保持领跑进度 50/80/110 秒）",
+      "trackId": "pirate_ship",
+      "laps": 3,
+      "timeLimitSec": 110,
+      "allowItems": true,
+      "neutralNpcs": [],
+      "hostileNpcs": [],
+      "starReq": [
+        50,
+        80,
+        110
+      ],
+      "releasePrev": 109007
+    },
+    {
+      "id": 110001,
+      "arcKey": "santa",
+      "arcName": "圣诞篇",
+      "arcCharId": 3304,
+      "stageIndex": 1,
+      "chapterType": 5,
+      "modeTag": "名次竞速",
+      "title": "圣诞 · 第1关 · 红叶林道",
+      "description": "全力冲刺夺得更高名次（获得第1名得3星，第2名得2星，第3名得1星）",
+      "trackId": "maple",
+      "laps": 2,
+      "timeLimitSec": 200,
+      "allowItems": true,
+      "neutralNpcs": [
+        {
+          "role": "momo",
+          "kartTier": 1,
+          "aiLevel": 2,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "yali",
+          "kartTier": 4,
+          "aiLevel": 2,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "puti",
+          "kartTier": 1,
+          "aiLevel": 2,
+          "headStart": 0,
+          "aggression": 0
+        }
+      ],
+      "hostileNpcs": [
+        {
+          "role": "lele",
+          "kartTier": 3,
+          "aiLevel": 3,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "ben",
+          "kartTier": 2,
+          "aiLevel": 3,
+          "headStart": 0,
+          "aggression": 0
+        }
+      ],
+      "starReq": [
+        3,
+        2,
+        1
+      ],
+      "releasePrev": null
+    },
+    {
+      "id": 110002,
+      "arcKey": "santa",
+      "arcName": "圣诞篇",
+      "arcCharId": 3304,
+      "stageIndex": 2,
+      "chapterType": 6,
+      "modeTag": "疾驰收集",
+      "title": "圣诞 · 第2关 · 极地冰川",
+      "description": "在限定时间内高速冲刺并突破分段距离指标（限时200秒内达成冲刺积分 20/45/70）",
+      "trackId": "ice",
+      "laps": 3,
+      "timeLimitSec": 200,
+      "allowItems": false,
+      "neutralNpcs": [],
+      "hostileNpcs": [
+        {
+          "role": "lele",
+          "kartTier": 2,
+          "aiLevel": 3,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "momo",
+          "kartTier": 4,
+          "aiLevel": 2,
+          "headStart": 0,
+          "aggression": 0
+        },
+        {
+          "role": "yali",
+          "kartTier": 2,
+          "aiLevel": 3,
+          "headStart": 0,
+          "aggression": 0
+        }
+      ],
+      "starReq": [
+        20,
+        45,
+        70
+      ],
+      "releasePrev": 110001
+    },
+    {
+      "id": 110003,
+      "arcKey": "santa",
+      "arcName": "圣诞篇",
+      "arcCharId": 3304,
+      "stageIndex": 3,
+      "chapterType": 7,
+      "modeTag": "对抗撞击",
+      "title": "圣诞 · 第3关 · 红叶林道",
+      "description": "正面对抗或道具击退指定次数对手（撞击/击退对手 2/4/7 次）",
+      "trackId": "maple",
+      "laps": 3,
+      "timeLimitSec": 180,
+      "allowItems": true,
+      "neutralNpcs": [
+        {
+          "role": "lele",
+          "kartTier": 4,
+          "aiLevel": 2,
+          "headStart": 0,
+          "aggression": 0
+        }
+      ],
+      "hostileNpcs": [
+        {
+          "role": "kula",
+          "kartTier": 2,
+          "aiLevel": 3,
+          "headStart": 5,
+          "aggression": 15
+        },
+        {
+          "role": "ben",
+          "kartTier": 4,
+          "aiLevel": 2,
+          "headStart": 5,
+          "aggression": 10
+        },
+        {
+          "role": "xiaoen",
+          "kartTier": 2,
+          "aiLevel": 3,
+          "headStart": 10,
+          "aggression": 10
+        }
+      ],
+      "starReq": [
+        2,
+        4,
+        7
+      ],
+      "releasePrev": 110002
+    },
+    {
+      "id": 110004,
+      "arcKey": "santa",
+      "arcName": "圣诞篇",
+      "arcCharId": 3304,
+      "stageIndex": 4,
+      "chapterType": 1,
+      "modeTag": "超越挑战",
+      "title": "圣诞 · 第4关 · 极地冰川",
+      "description": "领先对手并取得前三名冲线（获得第1名得3星，第2名得2星，第3名得1星）",
+      "trackId": "ice",
+      "laps": 2,
+      "timeLimitSec": 160,
+      "allowItems": true,
+      "neutralNpcs": [
+        {
+          "role": "lele",
+          "kartTier": 2,
+          "aiLevel": 2,
+          "headStart": 30,
+          "aggression": 0
+        },
+        {
+          "role": "momo",
+          "kartTier": 2,
+          "aiLevel": 2,
+          "headStart": 10,
+          "aggression": 0
+        }
+      ],
+      "hostileNpcs": [
+        {
+          "role": "kula",
+          "kartTier": 5,
+          "aiLevel": 3,
+          "headStart": 40,
+          "aggression": 0
+        },
+        {
+          "role": "xiaoen",
+          "kartTier": 2,
+          "aiLevel": 3,
+          "headStart": 35,
+          "aggression": 0
+        },
+        {
+          "role": "ben",
+          "kartTier": 3,
+          "aiLevel": 4,
+          "headStart": 50,
+          "aggression": 0
+        }
+      ],
+      "starReq": [
+        3,
+        2,
+        1
+      ],
+      "releasePrev": 110003
+    }
+  ]
+}

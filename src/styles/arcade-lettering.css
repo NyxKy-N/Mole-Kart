@@ -1,0 +1,33 @@
+@font-face {
+  font-family: 'Smiley Sans';
+  src: url('/assets/fonts/smiley-sans/SmileySans-Oblique.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+/* Keep the race readouts and settings copy in the UI text face. */
+body:is([data-theme], .editor-surface) :is(
+  .top-bar-heading, .mole-dialog h1,
+  .screen-loading h3, .lobby-panel h3, #char-detail-name, #track-preview-name,
+  .mk2-track-title, .track-title-en, .editor-surface h1
+) {
+  --letter-stroke: clamp(2px, .1em, 3px);
+  --letter-depth: 3px;
+}
+
+body:is([data-theme], .editor-surface) :is(
+  .top-bar-heading, .mole-dialog h1, .screen-loading h3, .lobby-panel h3,
+  #char-detail-name, #track-preview-name, .mk2-track-title, .track-title-en,
+  .mode-tile-footer, .online-portal-btn strong, .btn-primary, .btn-secondary,
+  .btn-mole-pill, .btn-skewed, .edition-pill-btn, .edition-tab-btn, .track-cat-btn,
+  .lobby-cat-btn, .results-actions button, .title-extra-actions button,
+  .editor-surface h1, .editor-surface :is(.files, .trial-bar) button
+) {
+  font-family: 'Smiley Sans', system-ui, 'Microsoft YaHei', sans-serif;
+  font-weight: 400;
+  color: #fffaf0;
+  paint-order: stroke fill;
+  -webkit-text-stroke: var(--letter-stroke, 1.65px) #25222b;
+  text-shadow: 0 1px 0 #aaa7a0, 0 2px 0 #49444a, 0 var(--letter-depth, 2px) 2px #141720;
+}

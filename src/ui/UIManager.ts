@@ -44,7 +44,7 @@ import {
 import { MinimapHUD } from './MinimapHUD';
 import { StorageManager, type MedalTier } from './StorageManager';
 import { HudControlsView } from './HudControlsView';
-import { ThemeManager, type VisualTheme } from './ThemeManager';
+import { getPropIconPath, ThemeManager, type VisualTheme } from './ThemeManager';
 
 const BUTTON_LABELS: Record<TouchButtonId, string> = {
   'tc-left': '左转',
@@ -313,6 +313,7 @@ export class UIManager {
     for (const [k, el] of Object.entries(this.screens)) {
       el.classList.toggle('active', k === name);
     }
+    this.updateOrientationLock();
     if (name === 'lobby') {
       this.theme.setMenuTheme('online');
     } else if (name === 'character') {
@@ -362,10 +363,6 @@ export class UIManager {
   private countdownIconPath(phase: number, ed: GameEdition): string {
     const t: VisualTheme = this.engine.isOnline ? 'online' : ed;
     return this.theme.getCountdownIconPath(t, phase);
-  }
-
-  private propIconPath(prop: string, ed: GameEdition): string {
-    return ed === 'mk2' ? `assets/ui/mk2/props/prop_${prop}.png` : `assets/ui/icons/prop_${prop}.png`;
   }
 
   private starIconPath(ed: GameEdition): string {
@@ -467,7 +464,6 @@ export class UIManager {
     const raceTheme: VisualTheme = isOnlineRace ? 'online' : edition;
     this.theme.setRaceTheme(raceTheme);
     this.hudControls.applyTheme(raceTheme);
-    this.minimapHud.setEdition(edition);
 
     const loadLogo = document.getElementById('loading-logo-img') as HTMLImageElement | null;
     if (loadLogo) {
@@ -1475,7 +1471,6 @@ export class UIManager {
   }
 
   private setupMinimapFromEngine(): void {
-    this.minimapHud.setEdition(this.activeRaceEdition);
     const setupData = this.engine.getMinimapSetupData();
     if (setupData) {
       this.minimapHud.setup(setupData);
@@ -2018,9 +2013,8 @@ export class UIManager {
   }
 
   private characterShowcaseViewport(): HTMLElement | undefined {
-    return window.matchMedia('(max-width: 740px) and (min-height: 521px)').matches
-      ? document.getElementById('char-driver-preview') ?? undefined
-      : undefined;
+    const preview = document.getElementById('char-driver-preview');
+    return preview?.getClientRects().length ? preview : undefined;
   }
 
   private selectCharacter(c: CharacterInfo): void {
@@ -3363,10 +3357,10 @@ export class UIManager {
     if (!lockEl) return;
     const isPortraitMobile =
       this.isMobileDevice() && window.innerHeight > window.innerWidth && window.innerWidth <= 960;
-    this.portraitLocked = isPortraitMobile;
-    lockEl.classList.toggle('hidden', !isPortraitMobile);
+    this.portraitLocked = isPortraitMobile && this.screens.race.classList.contains('active');
+    lockEl.classList.toggle('hidden', !this.portraitLocked);
 
-    if (isPortraitMobile) {
+    if (this.portraitLocked) {
       this.releaseRearView();
       this.engine.touchInput.throttle = 0;
       this.engine.touchInput.steer = 0;
@@ -3767,7 +3761,7 @@ export class UIManager {
       slot.classList.toggle('hidden', touchHud);
       slot.classList.toggle('roulette', snap.isRoulette);
       const showProp = snap.displayProp === 'NONE' ? 'MUSHROOM_ONE' : snap.displayProp;
-      const iconPath = this.propIconPath(showProp, this.activeRaceEdition);
+      const iconPath = getPropIconPath(showProp);
       (document.getElementById('hud-item-img') as HTMLImageElement).src = iconPath;
       document.getElementById('hud-item-count')!.textContent = !snap.isRoulette && snap.heldCount > 1 ? `×${snap.heldCount}` : '';
       document.getElementById('hud-item-name')!.textContent = snap.isRoulette ? '抽取中...' : PROP_LABELS[snap.heldProp];
@@ -3828,10 +3822,7 @@ export class UIManager {
     if (warnEl && warnImg && warnTxt) {
       warnEl.classList.toggle('hidden', !snap.shellWarning);
       if (snap.shellWarning) {
-        warnImg.src = this.propIconPath(
-          snap.shellWarning.kind === 'blue' ? 'TORTOISE_BLUE' : 'TORTOISE_RED',
-          this.activeRaceEdition,
-        );
+        warnImg.src = getPropIconPath(snap.shellWarning.kind === 'blue' ? 'TORTOISE_BLUE' : 'TORTOISE_RED');
         warnTxt.textContent =
           snap.shellWarning.kind === 'blue'
             ? `飞翼蓝球逼近 (${Math.round(snap.shellWarning.distance)}m)`

@@ -1,6 +1,7 @@
 import './library.css';
 import '../../src/styles/button-tokens.css';
 import '../editor-buttons.css';
+import '../../src/styles/arcade-lettering.css';
 import { MODEL_KIND_LABELS, placementModelName, PLACEMENT_MODEL_GROUPS } from '../../src/assets/TrackPlacementModels';
 import type { GameConfig } from '../../src/types';
 import { leaveModelLibrary } from '../library-session';

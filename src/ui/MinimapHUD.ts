@@ -1,8 +1,8 @@
 import type {
-  GameEdition,
   MinimapSetupData,
   MinimapUpdateData,
 } from '../types';
+import { getPropIconPath } from './ThemeManager';
 
 interface RacerMarkerNodes {
   root: HTMLElement;
@@ -21,12 +21,6 @@ export class MinimapHUD {
   private readonly blueShellPool: HTMLElement[] = [];
   private startLineEl: HTMLElement | null = null;
   private bounds: { minX: number; minZ: number; spanX: number; spanZ: number } | null = null;
-  private edition: GameEdition = 'mk2';
-
-  public setEdition(edition: GameEdition): void {
-    this.edition = edition;
-  }
-
   private headSrc(charId: number, isHero: boolean): string {
     const suffix = isHero ? 'player' : 'npc';
     return charId >= 3300
@@ -186,9 +180,7 @@ export class MinimapHUD {
         el = document.createElement('div');
         el.className = 'minimap-blueshell';
         const img = document.createElement('img');
-        img.src = this.edition === 'mk2'
-          ? 'assets/ui/mk2/props/prop_TORTOISE_BLUE.png'
-          : 'assets/ui/icons/prop_TORTOISE_BLUE.png';
+        img.src = getPropIconPath('TORTOISE_BLUE');
         img.alt = '蓝龟壳';
         img.className = 'minimap-blueshell-icon';
         img.draggable = false;

@@ -7,6 +7,8 @@ import './styles/hud.css';
 import './styles/metal-controls.css';
 import './styles/button-tokens.css';
 import './styles/button-skins.css';
+import './styles/arcade-lettering.css';
+import './styles/responsive.css';
 import { GameEngine } from './game/GameEngine';
 import { UIManager } from './ui/UIManager';
 

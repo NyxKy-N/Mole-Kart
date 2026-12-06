@@ -13,7 +13,7 @@
   border-color: transparent;
 }
 .editor-surface button[aria-pressed="true"] { border-image-source: var(--skin-selected); color: #fff; }
-.editor-surface .danger { filter: hue-rotate(160deg) saturate(.75); }
+.editor-surface .danger { border-image-source: var(--skin-wide-gold); }
 .editor-surface :where(#model-previous, #model-next, #library-back, #trial-open, #trial-restart, button[data-tool='boost']) {
   border-image: none;
   background: var(--button-silhouette) center / 100% 100% no-repeat;

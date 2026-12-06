@@ -1,16 +1,17 @@
-import type { GameEdition } from '../types';
+import type { GameEdition, PropType } from '../types';
 
 export type VisualTheme = 'mk1' | 'mk2' | 'online';
 
 export type ControlIconKey =
-  | 'steer-left'
-  | 'steer-right'
-  | 'drift'
   | 'reset'
   | 'rear-view'
   | 'first-person'
   | 'pause'
   | 'item-empty';
+
+export function getPropIconPath(prop: Exclude<PropType, 'NONE'>): string {
+  return `assets/ui/icons/prop_${prop}.png`;
+}
 
 export class ThemeManager {
   private menuTheme: VisualTheme = 'mk2';

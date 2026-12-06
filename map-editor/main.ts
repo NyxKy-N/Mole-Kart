@@ -1,6 +1,7 @@
 import './editor.css';
 import '../src/styles/button-tokens.css';
 import './editor-buttons.css';
+import '../src/styles/arcade-lettering.css';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';

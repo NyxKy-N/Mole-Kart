@@ -3,7 +3,6 @@ body :is(.btn-primary, .btn-secondary, .btn-ghost, .btn-mole-pill, .btn-skewed,
   .btn-kart-step, .btn-spec, .btn-emote, .btn-hud-pause, .keybind-btn, .edition-tab-btn,
   .track-cat-btn, .lobby-cat-btn, .edition-pill-btn, .online-portal-btn, .mode-tile-footer,
   .mode-tile-art, .rule-pill, .lp-act-btn, .chapter-arc-tab, .evo-tier-btn, .acc-lvl-btn) {
-  --skin-tint: 0deg;
   --skin-slice-art: var(--skin-wide);
   --metal-round: var(--skin-round);
   --metal-chroma: .92;
@@ -13,18 +12,17 @@ body :is(.btn-primary, .btn-skew-gold) { --skin-slice-art: var(--skin-wide-gold)
 body :is(.edition-pill-btn, .edition-tab-btn, .track-cat-btn, .lobby-cat-btn, .hud-camera-btn, .btn-ghost)[aria-pressed='true'],
 body :is(.chapter-arc-tab[aria-selected='true'], .evo-tier-btn.active, .acc-lvl-btn.active, .rule-pill:has(input:checked), .keybind-btn.listening) {
   --skin-slice-art: var(--skin-selected);
-  --skin-tint: 0deg; --metal-chroma: 1; --skin-brightness: 1;
+  --metal-chroma: 1; --skin-brightness: 1;
 }
 body :is(.btn-skew-red, #btn-lobby-leave, .lp-act-btn.kick) {
   --skin-slice-art: var(--skin-wide-gold);
-  --skin-tint: -31deg;
   --metal-chroma: .85;
 }
 body :is(.btn-primary, .btn-secondary, .btn-ghost, .btn-mole-pill, .btn-skewed,
   .btn-spec, .btn-emote, .btn-hud-pause, .keybind-btn, .edition-tab-btn, .track-cat-btn,
   .lobby-cat-btn, .edition-pill-btn, .online-portal-btn, .mode-tile-footer,
   .mode-tile-art, .rule-pill, .lp-act-btn, .chapter-arc-tab, .evo-tier-btn, .acc-lvl-btn)::after {
-  filter: hue-rotate(var(--skin-tint)) saturate(var(--metal-chroma)) brightness(var(--skin-brightness))
+  filter: saturate(var(--metal-chroma)) brightness(var(--skin-brightness))
     drop-shadow(0 2px 2px #071321a3);
 }
 body :is(.btn-primary, .btn-secondary, .btn-ghost, .btn-mole-pill, .btn-skewed, .btn-spec, .btn-emote, .keybind-btn,
@@ -88,14 +86,12 @@ body #btn-lobby-ready[aria-pressed='true']::after {
   background-image: var(--skin-ready-selected);
 }
 body :is(#btn-pause, #btn-camera-hud)::after { background-image: var(--skin-round); }
-body #btn-pause::after { filter: grayscale(.32) brightness(.85); }
 body #btn-camera-hud[aria-pressed='true']::after {
-  filter: hue-rotate(86deg) saturate(1.8) brightness(1.35) drop-shadow(0 2px 2px #071321a3);
+  background-image: var(--skin-round-selected);
 }
 
 :is(.touch-controls, #le-stage) .tc-steer-left { --touch-bezel: var(--skin-steer-left); }
 :is(.touch-controls, #le-stage) .tc-steer-right { --touch-bezel: var(--skin-steer-right); }
-:is(.touch-controls, #le-stage) .tc-steer-left .tc-art-icon { scale: -1 1; }
 :is(.touch-controls, #le-stage) .tc-drift {
   --touch-bezel: var(--skin-pedal);
   --touch-tint: 0deg;
@@ -117,8 +113,6 @@ body #btn-camera-hud[aria-pressed='true']::after {
 }
 :is(.touch-controls, #le-stage) .tc-btn { backdrop-filter: none; }
 :is(.touch-controls, #le-stage) .tc-btn.tc-high-contrast::before { clip-path: none; }
-:is(.touch-controls, #le-stage) .tc-steer :is(.tc-art-icon,.tc-item-empty) { width: 43%; height: 43%; }
 :is(.touch-controls, #le-stage) .tc-item .tc-item-img { width: 49%; height: 49%; }
-:is(.touch-controls, #le-stage) .tc-drift .tc-art-icon { width: 50%; height: 50%; }
 #le-stage .le-btn.selected { outline: 2px dashed #ffe488; outline-offset: 3px; }
 #le-stage .le-btn.selected::before { outline: none; }

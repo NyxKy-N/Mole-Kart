@@ -2,6 +2,7 @@ import './library.css';
 import '../../src/styles/button-tokens.css';
 import '../editor-buttons.css';
 import '../../src/styles/arcade-lettering.css';
+import '../../src/styles/scrollbars.css';
 import { MODEL_KIND_LABELS, placementModelName, PLACEMENT_MODEL_GROUPS } from '../../src/assets/TrackPlacementModels';
 import type { GameConfig } from '../../src/types';
 import { leaveModelLibrary } from '../library-session';
@@ -176,7 +177,7 @@ for (const [button, step] of [[previous, -1], [next, 1]] as const) {
 }
 applyFilters();
 
-void fetch(new URL('assets/data/game_config.json?v=10', base)).then(response => {
+void fetch(new URL('assets/data/game_config.json?v=11', base)).then(response => {
   if (!response.ok) return;
   return response.json() as Promise<GameConfig>;
 }).then(config => {

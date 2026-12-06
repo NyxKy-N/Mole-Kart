@@ -632,19 +632,6 @@ button:disabled {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.65rem;
   align-content: start;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 207, 45, 0.55) rgba(10, 20, 46, 0.35);
-}
-.track-grid::-webkit-scrollbar {
-  width: 6px;
-}
-.track-grid::-webkit-scrollbar-track {
-  background: rgba(10, 20, 46, 0.35);
-  border-radius: 999px;
-}
-.track-grid::-webkit-scrollbar-thumb {
-  background: rgba(255, 207, 45, 0.6);
-  border-radius: 999px;
 }
 .track-card {
   position: relative;
@@ -3719,6 +3706,10 @@ html[lang="en"] .top-bar-title-en {
   margin-top: 0.22rem;
 }
 .evo-tier-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .16em;
   padding: 0.16rem 0.48rem;
   border-radius: 7px;
   border: 1.5px solid rgba(114, 188, 255, 0.48);
@@ -3733,6 +3724,14 @@ html[lang="en"] .top-bar-title-en {
   background: #2b5a9c;
   color: #fff6d2;
   box-shadow: none;
+}
+span.evo-tier-btn { cursor: default; }
+.lock-mark {
+  display: inline-block;
+  width: 1.15em;
+  height: 1.15em;
+  vertical-align: -.23em;
+  flex: none;
 }
 .evo-tier-label {
   font-size: 0.7rem;
@@ -4394,11 +4393,6 @@ body[data-race-edition='mk2'] .btn-hud-pause {
   flex-direction: column;
   gap: 0.22rem;
   padding: 0.45rem 0.35rem 0.28rem;
-}
-.mk2-track-title {
-  font-size: 0.94rem;
-  font-weight: 900;
-  color: #ffffff;
 }
 .track-preview-panel.track-preview-mk2 .track-preview-frame {
   border-radius: 12px;

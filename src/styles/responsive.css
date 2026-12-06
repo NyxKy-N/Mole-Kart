@@ -166,7 +166,8 @@ body #dialog-pause .dialog-stack :is([value='resume'], [value='restart'])::after
 }
 .chapter-stage-card.locked, .acc-lvl-btn.locked, .evo-tier-btn.locked { opacity: .58; }
 .acc-lvl-btn.locked { position: relative; }
-.acc-lock { position: absolute; inset: auto .12rem .05rem auto; font-size: .64rem; pointer-events: none; }
+.acc-lock { position: absolute; inset: auto .07rem .06rem auto; font-size: .62rem; pointer-events: none; }
+.acc-lvl-btn .lock-mark { width: 1.15em; height: 1.15em; display: block; }
 .kart-growth { color: #ffe28c; font-size: .82rem; font-variant-numeric: tabular-nums; }
 .evo-tier-bar { flex-wrap: wrap; }
 .layout-editor .le-toolbar { max-height: 48svh; overflow-y: auto; overscroll-behavior: contain; }
@@ -236,7 +237,6 @@ body #dialog-pause .dialog-stack :is([value='resume'], [value='restart'])::after
   .screen-track .track-grid {
     max-height: clamp(8rem, 34svh, 17.5rem);
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    scrollbar-gutter: stable;
   }
   .screen-track .track-preview-panel {
     display: grid;

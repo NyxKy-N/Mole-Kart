@@ -1,0 +1,24 @@
+/* Keep every scroll area usable while styling the horizontal rails. */
+@supports selector(::-webkit-scrollbar) {
+  ::-webkit-scrollbar { width: 0; height: 8px; }
+  ::-webkit-scrollbar-track:horizontal {
+    background: #0c1932;
+    box-shadow: inset 0 0 0 1px #334c71;
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:horizontal {
+    background: linear-gradient(#85c8fa, #3974ac);
+    border: 1px solid #183551;
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:horizontal:hover { background: #8bc7f4; }
+  ::-webkit-scrollbar-button, ::-webkit-scrollbar-corner { display: none; }
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: none; }
+  :is(.results-laps-scroll, .chapter-arcs-tabs) {
+    scrollbar-width: thin;
+    scrollbar-color: #69a8dd #0c1932;
+  }
+}

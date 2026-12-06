@@ -87,6 +87,7 @@ const KEYBIND_ACTIONS: { key: keyof KeyBindings; label: string }[] = [
 ];
 
 const CUP_POINTS = [10, 8, 6, 4, 2, 1];
+const LOCK_MARK = '<img class="lock-mark" src="assets/ui/lock-mark.svg" alt="" />';
 
 function escapeHtml(raw: string): string {
   return raw
@@ -1766,7 +1767,8 @@ export class UIManager {
     const grp = this.getUniqueKartGroups().find((g) => g.groupKey === this.carGroupKey(car));
     const tiers = grp?.tiers ?? [];
     const availableLevel = this.kartLevel(car);
-    const displayTiers = tiers.length > 1 ? tiers.map(item => ({ item, level: item.tier ?? 1 }))
+    const selectable = tiers.length > 1;
+    const displayTiers = selectable ? tiers.map(item => ({ item, level: item.tier ?? 1 }))
       : KART_LEVEL_XP.map((_, index) => ({ item: car, level: index + 1 }));
     container.classList.remove('hidden');
     container.innerHTML = '';
@@ -1775,19 +1777,23 @@ export class UIManager {
     lbl.textContent = '等级';
     container.appendChild(lbl);
     for (const { item, level: tierNum } of displayTiers) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
       const locked = tierNum > availableLevel;
-      const active = (tiers.length > 1 ? car.tier ?? 1 : availableLevel) === tierNum;
-      btn.className = `evo-tier-btn${active ? ' active' : ''}${locked ? ' locked' : ''}`;
-      btn.textContent = `${locked ? '🔒 ' : ''}Lv.${tierNum}`;
-      btn.title = locked ? `需要 ${KART_LEVEL_XP[tierNum - 1]} 经验` : `${this.carBaseName(item)} Lv.${tierNum}`;
-      btn.disabled = locked || tiers.length <= 1;
-      btn.addEventListener('click', () => {
-        void this.engine.audio.playSfx(60003, 0.7);
-        onPick(item);
-      });
-      container.appendChild(btn);
+      const active = (selectable ? car.tier ?? 1 : availableLevel) === tierNum;
+      const chip = document.createElement(selectable ? 'button' : 'span');
+      chip.className = `evo-tier-btn${active ? ' active' : ''}${locked ? ' locked' : ''}`;
+      chip.innerHTML = `${locked ? LOCK_MARK : ''}Lv.${tierNum}`;
+      chip.title = locked ? `需要 ${KART_LEVEL_XP[tierNum - 1]} 经验` : `${this.carBaseName(item)} Lv.${tierNum}`;
+      if (active) chip.setAttribute('aria-current', 'true');
+      if (locked) chip.setAttribute('aria-label', `Lv.${tierNum} 未解锁，${chip.title}`);
+      if (chip instanceof HTMLButtonElement) {
+        chip.type = 'button';
+        chip.disabled = locked;
+        chip.addEventListener('click', () => {
+          void this.engine.audio.playSfx(60003, 0.7);
+          onPick(item);
+        });
+      }
+      container.appendChild(chip);
     }
   }
 
@@ -1831,7 +1837,10 @@ export class UIManager {
         } else {
           btn.innerHTML = `<img src="assets/ui/mk2/equip/${s.key}_${lvl}.png" alt="${s.label}${lvl}" />`;
         }
-        if (locked) btn.insertAdjacentHTML('beforeend', '<span class="acc-lock" aria-label="未解锁">🔒</span>');
+        if (locked) {
+          btn.setAttribute('aria-label', `${btn.title}，未解锁`);
+          btn.insertAdjacentHTML('beforeend', `<span class="acc-lock">${LOCK_MARK}</span>`);
+        }
         btn.addEventListener('click', () => {
           void this.engine.audio.playSfx(60003, 0.7);
           this.selectedAccessories = { ...this.selectedAccessories, [s.key]: lvl };
@@ -2218,15 +2227,12 @@ export class UIManager {
       return `<img class="track-title-art" src="assets/ui/${escapeHtml(track.titleArt)}" alt="${name}" />
         <span class="track-title-en">${name}</span>`;
     }
-    if ((track.edition ?? 'mk1') !== 'mk1') {
-      return `<span class="mk2-track-title">${escapeHtml(track.name)}</span>`;
-    }
     const rows: Record<string, number> = {
       ice: 117, volcano: 161, sky: 205, mogu: 249, farm: 293,
       port: 337, maple: 381, manor: 425, factory: 469,
     };
-    const y = rows[baseTrackKey(track.id)];
-    if (y === undefined) return escapeHtml(track.name);
+    const y = (track.edition ?? 'mk1') === 'mk1' ? rows[baseTrackKey(track.id)] : undefined;
+    if (y === undefined) return `<span class="track-title-lettering">${escapeHtml(track.name)}</span>`;
     return `<svg class="track-title-art" viewBox="0 ${y} 160 43" role="img" aria-label="${escapeHtml(track.name)}">
       <image href="assets/ui/Title.png" width="256" height="512" />
     </svg><span class="track-title-en">${escapeHtml(track.name)}</span>`;
@@ -2852,7 +2858,7 @@ export class UIManager {
         <div class="chapter-stage-desc">${escapeHtml(ch.description)}</div>
         <div class="chapter-stage-footer">
           <span class="chapter-req-text mono">星级目标: 1星 ${s1} / 2星 ${s2} / 3星 ${s3}</span>
-          <button type="button" class="btn-primary chapter-play-btn"${locked ? ' disabled' : ''}>${locked ? '🔒 前一关获得至少 1 星后解锁' : earned > 0 ? '重玩挑战' : '开始挑战'}</button>
+          <button type="button" class="btn-primary chapter-play-btn"${locked ? ' disabled' : ''}>${locked ? `${LOCK_MARK} 前一关获得至少 1 星后解锁` : earned > 0 ? '重玩挑战' : '开始挑战'}</button>
         </div>
       `;
       card.querySelector('.chapter-play-btn')!.addEventListener('click', () => {

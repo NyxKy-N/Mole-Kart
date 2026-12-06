@@ -9,6 +9,7 @@ import './styles/button-tokens.css';
 import './styles/button-skins.css';
 import './styles/arcade-lettering.css';
 import './styles/responsive.css';
+import './styles/scrollbars.css';
 import { GameEngine } from './game/GameEngine';
 import { UIManager } from './ui/UIManager';
 

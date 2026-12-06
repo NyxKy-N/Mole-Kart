@@ -10,7 +10,7 @@
 body:is([data-theme], .editor-surface) :is(
   .top-bar-heading, .mole-dialog h1,
   .screen-loading h3, .lobby-panel h3, #char-detail-name, #track-preview-name,
-  .mk2-track-title, .track-title-en, .editor-surface h1
+  .track-title-lettering, .track-title-en, .editor-surface h1
 ) {
   --letter-stroke: clamp(2px, .1em, 3px);
   --letter-depth: 3px;
@@ -18,7 +18,7 @@ body:is([data-theme], .editor-surface) :is(
 
 body:is([data-theme], .editor-surface) :is(
   .top-bar-heading, .mole-dialog h1, .screen-loading h3, .lobby-panel h3,
-  #char-detail-name, #track-preview-name, .mk2-track-title, .track-title-en,
+  #char-detail-name, #track-preview-name, .track-title-lettering, .track-title-en,
   .mode-tile-footer, .online-portal-btn strong, .btn-primary, .btn-secondary,
   .btn-mole-pill, .btn-skewed, .edition-pill-btn, .edition-tab-btn, .track-cat-btn,
   .lobby-cat-btn, .results-actions button, .title-extra-actions button,
@@ -30,4 +30,26 @@ body:is([data-theme], .editor-surface) :is(
   paint-order: stroke fill;
   -webkit-text-stroke: var(--letter-stroke, 1.65px) #25222b;
   text-shadow: 0 1px 0 #aaa7a0, 0 2px 0 #49444a, 0 var(--letter-depth, 2px) 2px #141720;
+}
+
+body[data-theme] :is(.track-title-lettering, .track-title-en) {
+  color: #f5f5ee;
+  font-size: 1.3em;
+  font-weight: 700;
+  --letter-stroke: 2.4px;
+}
+
+body[data-theme] .track-title-lettering {
+  display: inline-block;
+  max-width: 100%;
+  line-height: 1.15;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+
+body[data-theme] .track-card-title .track-title-lettering {
+  max-width: 78%;
+  transform: scaleX(1.28);
+  transform-origin: left center;
 }

@@ -676,16 +676,20 @@ export class AssetLoader {
     this.attachCollisionBvh(colGltf.scene);
     const baseKey = baseTrackKey(meta.id);
     const animatedMats: AnimatedUvMat[] = [];
+    const mushroomPads = baseKey === 'mogu' ? meta.bouncePads : undefined;
     if (placements) stripLegacyTrackParts(meta, visGltf.scene, colGltf.scene);
     else {
       installSolidAlignedRamps(meta, visGltf.scene, colGltf.scene);
       installProceduralTrackRamps(meta, visGltf.scene, colGltf.scene, baseKey, reversed);
     }
+    if (mushroomPads) {
+      meta.bouncePads = mushroomPads;
+      addVisibleMushroomCaps(meta.bouncePads, visGltf.scene, colGltf.scene);
+    }
     if (baseKey === 'factory') installFactoryContainerDeck(colGltf.scene);
     if (baseKey === 'farm') installFarmLogWalls(meta, colGltf.scene);
     if (!placements) {
       if (reversed && meta.id === 'farm') installReverseFarmLogApproach(meta, visGltf.scene, colGltf.scene);
-      if (baseKey === 'mogu') addVisibleMushroomCaps(meta.bouncePads, visGltf.scene, colGltf.scene);
       alignFlatBoostPads(meta, visGltf.scene);
       if (reversed && baseKey === 'sky') placeSkyReverseLaunches(meta, visGltf.scene, colGltf.scene);
       else if (reversed) placeReversePads(meta, visGltf.scene, colGltf.scene);

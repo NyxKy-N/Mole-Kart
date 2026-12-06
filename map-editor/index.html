@@ -29,7 +29,7 @@
           </div>
           <div class="stage-buttons">
             <button id="overview" type="button">全图</button>
-            <button id="start-view" type="button">起点</button>
+            <button id="start-view" type="button">定位起点</button>
             <button id="focus" type="button">定位摆件</button>
             <button id="ground-toggle" type="button" aria-pressed="false">地面线框</button>
             <button id="collision-toggle" type="button" aria-pressed="false">模型碰撞体</button>
@@ -51,6 +51,19 @@
           </div>
           <button type="button" id="open-model-library">打开模型库</button>
           <p>WASD 移动，左键拖动摆件，右键旋转，滚轮缩放。触屏用双指旋转或缩放。</p>
+        </div>
+        <div class="panel-block">
+          <h2>起点</h2>
+          <div class="tools" role="group" aria-label="起点编辑">
+            <button type="button" data-tool="start" aria-pressed="false">摆放起点</button>
+            <button type="button" id="start-reset" disabled>恢复默认</button>
+          </div>
+          <div class="dimension-row">
+            <label for="start-yaw">起跑朝向（°）</label>
+            <input id="start-yaw-slider" type="range" min="0" max="360" step="1" aria-label="起跑朝向滑杆" disabled />
+            <input id="start-yaw" type="number" min="0" max="360" step="any" disabled />
+          </div>
+          <p id="start-info" aria-live="polite"></p>
         </div>
         <div class="panel-block">
           <h2>摆件 <span id="count">0</span></h2>
@@ -132,6 +145,7 @@
             <button id="landing" type="button" aria-pressed="false">选择落点</button>
             <button id="clear-landing" type="button">清除落点</button>
           </div>
+          <label data-ramp><input id="ramp-hidden" type="checkbox" /> 比赛中隐藏跳台外观</label>
           <p id="landing-note" aria-live="polite"></p>
           <button id="focus-blocker" type="button" hidden>定位障碍模型</button>
           <button id="delete" class="danger" type="button">删除摆件</button>
@@ -142,7 +156,7 @@
       <form method="dialog">
         <h2>预览布局合并</h2>
         <p id="merge-summary"></p>
-        <label><input id="merge-replace" type="checkbox" /> 冲突摆件采用导入版本</label>
+        <label><input id="merge-replace" type="checkbox" /> 冲突的摆件和起点采用导入版本</label>
         <ul id="merge-changes"></ul>
         <div class="dialog-actions">
           <button value="cancel">取消</button>

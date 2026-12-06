@@ -3,6 +3,7 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import catalog from './track-placement-models.json';
 import trackMeshes from './track-mesh-catalog.json';
 import { prepareCreature } from './TrackCreatureAssets';
+import { isMushroomMeshName } from './MushroomCollision';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { PROP_LABELS, type GameConfig } from '../types';
 
@@ -94,7 +95,8 @@ export const PLACEMENT_MODEL_GROUPS: ModelGroup[] = [
       path: `scenery/${id}`, label: model.label, kind: model.kind, keywords: model.keywords,
     })),
   },
-  { category: 'track-meshes', label: '赛道原始模型', models: extracted },
+  { category: 'track-meshes', label: '赛道原始模型', models: extracted.map(entry =>
+    isMushroomMeshName(entry.label) ? { ...entry, label: '弹跳大蘑菇' } : entry) },
 ];
 export const PLACEMENT_MODEL_LABELS = new Map(PLACEMENT_MODEL_GROUPS.flatMap(group =>
   group.models.map(({ path, label }) => [path, label] as const)));
@@ -104,8 +106,14 @@ export function isTrackActorPlacement(asset?: string): boolean {
   return asset?.startsWith('track-actors/') ?? false;
 }
 
+export function isMushroomPlacement(asset?: string): boolean {
+  const entry = asset ? extractedById.get(asset) : undefined;
+  return entry ? isMushroomMeshName(entry.label) : false;
+}
+
 export function placementModelName(path: string, config?: Pick<GameConfig, 'characters' | 'cars'>) {
   const [category, key] = path.split('/');
+  if (isMushroomPlacement(path)) return '弹跳大蘑菇';
   if (category === 'characters') {
     const character = config?.characters.find(entry => entry.key === key);
     if (character) return key.startsWith('evo_') ? `${character.name}（进化版）` : character.name;

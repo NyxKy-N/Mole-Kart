@@ -965,6 +965,7 @@ export class KartEntity {
     if (gh.hit) {
       const diffY = this.pos.y - gh.y;
       if (diffY <= 1.25 && this.vel.y <= 3.0) {
+        if (cap && gh === cap) this.pos.copy(cap.point);
         this.pos.y = gh.y;
         this.vel.y = 0;
         this.grounded = true;
@@ -1052,9 +1053,12 @@ export class KartEntity {
       }
       if (this.isPlayer) void audio.playSfx(40002, 0.85);
     }
-    const bounceInfo = this.bouncePadCooldown <= 0 ? collision.checkBouncePad(this.pos, this.grounded) : null;
+    const bounceInfo = collision.checkBouncePad(this.pos, this.grounded);
     if (this.grounded && !bounceInfo) this.lastBouncePad = -1;
-    if (bounceInfo && (bounceInfo.sphereBall || bounceInfo.id !== this.lastBouncePad) && this.bouncePadCooldown <= 0) {
+    const newBouncePad = bounceInfo?.id !== this.lastBouncePad;
+    if (bounceInfo && (bounceInfo.mushroom
+      ? newBouncePad || this.bouncePadCooldown <= 0
+      : (newBouncePad || bounceInfo.sphereBall) && this.bouncePadCooldown <= 0)) {
       const mushroomApex = THREE.MathUtils.clamp(8.5 + (bounceInfo.vSpeed - 30) * 0.22 +
         (bounceInfo.hSpeed - 45) * 0.065, 8, 13);
       const defaultVy = bounceInfo.mushroom ? Math.sqrt(2 * 28 * mushroomApex) :

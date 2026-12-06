@@ -104,6 +104,7 @@ export class TrackCollision {
       boost: [],
       mushroom: [],
     };
+    const mushroomTops: THREE.BufferGeometry[] = [];
 
     collisionScene.traverse((obj) => {
       if (!(obj as THREE.Mesh).isMesh) return;
@@ -123,6 +124,12 @@ export class TrackCollision {
       nonIndexed.applyMatrix4(mesh.matrixWorld);
       if (nonIndexed.attributes.position && nonIndexed.attributes.position.count >= 3) {
         targetBucket.push(nonIndexed);
+        if (cap) {
+          const top = nonIndexed.clone();
+          const ids = new Uint16Array(top.getAttribute('position').count).fill(Number(cap[1]));
+          top.setAttribute('mushroomPad', new THREE.BufferAttribute(ids, 1));
+          mushroomTops.push(top);
+        }
       }
     });
 
@@ -138,7 +145,7 @@ export class TrackCollision {
     };
 
     this.roadMesh = buildBvhMesh([...buckets.road, ...buckets.mushroom]);
-    this.mushroomMesh = buildBvhMesh(buckets.mushroom);
+    this.mushroomMesh = buildBvhMesh(mushroomTops);
     this.offroadMesh = buildBvhMesh(buckets.offroad);
     this.shallowWaterMesh = buildBvhMesh(buckets.water_shallow);
     this.deepWaterMesh = buildBvhMesh(buckets.water_deep);
@@ -238,7 +245,7 @@ export class TrackCollision {
     return group;
   }
 
-  sweepMushroomLanding(from: THREE.Vector3, to: THREE.Vector3): GroundHit | null {
+  sweepMushroomLanding(from: THREE.Vector3, to: THREE.Vector3): (GroundHit & { point: THREE.Vector3 }) | null {
     if (!this.mushroomMesh || to.y >= from.y) return null;
     this.tmpRayDir.subVectors(to, from);
     const length = this.tmpRayDir.length();
@@ -251,17 +258,18 @@ export class TrackCollision {
     if (!hit) return null;
     const normal = hit.face?.normal.clone() ?? new THREE.Vector3(0, 1, 0);
     if (normal.y < 0) normal.negate();
-    return { hit: true, y: hit.point.y, normal, surface: 'road' };
+    return { hit: true, y: hit.point.y, normal, surface: 'road', point: hit.point };
   }
 
-  private isOnMushroomTop(pos: THREE.Vector3): boolean {
-    if (!this.mushroomMesh) return false;
+  private mushroomTopAt(pos: THREE.Vector3): number | undefined {
+    if (!this.mushroomMesh) return;
     this.tmpOrigin.set(pos.x, pos.y + 0.55, pos.z);
     this.raycaster.set(this.tmpOrigin, this.tmpDown);
     this.raycaster.near = 0;
     this.raycaster.far = 1.15;
     (this.raycaster as THREE.Raycaster & { firstHitOnly: boolean }).firstHitOnly = true;
-    return this.raycaster.intersectObject(this.mushroomMesh, false).length !== 0;
+    const hit = this.raycaster.intersectObject(this.mushroomMesh, false)[0];
+    if (hit?.face) return this.mushroomMesh.geometry.getAttribute('mushroomPad').getX(hit.face.a);
   }
 
   private filterWallGeometries(
@@ -825,9 +833,15 @@ export class TrackCollision {
   }
 
   checkBouncePad(pos: THREE.Vector3, grounded = true): BouncePadInfo | null {
+    const capId = grounded ? this.mushroomTopAt(pos) : undefined;
+    const cap = capId === undefined ? undefined : this.bouncePads[capId];
+    if (cap && capId !== undefined) {
+      return { id: capId, mushroom: true, hSpeed: cap.hSpeed, vSpeed: cap.vSpeed,
+        direction: this.directedBounces.has(cap) ? cap.forward : undefined, landing: cap.landing };
+    }
     for (const [id, bp] of this.bouncePads.entries()) {
-      const mushroom = this.mushroomPadIds.has(id);
-      if (!mushroom && bp.sphereRadius) {
+      if (this.mushroomPadIds.has(id)) continue;
+      if (bp.sphereRadius) {
         const sphereR = bp.sphereRadius + 0.45;
         const triggerR = sphereR + 1.1;
         const dx = pos.x - bp.pos.x;
@@ -854,13 +868,11 @@ export class TrackCollision {
       }
       if (!grounded) continue;
       if (
-        Math.abs(pos.y - bp.pos.y) <= (mushroom ? 6.4 : bp.halfSize.y + 2.4) &&
-        this.insidePad(bp, pos, bp.footprint ? 0.65 : 1.4) &&
-        (!mushroom || this.isOnMushroomTop(pos))
+        Math.abs(pos.y - bp.pos.y) <= bp.halfSize.y + 2.4 &&
+        this.insidePad(bp, pos, bp.footprint ? 0.65 : 1.4)
       ) {
         return {
           id,
-          mushroom,
           hSpeed: bp.hSpeed,
           vSpeed: bp.vSpeed,
           direction: this.directedBounces.has(bp) ? bp.forward : undefined,

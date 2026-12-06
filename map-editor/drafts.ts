@@ -35,15 +35,25 @@ function fingerprint(part: PlacedTrackPart) {
     part.solid !== false, number(part.heightOffset ?? 0), number(part.pitch ?? 0), number(part.roll ?? 0)]);
   const deck = [...base, yaw, number(part.width), number(part.length)];
   if (part.kind === 'boost') return JSON.stringify(deck);
-  return JSON.stringify([...deck, number(part.rise), part.landing ? point(part.landing) :
+  return JSON.stringify([...deck, number(part.rise), part.hidden === true, part.landing ? point(part.landing) :
     [part.distance, part.arc, part.landingOffset].map(number)]);
 }
 
 export function planMerge(base: TrackPlacementLayout, imports: TrackPlacementLayout[], replace: boolean) {
   let parts = [...base.parts];
+  let start = base.start;
+  const startChanges: Array<{ start: NonNullable<TrackPlacementLayout['start']>; type: 'add' | 'duplicate' | 'conflict' }> = [];
   const changes: Array<{ part: PlacedTrackPart; previous?: PlacedTrackPart; type: 'add' | 'duplicate' | 'conflict' }> = [];
   for (const draft of imports) {
     if (!sameDirection(base, draft)) throw new Error('Draft direction mismatch');
+    const incomingStart = draft.start;
+    if (incomingStart) {
+      const sameStart = start?.yaw === incomingStart.yaw &&
+        start.anchor.every((axis, index) => axis === incomingStart.anchor[index]);
+      const type = !start ? 'add' : sameStart ? 'duplicate' : 'conflict';
+      startChanges.push({ start: incomingStart, type });
+      if (type === 'add' || (type === 'conflict' && replace)) start = incomingStart;
+    }
     for (const part of draft.parts) {
       const current = parts.find(existing => existing.id === part.id);
       const identical = parts.find(existing => fingerprint(existing) === fingerprint(part));
@@ -61,5 +71,5 @@ export function planMerge(base: TrackPlacementLayout, imports: TrackPlacementLay
       }
     }
   }
-  return { draft: { ...base, parts }, changes };
+  return { draft: { ...base, parts, ...(start ? { start } : {}) }, changes, startChanges };
 }

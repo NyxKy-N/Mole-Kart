@@ -2,9 +2,12 @@ import * as THREE from 'three';
 import type { TrackMeta, TrackPlacedSolid, TrackTriggerBox } from '../types';
 import { blockedRampApproach, createPlacedSolid, inspectPlacedFlight, MAX_PLACED_JUMP_ARC, PLACEMENT_GRAVITY } from '../game/PlacedModelCollision';
 import { createSolidRampTexture } from './TrackRamps';
-import { isTrackActorPlacement, PLACEMENT_MODEL_LABELS } from './TrackPlacementModels';
+import { isMushroomPlacement, isTrackActorPlacement, PLACEMENT_MODEL_LABELS } from './TrackPlacementModels';
+import { attachMushroomSurfaces, createMushroomSurfaces, mushroomPadForCap } from './MushroomCollision';
 
 type Point = [number, number, number];
+
+export type PlacedTrackStart = { anchor: Point; yaw: number };
 
 export type PlacedTrackPart = {
   id: string;
@@ -18,6 +21,7 @@ export type PlacedTrackPart = {
   arc: number;
   landingOffset: number;
   landing?: Point;
+  hidden?: boolean;
   asset?: string;
   scale?: number;
   solid?: boolean;
@@ -32,6 +36,7 @@ export interface TrackPlacementLayout {
   reversed: boolean;
   mirrored: boolean;
   mode?: 'course' | 'items';
+  start?: PlacedTrackStart;
   parts: PlacedTrackPart[];
 }
 
@@ -52,12 +57,17 @@ export function parseTrackPlacementLayout(raw: unknown): TrackPlacementLayout {
     !Array.isArray(layout.parts) || layout.parts.length > 200) throw new Error('Invalid map layout');
   const isPoint = (value: unknown) => Array.isArray(value) && value.length === 3 &&
     value.every(axis => Number.isFinite(axis) && Math.abs(axis) <= 100_000);
+  const isYaw = (value: number) => Number.isFinite(value) && value >= 0 && value <= 360;
+  if (layout.start !== undefined && (!layout.start || !isPoint(layout.start.anchor) || !isYaw(layout.start.yaw))) {
+    throw new Error('Invalid starting position');
+  }
   const ids = new Set<string>();
   for (const part of layout.parts) {
     if (!part || typeof part.id !== 'string' || !part.id || ids.has(part.id) ||
       !['ramp', 'boost', 'item', 'model'].includes(part.kind) || !isPoint(part.anchor) ||
-      !Number.isFinite(part.yaw) || part.yaw < 0 || part.yaw > 360) throw new Error('Invalid placement');
+      !isYaw(part.yaw)) throw new Error('Invalid placement');
     if (part.landing !== undefined && (part.kind !== 'ramp' || !isPoint(part.landing))) throw new Error('Invalid landing');
+    if (part.hidden !== undefined && (part.kind !== 'ramp' || typeof part.hidden !== 'boolean')) throw new Error('Invalid ramp visibility');
     if (part.kind === 'model' && (typeof part.asset !== 'string' || !PLACEMENT_MODEL_LABELS.has(part.asset))) {
       throw new Error('Invalid model');
     }
@@ -91,6 +101,10 @@ export function trackPlacementView(layout: TrackPlacementLayout, mirrored: boole
   if (result.mirrored === mirrored) return result;
   result.mirrored = mirrored;
   const reflected = ([x, y, z]: Point): Point => [-x, y, z];
+  if (result.start) {
+    result.start.anchor = reflected(result.start.anchor);
+    result.start.yaw = THREE.MathUtils.euclideanModulo(-result.start.yaw, 360);
+  }
   for (const part of result.parts) {
     part.anchor = reflected(part.anchor);
     if (part.landing) part.landing = reflected(part.landing);
@@ -150,9 +164,13 @@ export function createPlacementGroundSampler(collision: THREE.Group) {
   });
   const ray = new THREE.Raycaster(), point = new THREE.Vector3(), normal = new THREE.Vector3();
   const down = new THREE.Vector3(0, -1, 0);
-  const hits = (source: THREE.Raycaster) => source.intersectObjects(surfaces, false).filter(hit =>
-    hit.face && Math.abs(normal.copy(hit.face.normal).transformDirection(hit.object.matrixWorld).y) >= 0.6);
+  let extraSurfaces: THREE.Mesh[] = [];
+  const hits = (source: THREE.Raycaster) => source.intersectObjects([...surfaces, ...extraSurfaces], false).filter(hit => {
+    const slope = hit.object.name.startsWith('road__mushroom') ? 0.54 : 0.6;
+    return hit.face && Math.abs(normal.copy(hit.face.normal).transformDirection(hit.object.matrixWorld).y) >= slope;
+  });
   return {
+    setExtraSurfaces(meshes: THREE.Mesh[]): void { extraSurfaces = meshes; },
     pick(source: THREE.Raycaster, roadOnly = false): THREE.Vector3 | undefined {
       const hit = hits(source)[0];
       return !roadOnly || hit?.object.name.startsWith('road__') ? hit?.point : undefined;
@@ -172,6 +190,36 @@ export function createPlacementGroundSampler(collision: THREE.Group) {
 }
 
 type PlacementGround = ReturnType<typeof createPlacementGroundSampler>;
+
+export function buildPlacementStartingGrid(
+  start: PlacedTrackStart, original: TrackMeta['startGrid'], ground: PlacementGround, solids: readonly TrackPlacedSolid[],
+): TrackMeta['startGrid'] | undefined {
+  const origin = new THREE.Vector3(...start.anchor);
+  const yaw = THREE.MathUtils.degToRad(start.yaw);
+  const forward: Point = [Math.sin(yaw), 0, Math.cos(yaw)];
+  const first = original[0] ?? { slot: '0', pos: start.anchor, forward };
+  const originalOrigin = new THREE.Vector3(...first.pos);
+  const up = new THREE.Vector3(0, 1, 0);
+  const turn = yaw - Math.atan2(first.forward[0], first.forward[2]);
+  const grid: TrackMeta['startGrid'] = [];
+  for (const slot of original.length ? original : [first]) {
+    const point = new THREE.Vector3(...slot.pos).sub(originalOrigin).setY(0).applyAxisAngle(up, turn).add(origin);
+    const floor = ground.height(point.x, point.z, origin.y, 3, true);
+    if (floor === undefined) {
+      if (slot === first) return;
+      continue;
+    }
+    point.y = floor + 0.08;
+    const hasSupport = [[0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8]].every(([dx, dz]) =>
+      ground.height(point.x + dx, point.z + dz, floor, 1.15, true) !== undefined);
+    if (!hasSupport || blockedRampApproach(solids, point, point)) {
+      if (slot === first) return;
+      continue;
+    }
+    grid.push({ slot: slot.slot, pos: point.toArray(), forward });
+  }
+  return grid;
+}
 
 const MAX_LAUNCH_SPEED = 58;
 
@@ -242,7 +290,8 @@ export function createPlacementMaterials() {
   boost.polygonOffsetFactor = -1;
   boost.polygonOffsetUnits = -3;
   const side = new THREE.MeshStandardMaterial({ color: 0x324359, side: THREE.DoubleSide, roughness: 0.68 });
-  return { ramp, boost, side, deckTexture };
+  const hiddenRamp = new THREE.MeshBasicMaterial({ color: 0x69dbff, wireframe: true, transparent: true, opacity: 0.55 });
+  return { ramp, boost, side, hiddenRamp, deckTexture };
 }
 
 export function buildTrackPlacement(
@@ -288,7 +337,7 @@ export function buildTrackPlacement(
   geometry.computeVertexNormals();
   const group = new THREE.Group();
   group.name = 'placed-track-part';
-  group.add(new THREE.Mesh(geometry, mats[part.kind]));
+  group.add(new THREE.Mesh(geometry, part.hidden ? mats.hiddenRamp : mats[part.kind]));
 
   const center = part.kind === 'ramp' ? deckPoint(0.5, part.landing ? 1 : 0.86)! : anchor;
   const trigger: TrackTriggerBox = {
@@ -310,7 +359,8 @@ export function buildTrackPlacement(
     const walls = new THREE.BufferGeometry();
     walls.setAttribute('position', new THREE.Float32BufferAttribute(sideVertices, 3));
     walls.computeVertexNormals();
-    group.add(new THREE.Mesh(walls, mats.side));
+    if (part.hidden) walls.dispose();
+    else group.add(new THREE.Mesh(walls, mats.side));
     trigger.approachOnly = true;
     trigger.hSpeed = 42;
     trigger.vSpeed = 15;
@@ -394,6 +444,7 @@ export async function applyTrackPlacementLayout(
     return { part, actor, model, anchor: new THREE.Vector3(x, y + (part.heightOffset ?? 0), z) };
   }));
   const solids: TrackPlacedSolid[] = [];
+  const mushroomCaps: THREE.Mesh[] = [];
   for (const entry of loadedModels) {
     if (!entry) continue;
     const { part, actor, model, anchor } = entry;
@@ -401,7 +452,8 @@ export async function applyTrackPlacementLayout(
     const pitch = THREE.MathUtils.degToRad(part.pitch ?? 0);
     const roll = THREE.MathUtils.degToRad(part.roll ?? 0);
     const scale = part.scale ?? 1;
-    if (model && part.solid !== false) {
+    const mushroom = isMushroomPlacement(part.asset);
+    if (model && part.solid !== false && !mushroom) {
       const solid = createPlacedSolid(part.id, model, anchor, yaw, scale, pitch, roll);
       if (solid) solids.push(solid);
     }
@@ -416,11 +468,24 @@ export async function applyTrackPlacementLayout(
       model.rotation.set(pitch, yaw, roll, 'YXZ');
       model.scale.setScalar(scale);
       model.updateMatrix();
+      if (mushroom && part.solid !== false) {
+        const surfaces = createMushroomSurfaces(model);
+        if (surfaces) {
+          const id = meta.bouncePads.push(mushroomPadForCap(surfaces.cap)) - 1;
+          attachMushroomSurfaces(surfaces, id, collision);
+          mushroomCaps.push(surfaces.cap);
+        }
+      }
       model.applyMatrix4(worldToVisual);
       visual.add(model);
     }
   }
+  collision.updateMatrixWorld(true);
+  ground.setExtraSurfaces(mushroomCaps);
   meta.placedSolids = solids;
+  if (layout.start) {
+    meta.startGrid = buildPlacementStartingGrid(layout.start, meta.startGrid, ground, solids) ?? meta.startGrid;
+  }
   for (const part of layout.parts) {
     if (part.kind === 'model') continue;
     if (part.kind === 'item') {
@@ -438,8 +503,11 @@ export async function applyTrackPlacementLayout(
     surface.name = part.kind === 'ramp' ? 'road__placed_ramp' : 'boost__placed_pad';
     collision.add(surface);
     if (part.kind === 'ramp' && !placed.landingIssue) meta.jumpPlatforms.push(placed.trigger);
-    placed.group.traverse(obj => { if (obj instanceof THREE.Mesh) obj.geometry.applyMatrix4(worldToVisual); });
-    visual.add(placed.group);
+    if (part.hidden) placed.deck.dispose();
+    else {
+      placed.group.traverse(obj => { if (obj instanceof THREE.Mesh) obj.geometry.applyMatrix4(worldToVisual); });
+      visual.add(placed.group);
+    }
   }
   visual.userData.placementDeckTexture = mats.deckTexture;
   collision.updateMatrixWorld(true);

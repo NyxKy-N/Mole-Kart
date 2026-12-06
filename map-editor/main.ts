@@ -8,12 +8,13 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { AssetLoader, type LoadedTrack } from '../src/assets/AssetLoader';
 import {
-  aimTrackRamp, buildTrackPlacement, canonicalTrackPlacement, createPlacementGroundSampler, createPlacementMaterials,
+  aimTrackRamp, buildPlacementStartingGrid, buildTrackPlacement, canonicalTrackPlacement, createPlacementGroundSampler, createPlacementMaterials,
   parseTrackPlacementLayout, MODEL_SCALE_LIMITS, MODEL_TRANSFORM_LIMITS, PLACEMENT_LIMITS,
-  trackPlacementView, type PlacedTrackPart, type TrackPlacementLayout,
+  trackPlacementView, type PlacedTrackPart, type PlacedTrackStart, type TrackPlacementLayout,
 } from '../src/assets/TrackPlacementLayout';
 import { animateSolidRampTexture } from '../src/assets/TrackRamps';
-import { isTrackActorPlacement, ITEM_BOX_MODEL, placementModelName, PLACEMENT_MODEL_LABELS } from '../src/assets/TrackPlacementModels';
+import { isMushroomPlacement, isTrackActorPlacement, ITEM_BOX_MODEL, placementModelName, PLACEMENT_MODEL_LABELS } from '../src/assets/TrackPlacementModels';
+import { createMushroomSurfaces } from '../src/assets/MushroomCollision';
 import { RaceGraph } from '../src/game/RaceGraph';
 import { createPlacedSolid, placedSolidGeometry } from '../src/game/PlacedModelCollision';
 import type { TrackPlacedSolid } from '../src/types';
@@ -35,7 +36,7 @@ const fileInput = byId<HTMLInputElement>('file');
 const status = byId('status');
 const toolButtons = [...document.querySelectorAll<HTMLButtonElement>('button[data-tool]')];
 const fields = [...document.querySelectorAll<HTMLInputElement>('input[data-part]')];
-type Tool = 'select' | 'landing' | PlacedTrackPart['kind'];
+type Tool = 'select' | 'landing' | 'start' | PlacedTrackPart['kind'];
 type Field = 'yaw' | 'scale' | keyof typeof PLACEMENT_LIMITS | keyof typeof MODEL_TRANSFORM_LIMITS;
 const limits = { ...PLACEMENT_LIMITS, ...MODEL_TRANSFORM_LIMITS, yaw: [0, 360], scale: MODEL_SCALE_LIMITS };
 const fieldLimits = (field: Field) => limits[field];
@@ -46,6 +47,9 @@ renderer.domElement.tabIndex = 0;
 renderer.domElement.setAttribute('aria-label', '赛道 3D 视口');
 viewport.append(renderer.domElement);
 const scene = new THREE.Scene();
+const startArrow = new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), new THREE.Vector3(), 6, 0x85e8ff, 2, 1.65);
+startArrow.visible = false;
+scene.add(startArrow);
 scene.add(new THREE.HemisphereLight(0xdcecff, 0x726050, 2));
 const sunlight = new THREE.DirectionalLight(0xffffff, 1.5);
 sunlight.position.set(-80, 120, 45);
@@ -58,6 +62,7 @@ controls.mouseButtons = { LEFT: null, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUS
 controls.touches = { ONE: null, TWO: THREE.TOUCH.DOLLY_ROTATE };
 const previews = new THREE.Group();
 scene.add(previews);
+const mushroomPreviews = new THREE.Group();
 const boxes = new THREE.Group();
 scene.add(boxes);
 const collisionBoxes = new THREE.Group();
@@ -66,6 +71,7 @@ const collisionMaterial = new THREE.LineBasicMaterial({ color: 0xffc264, transpa
 let modelSolids: TrackPlacedSolid[] = [];
 let selectedBlocker: string | undefined;
 const solidInput = byId<HTMLInputElement>('model-solid');
+const rampHidden = byId<HTMLInputElement>('ramp-hidden');
 const mats = createPlacementMaterials();
 const loader = new AssetLoader(new URL('../', document.baseURI));
 loader.setMaxAnisotropy(renderer.capabilities.getMaxAnisotropy());
@@ -88,6 +94,7 @@ let graph: RaceGraph | undefined;
 let layout: TrackPlacementLayout | undefined;
 let selectedId: string | undefined;
 let activeTool: Tool = 'select';
+let invalidStart = false;
 let placementAsset: string | undefined;
 let loadId = 0;
 let press: {
@@ -173,11 +180,45 @@ function setCamera(target: THREE.Vector3, offset: THREE.Vector3) {
   controls.update();
 }
 
+function displayedStart(): PlacedTrackStart | undefined {
+  if (layout?.start) return layout.start;
+  const first = track?.meta.startGrid[0];
+  if (!first) return;
+  return {
+    anchor: [...first.pos],
+    yaw: THREE.MathUtils.euclideanModulo(THREE.MathUtils.radToDeg(Math.atan2(first.forward[0], first.forward[2])), 360),
+  };
+}
+
+function updateStartPreview(override?: PlacedTrackStart): void {
+  const start = override ?? displayedStart();
+  const ready = !!start && !!ground && !!layout && !!track;
+  const editable = ready && !layout?.mirrored;
+  button('start-view').disabled = !ready;
+  button('start-reset').disabled = !editable || !layout?.start;
+  const slider = byId<HTMLInputElement>('start-yaw-slider');
+  const input = byId<HTMLInputElement>('start-yaw');
+  slider.disabled = input.disabled = !editable;
+  startArrow.visible = ready;
+  if (!ready || !start || !ground || !track) return;
+  const valid = !layout?.start && !override || !!buildPlacementStartingGrid(start, track.meta.startGrid, ground, modelSolids);
+  if (!override) invalidStart = !valid;
+  const yaw = THREE.MathUtils.degToRad(start.yaw);
+  startArrow.position.set(start.anchor[0], start.anchor[1] + 1.1, start.anchor[2]);
+  startArrow.setDirection(new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)));
+  startArrow.setColor(new THREE.Color(valid ? 0x85e8ff : 0xffad6b));
+  slider.value = input.value = String(Number(start.yaw.toFixed(2)));
+  byId('start-info').textContent = valid
+    ? `${layout?.start || override ? '自定义起点' : '赛道默认起点'} · ${start.anchor.map(axis => axis.toFixed(1)).join(' / ')} 米`
+    : '起点需要连续路面和足够的空间。请移开模型或重新摆放。';
+}
+
 function startView() {
-  const start = track?.meta.startGrid[0];
+  const start = displayedStart();
   if (!start) return;
-  const origin = new THREE.Vector3(...start.pos);
-  const forward = new THREE.Vector3(start.forward[0], 0, start.forward[2]).normalize();
+  const origin = new THREE.Vector3(...start.anchor);
+  const yaw = THREE.MathUtils.degToRad(start.yaw);
+  const forward = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
   const target = origin.clone().addScaledVector(forward, 14);
   target.y = ground?.height(target.x, target.z, origin.y, 14) ?? origin.y;
   setCamera(target, forward.clone().multiplyScalar(-28).add(new THREE.Vector3(0, 22, 0)));
@@ -241,8 +282,16 @@ function modelPreview(part: PlacedTrackPart) {
     model.traverse(object => { object.userData.sharedPlacementGeometry = true; });
     group.add(model);
     if (!item && !isTrackActorPlacement(asset) && part.solid !== false) {
-      const body = createPlacedSolid(part.id, template, group.position, group.rotation.y, part.scale ?? 1, pitch, roll);
-      if (body) modelSolids.push(body);
+      if (isMushroomPlacement(asset)) {
+        const surfaces = createMushroomSurfaces(group);
+        if (surfaces) {
+          mushroomPreviews.add(surfaces.cap);
+          surfaces.body?.geometry.dispose();
+        }
+      } else {
+        const body = createPlacedSolid(part.id, template, group.position, group.rotation.y, part.scale ?? 1, pitch, roll);
+        if (body) modelSolids.push(body);
+      }
     }
   } else {
     if (template === 'failed') unavailable.set(part.id, '模型加载失败，请刷新页面重试。');
@@ -272,7 +321,7 @@ function refresh(save = false, record = true) {
     const key = draftKey(source);
     const history = historyFor(source);
     const previous = history.present;
-    if (record && previous && JSON.stringify(previous.parts) !== JSON.stringify(source.parts)) {
+    if (record && previous && JSON.stringify(previous) !== JSON.stringify(source)) {
       history.undo.push(previous);
       if (history.undo.length > 40) history.undo.shift();
       history.redo.length = 0;
@@ -285,6 +334,8 @@ function refresh(save = false, record = true) {
   boxes.visible = true;
   collisionBoxes.visible = true;
   clearGeometry(previews);
+  clearGeometry(mushroomPreviews);
+  ground?.setExtraSurfaces([]);
   clearGeometry(boxes);
   clearGeometry(collisionBoxes);
   modelSolids = [];
@@ -313,6 +364,7 @@ function refresh(save = false, record = true) {
         }
       }
     }
+    ground.setExtraSurfaces(mushroomPreviews.children as THREE.Mesh[]);
     if (button('collision-toggle').getAttribute('aria-pressed') === 'true') {
       for (const solid of modelSolids) {
         const geometry = placedSolidGeometry(solid);
@@ -368,6 +420,7 @@ function refresh(save = false, record = true) {
       }
     }
   }
+  updateStartPreview();
   partsSelect.replaceChildren(...list.map((part, index) => {
     const reason = unavailable.get(part.id);
     const option = new Option(`${index + 1} · ${kindName(part)}${reason ? ' · 待调整' : ''}`, part.id);
@@ -390,7 +443,7 @@ function refresh(save = false, record = true) {
   byId('mirror-note').hidden = !readOnly;
   libraryButton.disabled = !ground;
   for (const control of toolButtons) {
-    control.disabled = readOnly && control.dataset.tool !== 'select';
+    control.disabled = !ground || readOnly && control.dataset.tool !== 'select';
     if (control.dataset.tool === 'item') control.disabled ||= !itemPreview.checked;
   }
   if (selection) {
@@ -415,8 +468,11 @@ function refresh(save = false, record = true) {
     solidInput.closest('label')!.hidden = actor;
     solidInput.checked = !actor && selection.solid !== false;
     solidInput.disabled = readOnly || actor;
+    rampHidden.checked = selection.hidden === true;
+    rampHidden.disabled = readOnly;
     const body = modelSolids.find(solid => solid.id === selection.id);
     byId('solid-info').textContent = actor ? '使用生物自身的碰撞和攻击判定。'
+      : isMushroomPlacement(selection.asset) && solidInput.checked ? '蘑菇帽是实体弹跳面，可设为跳台落点。'
       : body ? `碰撞体积 ${body.half.map(size => (size * 2).toFixed(2)).join(' × ')} 米`
       : solidInput.checked ? '随模型加载并计算碰撞体积。' : '装饰模式，赛车可穿过此模型。';
     button('focus-blocker').hidden = !selectedBlocker;
@@ -441,6 +497,9 @@ async function loadVariant(imported?: TrackPlacementLayout, returningFromLibrary
   const previousSelection = layout && sameDirection(layout, next) ? selectedId : undefined;
   press = undefined;
   ground = undefined;
+  updateStartPreview();
+  const startTool = toolButtons.find(control => control.dataset.tool === 'start');
+  if (startTool) startTool.disabled = true;
   button('export').disabled = true;
   button('trial-open').disabled = true;
   libraryButton.disabled = true;
@@ -494,6 +553,7 @@ for (const control of toolButtons) control.addEventListener('click', () => {
   setTool(tool);
   const hints = { select: '点击选择摆件，按住左键拖到新位置。', ramp: '点击路面放置跳台坡脚。',
     boost: '点击路面放置加速带中心。', landing: '点击可行驶路面设为落点。',
+    start: '点击可行驶路面摆放起点。箭头指示车头方向。',
     item: '点击可行驶路面摆放道具箱。', model: '从模型库选择模型，再点击地面摆放。' };
   message(hints[tool]);
 });
@@ -592,12 +652,28 @@ renderer.domElement.addEventListener('pointerup', event => {
   if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 5) return;
   if (activeTool === 'select') { select(); return; }
   updatePointerRay(event);
-  const point = ground.pick(ray, activeTool === 'landing' || activeTool === 'item');
+  const point = ground.pick(ray, activeTool === 'landing' || activeTool === 'item' || activeTool === 'start');
   if (!point) {
     message('这里没有可摆放的路面。可打开地面线框重新选择。', true);
     return;
   }
   const anchor = point.toArray();
+  if (activeTool === 'start') {
+    if (layout.mirrored || !track) return;
+    const sample = graph.projectPosition(point.x, point.z, point.y);
+    const yaw = layout.start?.yaw ??
+      THREE.MathUtils.euclideanModulo(THREE.MathUtils.radToDeg(Math.atan2(sample.tangentX, sample.tangentZ)), 360);
+    const start = { anchor, yaw };
+    if (!buildPlacementStartingGrid(start, track.meta.startGrid, ground, modelSolids)) {
+      message('这里没有足够的发车空间。请选择连续路面中央。', true);
+      return;
+    }
+    layout.start = start;
+    setTool('select');
+    refresh(true);
+    message('已摆放起点，可继续调整起跑朝向。');
+    return;
+  }
   if (activeTool === 'landing') {
     const part = selectedPart();
     if (!part || part.kind !== 'ramp') return;
@@ -767,6 +843,34 @@ itemPreview.addEventListener('change', () => {
   refresh();
 });
 button('start-view').addEventListener('click', startView);
+button('start-reset').addEventListener('click', () => {
+  if (!layout?.start || layout.mirrored || !ground) return;
+  delete layout.start;
+  setTool('select');
+  refresh(true);
+  message('已恢复赛道默认起点。');
+});
+for (const id of ['start-yaw-slider', 'start-yaw']) {
+  const input = byId<HTMLInputElement>(id);
+  const readStart = () => {
+    const start = displayedStart();
+    if (!start || !Number.isFinite(input.valueAsNumber)) return;
+    return { ...start, yaw: THREE.MathUtils.clamp(input.valueAsNumber, 0, 360) };
+  };
+  if (input.type === 'range') input.addEventListener('input', () => updateStartPreview(readStart()));
+  input.addEventListener('change', () => {
+    if (!layout || layout.mirrored || !track || !ground) return;
+    const start = readStart();
+    if (!start || !buildPlacementStartingGrid(start, track.meta.startGrid, ground, modelSolids)) {
+      updateStartPreview();
+      message('这个位置没有足够的发车空间，请先重新摆放起点。', true);
+      return;
+    }
+    layout.start = start;
+    refresh(true);
+    message('已更新起跑朝向。');
+  });
+}
 button('overview').addEventListener('click', () => {
   if (!track) return;
   const route = new THREE.Box3().setFromPoints(track.meta.raceGraph.nodes.map(node => new THREE.Vector3(node.x, node.y ?? 0, node.z)));
@@ -800,6 +904,13 @@ solidInput.addEventListener('change', () => {
   part.solid = solidInput.checked;
   refresh(true);
 });
+rampHidden.addEventListener('change', () => {
+  const ramp = selectedPart();
+  if (ramp?.kind !== 'ramp' || layout?.mirrored) return;
+  if (rampHidden.checked) ramp.hidden = true;
+  else delete ramp.hidden;
+  refresh(true);
+});
 button('focus-blocker').addEventListener('click', () => {
   if (!selectedBlocker) return;
   select(selectedBlocker);
@@ -813,7 +924,7 @@ let pendingMerge: { base: TrackPlacementLayout; imports: TrackPlacementLayout[] 
 function renderMerge() {
   if (!pendingMerge) return;
   const { base, imports } = pendingMerge;
-  const { draft, changes } = planMerge(base, imports, replaceConflict.checked);
+  const { draft, changes, startChanges } = planMerge(base, imports, replaceConflict.checked);
   const counts = { add: 0, duplicate: 0, conflict: 0 };
   for (const change of changes) counts[change.type]++;
   const name = loader.config.tracks.find(entry => entry.id === base.trackId)?.name ?? base.trackId;
@@ -821,7 +932,7 @@ function renderMerge() {
   byId('merge-summary').textContent =
     `${name} · ${base.reversed ? '反向' : '正向'}。新增 ${counts.add}，重复 ${counts.duplicate}，冲突 ${counts.conflict}，合并后 ${draft.parts.length} 个${limit}。`;
   button('merge-confirm').disabled = Boolean(limit);
-  replaceConflict.disabled = counts.conflict === 0;
+  replaceConflict.disabled = counts.conflict === 0 && !startChanges.some(change => change.type === 'conflict');
   const labels = { add: '新增', duplicate: '保留一份', conflict: replaceConflict.checked ? '采用导入版本' : '保留当前版本' };
   const describe = (part: PlacedTrackPart) => {
     const position = part.anchor.map(value => value.toFixed(1)).join(' / ');
@@ -831,7 +942,8 @@ function renderMerge() {
       const collision = isTrackActorPlacement(part.asset) ? '生物碰撞' : part.solid === false ? '装饰' : '实体';
       return `${rotation} · 比例 ${part.scale ?? 1} · 高度 ${part.heightOffset ?? 0} 米 · 俯仰 ${part.pitch ?? 0}° · 侧倾 ${part.roll ?? 0}° · ${collision}`;
     }
-    return `${rotation} · ${part.width} × ${part.length} 米${part.kind === 'ramp' ? ` · 坡高 ${part.rise.toFixed(1)} 米` : ''}`;
+    return `${rotation} · ${part.width} × ${part.length} 米${part.kind === 'ramp'
+      ? ` · 坡高 ${part.rise.toFixed(1)} 米${part.hidden ? ' · 隐藏外观' : ''}` : ''}`;
   };
   byId('merge-changes').replaceChildren(...changes.map(({ type, part, previous }) => {
     const row = document.createElement('li');
@@ -840,6 +952,11 @@ function renderMerge() {
       : `${labels[type]} · ${kindName(part)} · ${describe(part)}`;
     return row;
   }));
+  for (const { start, type } of startChanges) {
+    const row = document.createElement('li');
+    row.textContent = `${labels[type]} · 起点 · ${start.anchor.map(axis => axis.toFixed(1)).join(' / ')} 米 · ${start.yaw.toFixed(1)}°`;
+    byId('merge-changes').append(row);
+  }
 }
 
 function showMerge(base: TrackPlacementLayout, imports: TrackPlacementLayout[]) {
@@ -885,7 +1002,7 @@ fileInput.addEventListener('change', async () => {
     const saved = currentDraft(context);
     const legacy = saved ? [] : readLegacyDrafts(context);
     const existing = saved ?? (layout && sameDirection(layout, context) ? canonicalTrackPlacement(layout) : undefined);
-    if (saved || existing?.parts.length || legacy.length || imports.length > 1) {
+    if (saved || existing?.parts.length || existing?.start || legacy.length || imports.length > 1) {
       showMerge(existing ?? { ...context, parts: [] }, [...legacy, ...imports]);
     } else await openDraft(context);
   } catch {
@@ -901,15 +1018,21 @@ button('export').addEventListener('click', () => {
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   const pending = unavailable.size;
-  message(pending ? `已导出草稿，有 ${pending} 个摆件需要调整。` : '已导出布局 JSON。', pending > 0);
+  message(invalidStart ? '已导出草稿。当前起点无法使用，请调整后再从起点试驾。' :
+    pending ? `已导出草稿，有 ${pending} 个摆件需要调整。` : '已导出布局 JSON。', invalidStart || pending > 0);
 });
 
 setupTrial(loader, () => {
   if (!layout || !ground) return;
   const selected = selectedPart();
+  const rampId = selected?.kind === 'ramp' && !unavailable.has(selected.id) ? selected.id : undefined;
+  if (invalidStart && !rampId) {
+    message('当前起点无法使用，请调整后再试驾。', true);
+    return;
+  }
   return {
     draft: canonicalTrackPlacement(layout), mirrored: layout.mirrored, items: itemPreview.checked,
-    rampId: selected?.kind === 'ramp' && !unavailable.has(selected.id) ? selected.id : undefined,
+    rampId, invalidStart,
   };
 }, () => { movement.clear(); });
 

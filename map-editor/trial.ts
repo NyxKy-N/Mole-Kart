@@ -8,6 +8,7 @@ type TrialDraft = {
   mirrored: boolean;
   items: boolean;
   rampId?: string;
+  invalidStart?: boolean;
 };
 
 export function setupTrial(loader: AssetLoader, getDraft: () => TrialDraft | undefined, clearMovement: () => void) {
@@ -17,6 +18,7 @@ export function setupTrial(loader: AssetLoader, getDraft: () => TrialDraft | und
   const state = document.querySelector<HTMLOutputElement>('#trial-state')!;
   const start = document.querySelector<HTMLButtonElement>('#trial-open')!;
   const ramp = document.querySelector<HTMLButtonElement>('#trial-ramp')!;
+  const grid = dialog.querySelector<HTMLButtonElement>('button[value="grid"]')!;
   const restart = document.querySelector<HTMLButtonElement>('#trial-restart')!;
   const back = document.querySelector<HTMLButtonElement>('#trial-back')!;
   const editor = document.querySelector('main')!;
@@ -113,6 +115,7 @@ export function setupTrial(loader: AssetLoader, getDraft: () => TrialDraft | und
     draft = getDraft();
     if (!draft) return;
     ramp.disabled = !draft.rampId;
+    grid.disabled = !!draft.invalidStart;
     dialog.returnValue = 'cancel';
     dialog.showModal();
   });

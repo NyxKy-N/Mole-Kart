@@ -4,7 +4,7 @@ type Point = [number, number, number];
 
 export type LibraryEditorState = {
   layout: TrackPlacementLayout;
-  tool: 'select' | 'landing' | 'ramp' | 'boost' | 'item' | 'model';
+  tool: 'select' | 'landing' | 'start' | 'ramp' | 'boost' | 'item' | 'model';
   asset?: string;
   selectedId?: string;
   camera: Point;

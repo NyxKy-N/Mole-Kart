@@ -3,7 +3,7 @@ import { MeshBVH, acceleratedRaycast } from 'three-mesh-bvh';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { baseTrackKey, type SurfaceType, type TrackMeta, type TrackTriggerBox } from '../types';
 import type { RaceGraph } from './RaceGraph';
-import { inspectPlacedFlight, MAX_PLACED_JUMP_ARC, placedSolidGeometry, placedSolidTopFaces, PLACEMENT_GRAVITY } from './PlacedModelCollision';
+import { blockedRampApproach, inspectPlacedFlight, MAX_PLACED_JUMP_ARC, placedSolidGeometry, placedSolidTopFaces, PLACEMENT_GRAVITY } from './PlacedModelCollision';
 
 // Patch Mesh raycast for accelerated BVH raycasting
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
@@ -485,6 +485,10 @@ export class TrackCollision {
       return { hit: false, y: -999, normal: new THREE.Vector3(0, 1, 0), surface: 'air' };
     }
     return { hit: true, y: bestY, normal: bestNormal.normalize(), surface: bestSurface };
+  }
+
+  public isClearOfPlacedModels(pos: THREE.Vector3, end = pos): boolean {
+    return !blockedRampApproach(this.placedSolids, pos, end);
   }
 
   public hasDrivableBelow(x: number, y: number, z: number, maxDist = 75): boolean {

@@ -185,6 +185,8 @@ export class KartEntity {
     arc: number;
     duration: number;
     elapsed: number;
+    heading: number;
+    steering: number;
   };
   private rearStartRemaining = 0;
   private static readonly REAR_START_DURATION = 1.65;
@@ -580,16 +582,33 @@ export class KartEntity {
       }
       this.prevDrift = input.drift;
       this.airTrickBuffer = Math.max(0, this.airTrickBuffer - dt);
+      const previousProgress = Math.min(1, jump.elapsed / jump.duration);
       jump.elapsed += dt;
       const progress = Math.min(1, jump.elapsed / jump.duration);
-      this.pos.lerpVectors(jump.start, jump.landing, progress);
-      this.pos.y += 4 * jump.arc * progress * (1 - progress);
+      const dx = jump.landing.x - jump.start.x, dz = jump.landing.z - jump.start.z;
+      const step = Math.hypot(dx, dz) * (progress - previousProgress);
+      const steer = this.isPlayer && this.spinoutTimer <= 0 ? input.steer : 0;
+      jump.steering = THREE.MathUtils.damp(jump.steering, steer * 0.26, 6, dt);
+      this.yaw = jump.heading + jump.steering;
+      this.steerVisual = THREE.MathUtils.damp(this.steerVisual, steer, 10, dt);
+      this.pos.x += Math.sin(this.yaw) * step;
+      this.pos.z += Math.cos(this.yaw) * step;
+      this.pos.y = THREE.MathUtils.lerp(jump.start.y, jump.landing.y, progress) +
+        4 * jump.arc * progress * (1 - progress);
       this.vel.copy(this.pos).sub(this.prevPos).divideScalar(dt);
       this.groundNormal.set(0, 1, 0);
-      if (progress === 1) {
+      if (!collision.isClearOfPlacedModels(this.prevPos, this.pos)) {
+        this.guidedJump = undefined;
+        this.pos.x = this.prevPos.x;
+        this.pos.z = this.prevPos.z;
+        this.vel.x *= 0.2;
+        this.vel.z *= 0.2;
+        this.forwardSpeed *= 0.2;
+        this.triggerSpinout(0.65);
+      } else if (progress === 1) {
         this.guidedJump = undefined;
         const road = collision.raycastRoadColumn(this.pos.x, this.pos.z, this.pos.y);
-        if (road.hit) {
+        if (road.hit && Math.abs(road.y - this.pos.y) < 1.8) {
           this.pos.y = road.y;
           this.grounded = true;
           this.surface = road.surface;
@@ -598,8 +617,10 @@ export class KartEntity {
           this.yaw = Math.atan2(route.tangentX, route.tangentZ);
           this.forwardSpeed = Math.min(this.forwardSpeed, this.car.stats.maxSpeed);
           this.vel.set(Math.sin(this.yaw) * this.forwardSpeed, 0, Math.cos(this.yaw) * this.forwardSpeed);
-          this.lastRecoverPos.copy(this.pos);
-          this.lastRecoverYaw = this.yaw;
+          if (collision.isClearOfPlacedModels(this.pos)) {
+            this.lastRecoverPos.copy(this.pos);
+            this.lastRecoverYaw = this.yaw;
+          }
           this.jumpPadCooldown = Math.max(this.jumpPadCooldown, 0.35);
           if (this.airTrickPendingBoost) {
             if (!this.finished) this.completedAirTricks++;
@@ -991,7 +1012,8 @@ export class KartEntity {
         const travelTime = Math.max(0.35, distance / launchSpeed);
         this.yaw = Math.atan2(dirX, dirZ);
         if (jump.flightArc !== undefined) {
-          this.guidedJump = { start: this.pos.clone(), landing: jump.landing, arc: jump.flightArc, duration: travelTime, elapsed: 0 };
+          this.guidedJump = { start: this.pos.clone(), landing: jump.landing, arc: jump.flightArc,
+            duration: travelTime, elapsed: 0, heading: this.yaw, steering: 0 };
           this.vel.y = (jump.landing.y - this.pos.y + 4 * jump.flightArc) / travelTime;
           this.cancelDrift();
         } else {
@@ -1112,7 +1134,7 @@ export class KartEntity {
       this.outOfBoundsTimer += dt;
     } else {
       this.outOfBoundsTimer = 0;
-      if (this.grounded && this.surface === 'road') {
+      if (this.grounded && this.surface === 'road' && collision.isClearOfPlacedModels(this.pos)) {
         this.lastRecoverPos.copy(this.pos);
         this.lastRecoverYaw = this.yaw;
       }
@@ -1142,6 +1164,8 @@ export class KartEntity {
     const landedNormal = new THREE.Vector3(0, 1, 0);
 
     if (collision) {
+      const candidate = new THREE.Vector3();
+      const exactClear = exact && collision.isClearOfPlacedModels(exact.pos);
       const candidates: [number, number][] = [
         [rp.pos.x, rp.pos.z],
         [rp.pos.x + 2.5, rp.pos.z],
@@ -1149,16 +1173,18 @@ export class KartEntity {
         [rp.pos.x, rp.pos.z + 2.5],
         [rp.pos.x, rp.pos.z - 2.5],
       ];
-      for (const offset of [0, 8, 16, 24, -8]) {
-        const pt = graph.getMainLoopPointAtS(this.trackS - offset);
-        candidates.push([pt.pos.x, pt.pos.z]);
+      candidates.push([this.lastRecoverPos.x, this.lastRecoverPos.z]);
+      for (const offset of [0, 8, -8, 16, -16, 24, -24, 36, -36, 54, -54, 80, -80]) {
+        const pt = graph.getMainLoopPointAtS(this.trackS + offset);
+        for (const lane of [0, -3, 3]) {
+          candidates.push([pt.pos.x + pt.tangentZ * lane, pt.pos.z - pt.tangentX * lane]);
+        }
       }
 
-      let foundHit = false;
-      for (const [cx, cz] of candidates) {
+      const tryRecover = (cx: number, cz: number) => {
         const hit = collision.raycastRoadColumn(cx, cz, refY);
-        if (hit.hit && (!graph.hasElevation || Math.abs(hit.y - refY) <= 10)) {
-          foundHit = true;
+        if (hit.hit && hit.normal.y > 0.55 && (!graph.hasElevation || Math.abs(hit.y - refY) <= 10) &&
+          collision.isClearOfPlacedModels(candidate.set(cx, hit.y + 0.14, cz))) {
           targetX = cx;
           targetY = hit.y + 0.14;
           targetZ = cz;
@@ -1173,7 +1199,15 @@ export class KartEntity {
             Math.hypot(fdx, fdz) > 0.5
               ? Math.atan2(fdx, fdz)
               : Math.atan2(sample.tangentX, sample.tangentZ);
-          break;
+          return true;
+        }
+        return false;
+      };
+      let foundHit = exactClear || candidates.some(([x, z]) => tryRecover(x, z));
+      for (let distance = 90; !foundHit && distance <= graph.lapLength / 2 + 10; distance += 10) {
+        for (const sign of [-1, 1]) {
+          const pt = graph.getMainLoopPointAtS(this.trackS + sign * distance);
+          if (tryRecover(pt.pos.x, pt.pos.z)) { foundHit = true; break; }
         }
       }
 
@@ -1182,7 +1216,9 @@ export class KartEntity {
         targetY = this.lastRecoverPos.y + 0.14;
         targetZ = this.lastRecoverPos.z;
         yaw = this.lastRecoverYaw;
+        if (!collision.isClearOfPlacedModels(candidate.set(targetX, targetY, targetZ))) return;
       }
+      if (!exactClear) exact = undefined;
     }
 
     this.pos.set(targetX, targetY, targetZ);

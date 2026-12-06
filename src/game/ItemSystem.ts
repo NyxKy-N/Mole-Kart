@@ -125,7 +125,7 @@ export class ItemSystem {
     return tex;
   }
 
-  async spawnBoxes(positions: [number, number, number][], collision: TrackCollision, graph: RaceGraph): Promise<void> {
+  async spawnBoxes(positions: [number, number, number][], collision: TrackCollision, graph: RaceGraph, heightOffsets?: number[]): Promise<void> {
     if (this.disposed) return;
     if (!this.qMat) {
       this.qMat = new THREE.SpriteMaterial({
@@ -135,7 +135,7 @@ export class ItemSystem {
       });
     }
     const qMat = this.qMat;
-    for (const placement of ItemSystem.planBoxPlacements(positions, collision, graph)) {
+    for (const placement of ItemSystem.planBoxPlacements(positions, collision, graph, heightOffsets)) {
       if (!placement.position) continue;
       const position = placement.position;
 
@@ -158,11 +158,14 @@ export class ItemSystem {
     }
   }
 
-  static planBoxPlacements(positions: [number, number, number][], collision: TrackCollision, graph: RaceGraph) {
+  static planBoxPlacements(positions: [number, number, number][], collision: TrackCollision, graph: RaceGraph, heightOffsets?: number[]) {
     const reserved: THREE.Vector3[] = [];
-    return positions.map(([x, y, z]) => {
+    return positions.map(([x, y, z], index) => {
       const position = ItemSystem.findBoxPosition(x, y, z, collision, graph, reserved);
-      if (position) reserved.push(position);
+      if (position) {
+        reserved.push(position.clone());
+        position.y += heightOffsets?.[index] ?? 0;
+      }
       return { position, moved: !!position && Math.hypot(position.x - x, position.z - z) > 0.5 };
     });
   }

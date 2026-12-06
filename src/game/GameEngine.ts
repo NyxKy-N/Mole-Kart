@@ -154,7 +154,7 @@ export class GameEngine {
     const graph = new RaceGraph(loaded.meta);
     const collision = new TrackCollision(loaded.collisionScene, loaded.meta, graph);
     try {
-      return ItemSystem.planBoxPlacements(loaded.meta.propBoxes, collision, graph);
+      return ItemSystem.planBoxPlacements(loaded.meta.propBoxes, collision, graph, loaded.meta.propBoxHeightOffsets);
     } finally {
       collision.dispose();
     }
@@ -924,7 +924,7 @@ export class GameEngine {
     this.itemSystem.onEffect = (eff) => this.handleLocalEffectFeedback(eff);
 
     if (mode === 'prop') {
-      await this.itemSystem.spawnBoxes(loaded.meta.propBoxes, this.collision, this.graph);
+      await this.itemSystem.spawnBoxes(loaded.meta.propBoxes, this.collision, this.graph, loaded.meta.propBoxHeightOffsets);
     }
 
     this.karts = [];
@@ -1117,7 +1117,7 @@ export class GameEngine {
     this.itemSystem = new ItemSystem(this.scene, this.loader, this.loader.config, this.audio, this.vfx);
     this.itemSystem.onEffect = (eff) => this.handleLocalEffectFeedback(eff);
     if (chapter.allowItems) {
-      await this.itemSystem.spawnBoxes(loaded.meta.propBoxes, this.collision, this.graph);
+      await this.itemSystem.spawnBoxes(loaded.meta.propBoxes, this.collision, this.graph, loaded.meta.propBoxHeightOffsets);
     }
 
     this.karts = [];
@@ -1314,7 +1314,7 @@ export class GameEngine {
     };
 
     if (payload.mode === 'prop') {
-      await this.itemSystem.spawnBoxes(loaded.meta.propBoxes, this.collision, this.graph);
+      await this.itemSystem.spawnBoxes(loaded.meta.propBoxes, this.collision, this.graph, loaded.meta.propBoxHeightOffsets);
     }
 
     this.karts = [];
@@ -1472,7 +1472,7 @@ export class GameEngine {
     this.itemSystem.isGuestMode = true;
     this.itemSystem.setCrazyItems(this.isCrazyItems);
     if (payload.mode === 'prop') {
-      await this.itemSystem.spawnBoxes(loaded.meta.propBoxes, this.collision, this.graph);
+      await this.itemSystem.spawnBoxes(loaded.meta.propBoxes, this.collision, this.graph, loaded.meta.propBoxHeightOffsets);
     }
     this.itemSystem.applyNetSnapshot(initialItems);
 

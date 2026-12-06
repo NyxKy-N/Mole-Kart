@@ -9,8 +9,10 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { AssetLoader, type LoadedTrack } from '../src/assets/AssetLoader';
 import {
   aimTrackRamp, buildTrackPlacement, canonicalTrackPlacement, createPlacementGroundSampler, createPlacementMaterials,
-  parseTrackPlacementLayout, MODEL_SCALE_LIMITS, MODEL_TRANSFORM_LIMITS, PLACEMENT_LIMITS, trackPlacementView, type PlacedTrackPart, type TrackPlacementLayout,
+  parseTrackPlacementLayout, ITEM_HEIGHT_LIMITS, MODEL_SCALE_LIMITS, MODEL_TRANSFORM_LIMITS, PLACEMENT_LIMITS,
+  trackPlacementView, type PlacedTrackPart, type TrackPlacementLayout,
 } from '../src/assets/TrackPlacementLayout';
+import { animateSolidRampTexture } from '../src/assets/TrackRamps';
 import { ITEM_BOX_MODEL, placementModelName, PLACEMENT_MODEL_LABELS } from '../src/assets/TrackPlacementModels';
 import { RaceGraph } from '../src/game/RaceGraph';
 import { createPlacedSolid, placedSolidGeometry } from '../src/game/PlacedModelCollision';
@@ -36,8 +38,8 @@ const fields = [...document.querySelectorAll<HTMLInputElement>('input[data-part]
 type Tool = 'select' | 'landing' | PlacedTrackPart['kind'];
 type Field = 'yaw' | 'scale' | keyof typeof PLACEMENT_LIMITS | keyof typeof MODEL_TRANSFORM_LIMITS;
 const limits = { ...PLACEMENT_LIMITS, ...MODEL_TRANSFORM_LIMITS, yaw: [0, 360], scale: MODEL_SCALE_LIMITS };
-const fieldLimits = (field: Field) =>
-  limits[field];
+const fieldLimits = (field: Field, kind?: PlacedTrackPart['kind']) =>
+  field === 'heightOffset' && kind === 'item' ? ITEM_HEIGHT_LIMITS : limits[field];
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
@@ -72,6 +74,9 @@ const ray = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 const unavailable = new Map<string, string>();
 const inMemoryDrafts = new Map<string, TrackPlacementLayout>();
+type EditHistory = { present?: TrackPlacementLayout; undo: TrackPlacementLayout[]; redo: TrackPlacementLayout[] };
+const histories = new Map<string, EditHistory>();
+let copiedModel: { part: PlacedTrackPart; track: string } | undefined;
 const modelTemplates = new Map<string, THREE.Group | 'loading' | 'failed'>();
 const movement = new Set<string>();
 const cameraStep = new THREE.Vector3(), cameraForward = new THREE.Vector3(), cameraRight = new THREE.Vector3();
@@ -106,6 +111,9 @@ renderer.setAnimationLoop(time => {
   const delta = Math.min(0.05, (time - frameTime) / 1000);
   frameTime = time;
   if (!trialOverlay.hidden) return;
+  if (previews.children.some(object => object.name === 'placed-track-part')) {
+    animateSolidRampTexture(mats.deckTexture, time / 1000);
+  }
   if (movement.size) {
     camera.getWorldDirection(cameraForward);
     cameraForward.y = 0;
@@ -123,6 +131,19 @@ renderer.setAnimationLoop(time => {
 });
 window.addEventListener('keydown', event => {
   if (!trialOverlay.hidden || document.querySelector('dialog[open]')) return;
+  const nativeEditing = isInput(event.target) && !(event.target instanceof HTMLSelectElement);
+  if ((event.ctrlKey || event.metaKey) && !event.altKey && !nativeEditing && !press?.drag) {
+    const shortcuts: Record<string, string> = {
+      KeyZ: event.shiftKey ? 'redo' : 'undo',
+      KeyY: 'redo', KeyC: 'copy-part', KeyV: 'paste-part',
+    };
+    const action = shortcuts[event.code];
+    if (action && !button(action).disabled) {
+      event.preventDefault();
+      if (!event.repeat) button(action).click();
+      return;
+    }
+  }
   if (event.code === 'Escape' && activeTool !== 'select') {
     setTool('select');
     refresh();
@@ -196,33 +217,37 @@ function modelPreview(part: PlacedTrackPart) {
     return;
   }
   const asset = item ? ITEM_BOX_MODEL : part.asset!;
-  const template = modelTemplates.get(asset);
+  const templateKey = item ? 'item-preview' : asset;
+  const template = modelTemplates.get(templateKey);
   if (!template) {
-    modelTemplates.set(asset, 'loading');
-    void loader.loadPlacementModel(asset).then(model => {
-      modelTemplates.set(asset, model);
+    modelTemplates.set(templateKey, 'loading');
+    const loading = item ? loader.loadPropClone('prop_box') : loader.loadPlacementModel(asset);
+    void loading.then(model => {
+      modelTemplates.set(templateKey, model);
       if (!press?.drag) refresh();
     }).catch(() => {
-      modelTemplates.set(asset, 'failed');
+      modelTemplates.set(templateKey, 'failed');
       if (!press?.drag) refresh();
     });
   }
   const group = new THREE.Group();
   const pitch = THREE.MathUtils.degToRad(part.pitch ?? 0);
-  group.position.set(x, y + (item ? 0.45 : part.heightOffset ?? 0), z);
-  group.rotation.set(pitch, THREE.MathUtils.degToRad(part.yaw), 0, 'YXZ');
-  group.scale.setScalar(part.scale ?? 1);
+  const roll = THREE.MathUtils.degToRad(part.roll ?? 0);
+  group.position.set(x, y + (item ? 1.3 : 0) + (part.heightOffset ?? 0), z);
+  if (item) group.rotation.set(0.28, 0, 0.22);
+  else group.rotation.set(pitch, THREE.MathUtils.degToRad(part.yaw), roll, 'YXZ');
+  group.scale.setScalar(item ? 0.96 : part.scale ?? 1);
   if (template instanceof THREE.Group) {
     const model = clone(template);
     model.traverse(object => { object.userData.sharedPlacementGeometry = true; });
     group.add(model);
     if (!item && part.solid !== false) {
-      const body = createPlacedSolid(part.id, template, group.position, group.rotation.y, part.scale ?? 1, pitch);
+      const body = createPlacedSolid(part.id, template, group.position, group.rotation.y, part.scale ?? 1, pitch, roll);
       if (body) modelSolids.push(body);
     }
   } else {
     if (template === 'failed') unavailable.set(part.id, '模型加载失败，请刷新页面重试。');
-    group.add(new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 1.5).translate(0, 0.75, 0), mats.side));
+    group.add(new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 1.5).translate(0, item ? 0 : 0.75, 0), mats.side));
   }
   group.userData.pickBounds = new THREE.Box3().setFromObject(group, true);
   return group;
@@ -232,7 +257,32 @@ function currentDraft(context: TrackPlacementLayout) {
   return inMemoryDrafts.get(draftKey(context)) ?? readDraft(context);
 }
 
-function refresh(save = false) {
+function historyFor(draft: TrackPlacementLayout) {
+  const key = draftKey(draft);
+  let history = histories.get(key);
+  if (!history) {
+    history = { undo: [], redo: [] };
+    histories.set(key, history);
+  }
+  return history;
+}
+
+function refresh(save = false, record = true) {
+  if (save && layout) {
+    const source = canonicalTrackPlacement(layout);
+    const key = draftKey(source);
+    const history = historyFor(source);
+    const previous = history.present;
+    if (record && previous && JSON.stringify(previous.parts) !== JSON.stringify(source.parts)) {
+      history.undo.push(previous);
+      if (history.undo.length > 40) history.undo.shift();
+      history.redo.length = 0;
+    }
+    history.present = source;
+    inMemoryDrafts.set(key, source);
+    try { localStorage.setItem(key, JSON.stringify(source)); }
+    catch { message('浏览器暂时无法自动保存。请导出 JSON 保留草稿。', true); }
+  }
   boxes.visible = true;
   collisionBoxes.visible = true;
   clearGeometry(previews);
@@ -329,6 +379,11 @@ function refresh(save = false) {
   partsSelect.value = selectedId ?? '';
   byId('count').textContent = list.length === allParts.length ? String(list.length) : `${list.length} / ${allParts.length}`;
   const selection = selectedPart();
+  const history = layout ? historyFor(layout) : undefined;
+  button('undo').disabled = readOnly || !ground || !history?.undo.length;
+  button('redo').disabled = readOnly || !ground || !history?.redo.length;
+  button('copy-part').disabled = !ground || selection?.kind !== 'model';
+  button('paste-part').disabled = readOnly || !ground || !copiedModel || allParts.length >= 200;
   byId('properties').hidden = !selection;
   button('focus').disabled = !selection;
   button('export').disabled = !layout || !ground;
@@ -343,6 +398,9 @@ function refresh(save = false) {
     byId('coords').textContent = selection.anchor.map(n => n.toFixed(1)).join(' / ');
     for (const field of fields) {
       const key = field.dataset.part as Field;
+      const [min, max] = fieldLimits(key, selection.kind);
+      field.min = String(min);
+      field.max = String(max);
       field.value = String(Number((selection[key] ?? (key === 'scale' ? 1 : 0)).toFixed(2)));
       field.disabled = readOnly || (key === 'yaw' && Boolean(selection.landing));
     }
@@ -350,9 +408,10 @@ function refresh(save = false) {
     for (const element of document.querySelectorAll<HTMLElement>('[data-manual]')) element.hidden = selection.kind !== 'ramp' || Boolean(selection.landing);
     document.querySelector<HTMLElement>('[data-deck]')!.hidden = selection.kind !== 'ramp' && selection.kind !== 'boost';
     document.querySelector<HTMLElement>('[data-model]')!.hidden = selection.kind !== 'model';
+    document.querySelector<HTMLElement>('[data-item]')!.hidden = selection.kind !== 'item';
     document.querySelector<HTMLElement>('[data-rotation]')!.hidden = selection.kind === 'item';
     for (const id of ['model-scale-down', 'model-scale-up']) button(id).disabled = readOnly;
-    button('model-reset-pose').disabled = readOnly || !(selection.heightOffset || selection.pitch);
+    button('model-reset-pose').disabled = readOnly || !(selection.heightOffset || selection.pitch || selection.roll);
     solidInput.checked = selection.solid !== false;
     solidInput.disabled = readOnly;
     const body = modelSolids.find(solid => solid.id === selection.id);
@@ -366,12 +425,6 @@ function refresh(save = false) {
     note.hidden = selection.kind !== 'ramp' && !warning;
     note.dataset.tone = warning ? 'warning' : flightSummary ? 'ready' : 'hint';
     note.textContent = warning ?? flightSummary ?? '前方有实体模型时会自动寻找落点。也可以点「选择落点」指定位置。';
-  }
-  if (save && layout) {
-    const source = canonicalTrackPlacement(layout);
-    inMemoryDrafts.set(draftKey(source), source);
-    try { localStorage.setItem(draftKey(source), JSON.stringify(source)); }
-    catch { message('浏览器暂时无法自动保存。请导出 JSON 保留草稿。', true); }
   }
 }
 
@@ -412,7 +465,12 @@ async function loadVariant(imported?: TrackPlacementLayout, returningFromLibrary
     button('merge-legacy').hidden = legacy.length === 0;
     setTool('select');
     message(imported ? '已导入草稿。可继续编辑并导出。' : '选择摆放工具，再点击赛道。');
-    if (returningFromLibrary) inMemoryDrafts.set(draftKey(next), canonicalTrackPlacement(next));
+    const history = historyFor(next);
+    history.present ??= canonicalTrackPlacement(saved ?? context);
+    if (returningFromLibrary) {
+      history.present = canonicalTrackPlacement(next);
+      inMemoryDrafts.set(draftKey(next), history.present);
+    }
     refresh(!returningFromLibrary && (Boolean(imported) || (!saved && legacy.length === 1)));
     startView();
     if (!imported && !saved && legacy.length > 1) showMerge(context, legacy);
@@ -495,7 +553,9 @@ renderer.domElement.addEventListener('pointermove', event => {
   drag.anchor = point.setY(y).toArray();
   // Deck vertices are stored in world coordinates, while models use a positioned group.
   const shift = point.sub(new THREE.Vector3(...drag.part.anchor));
-  if (drag.part.kind === 'model' || item) shift.add(new THREE.Vector3(...drag.part.anchor)).y += item ? 0.45 : drag.part.heightOffset ?? 0;
+  if (drag.part.kind === 'model' || item) {
+    shift.add(new THREE.Vector3(...drag.part.anchor)).y += (item ? 1.3 : 0) + (drag.part.heightOffset ?? 0);
+  }
   drag.object.position.copy(shift);
   boxes.visible = false;
   collisionBoxes.visible = false;
@@ -564,8 +624,9 @@ let fieldPreviewFrame = 0;
 function editField(field: Field, input: HTMLInputElement, commit: boolean) {
   const selection = selectedPart();
   if (!selection || input.disabled ||
-    (['scale', 'heightOffset', 'pitch'].includes(field) && selection.kind !== 'model')) return;
-  const [min, max] = fieldLimits(field);
+    (['scale', 'pitch', 'roll'].includes(field) && selection.kind !== 'model') ||
+    (field === 'heightOffset' && selection.kind !== 'model' && selection.kind !== 'item')) return;
+  const [min, max] = fieldLimits(field, selection.kind);
   if (Number.isFinite(input.valueAsNumber)) {
     const value = input.type === 'range' ? Number(input.valueAsNumber.toFixed(2)) : input.valueAsNumber;
     selection[field] = THREE.MathUtils.clamp(value, min, max);
@@ -604,6 +665,7 @@ button('model-reset-pose').addEventListener('click', () => {
   if (part?.kind !== 'model' || layout?.mirrored) return;
   delete part.heightOffset;
   delete part.pitch;
+  delete part.roll;
   refresh(true);
 });
 libraryButton.addEventListener('click', () => {
@@ -637,12 +699,63 @@ button('clear-landing').addEventListener('click', () => {
 });
 partsSelect.addEventListener('change', () => select(partsSelect.value));
 button('delete').addEventListener('click', () => {
-  if (!layout || !selectedId) return;
+  if (!layout || !ground || layout.mirrored || !selectedId) return;
   layout.parts = layout.parts.filter(part => part.id !== selectedId);
   selectedId = undefined;
   setTool('select');
   refresh(true);
   message('已删除摆件。');
+});
+for (const action of ['undo', 'redo'] as const) {
+  button(action).addEventListener('click', () => {
+    if (!layout || !ground || layout.mirrored) return;
+    const history = historyFor(layout);
+    const target = history[action].pop();
+    if (!target) return;
+    history[action === 'undo' ? 'redo' : 'undo'].push(canonicalTrackPlacement(layout));
+    const restored = target.parts.find(part => !layout!.parts.some(current => current.id === part.id));
+    selectedId = target.parts.some(part => part.id === selectedId) ? selectedId : restored?.id;
+    if (!itemPreview.checked && target.parts.some(part => part.id === selectedId && part.kind === 'item')) selectedId = undefined;
+    layout = structuredClone(target);
+    setTool('select');
+    refresh(true, false);
+    message(action === 'undo' ? '已撤回上一步。' : '已恢复上一步。');
+  });
+}
+button('copy-part').addEventListener('click', () => {
+  const part = selectedPart();
+  if (!layout || !ground || part?.kind !== 'model') return;
+  copiedModel = { part: structuredClone(part), track: draftKey(layout) };
+  refresh();
+  message('已复制模型及其缩放、旋转、高度和碰撞设置。');
+});
+button('paste-part').addEventListener('click', () => {
+  if (!layout || !ground || !copiedModel || layout.mirrored || layout.parts.length >= 200) return;
+  const original = copiedModel.part;
+  const part = structuredClone(original);
+  const selection = selectedPart();
+  const origin = selection?.anchor ?? (copiedModel.track === draftKey(layout) ? original.anchor : controls.target.toArray());
+  const [x, y, z] = origin;
+  const body = modelSolids.find(solid => solid.id === original.id);
+  const spacing = body ? Math.max(2.5, Math.hypot(...body.half) * 2 + 0.6) : 3.5 * (part.scale ?? 1);
+  const yaw = THREE.MathUtils.degToRad(part.yaw);
+  const directions = [0, Math.PI, Math.PI / 2, -Math.PI / 2];
+  for (const angle of directions) {
+    const px = x + Math.cos(yaw + angle) * spacing;
+    const pz = z - Math.sin(yaw + angle) * spacing;
+    const height = ground.height(px, pz, y, 4);
+    if (height === undefined || layout.parts.some(other => other.kind === 'model' &&
+      Math.hypot(px - other.anchor[0], height - other.anchor[1], pz - other.anchor[2]) < spacing * 0.65)) continue;
+    part.id = crypto.randomUUID();
+    part.anchor = [px, height, pz];
+    layout.parts.push(part);
+    selectedId = part.id;
+    setTool('select');
+    refresh(true);
+    message('模型已粘贴到附近，可拖动调整位置。');
+    return;
+  }
+  message('附近没有可贴合的空地，请先选择另一处摆件或移动相机。', true);
 });
 
 for (const field of [trackSelect, mirror, reverse]) field.addEventListener('change', () => void loadVariant());
@@ -710,9 +823,9 @@ function renderMerge() {
   const labels = { add: '新增', duplicate: '保留一份', conflict: replaceConflict.checked ? '采用导入版本' : '保留当前版本' };
   const describe = (part: PlacedTrackPart) => {
     const position = part.anchor.map(value => value.toFixed(1)).join(' / ');
-    if (part.kind === 'item') return position;
+    if (part.kind === 'item') return `${position} · 高度偏移 ${part.heightOffset ?? 0} 米`;
     const rotation = `${position} · ${part.yaw.toFixed(1)}°`;
-    if (part.kind === 'model') return `${rotation} · 比例 ${part.scale ?? 1} · 高度 ${part.heightOffset ?? 0} 米 · 俯仰 ${part.pitch ?? 0}° · ${part.solid === false ? '装饰' : '实体'}`;
+    if (part.kind === 'model') return `${rotation} · 比例 ${part.scale ?? 1} · 高度 ${part.heightOffset ?? 0} 米 · 俯仰 ${part.pitch ?? 0}° · 侧倾 ${part.roll ?? 0}° · ${part.solid === false ? '装饰' : '实体'}`;
     return `${rotation} · ${part.width} × ${part.length} 米${part.kind === 'ramp' ? ` · 坡高 ${part.rise.toFixed(1)} 米` : ''}`;
   };
   byId('merge-changes').replaceChildren(...changes.map(({ type, part, previous }) => {

@@ -362,6 +362,7 @@ export interface TrackStunNpc {
   yaw?: number;
   placedScale?: number;
   pitch?: number;
+  roll?: number;
   stationary?: boolean;
   radius: number;
   height: number;
@@ -373,6 +374,7 @@ export interface TrackPlacedSolid {
   half: [number, number, number];
   yaw: number;
   pitch: number;
+  roll?: number;
 }
 
 export interface TrackMeta {
@@ -390,6 +392,7 @@ export interface TrackMeta {
     time2: number[];
   };
   propBoxes: [number, number, number][];
+  propBoxHeightOffsets?: number[];
   waypoints: [number, number, number][];
   startGrid: { slot: string; pos: [number, number, number]; forward: [number, number, number] }[];
   recoverPoints: { name: string; pos: [number, number, number]; forward: [number, number, number] }[];

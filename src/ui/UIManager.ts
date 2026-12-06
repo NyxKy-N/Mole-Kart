@@ -2172,7 +2172,8 @@ export class UIManager {
     const recStr = best ? `个人最佳 (${best.laps}圈)：${this.formatTime(best.time)}` : '尚无个人纪录';
     const imgEl = document.getElementById('track-preview-img') as HTMLImageElement | null;
     if (imgEl) {
-      imgEl.src = `assets/ui/${t.cover ?? t.thumb}`;
+      const cover = t.thumb.startsWith('mk2/tracks/thumb_') ? t.thumb.replace('/thumb_', '/') : t.cover ?? t.thumb;
+      imgEl.src = `assets/ui/${cover}`;
       imgEl.alt = t.name;
     }
     const medalTier = this.storage.getBestMedalForTrack(recordId, t.medalTimes);

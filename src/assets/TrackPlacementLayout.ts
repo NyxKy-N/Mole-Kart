@@ -23,6 +23,7 @@ export type PlacedTrackPart = {
   solid?: boolean;
   heightOffset?: number;
   pitch?: number;
+  roll?: number;
 };
 
 export interface TrackPlacementLayout {
@@ -38,7 +39,8 @@ export const PLACEMENT_LIMITS = {
   width: [1, 42], length: [1, 80], rise: [0.2, 35], distance: [0, 250], arc: [0.5, MAX_PLACED_JUMP_ARC], landingOffset: [-80, 80],
 } as const;
 export const MODEL_SCALE_LIMITS = [0.1, 8] as const;
-export const MODEL_TRANSFORM_LIMITS = { heightOffset: [-500, 500], pitch: [-180, 180] } as const;
+export const MODEL_TRANSFORM_LIMITS = { heightOffset: [-500, 500], pitch: [-180, 180], roll: [-180, 180] } as const;
+export const ITEM_HEIGHT_LIMITS = [-10, 10] as const;
 
 export function parseTrackPlacementLayout(raw: unknown): TrackPlacementLayout {
   if (!raw || typeof raw !== 'object') throw new Error('Invalid map layout');
@@ -61,11 +63,12 @@ export function parseTrackPlacementLayout(raw: unknown): TrackPlacementLayout {
     if (part.solid !== undefined && (part.kind !== 'model' || typeof part.solid !== 'boolean')) {
       throw new Error('Invalid model collision setting');
     }
-    for (const key of ['heightOffset', 'pitch'] as const) {
+    for (const key of ['heightOffset', 'pitch', 'roll'] as const) {
       const value = part[key];
-      const [min, max] = MODEL_TRANSFORM_LIMITS[key];
-      if (value !== undefined && (part.kind !== 'model' || !Number.isFinite(value) || value < min || value > max)) {
-        throw new Error('Invalid model transform');
+      const itemHeight = part.kind === 'item' && key === 'heightOffset';
+      const [min, max] = itemHeight ? ITEM_HEIGHT_LIMITS : MODEL_TRANSFORM_LIMITS[key];
+      if (value !== undefined && (part.kind !== 'model' && !itemHeight || !Number.isFinite(value) || value < min || value > max)) {
+        throw new Error('Invalid placement transform');
       }
     }
     if (part.scale !== undefined && (!Number.isFinite(part.scale) ||
@@ -90,6 +93,7 @@ export function trackPlacementView(layout: TrackPlacementLayout, mirrored: boole
     part.anchor = reflected(part.anchor);
     if (part.landing) part.landing = reflected(part.landing);
     part.yaw = THREE.MathUtils.euclideanModulo(-part.yaw, 360);
+    if (part.roll !== undefined) part.roll = -part.roll;
   }
   return result;
 }
@@ -108,6 +112,7 @@ export function stripLegacyTrackParts(meta: TrackMeta, visual: THREE.Group, coll
   meta.jumpPlatforms = [];
   meta.bouncePads = [];
   meta.propBoxes = [];
+  meta.propBoxHeightOffsets = [];
   meta.stunNpcs = [];
   meta.placedSolids = [];
 
@@ -228,11 +233,14 @@ function requiredRampArc(ground: PlacementGround, start: THREE.Vector3, end: THR
 }
 
 export function createPlacementMaterials() {
-  const ramp = new THREE.MeshStandardMaterial({ map: createSolidRampTexture(), side: THREE.DoubleSide, roughness: 0.58 });
-  const boost = new THREE.MeshBasicMaterial({ map: createSolidRampTexture(), color: 0x7cf2ff, side: THREE.DoubleSide,
-    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -3 });
+  const deckTexture = createSolidRampTexture();
+  const ramp = new THREE.MeshStandardMaterial({ map: deckTexture, side: THREE.DoubleSide, roughness: 0.58 });
+  const boost = ramp.clone();
+  boost.polygonOffset = true;
+  boost.polygonOffsetFactor = -1;
+  boost.polygonOffsetUnits = -3;
   const side = new THREE.MeshStandardMaterial({ color: 0x324359, side: THREE.DoubleSide, roughness: 0.68 });
-  return { ramp, boost, side };
+  return { ramp, boost, side, deckTexture };
 }
 
 export function buildTrackPlacement(
@@ -389,20 +397,21 @@ export async function applyTrackPlacementLayout(
     const { part, actor, model, anchor } = entry;
     const yaw = THREE.MathUtils.degToRad(part.yaw);
     const pitch = THREE.MathUtils.degToRad(part.pitch ?? 0);
+    const roll = THREE.MathUtils.degToRad(part.roll ?? 0);
     const scale = part.scale ?? 1;
     if (model && part.solid !== false) {
-      const solid = createPlacedSolid(part.id, model, anchor, yaw, scale, pitch);
+      const solid = createPlacedSolid(part.id, model, anchor, yaw, scale, pitch, roll);
       if (solid) solids.push(solid);
     }
     if (actor) {
       (meta.stunNpcs ??= []).push({
-        kind: part.asset!.split('/')[1], name: part.id, pos: anchor.toArray(), yaw, pitch,
-        radius: 1.35, height: 2, placedScale: scale, stationary: part.solid !== false || Boolean(part.heightOffset || pitch),
+        kind: part.asset!.split('/')[1], name: part.id, pos: anchor.toArray(), yaw, pitch, roll,
+        radius: 1.35, height: 2, placedScale: scale, stationary: part.solid !== false || Boolean(part.heightOffset || pitch || roll),
       });
     } else if (model) {
       model.traverse(object => { object.userData.sharedPlacementGeometry = true; });
       model.position.copy(anchor);
-      model.rotation.set(pitch, yaw, 0, 'YXZ');
+      model.rotation.set(pitch, yaw, roll, 'YXZ');
       model.scale.setScalar(scale);
       model.updateMatrix();
       model.applyMatrix4(worldToVisual);
@@ -415,7 +424,10 @@ export async function applyTrackPlacementLayout(
     if (part.kind === 'item') {
       const [x, hint, z] = part.anchor;
       const y = ground.height(x, z, hint, 2, true);
-      if (y !== undefined) meta.propBoxes.push([x, y + 1.45, z]);
+      if (y !== undefined) {
+        (meta.propBoxHeightOffsets ??= [])[meta.propBoxes.length] = part.heightOffset ?? 0;
+        meta.propBoxes.push([x, y + 1.45, z]);
+      }
       continue;
     }
     const placed = buildTrackPlacement(part, ground, mats, solids);
@@ -427,6 +439,7 @@ export async function applyTrackPlacementLayout(
     placed.group.traverse(obj => { if (obj instanceof THREE.Mesh) obj.geometry.applyMatrix4(worldToVisual); });
     visual.add(placed.group);
   }
+  visual.userData.placementDeckTexture = mats.deckTexture;
   collision.updateMatrixWorld(true);
   visual.updateMatrixWorld(true);
 }

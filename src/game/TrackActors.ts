@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { animateSolidRampTexture } from '../assets/TrackRamps';
 import { baseTrackKey, type TrackMeta, type TrackStunNpc } from '../types';
 import type { KartEntity } from './KartPhysics';
 import type { TrackCollision } from './TrackCollision';
@@ -487,14 +488,46 @@ export class TrackActors {
     let endNegCnt = 0;
     let minClawY = Infinity;
 
+    // Weld UV seams by position before separating the connected rail and claw pieces.
+    const vertexIds = new Map<string, number>();
+    const parents = Array.from({ length: posAttr.count }, (_, i) => i);
+    const root = (id: number) => {
+      while (parents[id] !== id) {
+        parents[id] = parents[parents[id]];
+        id = parents[id];
+      }
+      return id;
+    };
+    for (let i = 0; i < posAttr.count; i++) {
+      vertex.fromBufferAttribute(posAttr, i).applyMatrix4(origMesh.matrixWorld);
+      const key = vertex.toArray().map(value => Math.round(value * 1000)).join(',');
+      const matching = vertexIds.get(key);
+      if (matching === undefined) vertexIds.set(key, i);
+      else parents[root(i)] = root(matching);
+      if (i % 3 !== 0) parents[root(i)] = root(i - i % 3);
+    }
+    const components = new Map<number, THREE.Box3>();
+    for (let i = 0; i < posAttr.count; i++) {
+      const id = root(i);
+      let box = components.get(id);
+      if (!box) {
+        box = new THREE.Box3();
+        components.set(id, box);
+      }
+      box.expandByPoint(vertex.fromBufferAttribute(posAttr, i).applyMatrix4(origMesh.matrixWorld));
+    }
+    const moving = new Set<number>();
+    for (const [id, box] of components) {
+      box.getCenter(vertex);
+      if (Math.hypot(vertex.x - anchorWorld.x, vertex.z - anchorWorld.z) <= 8.5 &&
+        Math.hypot(box.max.x - box.min.x, box.max.z - box.min.z) < 14) moving.add(id);
+    }
+
     for (let i = 0; i + 2 < posAttr.count; i += 3) {
       vA.fromBufferAttribute(posAttr, i).applyMatrix4(origMesh.matrixWorld);
       vB.fromBufferAttribute(posAttr, i + 1).applyMatrix4(origMesh.matrixWorld);
       vC.fromBufferAttribute(posAttr, i + 2).applyMatrix4(origMesh.matrixWorld);
-      const cx = (vA.x + vB.x + vC.x) / 3;
-      const cz = (vA.z + vB.z + vC.z) / 3;
-      const isClaw = Math.hypot(cx - anchorWorld.x, cz - anchorWorld.z) <= 8.5 &&
-        [vA, vB, vC].every(v => Math.hypot(v.x - anchorWorld.x, v.z - anchorWorld.z) <= 8.5);
+      const isClaw = moving.has(root(i));
 
       const tPos = isClaw ? clawPos : railPos;
       const tNrm = isClaw ? clawNrm : railNrm;
@@ -607,6 +640,8 @@ export class TrackActors {
   }
 
   public update(clock: number, karts: KartEntity[], dt: number): void {
+    const deck = this.visualScene.userData.placementDeckTexture;
+    if (deck instanceof THREE.CanvasTexture) animateSolidRampTexture(deck, clock);
     const mirror = this.visualScene.scale.x < 0 ? -1 : 1;
 
     for (const actor of this.creatures) {
@@ -823,10 +858,11 @@ export class TrackActors {
     // Oscillating overhead mechanical claws on Factory & MK1 Factory
     for (const claw of this.claws) {
       if (claw.hitCooldown > 0) claw.hitCooldown = Math.max(0, claw.hitCooldown - dt);
-      const slide = THREE.MathUtils.lerp(claw.travelMin, claw.travelMax, (1 - Math.cos(clock * 0.64)) * 0.5);
+      const phase = clock * 0.76;
+      const slide = THREE.MathUtils.lerp(claw.travelMin, claw.travelMax, (1 - Math.cos(phase)) * 0.5);
       this.tmpVec.copy(claw.anchorWorld).addScaledVector(claw.axisWorld, slide);
       claw.pivot.position.copy(this.visualScene.worldToLocal(this.tmpVec.clone()));
-      claw.pivot.quaternion.setFromAxisAngle(claw.swingAxis, Math.sin(clock * .64) * .075 + Math.sin(clock * 2.6) * .03);
+      claw.pivot.quaternion.setFromAxisAngle(claw.swingAxis, Math.sin(phase) * .075 + Math.sin(clock * 2.6) * .03);
       claw.pivot.localToWorld(this.tmpVec.copy(claw.pincerLocal));
 
       if (claw.hitCooldown <= 0) {
@@ -853,7 +889,7 @@ export class TrackActors {
       if (actor.grounding?.clips.size) actor.animRoot.position.y = actor.grounding.rest;
       node.position.copy(this.visualScene.worldToLocal(rest.clone()));
       node.rotation.y = actor.baseYaw;
-      node.rotation.z = 0;
+      node.rotation.z = (npc.roll ?? 0) * Math.sign(this.visualScene.scale.x);
       npc.pos = rest.toArray();
       for (const joint of actor.joints) joint.bone.quaternion.copy(joint.rest);
       node.updateMatrixWorld(true);

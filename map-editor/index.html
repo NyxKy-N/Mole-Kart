@@ -54,6 +54,12 @@
         </div>
         <div class="panel-block">
           <h2>摆件 <span id="count">0</span></h2>
+          <div class="tools" role="group" aria-label="编辑历史和剪贴板">
+            <button type="button" id="undo" title="Ctrl+Z" disabled>撤回</button>
+            <button type="button" id="redo" title="Ctrl+Y" disabled>恢复</button>
+            <button type="button" id="copy-part" title="Ctrl+C" disabled>复制模型</button>
+            <button type="button" id="paste-part" title="Ctrl+V" disabled>粘贴模型</button>
+          </div>
           <select id="parts" size="4" aria-label="赛道摆件"></select>
         </div>
         <div class="panel-block properties" id="properties" hidden>
@@ -77,9 +83,19 @@
               <input type="range" data-part="pitch" step="1" aria-label="前后倾斜滑杆" />
               <input id="model-pitch" type="number" data-part="pitch" step="any" />
             </div>
+            <div class="dimension-row">
+              <label for="model-roll">左右侧倾（°）</label>
+              <input type="range" data-part="roll" step="1" aria-label="左右侧倾滑杆" />
+              <input id="model-roll" type="number" data-part="roll" step="any" />
+            </div>
             <button type="button" id="model-reset-pose">高度与倾斜归零</button>
             <label><input id="model-solid" type="checkbox" checked /> 实体碰撞</label>
             <p id="solid-info"></p>
+          </div>
+          <div class="dimension-row" data-item>
+            <label for="item-height-offset">道具箱高度偏移（米）</label>
+            <input type="range" data-part="heightOffset" step="0.5" aria-label="道具箱高度滑杆" />
+            <input id="item-height-offset" type="number" data-part="heightOffset" step="any" />
           </div>
           <div class="dimensions" data-deck>
             <div class="dimension-row">

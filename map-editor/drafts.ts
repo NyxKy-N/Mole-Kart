@@ -29,10 +29,10 @@ function fingerprint(part: PlacedTrackPart) {
   const number = (value: number) => Math.round(value * 1000);
   const point = (axes: number[]) => axes.map(number);
   const base = [part.kind, point(part.anchor)];
-  if (part.kind === 'item') return JSON.stringify(base);
+  if (part.kind === 'item') return JSON.stringify([...base, number(part.heightOffset ?? 0)]);
   const yaw = number(part.yaw) % 360000;
   if (part.kind === 'model') return JSON.stringify([...base, yaw, part.asset, number(part.scale ?? 1),
-    part.solid !== false, number(part.heightOffset ?? 0), number(part.pitch ?? 0)]);
+    part.solid !== false, number(part.heightOffset ?? 0), number(part.pitch ?? 0), number(part.roll ?? 0)]);
   const deck = [...base, yaw, number(part.width), number(part.length)];
   if (part.kind === 'boost') return JSON.stringify(deck);
   return JSON.stringify([...deck, number(part.rise), part.landing ? point(part.landing) :

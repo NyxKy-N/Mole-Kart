@@ -394,7 +394,7 @@ export async function installTrackCreatures(
     let baseYaw = npc.yaw ?? 0;
     if (mirrorX < 0) baseYaw = -baseYaw;
     if (npc.placedScale === undefined && !clips.length && (npc.kind === 'qiqi' || npc.kind === 'rock')) baseYaw = Math.PI;
-    holder.rotation.set(npc.pitch ?? 0, baseYaw, 0, 'YXZ');
+    holder.rotation.set(npc.pitch ?? 0, baseYaw, (npc.roll ?? 0) * mirrorX, 'YXZ');
     holder.userData.animRoot = model;
     holder.userData.clips = clips;
     holder.userData.baseYaw = baseYaw;

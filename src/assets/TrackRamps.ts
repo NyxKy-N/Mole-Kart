@@ -12,6 +12,18 @@ export function createSolidRampTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 256;
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  animateSolidRampTexture(tex, 0);
+  return tex;
+}
+
+export function animateSolidRampTexture(tex: THREE.CanvasTexture, time: number): void {
+  const frame = Math.floor(time * 20);
+  if (tex.userData.padFrame === frame) return;
+  tex.userData.padFrame = frame;
+  const canvas = tex.image as HTMLCanvasElement;
   const ctx = canvas.getContext('2d')!;
 
   // Solid metallic slate deck with cross-rib traction bars
@@ -48,14 +60,17 @@ export function createSolidRampTexture(): THREE.CanvasTexture {
     ctx.stroke();
   };
 
-  drawChevron(68, '#ffd25a', '#162030');
-  drawChevron(196, '#f0aa30', '#162030');
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(22, 3, 212, 250);
+  ctx.clip();
+  const offset = (frame * 5) % 256;
+  for (const repeat of [-256, 0, 256]) {
+    drawChevron(68 + repeat - offset, '#ffd25a', '#162030');
+    drawChevron(196 + repeat - offset, '#f0aa30', '#162030');
+  }
+  ctx.restore();
   tex.needsUpdate = true;
-  return tex;
 }
 
 function isRampOnlyCollisionName(name: string): boolean {

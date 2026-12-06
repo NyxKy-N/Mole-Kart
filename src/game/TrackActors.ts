@@ -157,8 +157,8 @@ interface FactoryClaw {
   clawGeom: THREE.BufferGeometry;
   anchorWorld: THREE.Vector3;
   axisWorld: THREE.Vector3;
-  perpWorld: THREE.Vector3;
-  swingSpan: number;
+  travelMin: number;
+  travelMax: number;
   pincerY: number;
   hitCooldown: number;
 }
@@ -536,7 +536,24 @@ export class TrackActors {
       endNegSum.multiplyScalar(1 / endNegCnt);
       axisWorld.set(endNegSum.x - endPosSum.x, 0, endNegSum.z - endPosSum.z).normalize();
     }
-    const perpWorld = new THREE.Vector3(-axisWorld.z, 0, axisWorld.x).transformDirection(worldToScene);
+    let railMin = Infinity, railMax = -Infinity;
+    for (let i = 0; i < railPos.length; i += 3) {
+      const projection = (railPos[i] - anchorWorld.x) * axisWorld.x + (railPos[i + 2] - anchorWorld.z) * axisWorld.z;
+      railMin = Math.min(railMin, projection);
+      railMax = Math.max(railMax, projection);
+    }
+    const sceneToWorld = this.visualScene.matrixWorld;
+    let hangerMin = 0, hangerMax = 0;
+    for (let i = 0; i < clawPos.length; i += 3) {
+      vertex.fromArray(clawPos, i).add(localAnchor).applyMatrix4(sceneToWorld);
+      if (vertex.y < anchorWorld.y - 3.5) continue;
+      const projection = vertex.sub(anchorWorld).dot(axisWorld);
+      hangerMin = Math.min(hangerMin, projection);
+      hangerMax = Math.max(hangerMax, projection);
+    }
+    const endClearance = 2.4;
+    const travelMin = Math.min(0, railMin - hangerMin + endClearance);
+    const travelMax = Math.max(0, railMax - hangerMax - endClearance);
 
     const buildGeom = (p: number[], n: number[], u: number[]): THREE.BufferGeometry => {
       const g = new THREE.BufferGeometry();
@@ -571,8 +588,8 @@ export class TrackActors {
       clawGeom,
       anchorWorld,
       axisWorld,
-      perpWorld,
-      swingSpan: 10.5,
+      travelMin,
+      travelMax,
       pincerY: Number.isFinite(minClawY) ? minClawY : anchorWorld.y - 14.5,
       hitCooldown: 0,
     });
@@ -789,11 +806,9 @@ export class TrackActors {
     // Oscillating overhead mechanical claws on Factory & MK1 Factory
     for (const claw of this.claws) {
       if (claw.hitCooldown > 0) claw.hitCooldown = Math.max(0, claw.hitCooldown - dt);
-      const slide = Math.sin(clock * 1.15) * claw.swingSpan;
-      const sway = Math.cos(clock * 1.15) * 0.08;
+      const slide = THREE.MathUtils.lerp(claw.travelMin, claw.travelMax, (1 - Math.cos(clock * 0.64)) * 0.5);
       this.tmpVec.copy(claw.anchorWorld).addScaledVector(claw.axisWorld, slide);
       claw.pivot.position.copy(this.visualScene.worldToLocal(this.tmpVec.clone()));
-      claw.pivot.quaternion.setFromAxisAngle(claw.perpWorld, sway);
 
       if (claw.hitCooldown <= 0) {
         for (const k of karts) {

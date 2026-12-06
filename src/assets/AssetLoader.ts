@@ -3,6 +3,7 @@ import { alignFlatBoostPads, placeReversePads } from './ReversePads';
 import { paintVolcanoStrips, placeMushroomReverseLaunches, placeSkyReverseLaunches, ensureReverseTrackPassable, configureSkySmileyBalls, installFarmLogWalls, installReverseFarmLogApproach, installFactoryContainerDeck, configureCourseJumps, settleReversePads, installLaunchBeacons } from './TrackGapPads';
 import { installSolidAlignedRamps, installProceduralTrackRamps } from './TrackRamps';
 import { installTrackCreatures } from './TrackCreatureAssets';
+import { applyTrackPlacementLayout, stripLegacyTrackParts, type TrackPlacementLayout } from './TrackPlacementLayout';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { DriverAnimator } from '../game/DriverAnimator';
 import { reverseTrackMeta } from '../game/RaceGraph';
@@ -58,6 +59,11 @@ async function fetchAsset<T>(url: string, read: (response: Response) => Promise<
 }
 
 export class AssetLoader {
+  constructor(private readonly assetBase = new URL('.', document.baseURI)) {}
+
+  private asset(path: string): string {
+    return new URL(path, this.assetBase).href;
+  }
   private gltfLoader = new GLTFLoader();
   private texLoader = new THREE.TextureLoader();
   private cubeLoader = new THREE.CubeTextureLoader();
@@ -93,10 +99,10 @@ export class AssetLoader {
 
   async init(): Promise<void> {
     const [config, audio, chapters] = await Promise.all([
-      fetchAsset<GameConfig>('assets/data/game_config.json?v=9', res => res.json(), 'no-cache'),
-      fetchAsset<Record<string, string>>('assets/audio/manifest.json?v=3', res => res.json()),
+      fetchAsset<GameConfig>(this.asset('assets/data/game_config.json?v=10'), res => res.json(), 'no-cache'),
+      fetchAsset<Record<string, string>>(this.asset('assets/audio/manifest.json?v=3'), res => res.json()),
       fetchAsset<{ arcs?: ChapterArcConfig[]; chapters?: ChapterLevelConfig[] }>(
-        'assets/data/chapters.json?v=3', res => res.json(),
+        this.asset('assets/data/chapters.json?v=3'), res => res.json(),
       ).catch(() => null),
     ]);
     this.config = config;
@@ -108,8 +114,9 @@ export class AssetLoader {
   }
 
   private async loadGLTF(url: string): Promise<GLTF> {
-    const data = await fetchAsset(url, res => res.arrayBuffer());
-    const basePath = new URL('.', new URL(url, document.baseURI)).href;
+    const asset = this.asset(url);
+    const data = await fetchAsset(asset, res => res.arrayBuffer());
+    const basePath = new URL('.', asset).href;
     return this.gltfLoader.parseAsync(data, basePath);
   }
 
@@ -601,9 +608,15 @@ export class AssetLoader {
     onProgress?: (p: number) => void,
     mirrored = false,
     reversed = false,
+    placements?: 'clean' | TrackPlacementLayout,
   ): Promise<LoadedTrack> {
-    const cacheKey = `${trackId}:${mirrored ? 'm' : 'n'}:${reversed ? 'r' : 'f'}`;
-    const cached = this.trackCache.get(cacheKey);
+    if (placements && placements !== 'clean' &&
+      (placements.trackId !== trackId || placements.reversed !== reversed || placements.mirrored !== mirrored)) {
+      throw new Error('The placement file belongs to a different track variant');
+    }
+    const cacheKey = `${trackId}:${mirrored ? 'm' : 'n'}:${reversed ? 'r' : 'f'}:${placements === 'clean' ? 'clean' : 'race'}`;
+    const useCache = !placements || placements === 'clean';
+    const cached = useCache ? this.trackCache.get(cacheKey) : undefined;
     if (cached) {
       // Refresh LRU recency
       this.trackCache.delete(cacheKey);
@@ -615,7 +628,7 @@ export class AssetLoader {
     onProgress?.(0.05);
     const revision = this.config.tracks.find(track => track.id === trackId)?.assetRevision;
     const query = revision ? `?v=${encodeURIComponent(revision)}&opt=6` : '?opt=6';
-    const rawMeta = await fetchAsset<TrackMeta>(`assets/tracks/${trackId}/meta.json${query}`, res => res.json(), 'no-cache');
+    const rawMeta = await fetchAsset<TrackMeta>(this.asset(`assets/tracks/${trackId}/meta.json${query}`), res => res.json(), 'no-cache');
     const meta = mirrored ? this.mirrorTrackMeta(rawMeta) : rawMeta;
     if (reversed) reverseTrackMeta(meta);
     const raceDirection = reversed ? 'reverse' : 'forward';
@@ -639,23 +652,29 @@ export class AssetLoader {
     this.attachCollisionBvh(colGltf.scene);
     const baseKey = baseTrackKey(meta.id);
     const animatedMats: AnimatedUvMat[] = [];
-    installSolidAlignedRamps(meta, visGltf.scene, colGltf.scene);
-    installProceduralTrackRamps(meta, visGltf.scene, colGltf.scene, baseKey, reversed);
+    if (placements) stripLegacyTrackParts(meta, visGltf.scene, colGltf.scene);
+    else {
+      installSolidAlignedRamps(meta, visGltf.scene, colGltf.scene);
+      installProceduralTrackRamps(meta, visGltf.scene, colGltf.scene, baseKey, reversed);
+    }
     if (baseKey === 'factory') installFactoryContainerDeck(colGltf.scene);
     if (baseKey === 'farm') installFarmLogWalls(meta, colGltf.scene);
-    if (reversed && meta.id === 'farm') installReverseFarmLogApproach(meta, visGltf.scene, colGltf.scene);
-    if (baseKey === 'mogu') addVisibleMushroomCaps(meta.bouncePads, visGltf.scene, colGltf.scene);
-    alignFlatBoostPads(meta, visGltf.scene);
-    if (reversed && baseKey === 'sky') placeSkyReverseLaunches(meta, visGltf.scene, colGltf.scene);
-    else if (reversed) placeReversePads(meta, visGltf.scene, colGltf.scene);
-    if (baseKey === 'sky') configureSkySmileyBalls(meta, visGltf.scene, colGltf.scene, reversed);
-    if (reversed && baseKey === 'mogu') placeMushroomReverseLaunches(meta, visGltf.scene, colGltf.scene);
-    if (baseKey === 'volcano') paintVolcanoStrips(meta, visGltf.scene, colGltf.scene, reversed);
-    else if (reversed && baseKey !== 'sky') alignFlatBoostPads(meta, visGltf.scene);
-    if (reversed) ensureReverseTrackPassable(meta, visGltf.scene, colGltf.scene);
-    configureCourseJumps(meta, visGltf.scene, colGltf.scene, reversed);
-    if (reversed) settleReversePads(meta, visGltf.scene, colGltf.scene);
-    installLaunchBeacons(meta, visGltf.scene, colGltf.scene);
+    if (!placements) {
+      if (reversed && meta.id === 'farm') installReverseFarmLogApproach(meta, visGltf.scene, colGltf.scene);
+      if (baseKey === 'mogu') addVisibleMushroomCaps(meta.bouncePads, visGltf.scene, colGltf.scene);
+      alignFlatBoostPads(meta, visGltf.scene);
+      if (reversed && baseKey === 'sky') placeSkyReverseLaunches(meta, visGltf.scene, colGltf.scene);
+      else if (reversed) placeReversePads(meta, visGltf.scene, colGltf.scene);
+      if (baseKey === 'sky') configureSkySmileyBalls(meta, visGltf.scene, colGltf.scene, reversed);
+      if (reversed && baseKey === 'mogu') placeMushroomReverseLaunches(meta, visGltf.scene, colGltf.scene);
+      if (baseKey === 'volcano') paintVolcanoStrips(meta, visGltf.scene, colGltf.scene, reversed);
+      else if (reversed && baseKey !== 'sky') alignFlatBoostPads(meta, visGltf.scene);
+      if (reversed) ensureReverseTrackPassable(meta, visGltf.scene, colGltf.scene);
+      configureCourseJumps(meta, visGltf.scene, colGltf.scene, reversed);
+      if (reversed) settleReversePads(meta, visGltf.scene, colGltf.scene);
+      installLaunchBeacons(meta, visGltf.scene, colGltf.scene);
+    }
+    if (placements && placements !== 'clean') applyTrackPlacementLayout(placements, meta, visGltf.scene, colGltf.scene);
     await installTrackCreatures(meta, visGltf.scene, colGltf.scene, url => this.loadGLTF(url));
 
     const seenMaps = new Set<THREE.Texture>();
@@ -889,7 +908,7 @@ export class AssetLoader {
           `assets/skyboxes/${sb['_FrontTex']}`,  // +Z
           `assets/skyboxes/${sb['_BackTex']}`,   // -Z
         ];
-        skyboxTex = await this.cubeLoader.loadAsync(urls);
+        skyboxTex = await this.cubeLoader.loadAsync(urls.map(url => this.asset(url)));
         skyboxTex.colorSpace = THREE.SRGBColorSpace;
       } catch {
         skyboxTex = null;
@@ -905,6 +924,7 @@ export class AssetLoader {
       mirrored,
     };
 
+    if (!useCache) { onProgress?.(1); return loaded; }
     this.trackCache.set(cacheKey, loaded);
     if (this.trackCache.size > MAX_CACHED_TRACKS) {
       const oldestKey = this.trackCache.keys().next().value;

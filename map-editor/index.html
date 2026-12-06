@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>摩尔卡丁车赛道编辑器</title>
+    <script type="module" src="./main.ts"></script>
+  </head>
+  <body>
+    <header class="top">
+      <a href="../" aria-label="返回游戏">‹ 游戏</a>
+      <h1>赛道编辑器</h1>
+      <div class="files">
+        <button id="import" type="button">导入 JSON</button>
+        <button id="export" class="primary" type="button">导出 JSON</button>
+        <input id="file" type="file" accept=".json,application/json" hidden />
+      </div>
+    </header>
+    <main>
+      <section class="stage" aria-label="赛道视口">
+        <div class="viewport" id="viewport"></div>
+        <div class="track-bar">
+          <label for="track">赛道</label>
+          <select id="track"></select>
+          <label><input id="reverse" type="checkbox" /> 反向</label>
+          <label><input id="mirror" type="checkbox" /> 镜像</label>
+        </div>
+        <div class="stage-buttons">
+          <button id="overview" type="button">全图</button>
+          <button id="start-view" type="button">起点</button>
+          <button id="focus" type="button">定位摆件</button>
+          <button id="ground-toggle" type="button" aria-pressed="false">地面线框</button>
+        </div>
+        <output id="status" role="status">正在加载赛道列表…</output>
+      </section>
+      <aside>
+        <div class="panel-block">
+          <h2>摆放</h2>
+          <div class="tools" role="group" aria-label="摆放工具">
+            <button type="button" data-tool="select" aria-pressed="true">选择</button>
+            <button type="button" data-tool="ramp" aria-pressed="false">跳台</button>
+            <button type="button" data-tool="boost" aria-pressed="false">加速带</button>
+            <button type="button" data-tool="move" aria-pressed="false">移动</button>
+          </div>
+          <p>点击路面摆放或移动。拖动旋转视角，右键拖动平移，滚轮缩放。</p>
+        </div>
+        <div class="panel-block">
+          <h2>摆件 <span id="count">0</span></h2>
+          <select id="parts" size="4" aria-label="赛道摆件"></select>
+        </div>
+        <div class="panel-block properties" id="properties" hidden>
+          <h2>属性 <span id="coords"></span></h2>
+          <label class="rotation">朝向（°） <input id="yaw-slider" type="range" min="0" max="360" step="1" /> <input type="number" data-part="yaw" min="0" max="360" step="1" /></label>
+          <div class="dimensions">
+            <label>宽度（米）<input type="number" data-part="width" min="1" max="42" step="0.5" /></label>
+            <label>长度（米）<input type="number" data-part="length" min="1" max="80" step="0.5" /></label>
+            <label data-ramp>坡面高度（米）<input type="number" data-part="rise" min="0.2" max="35" step="0.1" /></label>
+            <label data-ramp>跳跃距离（米）<input type="number" data-part="distance" min="0" max="250" step="1" /></label>
+            <label data-ramp>腾空高度（米）<input type="number" data-part="arc" min="0.5" max="65" step="0.5" /></label>
+            <label data-ramp>落点高差（米）<input type="number" data-part="landingOffset" min="-80" max="80" step="0.5" /></label>
+          </div>
+          <p id="landing-note" data-ramp>跳跃距离从坡顶算起。设为 0 时使用自然抛物线。</p>
+          <button id="delete" class="danger" type="button">删除摆件</button>
+        </div>
+      </aside>
+    </main>
+  </body>
+</html>

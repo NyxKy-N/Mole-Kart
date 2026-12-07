@@ -12,7 +12,7 @@ import type { TrackCollision } from './TrackCollision';
 import type { RaceGraph } from './RaceGraph';
 import { RACE_PRESENTATION, type MaterialDetail } from './RacePresentationProfiles';
 import { ShadowWindow, UltraKartShadows, useBlendedShadows } from './UltraShadows';
-import { UltraWater } from './UltraWater';
+import { UltraWater, type StaticReflectionBinding } from './UltraWater';
 import { iceSurface, useIceSurface } from './UltraIce';
 
 export interface UltraOptions {
@@ -36,6 +36,19 @@ const DETAIL: Readonly<Record<MaterialDetail, readonly [roughness: number, metal
   stone: [.85, .04, .050], wood: [.84, .02, .066], metal: [.54, .24, .032],
   ice: [.38, .08, .022], water: [.30, .08, .012], earth: [.94, .01, .065],
 };
+const STATIC_REFLECTION_LAYER = 29;
+const EXCLUDE_STATIC_REFLECTION = /water|glass|shadow|halo|foun|lava|smoke|banner|decal|speed.?speed|star_\d|sunflare/i;
+
+function createFallbackCube(): { cube: THREE.CubeTexture; face: THREE.DataTexture } {
+  const face = new THREE.DataTexture(new Uint8Array([154, 205, 232, 255]), 1, 1, THREE.RGBAFormat);
+  face.needsUpdate = true;
+  const cube = new THREE.CubeTexture([face, face, face, face, face, face]);
+  cube.minFilter = THREE.LinearFilter;
+  cube.magFilter = THREE.LinearFilter;
+  cube.generateMipmaps = false;
+  cube.needsUpdate = true;
+  return { cube, face };
+}
 
 function surfaceDetail(label: string, fallback: MaterialDetail): MaterialDetail {
   if (/water|river/.test(label)) return 'water';
@@ -115,6 +128,15 @@ export class UltraRaceRenderer {
   private readonly multisamples: number;
   private water?: UltraWater;
   private readonly iceEnabled = { value: 1 };
+  private readonly fallbackCubeFace: THREE.DataTexture;
+  private readonly fallbackCube: THREE.CubeTexture;
+  private readonly staticEnv: StaticReflectionBinding;
+  private readonly staticCandidates: THREE.Mesh[] = [];
+  private staticReflectionTarget?: THREE.WebGLCubeRenderTarget;
+  private staticReflectionBaked = false;
+  private hasIceMaterials = false;
+  private readonly probePoint = new THREE.Vector3();
+  private readonly tmpProbeBoxPoint = new THREE.Vector3();
   private reflection?: THREE.WebGLRenderTarget;
   private roomReflection?: THREE.WebGLRenderTarget;
   private readonly skyboxReflectionCache = new Map<THREE.CubeTexture, THREE.WebGLRenderTarget>();
@@ -176,6 +198,14 @@ export class UltraRaceRenderer {
     this.nearShadow = new ShadowWindow(this.sun, 36, this.softwareRenderer ? 512 : 1536, 185, 1);
     this.farShadow = new ShadowWindow(this.distantSun, 102, this.softwareRenderer ? 384 : 768, 285, .74);
     this.kartShadows = new UltraKartShadows(this.group, this.contactGeometry, this.contactMaterial, this.distantSun.shadow.camera);
+    const fallback = createFallbackCube();
+    this.fallbackCubeFace = fallback.face;
+    this.fallbackCube = fallback.cube;
+    this.staticEnv = {
+      envMap: { value: this.fallbackCube },
+      envFlip: { value: 1 },
+      envReady: { value: 0 },
+    };
     this.group.add(this.sun, this.sun.target, this.distantSun, this.distantSun.target, this.sky, this.accent);
   }
 
@@ -213,7 +243,6 @@ export class UltraRaceRenderer {
     }
     if (waterChanged) {
       this.water?.configure(this.options.waterReflections);
-      if (this.options.waterReflections) this.water?.prewarm();
     }
     this.iceEnabled.value = Number(this.options.iceReflections);
     if (aaChanged) {
@@ -259,7 +288,13 @@ export class UltraRaceRenderer {
       }
     }
     this.scene.add(this.group);
-    const water = this.water = new UltraWater(track, this.softwareRenderer);
+    this.staticCandidates.length = 0;
+    this.staticReflectionBaked = false;
+    this.hasIceMaterials = false;
+    this.staticEnv.envMap.value = track.skyboxTex ?? this.fallbackCube;
+    this.staticEnv.envFlip.value = track.skyboxTex ? -1 : 1;
+    this.staticEnv.envReady.value = track.skyboxTex ? 1 : 0;
+    const water = this.water = new UltraWater(track, this.staticEnv);
     track.visualScene.updateMatrixWorld(true);
     const conversions = new Map<THREE.Material, Map<string, THREE.Material>>();
     const icySky = new THREE.Color(sky);
@@ -269,7 +304,6 @@ export class UltraRaceRenderer {
       const original = mesh.material;
       const source = Array.isArray(original) ? original : [original];
       const label = `${mesh.name} ${mesh.parent?.name ?? ''} ${mesh.userData.name ?? ''} ${source.map(mat => mat.name).join(' ')}`.toLowerCase();
-      water.registerScenery(mesh, label);
       for (const material of source) {
         const map = (material as THREE.MeshBasicMaterial).map;
         if (map && !material.transparent && (!PRESERVE.test(label) || /road.*marking|path-edge|checker/.test(label)) &&
@@ -283,10 +317,12 @@ export class UltraRaceRenderer {
         const bounds = mesh.geometry.boundingSphere;
         if (bounds && bounds.radius < 32) this.lightAnchors.push(bounds.center.clone().applyMatrix4(mesh.matrixWorld));
       }
+      let isWaterMesh = false;
       const materials = source.map(material => {
         const name = `${mesh.name} ${material.name}`;
         const waterMaterial = water.material(mesh, material);
         if (waterMaterial) {
+          isWaterMesh = true;
           this.materials.add(waterMaterial);
           return waterMaterial;
         }
@@ -294,6 +330,7 @@ export class UltraRaceRenderer {
         if (!(material instanceof THREE.MeshBasicMaterial || material instanceof THREE.MeshStandardMaterial) ||
           (material.transparent && !ice) || material.blending === THREE.AdditiveBlending || PRESERVE.test(name)) return material;
         const kind = ice ? 'ice' : surfaceDetail(label, profile.details === 'ice' ? 'stone' : profile.details);
+        if (ice && ice !== 'snow') this.hasIceMaterials = true;
         const emitter = EMITTER.test(name);
         const key = `${ice ?? kind}:${Number(emitter)}`;
         const byKind = conversions.get(material) ?? new Map<string, THREE.Material>();
@@ -308,7 +345,7 @@ export class UltraRaceRenderer {
           polygonOffset: material.polygonOffset, polygonOffsetFactor: material.polygonOffsetFactor,
           polygonOffsetUnits: material.polygonOffsetUnits, roughness, metalness, envMapIntensity: .34 });
         useBlendedShadows(lit);
-        if (ice) useIceSurface(lit, ice, this.iceEnabled, icySky, track.skyboxTex);
+        if (ice) useIceSurface(lit, ice, this.iceEnabled, icySky, this.staticEnv);
         if (mesh.geometry.hasAttribute('uv') && material.map) {
           if (!this.textures.has(kind)) this.textures.set(kind, bumpTexture(kind));
           lit.bumpMap = this.textures.get(kind)!;
@@ -323,6 +360,10 @@ export class UltraRaceRenderer {
         this.materials.add(lit);
         return lit;
       });
+      if (!(mesh instanceof THREE.SkinnedMesh) && !isWaterMesh && !EXCLUDE_STATIC_REFLECTION.test(label) &&
+        source.every(material => !material.transparent && material.blending !== THREE.AdditiveBlending)) {
+        this.staticCandidates.push(mesh);
+      }
       if (materials.every((material, i) => material === source[i])) return;
       this.swaps.push({ mesh, original, cast: mesh.castShadow, receive: mesh.receiveShadow });
       mesh.material = Array.isArray(original) ? materials : materials[0];
@@ -386,6 +427,89 @@ export class UltraRaceRenderer {
     this.roomReflection = undefined;
     for (const target of this.skyboxReflectionCache.values()) target.dispose();
     this.skyboxReflectionCache.clear();
+  }
+
+  private resolveStaticProbePosition(track: LoadedTrack, out: THREE.Vector3): THREE.Vector3 {
+    const surfaces = this.water?.getSurfaces() ?? [];
+    const nodes = track.meta.raceGraph.nodes;
+    if (surfaces.length > 0 && nodes.length > 0) {
+      let bestDistSq = Infinity;
+      let bestNode = nodes[0];
+      let bestSurfaceY = surfaces[0].y;
+      for (const node of nodes) {
+        const ny = node.y ?? 0;
+        for (const surface of surfaces) {
+          if (ny < surface.y - 0.5) continue;
+          this.tmpProbeBoxPoint.set(node.x, ny, node.z);
+          surface.bounds.clampPoint(this.tmpProbeBoxPoint, this.tmpProbeBoxPoint);
+          const dx = this.tmpProbeBoxPoint.x - node.x;
+          const dy = this.tmpProbeBoxPoint.y - ny;
+          const dz = this.tmpProbeBoxPoint.z - node.z;
+          const dSq = dx * dx + dy * dy + dz * dz;
+          if (dSq < bestDistSq) {
+            bestDistSq = dSq;
+            bestNode = node;
+            bestSurfaceY = surface.y;
+          }
+        }
+      }
+      return out.set(bestNode.x, Math.max(bestNode.y ?? 0, bestSurfaceY) + 4.0, bestNode.z);
+    }
+    if (track.meta.startGrid.length > 0) {
+      out.set(...track.meta.startGrid[0].pos);
+      out.y += 4.0;
+      return out;
+    }
+    if (nodes.length > 0) {
+      return out.set(nodes[0].x, (nodes[0].y ?? 0) + 4.0, nodes[0].z);
+    }
+    return out.set(0, 6, 0);
+  }
+
+  private ensureStaticSceneReflection(): void {
+    if (this.staticReflectionBaked || !this.track) return;
+    const needsWater = this.options.waterReflections && (this.water?.hasWater() ?? false);
+    const needsIce = this.options.iceReflections && this.hasIceMaterials;
+    if (!needsWater && !needsIce) return;
+
+    const size = this.softwareRenderer ? 128 : 256;
+    this.staticReflectionTarget?.dispose();
+    this.staticReflectionTarget = new THREE.WebGLCubeRenderTarget(size, {
+      generateMipmaps: true,
+      minFilter: THREE.LinearMipmapLinearFilter,
+      magFilter: THREE.LinearFilter,
+      type: this.halfFloat ? THREE.HalfFloatType : THREE.UnsignedByteType,
+    });
+    const cubeCamera = new THREE.CubeCamera(0.5, 650, this.staticReflectionTarget);
+    cubeCamera.layers.set(STATIC_REFLECTION_LAYER);
+    this.resolveStaticProbePosition(this.track, this.probePoint);
+    cubeCamera.position.copy(this.probePoint);
+
+    const hasFrozen = this.staticCandidates.some(mesh => !mesh.matrixAutoUpdate);
+    const masked: { mesh: THREE.Mesh; mask: number }[] = [];
+    for (const mesh of this.staticCandidates) {
+      if (!mesh.visible || (hasFrozen && mesh.matrixAutoUpdate)) continue;
+      masked.push({ mesh, mask: mesh.layers.mask });
+    }
+    const sunMask = this.sun.layers.mask;
+    const skyMask = this.sky.layers.mask;
+    const shadowsEnabled = this.renderer.shadowMap.enabled;
+    try {
+      for (const { mesh } of masked) mesh.layers.enable(STATIC_REFLECTION_LAYER);
+      this.sun.layers.enable(STATIC_REFLECTION_LAYER);
+      this.sky.layers.enable(STATIC_REFLECTION_LAYER);
+      this.renderer.shadowMap.enabled = false;
+      cubeCamera.update(this.renderer, this.scene);
+    } finally {
+      for (const { mesh, mask } of masked) mesh.layers.mask = mask;
+      this.sun.layers.mask = sunMask;
+      this.sky.layers.mask = skyMask;
+      this.renderer.shadowMap.enabled = shadowsEnabled;
+    }
+    this.staticEnv.envMap.value = this.staticReflectionTarget.texture;
+    this.staticEnv.envFlip.value = 1;
+    this.staticEnv.envReady.value = 1;
+    this.staticReflectionBaked = true;
   }
 
   private configureTextureFiltering(enabled: boolean): void {
@@ -458,7 +582,6 @@ export class UltraRaceRenderer {
   }
 
   resetTemporal(): void {
-    this.water?.resetHistory();
     this.kartShadows.clear();
     this.previousEye.setScalar(Infinity);
   }
@@ -467,8 +590,9 @@ export class UltraRaceRenderer {
     collision: TrackCollision, graph?: RaceGraph, cinematic = false, nextFocus?: THREE.Vector3): void {
     if (!this.track) { this.renderer.render(this.scene, camera); return; }
     const now = performance.now();
-    const farUpdated = this.updateLights(camera, hero, graph, cinematic, now, nextFocus);
-    this.water?.update(this.renderer, this.scene, camera, now, !farUpdated);
+    this.updateLights(camera, hero, graph, cinematic, now, nextFocus);
+    this.ensureStaticSceneReflection();
+    this.water?.update(now);
     if (!this.options.post && this.options.antialiasing && this.nativeAA) {
       this.aaMode = 'direct';
       this.renderFrame(camera, karts, collision, now, false);
@@ -534,6 +658,14 @@ export class UltraRaceRenderer {
   detach(): void {
     this.disposeReflection();
     this.disposePost();
+    this.staticReflectionTarget?.dispose();
+    this.staticReflectionTarget = undefined;
+    this.staticReflectionBaked = false;
+    this.staticCandidates.length = 0;
+    this.hasIceMaterials = false;
+    this.staticEnv.envMap.value = this.fallbackCube;
+    this.staticEnv.envFlip.value = 1;
+    this.staticEnv.envReady.value = 0;
     this.water?.dispose();
     this.water = undefined;
     this.track = undefined;
@@ -561,6 +693,8 @@ export class UltraRaceRenderer {
   dispose(): void {
     this.detach();
     this.clearReflectionCache();
+    this.fallbackCube.dispose();
+    this.fallbackCubeFace.dispose();
     for (const texture of this.textures.values()) texture.dispose();
     this.textures.clear();
     this.contactGeometry.dispose();

@@ -148,6 +148,7 @@ export class UIManager {
   private pausedByPortrait = false;
 
   private mp = new MultiplayerManager();
+  private pendingRaceGo: { startAtHostMs: number; volcanoClock: number } | null = null;
   private checkingHostTrack = false;
   private nickname = '';
   private noticeTimer: number | null = null;
@@ -1245,7 +1246,11 @@ export class UIManager {
       }
     };
     this.mp.onRaceGo = (startAtHostMs, volcanoClock) => {
-      if (!this.engine.isRacing) return;
+      if (!this.engine.isRacing) {
+        this.pendingRaceGo = { startAtHostMs, volcanoClock };
+        return;
+      }
+      this.pendingRaceGo = null;
       this.engine.beginSyncedCountdown(startAtHostMs, volcanoClock);
       this.showScreen('race');
       this.updateTouchVisibility();
@@ -1283,6 +1288,7 @@ export class UIManager {
       }
     };
     this.mp.onReturnLobby = (reason) => {
+      this.pendingRaceGo = null;
       if (this.pauseDialog.open) this.pauseDialog.close();
       if (this.settingsDialog.open) this.settingsDialog.close();
       this.engine.cleanupRace();
@@ -1606,6 +1612,7 @@ export class UIManager {
   }
 
   private async launchOnlineRace(payload: NetRacePreparePayload): Promise<void> {
+    this.pendingRaceGo = null;
     if (!await this.checkOnlineTrackVersion(payload)) return;
     this.activeChapterRunning = null;
     this.lastChapterResult = null;
@@ -1645,9 +1652,17 @@ export class UIManager {
     )) return;
 
     this.setupMinimapFromEngine();
+    this.applyPendingRaceGo();
     this.showScreen('race');
     this.updateTouchVisibility();
     this.mp.notifyLoaded(payload.trackVersion!);
+  }
+
+  private applyPendingRaceGo(): void {
+    const pending = this.pendingRaceGo;
+    if (!pending) return;
+    this.pendingRaceGo = null;
+    this.engine.beginSyncedCountdown(pending.startAtHostMs, pending.volcanoClock);
   }
 
   private async checkOnlineTrackVersion(payload: NetRacePreparePayload): Promise<boolean> {

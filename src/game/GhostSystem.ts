@@ -67,17 +67,29 @@ export async function decodeGhostChallenge(code: string): Promise<GhostChallenge
       !Number.isFinite(record.totalTime) || record.totalTime <= 0 ||
       !/^[a-zA-Z0-9_-]{1,60}$/.test(record.charKey) || !/^[a-zA-Z0-9_-]{1,60}$/.test(record.carKey) ||
       !Array.isArray(record.samples) || record.samples.length < 2) throw new Error('Invalid ghost recording');
+  if (!isValidGhostSamples(record.samples, record.totalTime)) throw new Error('Invalid ghost sample');
+  record.sectors = validatedSectors(record.sectors, record.totalTime);
+  return challenge;
+}
+
+export function isValidGhostSamples(samples: unknown, totalTime?: number): samples is GhostSample[] {
+  if (!Array.isArray(samples) || samples.length < 2) return false;
   let previousTime = -1;
-  for (const sample of record.samples) {
-    if (!Array.isArray(sample) || sample.length !== 5 ||
-        !sample.every(value => Number.isFinite(value) && Math.abs(value) < 100_000) ||
-        sample[0] < 0 || sample[0] <= previousTime || sample[0] > record.totalTime + 0.1) {
-      throw new Error('Invalid ghost sample');
+  const maxTime = totalTime !== undefined ? totalTime + 0.1 : Infinity;
+  for (const sample of samples) {
+    if (
+      !Array.isArray(sample) ||
+      sample.length !== 5 ||
+      !sample.every(value => typeof value === 'number' && Number.isFinite(value) && Math.abs(value) < 100_000) ||
+      sample[0] < 0 ||
+      sample[0] <= previousTime ||
+      sample[0] > maxTime
+    ) {
+      return false;
     }
     previousTime = sample[0];
   }
-  record.sectors = validatedSectors(record.sectors, record.totalTime);
-  return challenge;
+  return true;
 }
 
 function validatedSectors(value: unknown, finishTime: number): [number, number][] | undefined {
@@ -141,6 +153,7 @@ export class GhostSystem {
   private buildSectorTimes(graph: RaceGraph): Map<number, number> {
     const splits = new Map<number, number>();
     const length = graph.lapLength;
+    if (!(length > 0)) return splits;
     const splitGate = (index: number) => {
       const lap = Math.floor((index - 1) / 3);
       const sector = (index - 1) % 3;
@@ -159,7 +172,7 @@ export class GhostSystem {
       const current = laps * length + s;
       const moved = Math.hypot(b[1] - a[1], b[3] - a[3]);
       const plausible = moved < Math.max(12, (b[0] - a[0]) * 85) && current - progress < Math.max(20, moved * 3);
-      while (current >= splitGate(next)) {
+      while (next <= 60 && current >= splitGate(next)) {
         const gate = splitGate(next);
         if (plausible && gate > progress && current > progress) {
           splits.set(next, a[0] + (b[0] - a[0]) * (gate - progress) / (current - progress));
@@ -182,34 +195,65 @@ export class GhostSystem {
     private loader: AssetLoader,
   ) {}
 
+  private static pendingSaves = new Map<string, { record: GhostRecord; cancel: () => void }>();
+  private static flushListenerAttached = false;
+
   public static buildKey(trackId: string, mirrored: boolean, laps: number): string {
     return `${GHOST_KEY_PREFIX}${trackId}:${mirrored ? 'm' : 'n'}:L${laps}`;
   }
 
+  private static cancelPendingSave(key: string): void {
+    const pending = GhostSystem.pendingSaves.get(key);
+    if (!pending) return;
+    pending.cancel();
+    GhostSystem.pendingSaves.delete(key);
+  }
+
+  public static flushPendingSaves(): void {
+    for (const [key, entry] of [...GhostSystem.pendingSaves]) {
+      entry.cancel();
+      GhostSystem.pendingSaves.delete(key);
+      GhostSystem.persistRecord(key, entry.record);
+    }
+  }
+
   public static loadGhost(trackId: string, mirrored: boolean, laps: number): GhostRecord | null {
+    const key = GhostSystem.buildKey(trackId, mirrored, laps);
+    const pending = GhostSystem.pendingSaves.get(key);
+    if (pending) return pending.record;
     try {
-      const raw = localStorage.getItem(GhostSystem.buildKey(trackId, mirrored, laps));
+      const raw = localStorage.getItem(key);
       if (!raw) return null;
       const parsed = JSON.parse(raw) as Partial<GhostRecord> | GhostSample[];
       if (Array.isArray(parsed)) {
-        if (parsed.length < 2) return null;
+        const lastTime = parsed[parsed.length - 1]?.[0];
+        if (!isValidGhostSamples(parsed, typeof lastTime === 'number' ? lastTime : undefined) || !Number.isFinite(lastTime) || lastTime <= 0) {
+          return null;
+        }
         return {
-          totalTime: parsed[parsed.length - 1][0],
+          totalTime: lastTime,
           charKey: 'molele',
           carKey: 'molelecar01',
           recordedAtMs: 0,
           samples: parsed,
         };
       }
-      if (!parsed || !Array.isArray(parsed.samples) || parsed.samples.length < 2) {
+      if (!parsed || !Array.isArray(parsed.samples)) {
+        return null;
+      }
+      const rawTotal = typeof parsed.totalTime === 'number' ? parsed.totalTime : parsed.samples.at(-1)?.[0];
+      if (typeof rawTotal !== 'number' || !Number.isFinite(rawTotal) || rawTotal <= 0) {
+        return null;
+      }
+      if (!isValidGhostSamples(parsed.samples, rawTotal)) {
         return null;
       }
       return {
-        sectors: validatedSectors(parsed.sectors, parsed.totalTime ?? parsed.samples.at(-1)![0]),
-        totalTime: typeof parsed.totalTime === 'number' ? parsed.totalTime : parsed.samples[parsed.samples.length - 1][0],
-        charKey: parsed.charKey || 'molele',
-        carKey: parsed.carKey || 'molelecar01',
-        recordedAtMs: typeof parsed.recordedAtMs === 'number' ? parsed.recordedAtMs : 0,
+        sectors: validatedSectors(parsed.sectors, rawTotal),
+        totalTime: rawTotal,
+        charKey: typeof parsed.charKey === 'string' && parsed.charKey ? parsed.charKey : 'molele',
+        carKey: typeof parsed.carKey === 'string' && parsed.carKey ? parsed.carKey : 'molelecar01',
+        recordedAtMs: typeof parsed.recordedAtMs === 'number' && Number.isFinite(parsed.recordedAtMs) ? parsed.recordedAtMs : 0,
         samples: parsed.samples,
       };
     } catch {
@@ -223,13 +267,61 @@ export class GhostSystem {
     laps: number,
     record: GhostRecord,
   ): boolean {
-    if (record.samples.length < 2) return false;
+    if (!isValidGhostSamples(record.samples, record.totalTime) || !Number.isFinite(record.totalTime) || record.totalTime <= 0) {
+      return false;
+    }
     const key = GhostSystem.buildKey(trackId, mirrored, laps);
     const existing = GhostSystem.loadGhost(trackId, mirrored, laps);
     if (existing && existing.totalTime <= record.totalTime) {
       return false;
     }
+    GhostSystem.cancelPendingSave(key);
+    return GhostSystem.persistRecord(key, record);
+  }
 
+  public static scheduleSaveGhost(
+    trackId: string,
+    mirrored: boolean,
+    laps: number,
+    record: GhostRecord,
+  ): boolean {
+    if (!isValidGhostSamples(record.samples, record.totalTime) || !Number.isFinite(record.totalTime) || record.totalTime <= 0) {
+      return false;
+    }
+    const key = GhostSystem.buildKey(trackId, mirrored, laps);
+    const existing = GhostSystem.loadGhost(trackId, mirrored, laps);
+    if (existing && existing.totalTime <= record.totalTime) {
+      return false;
+    }
+    GhostSystem.cancelPendingSave(key);
+    if (!GhostSystem.flushListenerAttached && typeof window !== 'undefined') {
+      GhostSystem.flushListenerAttached = true;
+      window.addEventListener('pagehide', GhostSystem.flushPendingSaves);
+      window.addEventListener('beforeunload', GhostSystem.flushPendingSaves);
+    }
+    const runPersist = () => {
+      GhostSystem.pendingSaves.delete(key);
+      GhostSystem.persistRecord(key, record);
+    };
+    const rIC = typeof globalThis !== 'undefined'
+      ? (globalThis as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void }).requestIdleCallback
+      : undefined;
+    const cIC = typeof globalThis !== 'undefined'
+      ? (globalThis as unknown as { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback
+      : undefined;
+    let cancel: () => void;
+    if (typeof rIC === 'function') {
+      const id = rIC(runPersist, { timeout: 600 });
+      cancel = () => { if (typeof cIC === 'function') cIC(id); };
+    } else {
+      const id = setTimeout(runPersist, 80);
+      cancel = () => clearTimeout(id);
+    }
+    GhostSystem.pendingSaves.set(key, { record, cancel });
+    return true;
+  }
+
+  private static persistRecord(key: string, record: GhostRecord): boolean {
     const payload = JSON.stringify(record);
     try {
       localStorage.setItem(key, payload);
@@ -313,7 +405,7 @@ export class GhostSystem {
       ]);
     }
     if (this.recordingSamples.length < 2) return false;
-    return GhostSystem.saveGhost(this.recTrackId, this.recMirrored, this.recLaps, {
+    return GhostSystem.scheduleSaveGhost(this.recTrackId, this.recMirrored, this.recLaps, {
       totalTime: r2(finishTime),
       charKey: this.recCharKey,
       carKey: this.recCarKey,
@@ -457,8 +549,12 @@ export class GhostSystem {
     const z = s0[3] + (s1[3] - s0[3]) * u;
 
     let dyaw = s1[4] - s0[4];
-    while (dyaw > Math.PI) dyaw -= Math.PI * 2;
-    while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+    if (!Number.isFinite(dyaw)) {
+      dyaw = 0;
+    } else {
+      dyaw = (dyaw + Math.PI) % (Math.PI * 2);
+      dyaw = dyaw < 0 ? dyaw + Math.PI : dyaw - Math.PI;
+    }
     const yaw = s0[4] + dyaw * u;
 
     this.ghostVisual.root.position.set(x, y, z);

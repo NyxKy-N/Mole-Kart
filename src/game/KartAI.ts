@@ -337,8 +337,12 @@ export class KartAI {
     }
     const desiredYaw = Math.atan2(target.x - kart.pos.x, target.z - kart.pos.z);
     let err = desiredYaw - kart.yaw;
-    while (err > Math.PI) err -= Math.PI * 2;
-    while (err < -Math.PI) err += Math.PI * 2;
+    if (!Number.isFinite(err)) {
+      err = 0;
+    } else {
+      err = (err + Math.PI) % (Math.PI * 2);
+      err = err < 0 ? err + Math.PI : err - Math.PI;
+    }
 
     const steer = Math.max(-1, Math.min(1, err * prof.steerGain));
     const iceBrake = kart.iceGrip > 0.65 && !launch && Math.abs(err) > 0.62 && kart.forwardSpeed > 23;

@@ -14,6 +14,7 @@ export class RacePodium {
   private readonly ringGeo = new THREE.RingGeometry(4.8, 5.1, 48).rotateX(-Math.PI / 2);
   private readonly materials: THREE.Material[] = [];
   private readonly entries: { kart: THREE.Object3D; height: number; driver?: DriverAnimator }[] = [];
+  private readonly pendingEntries: { winner: KartEntity; height: number; x: number; index: number }[] = [];
   private elapsed = 0;
   private lastAspect = 0;
 
@@ -84,22 +85,34 @@ export class RacePodium {
       plate.position.set(x, height * 0.54, 1.67);
       this.scene.add(plate);
 
-      const kart = clone(winner.visual.root);
-      kart.visible = true;
-      kart.scale.setScalar(1);
-      kart.position.set(x, height + 0.12, -2.4);
-      kart.rotation.set(0, 0, 0);
-      this.scene.add(kart);
-      const model = kart.getObjectByName('kart-driver')?.children[0];
-      const driver = model && new DriverAnimator(model, winner.visual.driverAnimator.clips);
-      this.entries.push({ kart, height: height + 0.12, driver });
+      if (rank === 0) {
+        this.cloneWinner(winner, x, height);
+      } else {
+        this.pendingEntries.push({ winner, x, height, index: rank });
+      }
     });
     this.viewport.classList.remove('hidden');
+  }
+
+  private cloneWinner(winner: KartEntity, x: number, height: number): void {
+    const kart = clone(winner.visual.root);
+    kart.visible = true;
+    kart.scale.setScalar(1);
+    kart.position.set(x, height + 0.12, -2.4);
+    kart.rotation.set(0, 0, 0);
+    this.scene.add(kart);
+    const model = kart.getObjectByName('kart-driver')?.children[0];
+    const driver = model && new DriverAnimator(model, winner.visual.driverAnimator.clips);
+    this.entries.push({ kart, height: height + 0.12, driver });
   }
 
   render(renderer: THREE.WebGLRenderer, dt: number): void {
     const rect = this.viewport.getBoundingClientRect();
     if (rect.width < 1 || rect.height < 1) return;
+    if (this.pendingEntries.length > 0) {
+      const next = this.pendingEntries.shift()!;
+      this.cloneWinner(next.winner, next.x, next.height);
+    }
     this.elapsed += dt;
     for (let i = 0; i < this.entries.length; i++) {
       const { kart, height, driver } = this.entries[i];
@@ -138,6 +151,7 @@ export class RacePodium {
   }
 
   dispose(): void {
+    this.pendingEntries.length = 0;
     this.viewport.classList.add('hidden');
     for (const { kart, driver } of this.entries) {
       driver?.dispose();

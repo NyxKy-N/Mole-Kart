@@ -42,6 +42,7 @@ interface SoundMesh {
   bounds: THREE.Box3;
   normalMatrix: THREE.Matrix3;
   materials: (TireSurface | null)[];
+  bvhChecked: boolean;
 }
 
 export class TrackSurfaceAudio {
@@ -66,18 +67,11 @@ export class TrackSurfaceAudio {
       if (!materials.some(Boolean)) return;
       const posAttr = obj.geometry.getAttribute('position');
       if (!posAttr || posAttr.count < 3) return;
-      const geom = obj.geometry as THREE.BufferGeometry & { boundsTree?: MeshBVH };
-      if (!geom.boundsTree) {
-        try {
-          geom.boundsTree = new MeshBVH(geom);
-        } catch {
-          // keep standard raycast fallback for non-indexed/degenerate geometry
-        }
-      }
       obj.geometry.computeBoundingBox();
       const bounds = obj.geometry.boundingBox!.clone().applyMatrix4(obj.matrixWorld);
       const normalMatrix = new THREE.Matrix3().getNormalMatrix(obj.matrixWorld);
-      this.groundMeshes.push({ mesh: obj, bounds, normalMatrix, materials });
+      const geom = obj.geometry as THREE.BufferGeometry & { boundsTree?: MeshBVH };
+      this.groundMeshes.push({ mesh: obj, bounds, normalMatrix, materials, bvhChecked: !!geom.boundsTree });
     });
   }
 
@@ -139,9 +133,21 @@ export class TrackSurfaceAudio {
     let bestDistance = Infinity;
     let profile: TireSurface | null = null;
     for (let i = 0; i < this.groundMeshes.length; i++) {
-      const { mesh, bounds, normalMatrix, materials } = this.groundMeshes[i];
+      const entry = this.groundMeshes[i];
+      const { mesh, bounds, normalMatrix, materials } = entry;
       if (pos.x < bounds.min.x || pos.x > bounds.max.x || pos.z < bounds.min.z || pos.z > bounds.max.z ||
         pos.y + tolerance < bounds.min.y || pos.y - tolerance > bounds.max.y) continue;
+      if (!entry.bvhChecked) {
+        entry.bvhChecked = true;
+        const geom = mesh.geometry as THREE.BufferGeometry & { boundsTree?: MeshBVH };
+        if (!geom.boundsTree) {
+          try {
+            geom.boundsTree = new MeshBVH(geom);
+          } catch {
+            // keep standard raycast fallback for non-indexed/degenerate geometry
+          }
+        }
+      }
       this.hits.length = 0;
       this.ray.intersectObject(mesh, false, this.hits);
       for (let h = 0; h < this.hits.length; h++) {

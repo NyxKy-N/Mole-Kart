@@ -28,6 +28,12 @@ type RecoveryHazard = (pos: THREE.Vector3) => boolean;
 const RECOVERY_SAMPLE_INTERVAL = 1;
 const RECOVERY_WINDOW = 5;
 
+export function wrapAngleRad(angle: number): number {
+  if (!Number.isFinite(angle)) return 0;
+  const m = (angle + Math.PI) % (Math.PI * 2);
+  return m < 0 ? m + Math.PI : m - Math.PI;
+}
+
 const _tmpFwd = new THREE.Vector3();
 const _tmpUp = new THREE.Vector3();
 const _tmpRight = new THREE.Vector3();
@@ -782,9 +788,7 @@ export class KartEntity {
       this.currentEdge = sample.edgeIndex;
       const target = graph.getLookaheadTarget(this.currentEdge, this.pos.x, this.pos.z, 18, 0, true);
       const desiredYaw = Math.atan2(target.x - this.pos.x, target.z - this.pos.z);
-      let diff = desiredYaw - this.yaw;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
+      const diff = wrapAngleRad(desiredYaw - this.yaw);
       this.yaw += Math.max(-5 * dt, Math.min(5 * dt, diff * 6 * dt));
       this.forwardSpeed = stats.maxSpeed + 16;
       this.drifting = false;
@@ -1448,9 +1452,7 @@ export class KartEntity {
     const { root, chassisGroup, driverAnimator, frontWheels, rearWheels, steeringWheel } = this.visual;
     const t = Math.max(0, Math.min(1, alpha));
     this.renderPos.lerpVectors(this.prevPos, this.pos, t);
-    let dyaw = this.yaw - this.prevYaw;
-    while (dyaw > Math.PI) dyaw -= Math.PI * 2;
-    while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+    const dyaw = wrapAngleRad(this.yaw - this.prevYaw);
     this.renderYaw = this.prevYaw + dyaw * t;
     this.renderHopOffset = this.prevHopOffset + (this.hopOffset - this.prevHopOffset) * t;
     this.renderGroundNormal.lerpVectors(this.prevGroundNormal, this.groundNormal, t).normalize();
@@ -1637,6 +1639,14 @@ export class KartEntity {
   }
 
   public applyRemoteState(st: NetKartState, snapAll = false): void {
+    if (!Number.isFinite(st.x) || !Number.isFinite(st.y) || !Number.isFinite(st.z) || !Number.isFinite(st.yaw)) {
+      return;
+    }
+    const hopOffset = Number.isFinite(st.hopOffset) ? st.hopOffset : 0;
+    const vx = Number.isFinite(st.vx) ? st.vx : 0;
+    const vy = Number.isFinite(st.vy) ? st.vy : 0;
+    const vz = Number.isFinite(st.vz) ? st.vz : 0;
+    const forwardSpeed = Number.isFinite(st.forwardSpeed) ? st.forwardSpeed : 0;
     const dx = st.x - this.pos.x;
     const dy = st.y - this.pos.y;
     const dz = st.z - this.pos.z;
@@ -1644,7 +1654,7 @@ export class KartEntity {
 
     this.remoteTargetPos.set(st.x, st.y, st.z);
     this.remoteTargetYaw = st.yaw;
-    this.remoteTargetHop = st.hopOffset;
+    this.remoteTargetHop = hopOffset;
     const snap = snapAll || !this.hasRemoteTarget || this.shouldSnapRemote(jumpDistSq);
     this.bufferRemoteFrame(snap);
     if (snap) {
@@ -1653,13 +1663,13 @@ export class KartEntity {
       this.prevPos.copy(this.pos);
       this.yaw = st.yaw;
       this.prevYaw = st.yaw;
-      this.hopOffset = st.hopOffset;
-      this.prevHopOffset = st.hopOffset;
+      this.hopOffset = hopOffset;
+      this.prevHopOffset = hopOffset;
       this.hasRemoteTarget = true;
     }
 
-    this.vel.set(st.vx, st.vy, st.vz);
-    this.forwardSpeed = st.forwardSpeed;
+    this.vel.set(vx, vy, vz);
+    this.forwardSpeed = forwardSpeed;
     this.steerVisual = st.steerVisual;
     this.driftDir = st.driftDir;
     this.drifting = st.driftDir !== 0;

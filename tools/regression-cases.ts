@@ -7,6 +7,9 @@ import type { TrackMeta } from '../src/types';
 import { planMerge } from '../map-editor/drafts';
 import type { PlacedTrackPart, TrackPlacementLayout } from '../src/assets/TrackPlacementLayout';
 import { KartProgress } from '../src/ui/KartProgress';
+import { GhostSystem, isValidGhostSamples } from '../src/game/GhostSystem';
+import { wrapAngleRad } from '../src/game/KartPhysics';
+import { normalizeAngleDelta } from '../src/ui/MobileSensors';
 
 const stage = process.argv[2] ?? 'all';
 const tracks = readdirSync('public/assets/tracks', { withFileTypes: true })
@@ -389,5 +392,58 @@ if (stage === 'all' || stage === 'collision') {
     col.dispose();
     planeGeo.dispose();
     mat.dispose();
+  }
+}
+
+if (stage === 'all' || stage === 'freeze') {
+  for (const val of [Infinity, -Infinity, NaN, 1e12, -1e12, 0, Math.PI, -Math.PI, Math.PI * 5.25]) {
+    const wrappedRad = wrapAngleRad(val);
+    assert(Number.isFinite(wrappedRad) && wrappedRad >= -Math.PI && wrappedRad <= Math.PI);
+    const wrappedDeg = normalizeAngleDelta(val, 0);
+    assert(Number.isFinite(wrappedDeg) && wrappedDeg >= -180 && wrappedDeg <= 180);
+  }
+  assert.equal(isValidGhostSamples([[0, 0, 0, 0, 0], [1, 1, 0, 1, Infinity]]), false);
+  assert.equal(isValidGhostSamples([[0, 0, 0, 0, 0], [1, 1, 0, 1, NaN]]), false);
+  assert.equal(isValidGhostSamples([[1, 0, 0, 0, 0], [0.5, 1, 0, 1, 0]]), false);
+
+  const contents = new Map<string, string>();
+  const stored = {
+    get length() { return contents.size; },
+    key: (idx: number) => [...contents.keys()][idx] ?? null,
+    getItem: (key: string) => contents.get(key) ?? null,
+    setItem: (key: string, value: string) => { contents.set(key, value); },
+    removeItem: (key: string) => { contents.delete(key); },
+  };
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: stored });
+  try {
+    const badKey = GhostSystem.buildKey('port', false, 3);
+    contents.set(badKey, JSON.stringify({
+      totalTime: 10,
+      charKey: 'momo',
+      carKey: 'momocar01',
+      recordedAtMs: 1,
+      samples: [[0, 0, 0, 0, 0], [1, 1, 0, 1, 1e8]],
+    }));
+    assert.equal(GhostSystem.loadGhost('port', false, 3), null);
+
+    contents.delete(badKey);
+    const record = {
+      totalTime: 12.34,
+      charKey: 'momo',
+      carKey: 'momocar01',
+      recordedAtMs: 1000,
+      samples: [[0, 0, 0, 0, 0], [6, 10, 0, 10, 1], [12.34, 20, 0, 20, 2]] as [number, number, number, number, number][],
+    };
+    assert.equal(GhostSystem.scheduleSaveGhost('port', false, 3, record), true);
+    assert.equal(GhostSystem.loadGhost('port', false, 3)?.totalTime, 12.34);
+    assert.equal(contents.has(badKey), false);
+    GhostSystem.flushPendingSaves();
+    assert.equal(contents.has(badKey), true);
+    assert.equal(GhostSystem.loadGhost('port', false, 3)?.totalTime, 12.34);
+    console.log('Freeze guards: finite angle wrapping, corrupted ghost rejection, and deferred ghost persistence');
+  } finally {
+    if (previous) Object.defineProperty(globalThis, 'localStorage', previous);
+    else Reflect.deleteProperty(globalThis, 'localStorage');
   }
 }

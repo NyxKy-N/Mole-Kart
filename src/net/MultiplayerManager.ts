@@ -1103,6 +1103,22 @@ export class MultiplayerManager {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
   }
 
+  private isFiniteKartState(state: unknown): state is NetKartState {
+    if (!this.isPlainObject(state)) return false;
+    return (
+      typeof state.id === 'number' && Number.isFinite(state.id) &&
+      typeof state.x === 'number' && Number.isFinite(state.x) &&
+      typeof state.y === 'number' && Number.isFinite(state.y) &&
+      typeof state.z === 'number' && Number.isFinite(state.z) &&
+      typeof state.yaw === 'number' && Number.isFinite(state.yaw) &&
+      typeof state.vx === 'number' && Number.isFinite(state.vx) &&
+      typeof state.vy === 'number' && Number.isFinite(state.vy) &&
+      typeof state.vz === 'number' && Number.isFinite(state.vz) &&
+      typeof state.forwardSpeed === 'number' && Number.isFinite(state.forwardSpeed) &&
+      typeof state.hopOffset === 'number' && Number.isFinite(state.hopOffset)
+    );
+  }
+
   private handleMessageFromGuest(peerId: string, rawMsg: unknown): void {
     if (!this.isHost || !this.lobbyState) return;
     if (!this.isPlainObject(rawMsg) || typeof rawMsg.type !== 'string') return;
@@ -1251,8 +1267,7 @@ export class MultiplayerManager {
           msg.compact.every(v => typeof v === 'number' && Number.isFinite(v));
         const resolvedState = validCompact
           ? unpackCompactKartTuple(msg.compact!)
-          : this.isPlainObject(msg.state) && typeof msg.state.id === 'number' &&
-              Number.isFinite(msg.state.x) && Number.isFinite(msg.state.y) && Number.isFinite(msg.state.z)
+          : this.isFiniteKartState(msg.state)
             ? msg.state
             : undefined;
         if (resolvedState) {
@@ -1420,11 +1435,14 @@ export class MultiplayerManager {
       case 'world_snapshot': {
         if (!this.isPlainObject(msg.items) || (!Array.isArray(msg.karts) && !Array.isArray(msg.kartsCompact))) return;
         if ((!msg.karts || msg.karts.length === 0) && msg.kartsCompact && msg.kartsCompact.length > 0) {
-          const validTuples = msg.kartsCompact.filter(t => Array.isArray(t) && t.length >= 32);
+          const validTuples = msg.kartsCompact.filter(
+            t => Array.isArray(t) && t.length >= 32 && t.every(v => typeof v === 'number' && Number.isFinite(v)),
+          );
           const unpacked = validTuples.map(unpackCompactKartTuple);
           this.onWorldSnapshot?.({ ...msg, karts: unpacked });
         } else {
-          this.onWorldSnapshot?.(msg);
+          const safeKarts = Array.isArray(msg.karts) ? msg.karts.filter(k => this.isFiniteKartState(k)) : [];
+          this.onWorldSnapshot?.({ ...msg, karts: safeKarts });
         }
         break;
       }

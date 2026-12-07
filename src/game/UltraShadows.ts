@@ -65,11 +65,11 @@ export class ShadowWindow {
     shadow.autoUpdate = false;
   }
 
-  update(point: THREE.Vector3, lightVector: THREE.Vector3, now: number, interval: number, force = false): void {
-    if (!this.light.castShadow) return;
+  update(point: THREE.Vector3, lightVector: THREE.Vector3, now: number, interval: number, force = false): boolean {
+    if (!this.light.castShadow) return false;
     const age = now - this.lastMs;
     const drift = this.center.distanceToSquared(point);
-    if (!force && age < interval && drift < (this.radius * .19) ** 2) return;
+    if (!force && age < interval && drift < (this.radius * .19) ** 2) return false;
     this.axisZ.copy(lightVector).normalize();
     this.axisX.crossVectors(this.up, this.axisZ).normalize();
     this.axisY.crossVectors(this.axisZ, this.axisX);
@@ -83,6 +83,7 @@ export class ShadowWindow {
     this.light.position.copy(this.focus).add(lightVector);
     this.light.shadow.needsUpdate = true;
     this.lastMs = now;
+    return true;
   }
 
   release(): void {

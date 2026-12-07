@@ -2,11 +2,11 @@ interface DeviceOrientationEventWithPermission {
   requestPermission?: () => Promise<'granted' | 'denied'>;
 }
 
-function normalizeAngleDelta(raw: number, baseline: number): number {
-  let delta = raw - baseline;
-  while (delta > 180) delta -= 360;
-  while (delta < -180) delta += 360;
-  return delta;
+export function normalizeAngleDelta(raw: number, baseline: number): number {
+  const delta = raw - baseline;
+  if (!Number.isFinite(delta)) return 0;
+  const wrapped = (delta + 180) % 360;
+  return wrapped < 0 ? wrapped + 180 : wrapped - 180;
 }
 
 export class TiltSteerController {

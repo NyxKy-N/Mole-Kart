@@ -209,7 +209,19 @@ export class UltraWater {
     if (!active) this.releaseCapture();
   }
 
-  update(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, now: number): void {
+  prewarm(): void {
+    if (!this.enabled.value || !this.surfaces.length || this.proxies[0]) return;
+    const width = this.software ? 320 : 512, height = this.software ? 180 : 288;
+    const proxy = new Reflector(new THREE.PlaneGeometry(1, 1), {
+      textureWidth: width, textureHeight: height, multisample: 0, clipBias: .002,
+    });
+    proxy.rotation.x = -Math.PI / 2;
+    proxy.camera.layers.set(REFLECTION_LAYER);
+    this.proxies[0] = proxy;
+    this.imagePixel.value.set(1 / width, 1 / height);
+  }
+
+  update(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, now: number, allowCapture = true): void {
     this.time.value = now * .001;
     if (!this.enabled.value || !this.surfaces.length) return;
     camera.updateMatrixWorld();
@@ -253,8 +265,8 @@ export class UltraWater {
     const poseChanged = moved > .45 || turned < .999 || lensChange > .015;
     const significantChange = moved > 2.7 || turned < .988 || lensChange > .05;
     this.captureMix.value = this.previousImage.value ? THREE.MathUtils.smoothstep(age, 0, blendTime) : 1;
-    if (this.current >= 0 && !differentPlane && !(age >= cadence &&
-      (significantChange || (poseChanged && age >= cadence * 2)))) {
+    if (this.current >= 0 && !differentPlane && (!allowCapture || !(age >= cadence &&
+      (significantChange || (poseChanged && age >= cadence * 2))))) {
       const freshness = THREE.MathUtils.smoothstep(turned, .76, .985) *
         (1 - THREE.MathUtils.smoothstep(moved, 3.5, 13)) *
         (1 - THREE.MathUtils.smoothstep(lensChange, .055, .23));

@@ -12,10 +12,10 @@ function run(command, args) {
 }
 
 const stage = process.argv[2] ?? 'all';
-if (['graph', 'merge', 'shortcuts', 'garage', 'collision'].includes(stage)) {
+if (['graph', 'merge', 'shortcuts', 'garage', 'collision', 'freeze'].includes(stage)) {
   await run(process.execPath, ['tools/regression-core.mjs', stage]);
 }
-if (!['all', 'startup', 'graph', 'merge', 'shortcuts', 'garage', 'collision'].includes(stage)) {
+if (!['all', 'startup', 'graph', 'merge', 'shortcuts', 'garage', 'collision', 'freeze'].includes(stage)) {
   throw new Error(`Unknown regression stage: ${stage}`);
 }
 if (stage === 'all') await run(process.execPath, ['tools/regression-core.mjs']);

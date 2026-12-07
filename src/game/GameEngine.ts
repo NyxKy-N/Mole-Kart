@@ -481,6 +481,8 @@ export class GameEngine {
   private physicsAccum = 0;
   private rafId = 0;
   private lastFrameMs = 0;
+  private contextLost = false;
+  private consecutiveRenderErrors = 0;
 
   // Audio, VFX, Telemetry & State trackers
   private activePowerBgm: 52001 | 52702 | null = null;
@@ -551,6 +553,8 @@ export class GameEngine {
     window.addEventListener('blur', this.handleWindowBlur);
 
     this.canvas.addEventListener('pointerdown', this.handleCanvasPointerDown);
+    this.canvas.addEventListener('webglcontextlost', this.handleContextLost);
+    this.canvas.addEventListener('webglcontextrestored', this.handleContextRestored);
     window.addEventListener('pointermove', this.handleCanvasPointerMove);
     window.addEventListener('pointerup', this.handleCanvasPointerUp);
     window.addEventListener('pointercancel', this.handleCanvasPointerUp);
@@ -1182,6 +1186,7 @@ export class GameEngine {
       this.graph = new RaceGraph(loaded.meta);
       this.setupAiCourseLaunches();
       this.collision = new TrackCollision(loaded.collisionScene, loaded.meta, this.graph);
+      this.landingGuide = new LandingGuide(this.scene, loaded.meta, this.graph, this.collision);
       this.trackActors = new TrackActors(loaded.visualScene, loaded.meta, this.collision, this.graph);
       this.initIceCrushers(loaded);
       if (!trial) this.initVolcanoTraps(loaded.visualScene);
@@ -1397,6 +1402,7 @@ export class GameEngine {
       this.graph = new RaceGraph(loaded.meta);
       this.setupAiCourseLaunches();
       this.collision = new TrackCollision(loaded.collisionScene, loaded.meta, this.graph);
+      this.landingGuide = new LandingGuide(this.scene, loaded.meta, this.graph, this.collision);
       this.trackActors = new TrackActors(loaded.visualScene, loaded.meta, this.collision, this.graph);
       this.initIceCrushers(loaded);
       this.initVolcanoTraps(loaded.visualScene);
@@ -1615,6 +1621,7 @@ export class GameEngine {
       this.graph = new RaceGraph(loaded.meta);
       this.setupAiCourseLaunches();
       this.collision = new TrackCollision(loaded.collisionScene, loaded.meta, this.graph);
+      this.landingGuide = new LandingGuide(this.scene, loaded.meta, this.graph, this.collision);
       this.trackActors = new TrackActors(loaded.visualScene, loaded.meta, this.collision, this.graph);
       this.initIceCrushers(loaded);
       this.initVolcanoTraps(loaded.visualScene);
@@ -1796,6 +1803,7 @@ export class GameEngine {
       this.graph = new RaceGraph(loaded.meta);
       this.setupAiCourseLaunches();
       this.collision = new TrackCollision(loaded.collisionScene, loaded.meta, this.graph);
+      this.landingGuide = new LandingGuide(this.scene, loaded.meta, this.graph, this.collision);
       this.trackActors = new TrackActors(loaded.visualScene, loaded.meta, this.collision, this.graph);
       this.initIceCrushers(loaded);
       this.initVolcanoTraps(loaded.visualScene);
@@ -2062,7 +2070,12 @@ export class GameEngine {
     if (Math.abs(msg.volcanoClock - this.volcanoClock) > 0.25) {
       this.volcanoClock = msg.volcanoClock;
     }
-    if (!this.waitingForRaceGo && this.countdownTimer <= 0.35 && Math.abs(msg.raceElapsed - this.raceElapsed) > 0.3) {
+    if (this.waitingForRaceGo && !this.isRejoiningRace && Number.isFinite(msg.raceElapsed) && msg.raceElapsed > 0.25) {
+      this.waitingForRaceGo = false;
+      this.countdownTimer = 0;
+      this.raceElapsed = msg.raceElapsed;
+      this.volcanoClock = msg.volcanoClock;
+    } else if (!this.waitingForRaceGo && this.countdownTimer <= 0.35 && Math.abs(msg.raceElapsed - this.raceElapsed) > 0.3) {
       this.raceElapsed = msg.raceElapsed;
     }
     if (msg.finishCountdown !== undefined) {
@@ -2907,6 +2920,7 @@ export class GameEngine {
     let firstPersonKart: KartEntity | undefined;
     const tick = (nowMs: number) => {
       this.rafId = requestAnimationFrame(tick);
+      if (this.contextLost) return;
       const presentationDt = Math.max(0, (nowMs - this.lastFrameMs) / 1000);
       const rawDt = Math.min(0.05, Math.max(0.001, presentationDt));
       this.lastFrameMs = nowMs;
@@ -3586,68 +3600,72 @@ export class GameEngine {
           const sector = this.raceTelemetry.lastSector;
           const ghostTime = sector && !this.isOnline && this.raceElapsed - sector.elapsed <= 5
             ? this.getGhostSectorTime(sector.index) : undefined;
-          this.onHudUpdate?.({
-            ghostSector: sector && ghostTime !== undefined ? { index: sector.index, delta: sector.elapsed - ghostTime } : undefined,
-            practice: this.practice ? {
-              angle: viewKart.driftAngleDeg,
-              boosts: viewKart.driftBoostCount,
-              distance: viewKart.driftExitDistance,
-              combo: this.practiceCombo,
-              score: this.practiceScore,
-              hits: this.practiceHits,
-              blocks: this.bananaBlockCount,
-            } : undefined,
-            aiDebug: this.getAiDebug(viewKart),
-            rank: viewKart.rank,
-            totalRacers: this.karts.length,
-            lap: Math.min(viewKart.lap, this.raceTotalLaps),
-            totalLaps: this.raceTotalLaps,
-            timeSec: this.raceElapsed,
-            speedKmh,
-            driftLevel: viewKart.driftLevel,
-            driftCharge: viewKart.driftCharge,
-            driftFirstThreshold: Math.min(1, viewKart.car.stats.shiftBoostSmallTime / Math.max(0.01, viewKart.car.stats.shiftBoostBigTime)),
-            heldProp: this.isSpectating ? 'NONE' : viewKart.heldProp,
-            displayProp: this.isSpectating
-              ? 'NONE'
-              : viewKart.rouletteTimer > 0
-                ? viewKart.rouletteDisplayProp
-                : viewKart.heldProp,
-            heldCount: this.isSpectating ? 0 : viewKart.heldCount,
-            isRoulette: !this.isSpectating && viewKart.rouletteTimer > 0,
-            wrongWay: !this.isSpectating && !viewKart.finished && viewKart.wrongWay,
-            inked: !this.isSpectating && viewKart.inkedTimer > 0,
-            thunderTime: this.isSpectating ? 0 : viewKart.thunderCloudTimer,
-            countdownPhase: this.waitingForRaceGo ? -1 : this.syncedCountdownPhase,
-            isIntro: isIntroActive,
-            minimapUpdate,
-            isOnline: this.isOnline,
-            netPingMs: this.isOnline && this.mp ? (this.isOnlineHost ? 0 : this.mp.localPingMs) : null,
-            isSpectating: this.isSpectating,
-            spectateName: this.isSpectating ? viewKart.nickname : undefined,
-            spectateRank: this.isSpectating ? viewKart.rank : undefined,
-            spectateSpeedKmh: this.isSpectating ? speedKmh : undefined,
-            spectateIndex: this.isSpectating ? this.spectateIndex : undefined,
-            finishCountdownSec: !this.isFinished && this.finishCountdown >= 0 ? this.finishCountdown : -1,
-            firstFinisherName: this.firstFinisherName,
-            localFinishedWaiting: !!(localKart && localKart.finished && !this.isFinished),
-            buffBar: this.isSpectating ? null : this.computeBuffBar(viewKart),
-            turnHint,
-            rearStartAssist: !this.isSpectating && !this.isFinished && viewKart.hasRearGridAssist(),
-            landingCue,
-            shellWarning: !this.isSpectating && canMove ? shellWarn : null,
-            gapBar: this.karts.length > 1 ? this.computeGapBar(viewKart) : null,
-            speedLinesActive:
-              canMove &&
-              (viewKart.boostTimer > 0 ||
-                viewKart.slipstreamActive ||
-                viewKart.autopilotTimer > 0 ||
-                viewKart.invincibleTimer > 0),
-            slipstreamActive: canMove && viewKart.slipstreamActive,
-            chapterObjective: this.activeChapter && !this.isSpectating && localKart ? this.computeChapterObjective(localKart) : null,
-            fps: this.currentFps,
-            nameplates: this.computeNameplates(localKart),
-          });
+          try {
+            this.onHudUpdate?.({
+              ghostSector: sector && ghostTime !== undefined ? { index: sector.index, delta: sector.elapsed - ghostTime } : undefined,
+              practice: this.practice ? {
+                angle: viewKart.driftAngleDeg,
+                boosts: viewKart.driftBoostCount,
+                distance: viewKart.driftExitDistance,
+                combo: this.practiceCombo,
+                score: this.practiceScore,
+                hits: this.practiceHits,
+                blocks: this.bananaBlockCount,
+              } : undefined,
+              aiDebug: this.getAiDebug(viewKart),
+              rank: viewKart.rank,
+              totalRacers: this.karts.length,
+              lap: Math.min(viewKart.lap, this.raceTotalLaps),
+              totalLaps: this.raceTotalLaps,
+              timeSec: this.raceElapsed,
+              speedKmh,
+              driftLevel: viewKart.driftLevel,
+              driftCharge: viewKart.driftCharge,
+              driftFirstThreshold: Math.min(1, viewKart.car.stats.shiftBoostSmallTime / Math.max(0.01, viewKart.car.stats.shiftBoostBigTime)),
+              heldProp: this.isSpectating ? 'NONE' : viewKart.heldProp,
+              displayProp: this.isSpectating
+                ? 'NONE'
+                : viewKart.rouletteTimer > 0
+                  ? viewKart.rouletteDisplayProp
+                  : viewKart.heldProp,
+              heldCount: this.isSpectating ? 0 : viewKart.heldCount,
+              isRoulette: !this.isSpectating && viewKart.rouletteTimer > 0,
+              wrongWay: !this.isSpectating && !viewKart.finished && viewKart.wrongWay,
+              inked: !this.isSpectating && viewKart.inkedTimer > 0,
+              thunderTime: this.isSpectating ? 0 : viewKart.thunderCloudTimer,
+              countdownPhase: this.waitingForRaceGo ? -1 : this.syncedCountdownPhase,
+              isIntro: isIntroActive,
+              minimapUpdate,
+              isOnline: this.isOnline,
+              netPingMs: this.isOnline && this.mp ? (this.isOnlineHost ? 0 : this.mp.localPingMs) : null,
+              isSpectating: this.isSpectating,
+              spectateName: this.isSpectating ? viewKart.nickname : undefined,
+              spectateRank: this.isSpectating ? viewKart.rank : undefined,
+              spectateSpeedKmh: this.isSpectating ? speedKmh : undefined,
+              spectateIndex: this.isSpectating ? this.spectateIndex : undefined,
+              finishCountdownSec: !this.isFinished && this.finishCountdown >= 0 ? this.finishCountdown : -1,
+              firstFinisherName: this.firstFinisherName,
+              localFinishedWaiting: !!(localKart && localKart.finished && !this.isFinished),
+              buffBar: this.isSpectating ? null : this.computeBuffBar(viewKart),
+              turnHint,
+              rearStartAssist: !this.isSpectating && !this.isFinished && viewKart.hasRearGridAssist(),
+              landingCue,
+              shellWarning: !this.isSpectating && canMove ? shellWarn : null,
+              gapBar: this.karts.length > 1 ? this.computeGapBar(viewKart) : null,
+              speedLinesActive:
+                canMove &&
+                (viewKart.boostTimer > 0 ||
+                  viewKart.slipstreamActive ||
+                  viewKart.autopilotTimer > 0 ||
+                  viewKart.invincibleTimer > 0),
+              slipstreamActive: canMove && viewKart.slipstreamActive,
+              chapterObjective: this.activeChapter && !this.isSpectating && localKart ? this.computeChapterObjective(localKart) : null,
+              fps: this.currentFps,
+              nameplates: this.computeNameplates(localKart),
+            });
+          } catch (err) {
+            console.error('HUD update error', err);
+          }
         }
       }
 
@@ -3664,6 +3682,19 @@ export class GameEngine {
         const nextFocus = cinematic && observer && this.raceIntro ? this.raceIntro.upcomingShadowFocus(
           this.getIntroElapsed(), observer.renderPos) : undefined;
         this.ultraRenderer.render(this.camera, this.karts, observer, this.collision, this.graph, cinematic, nextFocus);
+        this.consecutiveRenderErrors = 0;
+      } catch (err) {
+        this.consecutiveRenderErrors++;
+        console.error('Render loop error', err);
+        if (this.consecutiveRenderErrors >= 3) {
+          this.ultraRenderer.detach();
+          this.consecutiveRenderErrors = 0;
+          try {
+            this.renderer.render(this.scene, this.camera);
+          } catch {
+            // Keep animation loop alive until GPU state recovers
+          }
+        }
       } finally {
         if (cockpit) {
           cockpit.root.visible = kartWasVisible ?? true;
@@ -3873,6 +3904,19 @@ export class GameEngine {
     this.showcaseDragging = false;
   };
 
+  private handleContextLost = (e: Event) => {
+    e.preventDefault();
+    this.contextLost = true;
+    this.audio.stopEngine();
+  };
+
+  private handleContextRestored = () => {
+    this.contextLost = false;
+    this.consecutiveRenderErrors = 0;
+    this.handleResize();
+    this.ultraRenderer.resetAfterContextRestore(this.activeTrack, this.qualityLevel === 'ultra', this.ultraOptions);
+  };
+
   dispose(): void {
     cancelAnimationFrame(this.rafId);
     window.removeEventListener('resize', this.handleResize);
@@ -3880,6 +3924,8 @@ export class GameEngine {
     window.removeEventListener('keyup', this.handleKeyUp);
     window.removeEventListener('blur', this.handleWindowBlur);
     this.canvas.removeEventListener('pointerdown', this.handleCanvasPointerDown);
+    this.canvas.removeEventListener('webglcontextlost', this.handleContextLost);
+    this.canvas.removeEventListener('webglcontextrestored', this.handleContextRestored);
     window.removeEventListener('pointermove', this.handleCanvasPointerMove);
     window.removeEventListener('pointerup', this.handleCanvasPointerUp);
     window.removeEventListener('pointercancel', this.handleCanvasPointerUp);

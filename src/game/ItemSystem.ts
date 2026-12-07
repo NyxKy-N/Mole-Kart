@@ -168,6 +168,9 @@ export class ItemSystem {
     if (!placements.some((p) => p.position)) return;
     const proto = await this.loader.loadPropClone('prop_box');
     if (this.disposed) return;
+    for (const propFile of ['prop_banana', 'prop_cheat_box', 'prop_green_tortoise', 'prop_red_tortoise', 'prop_blue_tortoise', 'prop_bomb']) {
+      void this.loader.loadPropClone(propFile).catch(() => undefined);
+    }
     for (const placement of placements) {
       if (!placement.position) continue;
       const position = placement.position;

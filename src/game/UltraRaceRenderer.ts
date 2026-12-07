@@ -116,6 +116,8 @@ export class UltraRaceRenderer {
   private water?: UltraWater;
   private readonly iceEnabled = { value: 1 };
   private reflection?: THREE.WebGLRenderTarget;
+  private roomReflection?: THREE.WebGLRenderTarget;
+  private readonly skyboxReflectionCache = new Map<THREE.CubeTexture, THREE.WebGLRenderTarget>();
   private track?: LoadedTrack;
   private priorFog?: THREE.Scene['fog'];
   private options = DEFAULT_ULTRA_OPTIONS;
@@ -179,32 +181,55 @@ export class UltraRaceRenderer {
 
   configure(track: LoadedTrack | null, enabled: boolean, options: UltraOptions): void {
     const next = enabled ? track ?? undefined : undefined;
+    let attachedNow = false;
     if (this.track !== next) {
       this.detach();
       if (!next || !RACE_PRESENTATION[next.meta.id]) return;
       this.track = next;
       this.attach(next);
+      attachedNow = true;
     }
     if (!this.track) return;
-    const rebuildPost = options.post !== this.options.post || options.antialiasing !== this.options.antialiasing;
+    const prev = this.options;
+    const shadowsChanged = attachedNow || options.shadows !== prev.shadows || options.extendedShadows !== prev.extendedShadows;
+    const waterChanged = attachedNow || options.waterReflections !== prev.waterReflections;
+    const aaChanged = attachedNow || options.antialiasing !== prev.antialiasing;
+    const reflectionsChanged = attachedNow || options.reflections !== prev.reflections;
+    const rebuildPost = !attachedNow && (options.post !== prev.post || options.antialiasing !== prev.antialiasing);
     this.options = { ...DEFAULT_ULTRA_OPTIONS, ...options };
-    this.renderer.shadowMap.enabled = options.shadows;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.sun.castShadow = options.shadows;
-    this.distantSun.castShadow = options.shadows && options.extendedShadows;
-    this.sun.shadow.needsUpdate = true;
-    this.distantSun.shadow.needsUpdate = this.distantSun.castShadow;
-    if (!options.shadows) {
-      this.nearShadow.release();
-      this.kartShadows.clear();
+
+    if (shadowsChanged) {
+      this.renderer.shadowMap.enabled = options.shadows;
+      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      this.sun.castShadow = options.shadows;
+      this.distantSun.castShadow = options.shadows && options.extendedShadows;
+      this.sun.shadow.needsUpdate = options.shadows;
+      this.distantSun.shadow.needsUpdate = this.distantSun.castShadow;
+      if (!options.shadows) {
+        this.nearShadow.release();
+        this.kartShadows.clear();
+      }
+      if (!this.distantSun.castShadow) this.farShadow.release();
     }
-    if (!this.distantSun.castShadow) this.farShadow.release();
-    this.water?.configure(this.options.waterReflections);
+    if (waterChanged) {
+      this.water?.configure(this.options.waterReflections);
+      if (this.options.waterReflections) this.water?.prewarm();
+    }
     this.iceEnabled.value = Number(this.options.iceReflections);
-    this.configureTextureFiltering(this.options.antialiasing);
-    if (options.reflections && !this.reflection) this.setupReflection(this.track);
-    if (!options.reflections) this.disposeReflection();
+    if (aaChanged) {
+      this.configureTextureFiltering(this.options.antialiasing);
+    }
+    if (reflectionsChanged) {
+      if (options.reflections && !this.reflection) this.setupReflection(this.track);
+      if (!options.reflections) this.disposeReflection();
+    }
     if (rebuildPost) this.disposePost();
+  }
+
+  public resetAfterContextRestore(track: LoadedTrack | null, enabled: boolean, options: UltraOptions): void {
+    this.clearReflectionCache();
+    this.detach();
+    this.configure(track, enabled, options);
   }
 
   private attach(track: LoadedTrack): void {
@@ -309,13 +334,42 @@ export class UltraRaceRenderer {
   }
 
   private setupReflection(track: LoadedTrack): void {
+    if (track.skyboxTex) {
+      const cached = this.skyboxReflectionCache.get(track.skyboxTex);
+      if (cached) {
+        this.skyboxReflectionCache.delete(track.skyboxTex);
+        this.skyboxReflectionCache.set(track.skyboxTex, cached);
+        this.reflection = cached;
+        this.scene.environment = cached.texture;
+        return;
+      }
+    } else if (this.roomReflection) {
+      this.reflection = this.roomReflection;
+      this.scene.environment = this.roomReflection.texture;
+      return;
+    }
+
     const generator = new THREE.PMREMGenerator(this.renderer);
     try {
-      if (track.skyboxTex) this.reflection = generator.fromCubemap(track.skyboxTex);
-      else {
+      if (track.skyboxTex) {
+        const target = generator.fromCubemap(track.skyboxTex);
+        this.skyboxReflectionCache.set(track.skyboxTex, target);
+        if (this.skyboxReflectionCache.size > 3) {
+          const oldest = this.skyboxReflectionCache.entries().next();
+          if (!oldest.done) {
+            this.skyboxReflectionCache.delete(oldest.value[0]);
+            oldest.value[1].dispose();
+          }
+        }
+        this.reflection = target;
+      } else {
         const room = new RoomEnvironment();
-        try { this.reflection = generator.fromScene(room, .12); }
-        finally { room.dispose(); }
+        try {
+          this.roomReflection = generator.fromScene(room, .12);
+          this.reflection = this.roomReflection;
+        } finally {
+          room.dispose();
+        }
       }
       this.scene.environment = this.reflection.texture;
     } finally { generator.dispose(); }
@@ -323,8 +377,15 @@ export class UltraRaceRenderer {
 
   private disposeReflection(): void {
     if (this.reflection && this.scene.environment === this.reflection.texture) this.scene.environment = null;
-    this.reflection?.dispose();
     this.reflection = undefined;
+  }
+
+  private clearReflectionCache(): void {
+    this.disposeReflection();
+    this.roomReflection?.dispose();
+    this.roomReflection = undefined;
+    for (const target of this.skyboxReflectionCache.values()) target.dispose();
+    this.skyboxReflectionCache.clear();
   }
 
   private configureTextureFiltering(enabled: boolean): void {
@@ -363,7 +424,7 @@ export class UltraRaceRenderer {
   }
 
   private updateLights(camera: THREE.PerspectiveCamera, hero: KartEntity | undefined, graph: RaceGraph | undefined,
-    cinematic: boolean, now: number, nextFocus?: THREE.Vector3): void {
+    cinematic: boolean, now: number, nextFocus?: THREE.Vector3): boolean {
     camera.getWorldDirection(this.cameraDirection);
     this.focus.copy(camera.position).addScaledVector(this.cameraDirection, 19);
     this.nearCenter.copy(this.focus);
@@ -381,7 +442,7 @@ export class UltraRaceRenderer {
     this.previousDirection.copy(this.cameraDirection);
     if (nextFocus && nextFocus.distanceToSquared(this.farCenter) < 144 ** 2) this.farCenter.lerp(nextFocus, .5);
     this.nearShadow.update(this.nearCenter, this.shadowOffset, now, this.softwareRenderer ? 86 : 32, cut);
-    this.farShadow.update(this.farCenter, this.shadowOffset, now, this.softwareRenderer ? 220 : 125, cut);
+    const farUpdated = this.farShadow.update(this.farCenter, this.shadowOffset, now, this.softwareRenderer ? 220 : 125, cut);
     let nearest: THREE.Vector3 | undefined;
     let nearestDistance = 35 ** 2;
     for (const point of this.lightAnchors) {
@@ -393,6 +454,7 @@ export class UltraRaceRenderer {
       this.accent.position.copy(nearest);
       this.accent.position.y += 2.8;
     }
+    return farUpdated;
   }
 
   resetTemporal(): void {
@@ -405,8 +467,8 @@ export class UltraRaceRenderer {
     collision: TrackCollision, graph?: RaceGraph, cinematic = false, nextFocus?: THREE.Vector3): void {
     if (!this.track) { this.renderer.render(this.scene, camera); return; }
     const now = performance.now();
-    this.updateLights(camera, hero, graph, cinematic, now, nextFocus);
-    this.water?.update(this.renderer, this.scene, camera, now);
+    const farUpdated = this.updateLights(camera, hero, graph, cinematic, now, nextFocus);
+    this.water?.update(this.renderer, this.scene, camera, now, !farUpdated);
     if (!this.options.post && this.options.antialiasing && this.nativeAA) {
       this.aaMode = 'direct';
       this.renderFrame(camera, karts, collision, now, false);
@@ -498,6 +560,7 @@ export class UltraRaceRenderer {
 
   dispose(): void {
     this.detach();
+    this.clearReflectionCache();
     for (const texture of this.textures.values()) texture.dispose();
     this.textures.clear();
     this.contactGeometry.dispose();

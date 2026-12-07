@@ -400,6 +400,64 @@ def main():
         host.evaluate("kartUi.startOnlineHostRaceFromLobby(kartUi.mp.lobbyState, 'port')")
         for tab in [host, guest]:
             tab.wait_for_function("window.__kdcwEngine.raceElapsed > .05", timeout=60000)
+
+        # Verify early race_go buffering & snapshot waitingForRaceGo failsafe
+        early_go_check = guest.evaluate("""async () => {
+          const e = window.__kdcwEngine, ui = window.kartUi;
+          const driver = e.loader.config.characters.find(c => c.edition === 'mk2');
+          e.cleanupRace();
+          const payload = {
+            trackId: 'port',
+            mode: 'prop',
+            laps: 1,
+            aiDifficulty: 'normal',
+            reverseTrack: false,
+            mirrorTrack: false,
+            crazyItems: false,
+            slots: [{
+              slotIndex: 0,
+              peerId: ui.mp.localPeerId || 'guest-peer',
+              nickname: 'Guest',
+              controlType: 'human',
+              charId: driver.id,
+              carId: driver.carId,
+            }],
+          };
+          const guestMpStub = {
+            isHost: false,
+            localPeerId: ui.mp.localPeerId || 'guest-peer',
+            localPingMs: 0,
+            hostClockOffsetMs: 0,
+            shouldSendState() { return false; },
+          };
+          ui.mp.onRaceGo(Date.now() + 300, 1.2);
+          await e.startMultiplayerRace(guestMpStub, payload);
+          const beforeGoClear = e.waitingForRaceGo;
+          if (ui.pendingRaceGo) {
+            const p = ui.pendingRaceGo;
+            ui.pendingRaceGo = null;
+            e.beginSyncedCountdown(p.startAtHostMs, p.volcanoClock);
+          }
+          const clearedByBufferedGo = !e.waitingForRaceGo;
+
+          // Also simulate missed race_go: waitingForRaceGo true -> world_snapshot unlocks immediately
+          e.waitingForRaceGo = true;
+          e.isOnlineHost = false;
+          e.isRejoiningRace = false;
+          e.applyWorldSnapshot({
+            type: 'world_snapshot',
+            hostTimeMs: Date.now(),
+            raceElapsed: 1.4,
+            volcanoClock: 1.4,
+            karts: [],
+            items: { inactiveBoxIndices: [], hazards: [], projectiles: [] },
+          });
+          const clearedBySnapshot = !e.waitingForRaceGo && Math.abs(e.raceElapsed - 1.4) < 0.1;
+          e.cleanupRace();
+          return { beforeGoClear, clearedByBufferedGo, clearedBySnapshot };
+        }""")
+        assert early_go_check == {"beforeGoClear": True, "clearedByBufferedGo": True, "clearedBySnapshot": True}, early_go_check
+
         browser.close()
     print("Startup: release shell, recognized cache migration, offline reload, direct editor/library, prop, timing and two WebRTC clients.")
 

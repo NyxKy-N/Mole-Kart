@@ -18,7 +18,7 @@ export function makeChargeGlow(): THREE.CanvasTexture {
 }
 
 export class DriftChargeVfx {
-  private readonly wheels: THREE.Sprite[];
+  private readonly nozzles: THREE.Sprite[];
   private readonly world = new THREE.Vector3();
   private level = 0;
   private flash = 0;
@@ -26,7 +26,7 @@ export class DriftChargeVfx {
   private emitTime = 0;
 
   constructor(root: THREE.Group, texture: THREE.Texture) {
-    this.wheels = [0, 1].map(() => {
+    this.nozzles = [0, 1].map(() => {
       const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
         map: texture, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       }));
@@ -50,19 +50,19 @@ export class DriftChargeVfx {
     this.emitTime = Math.max(0, this.emitTime - dt);
     const strength = THREE.MathUtils.clamp(charge * 0.75 + this.flash * 1.6, 0, 1);
     const tint = drifting ? level : this.level;
-    for (let i = 0; i < this.wheels.length; i++) {
-      const sprite = this.wheels[i];
-      sprite.visible = nearby && ((drifting && charge > 0.06) || this.flash > 0);
+    const anchors = [kart.visual.flameL ?? kart.visual.tailL, kart.visual.flameR ?? kart.visual.tailR];
+    for (let i = 0; i < this.nozzles.length; i++) {
+      const sprite = this.nozzles[i];
+      const anchor = anchors[i];
+      sprite.visible = Boolean(anchor && nearby && ((drifting && charge > 0.06) || this.flash > 0));
       if (!sprite.visible) continue;
-      const wheel = kart.visual.rearWheels[i];
-      if (wheel) wheel.getWorldPosition(this.world);
-      else this.world.set(i === 0 ? -.57 : .57, 0.32, -.75).applyQuaternion(kart.visual.root.quaternion).add(kart.renderPos);
-      this.world.y -= 0.14;
+      anchor!.getWorldPosition(this.world);
       sprite.position.copy(this.world);
       sprite.material.color.setHex(DRIFT_COLORS[tint]);
       sprite.material.opacity = Math.min(0.96, 0.18 + strength * 0.85);
       const pulse = 0.76 + 0.24 * Math.sin(elapsed * (20 + tint * 7) + i * 0.9);
-      sprite.scale.setScalar(0.64 + strength * (1.0 + pulse * .32));
+      const scale = 0.43 + strength * (0.63 + pulse * .28);
+      sprite.scale.set(scale, scale * 0.85, 1);
       if ((burst || release || (drifting && tint > 0 && this.emitTime <= 0))) cast(this.world, tint, burst || release);
     }
     if (this.emitTime <= 0) this.emitTime = level >= 2 ? 0.045 : 0.075;
@@ -73,8 +73,8 @@ export class DriftChargeVfx {
   reset(): void {
     this.level = this.flash = this.emitTime = 0;
     this.wasDrifting = false;
-    for (const sprite of this.wheels) sprite.visible = false;
+    for (const sprite of this.nozzles) sprite.visible = false;
   }
 
-  dispose(): void { for (const sprite of this.wheels) sprite.material.dispose(); }
+  dispose(): void { for (const sprite of this.nozzles) sprite.material.dispose(); }
 }

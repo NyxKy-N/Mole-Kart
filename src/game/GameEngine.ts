@@ -40,6 +40,7 @@ import {
 import { Haptics, TiltSteerController, WakeLockManager } from '../ui/MobileSensors';
 import { AudioManager } from './AudioManager';
 import { TrackSurfaceAudio } from './TrackSurfaceAudio';
+import { DrivingFeedback } from './DrivingFeedback';
 import { IceCrushers } from './IceCrushers';
 import { ColdFountains } from './ColdFountains';
 import { CameraController } from './CameraController';
@@ -444,6 +445,8 @@ export class GameEngine {
   private volcanoClock = 0;
   private volcanoEruption: VolcanoEruption | null = null;
   private trackSurfaceAudio: TrackSurfaceAudio | null = null;
+  private drivingFeedback = new DrivingFeedback();
+  private nextCollisionFx = 0;
   private iceCrushers: IceCrushers | null = null;
   private coldFountains: ColdFountains | null = null;
   private pirateCannons: PirateCannons | null = null;
@@ -488,6 +491,7 @@ export class GameEngine {
       .map(result => this.karts.find(kart => kart.id === result.id))
       .filter((kart): kart is KartEntity => !!kart);
     this.podium = viewport && winners.length ? new RacePodium(viewport, winners) : undefined;
+    if (this.podium) void this.audio.playSfx('race-podium', 0.78);
     const winner = winners[0];
     const local = this.getLocalKart();
     if (winner && (!local || !results.some(result => result.id === local.id && result.rank <= 3))) {
@@ -575,6 +579,7 @@ export class GameEngine {
     const targetAniso = level === 'high' ? 8 : level === 'medium' ? 4 : 1;
     this.loader.setMaxAnisotropy(Math.min(targetAniso, maxAniso));
     this.vfx?.setQuality(level);
+    this.raceWeather?.setQuality(level);
   }
 
   public setTurnHintEnabled(enabled: boolean): void {
@@ -742,6 +747,15 @@ export class GameEngine {
       const { x, y, z } = kart.pos;
       this.mp?.broadcastItemEffect({ kind: 'hit_spinout', kartId: kart.id, duration, sfxId, x, y, z, soft: true });
     }
+  }
+
+  private playEruptionCue(effect: Extract<NetItemEffectEvent, { kind: 'volcano_launch' | 'volcano_impact' }>): void {
+    const observer = this.getCameraTargetKart();
+    if (!observer || this.isPaused) return;
+    const point = effect.kind === 'volcano_launch' ? effect.from : effect.at;
+    const right = this.tmpListenerRight.setFromMatrixColumn(this.camera.matrixWorld, 0).normalize();
+    void this.audio.playSpatialSfx(effect.kind === 'volcano_launch' ? 52301 : 51602,
+      this.tmpWorldPos.set(...point), observer.pos, right, 0.82, 105);
   }
 
   private initVolcanoTraps(visualScene: THREE.Group): void {
@@ -977,7 +991,10 @@ export class GameEngine {
     this.challengeGhost = options?.challengeGhost;
     const trial = options?.draftTrial;
     this.practice = Boolean(options?.practice || trial);
-    if (options?.weather) this.raceWeather = RaceWeather.create(this.scene, track.id);
+    if (options?.weather) {
+      this.raceWeather = RaceWeather.create(this.scene, track.id);
+      this.raceWeather?.setQuality(this.qualityLevel);
+    }
     this.raceTotalLaps = raceLaps(track.id, customLaps);
     this.aiDifficulty = aiDifficulty;
     this.isReversedTrack = !!options?.reverseTrack;
@@ -1639,6 +1656,8 @@ export class GameEngine {
   }
 
   private resetRaceTrackers(): void {
+    this.drivingFeedback = new DrivingFeedback();
+    this.nextCollisionFx = 0;
     this.raceTelemetry.reset();
     this.raceTelemetry.setCourse(this.graph ?? undefined);
     this.raceTelemetry.sectorFractions = this.graph?.sectorFractions ?? [1 / 3, 2 / 3];
@@ -1988,7 +2007,9 @@ export class GameEngine {
   private showItemFeedback(effect: NetItemEffectEvent): void {
     const vfx = this.vfx;
     if (!vfx) return;
-    if (effect.kind === 'lightning' || effect.kind === 'cuttlefish') {
+    if (effect.kind === 'explosion' && effect.sfxId === 51204) {
+      vfx.emitItemFeedback(this.tmpWorldPos.set(effect.x, effect.y, effect.z), 'block');
+    } else if (effect.kind === 'lightning' || effect.kind === 'cuttlefish') {
       for (const id of effect.victimIds) {
         const kart = this.karts.find(candidate => candidate.id === id);
         if (kart) vfx.emitItemFeedback(kart.pos, effect.kind === 'lightning' ? 'lightning' : 'ink');
@@ -1999,7 +2020,7 @@ export class GameEngine {
       if (effect.kind === 'pickup_sfx' && effect.stage === 'roll') vfx.emitItemFeedback(kart.pos, 'pickup');
       else if (effect.kind === 'boost') vfx.emitItemFeedback(kart.pos, effect.invincibleSec && !effect.autopilotSec ? 'star' : 'boost');
       else if (effect.kind === 'thunder_start') vfx.emitItemFeedback(kart.pos, 'lightning');
-      else if (effect.kind === 'sfx' && (effect.sfxId === 51001 || effect.sfxId === 52601)) vfx.emitItemFeedback(kart.pos, 'trap');
+      else if (effect.kind === 'sfx' && (effect.sfxId === 51001 || effect.sfxId === 51603 || effect.sfxId === 52601)) vfx.emitItemFeedback(kart.pos, 'trap');
     }
   }
 
@@ -2018,6 +2039,7 @@ export class GameEngine {
       case 'volcano_launch':
       case 'volcano_impact':
         this.volcanoEruption?.receive(effect, this.vfx);
+        this.playEruptionCue(effect);
         break;
 
       case 'kart_bump':
@@ -2772,6 +2794,7 @@ export class GameEngine {
           this.countdownTimer = Math.max(0, this.countdownTimer - rawDt);
           const ceilNum = Math.ceil(this.countdownTimer - 0.35);
           cdPhase = ceilNum >= 1 ? Math.min(3, ceilNum) : 0;
+          if (cdPhase > 0 && cdPhase !== this.prevCountdownNum && !this.isPaused) void this.audio.playSfx('race-count', 0.8);
 
           const pinNow = this.isPaused ? { throttle: 0, steer: 0, drift: false, useItem: false } : this.readPlayerInput();
           if (this.countdownTimer > 0.35 && this.countdownTimer <= 1.15 && pinNow.throttle > 0.2) {
@@ -2779,6 +2802,7 @@ export class GameEngine {
           }
 
           if (cdPhase === 0 && prev > 0.35) {
+            if (!this.isPaused) void this.audio.playSfx('race-go', 0.92);
             if (this.currentTrackInfo) {
               void this.audio.playBgm(this.currentTrackInfo.bgmId);
             }
@@ -2801,7 +2825,7 @@ export class GameEngine {
         const authoritative = !this.isOnline || this.isOnlineHost;
         this.volcanoEruption?.update(this.volcanoClock, this.raceElapsed, canMove && !this.isFinished,
           authoritative, this.karts, trapCameraTarget, this.vfx,
-          effect => this.mp?.broadcastItemEffect(effect),
+          effect => { this.playEruptionCue(effect); this.mp?.broadcastItemEffect(effect); },
           kart => this.applyTrackStun(kart, 1.25, 51002));
         this.pirateCannons?.update(this.volcanoClock, this.raceElapsed, canMove && !this.isFinished,
           authoritative, this.karts, trapCameraTarget, this.vfx, this.audio,
@@ -2930,6 +2954,10 @@ export class GameEngine {
             if (authoritative) {
               const flatBefore = this.isOnlineHost ? this.karts.map((k) => k.scaleFlatTimer) : [];
               resolveKartCollisions(this.karts, this.audio, (kart, vx, vz, dx, dz) => {
+                if (Math.hypot(vx, vz) > 2.2 && this.totalElapsed > this.nextCollisionFx) {
+                  this.nextCollisionFx = this.totalElapsed + .14;
+                  this.vfx?.emitDrivingFeedback(kart, 'bump');
+                }
                 if (this.activeChapter && kart.isPlayer && Math.hypot(vx, vz) > 2.2) {
                   this.chapterCollisionCount++;
                 }
@@ -3159,8 +3187,19 @@ export class GameEngine {
         const alpha = canMove ? Math.min(1, this.physicsAccum / fixedDt) : 1;
         for (const k of this.karts) {
           k.syncVisual(rawDt, alpha);
+          if (!canMove || this.isPaused) continue;
+          this.drivingFeedback.sample(k, this.totalElapsed, effect => {
+            this.vfx?.emitDrivingFeedback(k, effect);
+            if (k === localKart && effect !== 'brake') void this.audio.playSfx(`kart-${effect}`, effect === 'land' ? .50 : .70);
+          }, effect => {
+            if (k === localKart) void this.audio.playSfx(`item-${effect}-end`, .54);
+          });
         }
-        this.vfx?.update(this.karts, rawDt, this.totalElapsed, this.camera, this.currentTrackInfo?.id);
+        const tireContacts = localKart ? this.trackSurfaceAudio?.sampleContacts(localKart, this.collision, performance.now()) ?? [] : [];
+        const primaryTire = tireContacts.reduce<(typeof tireContacts)[number] | undefined>(
+          (best, hit) => !best || hit.weight > best.weight ? hit : best, undefined);
+        this.vfx?.update(this.karts, rawDt, this.totalElapsed, this.camera, this.currentTrackInfo?.id,
+          primaryTire && localKart ? { kart: localKart, material: primaryTire.material } : undefined);
         this.coldFountains?.update(this.totalElapsed, this.camera.position, this.qualityLevel === 'low');
         const weatherKart = this.getCameraTargetKart();
         if (weatherKart) this.raceWeather?.update(weatherKart.renderPos, rawDt, this.totalElapsed);
@@ -3188,9 +3227,10 @@ export class GameEngine {
             this.prevHeroLap = localKart.lap;
             if (localKart.lap >= this.raceTotalLaps) {
               this.audio.setBgmPlaybackRate(1.12);
-              void this.audio.playSfx(60006, 0.9);
+              void this.audio.playSfx('race-final', 0.9);
               this.onBanner?.('最后一圈 FINAL LAP!', 'final');
             } else {
+              void this.audio.playSfx('race-lap', 0.68);
               this.onBanner?.(`第 ${localKart.lap} 圈`, 'lap');
             }
           }
@@ -3262,7 +3302,7 @@ export class GameEngine {
             const lastFlyby = this.shellFlybyCooldowns.get(viewKart.id) ?? 0;
             if (this.totalElapsed - lastFlyby > 1.35) {
               this.shellFlybyCooldowns.set(viewKart.id, this.totalElapsed);
-              void this.audio.playSfx(shellWarn.kind === 'blue' ? 51601 : 51201, 0.52);
+              void this.audio.playSfx('item-warning', 0.62, shellWarn.kind === 'blue' ? 0.83 : 1.05);
             }
           }
 
@@ -3299,8 +3339,7 @@ export class GameEngine {
             const speedRatio = Math.abs(viewKart.forwardSpeed) / Math.max(1, viewKart.car.stats.maxSpeed);
             this.audio.updateEngine(speedRatio, viewKart.boostTimer > 0, this.isPaused);
             if (!this.isPaused) {
-              const profile = this.trackSurfaceAudio?.sample(viewKart.pos, viewKart.grounded ? viewKart.surface : 'air', performance.now());
-              this.audio.updateTires(speedRatio, profile ?? null, viewKart.drifting);
+              this.audio.updateTires(speedRatio, tireContacts, viewKart.drifting, viewKart.presentationThrottle);
             }
           } else {
             this.audio.updateEngine(0, false, true);

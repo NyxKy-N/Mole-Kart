@@ -120,6 +120,8 @@ export class KartEntity {
   public yaw = 0; // 0 => +Z forward = (sin(yaw), 0, cos(yaw))
   public groundNormal = new THREE.Vector3(0, 1, 0);
   public surface: SurfaceType = 'road';
+  public presentationThrottle = 0;
+  public waterFallCount = 0;
   public iceGrip = 0;
   public grounded = true;
 
@@ -303,6 +305,8 @@ export class KartEntity {
     this.yaw = Math.atan2(forward.x, forward.z);
     this.groundNormal.set(0, 1, 0);
     this.surface = 'road';
+    this.presentationThrottle = 0;
+    this.waterFallCount = 0;
     this.iceGrip = 0;
     this.grounded = true;
     this.forwardSpeed = 0;
@@ -589,6 +593,7 @@ export class KartEntity {
     avoidRecovery?: RecoveryHazard,
   ): void {
     this.capturePrevState();
+    this.presentationThrottle = canMove && !this.finished ? input.throttle : 0;
     if (this.clawFall) {
       const fall = this.clawFall;
       const fallStep = Math.min(dt, 1.05 - fall.elapsed);
@@ -693,7 +698,7 @@ export class KartEntity {
             if (!this.finished) this.completedAirTricks++;
             this.airTrickPendingBoost = false;
             this.triggerBoost(0.85, 7);
-            if (this.isPlayer) void audio.playSfx(40012, 0.85);
+            if (this.isPlayer) void audio.playSfx('drift-boost-small', 0.7);
           }
         }
       }
@@ -769,7 +774,6 @@ export class KartEntity {
           this.airTrickTimer = 0.55;
           this.airTrickBuffer = 0;
           this.airTrickPendingBoost = true;
-          if (this.isPlayer) void audio.playSfx(40011, 0.7);
         }
       }
 
@@ -1040,7 +1044,7 @@ export class KartEntity {
           if (!this.finished) this.completedAirTricks++;
           this.airTrickPendingBoost = false;
           this.triggerBoost(0.85, 7.0);
-          if (this.isPlayer) void audio.playSfx(40012, 0.85);
+          if (this.isPlayer) void audio.playSfx('drift-boost-small', 0.7);
         }
       } else {
         this.grounded = false;
@@ -1123,11 +1127,9 @@ export class KartEntity {
         this.airTrickTimer = 0.55;
         this.airTrickBuffer = 0;
         this.airTrickPendingBoost = true;
-        if (this.isPlayer) void audio.playSfx(40011, 0.7);
       } else {
         this.airTrickBuffer = 0.38;
       }
-      if (this.isPlayer) void audio.playSfx(40002, 0.85);
     }
     const bounceInfo = collision.checkBouncePad(this.pos, this.grounded);
     if (this.grounded && !bounceInfo) this.lastBouncePad = -1;
@@ -1181,11 +1183,9 @@ export class KartEntity {
         this.airTrickTimer = 0.55;
         this.airTrickBuffer = 0;
         this.airTrickPendingBoost = true;
-        if (this.isPlayer) void audio.playSfx(40011, 0.7);
       } else {
         this.airTrickBuffer = 0.38;
       }
-      if (this.isPlayer) void audio.playSfx(40002, 0.8);
     }
 
     // Death / Deep Water / Out-of-bounds respawn
@@ -1220,6 +1220,7 @@ export class KartEntity {
     if (this.flightGraceTimer > 0 || this.mushroomFlight) {
       this.outOfBoundsTimer = 0;
     } else if (this.pos.y < this.lastRecoverPos.y - (graph.hasElevation ? 48 : 14) && !hasRoadBelow) {
+      if (this.surface === 'water_deep') this.waterFallCount++;
       this.respawnOnTrack(graph, collision, avoidRecovery);
     } else if ((dead && !hasRoadBelow) || (!this.grounded && !hasRoadBelow && this.pos.y < this.lastRecoverPos.y - 24)) {
       this.outOfBoundsTimer += dt;
@@ -1228,6 +1229,7 @@ export class KartEntity {
     }
 
     if (this.outOfBoundsTimer > 0.15) {
+      if (this.surface === 'water_deep') this.waterFallCount++;
       this.respawnOnTrack(graph, collision, avoidRecovery);
     }
 

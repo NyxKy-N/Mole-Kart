@@ -5,6 +5,8 @@ import { ExhaustTrail, createExhaustMaterial } from './ExhaustTrail';
 import { DriftChargeVfx, makeChargeGlow } from './DriftChargeVfx';
 import type { AssetLoader } from '../assets/AssetLoader';
 import type { KartEntity } from './KartPhysics';
+import type { TireSurface } from './TrackSurfaceAudio';
+import type { DrivingEffect } from './DrivingFeedback';
 
 interface Particle {
   mesh: THREE.Mesh;
@@ -57,6 +59,10 @@ export class VfxSystem {
   private readonly driftSmoke = this.sprite('drift', 0xdbcabd, 0.25);
   private readonly driftIce = this.tintSprite(this.driftSmoke, 0xc3ebff);
   private readonly driftDirt = this.tintSprite(this.driftSmoke, 0xca9964);
+  private readonly driftGrass = this.tintSprite(this.driftSmoke, 0xc6ce9f);
+  private readonly driftSand = this.tintSprite(this.driftSmoke, 0xf6d492);
+  private readonly driftSpray = this.tintSprite(this.driftSmoke, 0xc0eaff);
+  private readonly wheelContact = new THREE.Vector3();
   private readonly volcanoSmoke = this.makeVolcanoSmoke();
   private readonly exhaustMaterial = createExhaustMaterial();
   private readonly exhaust: ExhaustTrail[] = [];
@@ -467,9 +473,9 @@ export class VfxSystem {
       kind === 'blue' ? 0.32 : 0.22, kind === 'blue' ? 1.15 : 0.67, material);
   }
 
-  emitItemFeedback(pos: THREE.Vector3, kind: 'pickup' | 'boost' | 'star' | 'lightning' | 'ink' | 'trap'): void {
+  emitItemFeedback(pos: THREE.Vector3, kind: 'pickup' | 'boost' | 'star' | 'lightning' | 'ink' | 'trap' | 'block'): void {
     if (this.cameraPosition.distanceToSquared(pos) > 85 ** 2) return;
-    const material = kind === 'ink' ? this.inkBurst : kind === 'lightning' ? this.blueMat :
+    const material = kind === 'ink' ? this.inkBurst : kind === 'lightning' || kind === 'block' ? this.blueMat :
       kind === 'boost' ? this.orangeMat : this.boostMat;
     const count = this.activePoolLimit >= 96 ? 9 : 5;
     for (let i = 0; i < count; i++) {
@@ -480,7 +486,24 @@ export class VfxSystem {
       this.emitParticle(pos.x + Math.cos(a) * spread, pos.y + startY, pos.z + Math.sin(a) * spread,
         Math.cos(a) * speed, kind === 'lightning' ? -5 : 2.1 + (i % 3) * .45,
         Math.sin(a) * speed, kind === 'ink' ? 0.65 : 0.32 + (i % 3) * 0.035,
-        kind === 'ink' ? 1.65 : kind === 'lightning' ? 1.05 : 0.86, material, kind === 'ink' ? 0 : -5, false, kind === 'lightning');
+        kind === 'ink' ? 1.65 : kind === 'lightning' ? 1.05 : 0.86, material, kind === 'ink' ? 0 : -5, false, kind === 'lightning' || kind === 'block');
+    }
+  }
+
+  emitDrivingFeedback(kart: KartEntity, kind: DrivingEffect): void {
+    const pos = kart.renderPos;
+    if (this.cameraPosition.distanceToSquared(pos) > 61 ** 2) return;
+    const material = kind === 'water' ? this.driftSpray : kind === 'wall' || kind === 'bump' ? this.orangeMat :
+      kind === 'jump' || kind === 'trick' || kind === 'reset' ? this.blueMat : this.driftSmoke;
+    const small = kind === 'brake' || kind === 'land';
+    const count = this.terrainParticlesEnabled ? (small ? 5 : 8) : small ? 0 : 4;
+    for (let i = 0; i < count; i++) {
+      const a = i * 2.4;
+      const speed = small ? 1.8 : 3.2;
+      this.emitParticle(pos.x + Math.cos(a) * .46, pos.y + .18, pos.z + Math.sin(a) * .46,
+        Math.cos(a) * speed, (kind === 'reset' ? 3.5 : 1.1) + i % 3, Math.sin(a) * speed,
+        small ? .37 : .48, small ? 1.1 : .83, material, kind === 'reset' ? 0 : -5,
+        false, kind === 'wall' || kind === 'bump');
     }
   }
 
@@ -620,7 +643,8 @@ export class VfxSystem {
     return Math.random() < 0.55 ? this.grassMat : this.mudMat;
   }
 
-  update(karts: KartEntity[], dt: number, elapsed: number, camera: THREE.Camera, trackId?: string): void {
+  update(karts: KartEntity[], dt: number, elapsed: number, camera: THREE.Camera, trackId?: string,
+    heroSurface?: { kart: KartEntity; material: TireSurface }): void {
     this.cameraPosition.copy(camera.position);
     const ice = trackId !== undefined && isGlacierTrack(trackId);
     for (const impact of this.impacts) {
@@ -645,6 +669,7 @@ export class VfxSystem {
       const k = karts[i];
       const v = k.visual;
       const near = camera.position.distanceToSquared(k.renderPos) < 70 ** 2;
+      const surface = heroSurface?.kart === k ? heroSurface.material : undefined;
 
       // Ground shadow
       const sh = this.shadows[i];
@@ -786,11 +811,20 @@ export class VfxSystem {
       }
 
       if (near && this.terrainParticlesEnabled && k.drifting && k.grounded && k.respawnBlinkTimer <= 0 && Math.random() < 1 - Math.exp(-12 * dt)) {
-        const smoke = ice ? this.driftIce : k.surface === 'offroad' ? this.driftDirt : this.driftSmoke;
-        for (const side of [-0.57, 0.57]) {
-          this.emitParticle(k.renderPos.x + backX * 0.85 + rightX * side, k.renderPos.y + 0.23,
-            k.renderPos.z + backZ * 0.85 + rightZ * side, backX * 2.4 + rightX * side * 0.75,
-            0.78, backZ * 2.4 + rightZ * side * 0.75, 0.54, 0.87, smoke);
+        const water = surface === 'water' || k.surface === 'water_shallow';
+        const smoke = water ? this.driftSpray : ice || surface === 'snow' ? this.driftIce :
+          surface === 'grass' ? this.driftGrass : surface === 'sand' || surface === 'gravel' ? this.driftSand :
+          surface === 'dirt' || surface === 'mud' || k.surface === 'offroad' ? this.driftDirt : this.driftSmoke;
+        for (let wheel = 0; wheel < 2; wheel++) {
+          const side = wheel === 0 ? -0.57 : 0.57;
+          const anchor = v.rearWheels[wheel];
+          if (anchor) anchor.getWorldPosition(this.wheelContact);
+          else this.wheelContact.set(side, .3, -.82).applyQuaternion(v.root.quaternion).add(k.renderPos);
+          this.wheelContact.y = Math.max(k.renderPos.y + 0.11, this.wheelContact.y - 0.22);
+          this.emitParticle(this.wheelContact.x, this.wheelContact.y, this.wheelContact.z,
+            backX * 2.2 + rightX * side * 0.95 - k.vel.x * .035, water ? 1.5 : .53,
+            backZ * 2.2 + rightZ * side * 0.95 - k.vel.z * .035, water ? .32 : .61, .52, smoke,
+            water ? -5.2 : 0);
         }
       }
 
@@ -945,8 +979,7 @@ export class VfxSystem {
             p.mesh.scale.setScalar(p.baseScale * (0.4 + (1 - ratio) * 1.15));
             p.mesh.scale.y *= 1.13;
             p.mesh.rotateZ(i * 0.73 + p.life * 0.25);
-          } else if (p.mesh.material === this.driftSmoke || p.mesh.material === this.driftIce ||
-              p.mesh.material === this.driftDirt || p.mesh.material === this.inkBurst) {
+          } else {
             p.mesh.scale.setScalar(p.baseScale * (0.68 + 1.18 * (1 - ratio)) * Math.min(1, ratio * 4));
             p.mesh.rotateZ(i * 0.43 + p.life * 0.9);
           }

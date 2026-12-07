@@ -7,6 +7,9 @@ import { MODEL_KIND_LABELS, placementModelName, PLACEMENT_MODEL_GROUPS } from '.
 import type { GameConfig } from '../../src/types';
 import { leaveModelLibrary } from '../library-session';
 import { ModelThumbnails } from './thumbnails';
+import { bindEditorSounds } from '../../src/ui/InterfaceSounds';
+
+bindEditorSounds();
 
 type CatalogEntry = {
   path: string;

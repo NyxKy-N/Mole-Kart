@@ -20,6 +20,7 @@ export class CameraController {
   public shakeStrength = 1;
 
   private shakeTimer = 0;
+  private shakeAge = 0;
   private shakeDuration = 0.4;
   private shakeIntensity = 0;
   private initialized = false;
@@ -82,11 +83,14 @@ export class CameraController {
 
   triggerShake(duration = 0.45, intensity = 0.35): void {
     if (duration <= 0 || intensity <= 0) return;
+    duration = Math.min(0.5, duration);
+    intensity = Math.min(0.38, intensity);
     if (this.shakeTimer > 0) {
       this.shakeTimer = Math.max(this.shakeTimer, duration);
       this.shakeDuration = Math.max(this.shakeDuration, duration);
       this.shakeIntensity = Math.max(this.shakeIntensity, intensity);
     } else {
+      this.shakeAge = 0;
       this.shakeTimer = duration;
       this.shakeDuration = duration;
       this.shakeIntensity = intensity;
@@ -249,11 +253,13 @@ export class CameraController {
 
     if (this.shakeTimer > 0) {
       const decay = Math.min(1, this.shakeTimer / Math.max(0.05, this.shakeDuration));
-      const amp = this.shakeIntensity * decay * this.shakeStrength * (firstPerson ? 0.28 : 1);
+      this.shakeAge += dt;
+      const age = this.shakeAge;
+      const amp = this.shakeIntensity * decay * decay * this.shakeStrength * (firstPerson ? 0.28 : 1);
       camera.position.set(
-        this.currentPos.x + (Math.random() - 0.5) * 2 * amp,
-        this.currentPos.y + (Math.random() - 0.5) * 2 * amp,
-        this.currentPos.z + (Math.random() - 0.5) * 2 * amp,
+        this.currentPos.x + Math.sin(age * 64) * amp,
+        this.currentPos.y + Math.sin(age * 81) * amp * 0.58,
+        this.currentPos.z + Math.sin(age * 46) * amp * 0.35,
       );
       this.shakeTimer = Math.max(0, this.shakeTimer - dt);
     } else {

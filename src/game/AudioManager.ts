@@ -1,18 +1,25 @@
 import type * as THREE from 'three';
 import type { CarInfo, CharacterInfo, GameEdition, RoleVoiceMap, SoundMetaEntry } from '../types';
-import type { TireSurface } from './TrackSurfaceAudio';
-import { makeRaceCue, makeTreadLoop } from './RaceSfx';
+import type { TireContact, TireSurface } from './TrackSurfaceAudio';
+import { makeEngineBand, makeRaceCue, makeTreadLoop } from './RaceSfx';
 
 const TIRE_TONES = {
   stone: { rate: .98, volume: .073 },
   grass: { rate: .86, volume: .09 },
   sand: { rate: .88, volume: .075 },
   dirt: { rate: .89, volume: .092 },
+  mud: { rate: .81, volume: .083 },
+  gravel: { rate: .84, volume: .071 },
+  asphalt: { rate: .92, volume: .064 },
   ice: { rate: 1.08, volume: .049 },
+  snow: { rate: .84, volume: .068 },
   water: { rate: .91, volume: .083 },
   wood: { rate: .93, volume: .074 },
   metal: { rate: 1.12, volume: .058 },
 };
+
+const PRIORITY_CUES = new Set(['race-go', 'race-final', 'item-warning', '51204', '51202', '51602', '51701', '52801']);
+const FIXED_CUES = new Set(['race-count', 'race-go', '60004', '60007']);
 
 export function engineTimbre(car: Pick<CarInfo, 'id' | 'key'>) {
   let hash = car.id >>> 0;
@@ -89,12 +96,19 @@ export class AudioManager {
   private engineGain: GainNode | null = null;
   private engineBands: { source: AudioBufferSourceNode; gain: GainNode }[] = [];
   private sampledTone: BiquadFilterNode | null = null;
-  private engineGeneration = 0;
   private timbre = { pitch: 1, formant: 1300, color: 0, harmonic: 0.22 };
   private engineActive = false;
   private engineEdition: GameEdition = 'mk2';
-  private readonly treadBuffers = new Map<TireSurface | 'skid' | 'drill', AudioBuffer>();
-  private readonly tireLoops = new Map<TireSurface, { source: AudioBufferSourceNode; gain: GainNode; touched: number }>();
+  private readonly treadBuffers = new Map<string, AudioBuffer>();
+  private readonly tireLoops = new Map<TireSurface, { source: AudioBufferSourceNode; gain: GainNode; touched: number; cycle: number; active: boolean }>();
+  private readonly motorBands = new Map<GameEdition, AudioBuffer[]>();
+  private readonly variants = new Map<string, number>();
+  private lastFinishTone = -Infinity;
+  private cueMix: DynamicsCompressorNode | null = null;
+  private drivingMix: GainNode | null = null;
+  private nitro?: { source: AudioBufferSourceNode; gain: GainNode };
+  private wasBraking = false;
+  private nextSeam = 0;
   private tireMaterial: TireSurface | null = null;
 
   public settings: AudioSettings = {
@@ -144,6 +158,14 @@ export class AudioManager {
       this.masterGain = this.ctx.createGain();
       this.bgmGain = this.ctx.createGain();
       this.sfxGain = this.ctx.createGain();
+      this.cueMix = this.ctx.createDynamicsCompressor();
+      this.cueMix.threshold.value = -17;
+      this.cueMix.ratio.value = 3.2;
+      this.cueMix.attack.value = 0.008;
+      this.cueMix.release.value = 0.18;
+      this.cueMix.connect(this.sfxGain);
+      this.drivingMix = this.ctx.createGain();
+      this.drivingMix.connect(this.sfxGain);
 
       this.bgmGain.connect(this.masterGain);
       this.sfxGain.connect(this.masterGain);
@@ -215,6 +237,34 @@ export class AudioManager {
       this.loadingPromises.set(id, p);
     }
     return p;
+  }
+
+  private nextVariant(id: string): number {
+    const index = ((this.variants.get(id) ?? -1) + 1) % 3;
+    this.variants.set(id, index);
+    return index;
+  }
+
+  private async cueBuffer(id: string): Promise<AudioBuffer | null> {
+    if (!this.ctx) return null;
+    const variant = FIXED_CUES.has(id) ? 0 : this.nextVariant(id);
+    if (!variant) return this.loadBuffer(id);
+    const key = `${id}:${variant}`;
+    const cached = this.bufferCache.get(key);
+    if (cached) return cached;
+    const generated = makeRaceCue(this.ctx, id, variant);
+    if (!generated) return this.loadBuffer(id);
+    this.bufferCache.set(key, generated);
+    return generated;
+  }
+
+  private duckDriving(id: string, volume: number): void {
+    if (!this.ctx || !this.drivingMix || !PRIORITY_CUES.has(id) || volume < 0.17) return;
+    const now = this.ctx.currentTime;
+    const param = this.drivingMix.gain;
+    param.cancelScheduledValues(now);
+    param.setTargetAtTime(id === 'race-go' ? 0.40 : 0.60, now, 0.016);
+    param.setTargetAtTime(1, now + 0.16, 0.10);
   }
 
   private fadeOutCurrentBgmSource(fadeSec = 0.2): void {
@@ -401,7 +451,7 @@ export class AudioManager {
     filter.Q.value = 0.65;
     const gain = this.ctx.createGain();
     gain.gain.value = 0;
-    source.connect(filter).connect(gain).connect(this.sfxGain);
+    source.connect(filter).connect(gain).connect(this.drivingMix ?? this.sfxGain);
     source.onended = () => {
       source.disconnect();
       gain.disconnect();
@@ -426,7 +476,7 @@ export class AudioManager {
     if (this.settings.muted) return;
     const generation = ++this.driftCueGeneration;
     this.unlock();
-    const buffer = await this.loadBuffer(phase === 'boost' ? (id === 40012 ? 'drift-boost-big' : 'drift-boost-small') : String(id));
+    const buffer = await this.cueBuffer(phase === 'boost' ? (id === 40012 ? 'drift-boost-big' : 'drift-boost-small') : String(id));
     if (!buffer || !this.ctx || !this.sfxGain || this.settings.muted || generation !== this.driftCueGeneration) return;
 
     // Each level transition (and the actual mini-turbo) owns its cue. Crossfade
@@ -508,9 +558,15 @@ export class AudioManager {
   async playSfx(id: number | string, volume = 1.0, playbackRate = 1.0): Promise<void> {
     if (this.settings.muted) return;
     this.unlock();
-    if (!this.ctx || this.ctx.state === 'suspended') return;
+    if (!this.ctx) return;
     const key = String(id);
-    const buf = await this.loadBuffer(key);
+    if (this.ctx.state === 'suspended') await this.ctx.resume().catch(() => undefined);
+    if (!this.ctx || this.ctx.state !== 'running' || this.settings.muted) return;
+    if (key === '60007') {
+      if (this.ctx.currentTime - this.lastFinishTone < .22) return;
+      this.lastFinishTone = this.ctx.currentTime;
+    }
+    const buf = await this.cueBuffer(key);
     if (!buf || !this.ctx || !this.sfxGain || (this.ctx.state as AudioContextState) === 'suspended') return;
 
     const src = this.ctx.createBufferSource();
@@ -522,7 +578,8 @@ export class AudioManager {
     g.gain.value = Math.min(1.0, Math.max(0, metaGain * volume));
 
     src.connect(g);
-    g.connect(this.sfxGain);
+    this.duckDriving(key, g.gain.value);
+    g.connect(this.cueMix ?? this.sfxGain);
     src.onended = () => { src.disconnect(); g.disconnect(); };
     src.start(0);
   }
@@ -544,11 +601,13 @@ export class AudioManager {
 
     const atten = Math.pow(Math.max(0, 1 - dist / maxDist), 1.6);
     if (atten < 0.02) return;
+    const dot = dx * listenerRight.x + dy * listenerRight.y + dz * listenerRight.z;
+    const pan = dist > 0.25 ? Math.max(-0.92, Math.min(0.92, dot / dist)) : 0;
 
     this.unlock();
     if (!this.ctx || this.ctx.state === 'suspended') return;
     const key = String(id);
-    const buf = await this.loadBuffer(key);
+    const buf = await this.cueBuffer(key);
     if (!buf || !this.ctx || !this.sfxGain || (this.ctx.state as AudioContextState) === 'suspended') return;
 
     const src = this.ctx.createBufferSource();
@@ -557,9 +616,7 @@ export class AudioManager {
     const g = this.ctx.createGain();
     const metaGain = this.getNormalizedSfxMetaGain(key);
     g.gain.value = Math.min(1.0, Math.max(0, metaGain * baseVol * atten));
-
-    const dot = dx * listenerRight.x + dy * listenerRight.y + dz * listenerRight.z;
-    const pan = dist > 0.25 ? Math.max(-0.92, Math.min(0.92, dot / dist)) : 0;
+    this.duckDriving(key, g.gain.value);
 
     let panner: StereoPannerNode | null = null;
     if (typeof this.ctx.createStereoPanner === 'function') {
@@ -567,10 +624,10 @@ export class AudioManager {
       panner.pan.value = pan;
       src.connect(g);
       g.connect(panner);
-      panner.connect(this.sfxGain);
+      panner.connect(this.cueMix ?? this.sfxGain);
     } else {
       src.connect(g);
-      g.connect(this.sfxGain);
+      g.connect(this.cueMix ?? this.sfxGain);
     }
     src.onended = () => {
       try {
@@ -656,7 +713,7 @@ export class AudioManager {
     osc2.connect(harmGain);
     harmGain.connect(filter);
     filter.connect(g);
-    g.connect(this.sfxGain);
+    g.connect(this.drivingMix ?? this.sfxGain);
 
     osc1.start();
     osc2.start();
@@ -668,7 +725,7 @@ export class AudioManager {
     this.engineGain = g;
     this.engineActive = true;
 
-    void this.startSampledEngine();
+    this.startSampledEngine();
   }
 
   setEngineVehicle(car: CarInfo, edition: GameEdition): void {
@@ -676,27 +733,22 @@ export class AudioManager {
     this.timbre = engineTimbre(car);
   }
 
-  private async startSampledEngine(): Promise<void> {
+  private startSampledEngine(): void {
     if (!this.ctx || !this.sfxGain) return;
-    const generation = ++this.engineGeneration;
-    const mk1Ids = ['CanEngine_D_upper-register', 'CanEngine_E_midlow-register', 'CanEngine_F_midhigh-register'];
-    const mk2Ids = ['mk2_Engine_D', 'mk2_Engine_E', 'mk2_Engine_F'];
-    const fallbackIds = ['engine_d', 'engine_e', 'engine_f'];
-    const preferred = this.engineEdition === 'mk1' ? mk1Ids : mk2Ids;
-    const ids = preferred.every((id) => Boolean(this.manifest[id]))
-      ? preferred
-      : fallbackIds;
-    if (!ids.every((id) => Boolean(this.manifest[id]))) return;
-    const bufs = await Promise.all(ids.map((id) => this.loadBuffer(id)));
-    if (generation !== this.engineGeneration || !this.engineActive || !this.ctx || !this.sfxGain || bufs.some((b) => !b)) return;
+    const context = this.ctx;
+    const edition = this.engineEdition;
+    let bufs = this.motorBands.get(edition);
+    if (!bufs) {
+      bufs = [0, 1, 2].map(band => makeEngineBand(context, band, edition));
+      this.motorBands.set(edition, bufs);
+    }
     this.stopSampledEngine();
     this.sampledTone = this.ctx.createBiquadFilter();
     this.sampledTone.type = 'highshelf';
     this.sampledTone.frequency.value = this.timbre.formant;
     this.sampledTone.gain.value = this.timbre.color * 12;
-    this.sampledTone.connect(this.sfxGain);
+    this.sampledTone.connect(this.drivingMix ?? this.sfxGain);
     for (const buf of bufs) {
-      if (!buf) continue;
       const src = this.ctx.createBufferSource();
       src.buffer = buf;
       src.loop = true;
@@ -723,54 +775,82 @@ export class AudioManager {
     this.sampledTone = null;
   }
 
-  private treadBuffer(context: AudioContext, profile: TireSurface | 'skid' | 'drill'): AudioBuffer {
-    let buffer = this.treadBuffers.get(profile);
+  private treadBuffer(context: AudioContext, profile: TireSurface | 'skid' | 'drill' | 'nitro', variant = 0): AudioBuffer {
+    const key = `${profile}:${variant}`;
+    let buffer = this.treadBuffers.get(key);
     if (!buffer) {
-      buffer = makeTreadLoop(context, profile);
-      this.treadBuffers.set(profile, buffer);
+      buffer = makeTreadLoop(context, profile, variant);
+      this.treadBuffers.set(key, buffer);
     }
     return buffer;
   }
 
   private silenceTires(now: number): void {
     this.tireMaterial = null;
-    for (const loop of this.tireLoops.values()) loop.gain.gain.setTargetAtTime(0, now, .05);
+    this.wasBraking = false;
+    for (const loop of this.tireLoops.values()) {
+      if (loop.active) loop.gain.gain.setTargetAtTime(0, now, .05);
+      loop.active = false;
+    }
   }
 
-  updateTires(speedRatio: number, profile: TireSurface | null, drifting: boolean): void {
+  updateTires(speedRatio: number, input: TireSurface | readonly TireContact[] | null, drifting: boolean, throttle = 0): void {
     if (!this.ctx || !this.sfxGain || this.ctx.state !== 'running') return;
     const now = this.ctx.currentTime;
-    if (speedRatio < 0.045 || this.settings.muted) profile = null;
+    let contacts = typeof input === 'string' ? [{ material: input, weight: 1, depth: 0 }] : input ?? [];
+    if (speedRatio < 0.045 || this.settings.muted) contacts = [];
+    const old = this.tireMaterial;
+    this.tireMaterial = null;
+    let dominantWeight = -1;
+    const speed = Math.min(1.35, speedRatio);
+    const braking = speed > 0.21 && throttle < -0.05;
     for (const [material, loop] of this.tireLoops) {
-      if (profile === material) continue;
+      if (contacts.some(contact => contact.material === material)) continue;
       if (now - loop.touched > 0.55) {
         loop.source.stop();
         loop.source.disconnect();
         loop.gain.disconnect();
         this.tireLoops.delete(material);
-      } else if (this.tireMaterial === material) {
+      } else if (loop.active) {
         loop.gain.gain.setTargetAtTime(0, now, .065);
+        loop.active = false;
       }
     }
-    this.tireMaterial = profile;
-    if (!profile) return;
-    let loop = this.tireLoops.get(profile);
-    if (!loop) {
-      const source = this.ctx.createBufferSource();
-      source.buffer = this.treadBuffer(this.ctx, profile);
-      source.loop = true;
-      const gain = this.ctx.createGain();
-      gain.gain.value = 0;
-      source.connect(gain).connect(this.sfxGain);
-      source.start();
-      loop = { source, gain, touched: now };
-      this.tireLoops.set(profile, loop);
+    for (const { material, weight, depth } of contacts) {
+      if (weight > dominantWeight) { this.tireMaterial = material; dominantWeight = weight; }
+      let loop = this.tireLoops.get(material);
+      if (!loop || now - loop.cycle > 5.2) {
+        if (loop) {
+          const previous = loop;
+          previous.gain.gain.setTargetAtTime(0, now, .055);
+          previous.source.stop(now + .27);
+          previous.source.onended = () => { previous.source.disconnect(); previous.gain.disconnect(); };
+        }
+        const source = this.ctx.createBufferSource();
+        source.buffer = this.treadBuffer(this.ctx, material, this.nextVariant(`tread-${material}`));
+        source.loop = true;
+        const gain = this.ctx.createGain();
+        gain.gain.value = 0;
+        source.connect(gain).connect(this.drivingMix ?? this.sfxGain);
+        source.start();
+        loop = { source, gain, touched: now, cycle: now, active: true };
+        this.tireLoops.set(material, loop);
+      }
+      const tone = TIRE_TONES[material];
+      loop.active = true;
+      loop.touched = now;
+      const friction = drifting ? 1.46 : braking ? 1.35 : throttle > 0.05 ? 1.13 : 1;
+      const water = material === 'water' ? 0.78 + depth * 0.70 : 1;
+      loop.source.playbackRate.setTargetAtTime(tone.rate * (.52 + speed * .66) * (drifting && material === 'ice' ? 1.38 : 1), now, .09);
+      loop.gain.gain.setTargetAtTime(weight * tone.volume * 1.65 * speed ** .72 * friction * water, now, .065);
     }
-    const tone = TIRE_TONES[profile];
-    const speed = Math.min(1.35, speedRatio);
-    loop.touched = now;
-    loop.source.playbackRate.setTargetAtTime(tone.rate * (.52 + speed * .66), now, .09);
-    loop.gain.gain.setTargetAtTime(tone.volume * 1.65 * speed ** .72 * (drifting ? 1.25 : 1), now, .065);
+    if (old === 'water' && !contacts.some(contact => contact.material === 'water')) void this.playSfx('kart-drip', 0.46);
+    if (braking && !this.wasBraking && contacts.length) void this.playSfx('kart-brake', 0.42, this.tireMaterial === 'ice' ? 1.25 : 1);
+    this.wasBraking = braking && contacts.length > 0;
+    if (speed > .24 && now > this.nextSeam && (this.tireMaterial === 'wood' || this.tireMaterial === 'stone' || this.tireMaterial === 'metal')) {
+      this.nextSeam = now + (this.tireMaterial === 'wood' ? .86 : 1.24) / Math.max(0.35, speed);
+      void this.playSfx('road-seam', .22 + speed * .14, this.tireMaterial === 'metal' ? 1.4 : this.tireMaterial === 'wood' ? .79 : 1);
+    }
   }
 
   updateEngine(speedRatio: number, isBoosting: boolean, paused: boolean): void {
@@ -778,6 +858,7 @@ export class AudioManager {
     const now = this.ctx.currentTime;
     if (paused || this.settings.muted) {
       this.silenceTires(now);
+      this.nitro?.gain.gain.setTargetAtTime(0, now, .045);
       this.engineGain.gain.setTargetAtTime(0, now, 0.05);
       for (const band of this.engineBands) {
         band.gain.gain.setTargetAtTime(0, now, 0.05);
@@ -785,6 +866,18 @@ export class AudioManager {
       return;
     }
     const clamped = Math.min(1.45, Math.max(0, speedRatio));
+    if (isBoosting && !this.nitro && this.drivingMix) {
+      const source = this.ctx.createBufferSource();
+      source.buffer = this.treadBuffer(this.ctx, 'nitro');
+      source.loop = true;
+      const gain = this.ctx.createGain();
+      gain.gain.value = 0;
+      source.connect(gain).connect(this.drivingMix);
+      source.start();
+      this.nitro = { source, gain };
+    }
+    this.nitro?.gain.gain.setTargetAtTime(isBoosting ? .097 : 0, now, .08);
+    this.nitro?.source.playbackRate.setTargetAtTime(.8 + clamped * .34, now, .09);
     const timbre = this.timbre;
     const sampled = this.engineBands.length === 3;
     if (sampled) {
@@ -818,7 +911,6 @@ export class AudioManager {
   stopEngine(): void {
     this.stopDrift();
     this.setDrillVolume(0);
-    this.engineGeneration++;
     this.stopSampledEngine();
     for (const { source, gain } of this.tireLoops.values()) {
       source.stop();
@@ -827,6 +919,12 @@ export class AudioManager {
     }
     this.tireLoops.clear();
     this.tireMaterial = null;
+    if (this.nitro) {
+      this.nitro.source.stop();
+      this.nitro.source.disconnect();
+      this.nitro.gain.disconnect();
+      this.nitro = undefined;
+    }
     if (!this.engineActive) return;
     this.engineActive = false;
     for (const osc of [this.engineOsc, this.engineOsc2]) {

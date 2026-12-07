@@ -727,6 +727,7 @@ export interface NetProjectileState {
   vx: number;
   vy: number;
   vz: number;
+  fuse?: number;
 }
 
 export interface NetItemSnapshot {

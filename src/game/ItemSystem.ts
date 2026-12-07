@@ -12,6 +12,7 @@ export interface ItemBox {
   mesh: THREE.Group;
   active: boolean;
   respawnTimer: number;
+  appear?: number;
 }
 
 interface WorldHazard {
@@ -40,6 +41,7 @@ interface Projectile {
   ttl: number;
   graceTimer: number;
   edgeIndex: number;
+  warning?: THREE.Mesh;
 }
 
 const ALL_ROULETTE_PROPS: PropType[] = [
@@ -65,6 +67,9 @@ const CRAZY_HIGH_IMPACT_PROPS = new Set<PropType>([
 
 export class ItemSystem {
   private group = new THREE.Group();
+  private readonly warningGeo = new THREE.RingGeometry(.945, 1, 36).rotateX(-Math.PI / 2);
+  private readonly warningOrange = new THREE.MeshBasicMaterial({ color: 0xff782b, transparent: true, opacity: .67, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 });
+  private readonly warningBlue = new THREE.MeshBasicMaterial({ color: 0x72d7ff, transparent: true, opacity: .65, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 });
   public boxes: ItemBox[] = [];
   private hazards: WorldHazard[] = [];
   private projectiles: Projectile[] = [];
@@ -595,8 +600,8 @@ export class ItemSystem {
           spawn.y += 0.45;
           void this.spawnProjectile('red', kart.id, target ? target.id : null, spawn, fwd.clone().multiplyScalar(50), kart.currentEdge);
         }
-        if (kart.isPlayer) void this.audio.playSfx(51201, 0.85);
-        this.onEffect?.({ kind: 'sfx', kartId: kart.id, sfxId: 51201, volume: 0.85 });
+        if (kart.isPlayer) void this.audio.playSfx(51203, 0.85);
+        this.onEffect?.({ kind: 'sfx', kartId: kart.id, sfxId: 51203, volume: 0.85 });
         consume();
         break;
       }
@@ -624,8 +629,8 @@ export class ItemSystem {
           : dir.clone().multiplyScalar(6.5);
         vel.y = isFwd ? 9.0 : 5.0;
         void this.spawnProjectile('bomb', kart.id, null, spawn, vel, kart.currentEdge);
-        if (kart.isPlayer) void this.audio.playSfx(51001, 0.85);
-        this.onEffect?.({ kind: 'sfx', kartId: kart.id, sfxId: 51001, volume: 0.85 });
+        if (kart.isPlayer) void this.audio.playSfx(51603, 0.85);
+        this.onEffect?.({ kind: 'sfx', kartId: kart.id, sfxId: 51603, volume: 0.85 });
         consume();
         break;
       }
@@ -696,6 +701,7 @@ export class ItemSystem {
     vel: THREE.Vector3,
     edgeIndex: number,
     forcedUid?: number,
+    fuse?: number,
   ): Promise<void> {
     const uid = forcedUid ?? this.nextUid++;
     const epoch = this.resetEpoch;
@@ -720,10 +726,43 @@ export class ItemSystem {
       vel: vel.clone(),
       mesh,
       bouncesLeft: kind === 'green' ? 5 : 0,
-      ttl: kind === 'bomb' ? 1.7 : 9.0,
+      ttl: kind === 'bomb' ? fuse ?? 1.7 : 9.0,
       graceTimer: 0.25,
       edgeIndex,
     });
+  }
+
+  private animateBox(box: ItemBox, elapsed: number, dt: number): void {
+    box.mesh.rotation.y = elapsed * 2.1 + box.pos.x * 0.15;
+    box.mesh.position.y = box.pos.y + Math.sin(elapsed * 3.0 + box.pos.x) * 0.13;
+    if (box.appear) {
+      box.appear = Math.max(0, box.appear - dt);
+      box.mesh.scale.setScalar(0.96 * (1 - 0.19 * (box.appear / .22) ** 2));
+    }
+  }
+
+  private showWarning(projectile: Projectile, karts: readonly KartEntity[], collision: TrackCollision, elapsed: number): void {
+    const target = projectile.kind === 'blue' ? karts.find(kart => kart.id === projectile.targetId && !kart.finished) : undefined;
+    const anchor = target && target.pos.distanceToSquared(projectile.pos) < 38 ** 2 ? target.pos :
+      projectile.kind === 'bomb' && projectile.ttl < 0.82 ? projectile.pos : undefined;
+    if (!anchor) { if (projectile.warning) projectile.warning.visible = false; return; }
+    const floor = collision.raycastGround(anchor.x, anchor.y + 0.35, anchor.z, 7);
+    if (!floor.hit || (floor.surface !== 'road' && floor.surface !== 'boost' && floor.surface !== 'offroad')) {
+      if (projectile.warning) projectile.warning.visible = false;
+      return;
+    }
+    if (!projectile.warning) {
+      projectile.warning = new THREE.Mesh(this.warningGeo, projectile.kind === 'blue' ? this.warningBlue : this.warningOrange);
+      this.group.add(projectile.warning);
+    }
+    projectile.warning.position.set(anchor.x, floor.y + 0.10, anchor.z);
+    projectile.warning.scale.setScalar((projectile.kind === 'blue' ? 2.45 : 3.4) * (1 + Math.sin(elapsed * 28) * .10));
+    projectile.warning.visible = true;
+  }
+
+  private removeProjectile(projectile: Projectile): void {
+    projectile.warning?.removeFromParent();
+    projectile.mesh.removeFromParent();
   }
 
   update(dt: number, elapsed: number, karts: KartEntity[], collision: TrackCollision, graph: RaceGraph): void {
@@ -731,8 +770,7 @@ export class ItemSystem {
     if (this.isGuestMode) {
       for (const box of this.boxes) {
         if (!box.active) continue;
-        box.mesh.rotation.y = elapsed * 2.1 + box.pos.x * 0.15;
-        box.mesh.position.y = box.pos.y + Math.sin(elapsed * 3.0 + box.pos.x) * 0.13;
+        this.animateBox(box, elapsed, dt);
       }
       for (const k of karts) {
         this.syncDragVisual(k);
@@ -757,10 +795,12 @@ export class ItemSystem {
         if (h.kind === 'cheat_box') h.mesh.rotation.y += 2.2 * dt;
       }
       for (const pr of this.projectiles) {
+        pr.ttl -= dt;
         pr.pos.addScaledVector(pr.vel, dt);
         pr.mesh.position.lerp(pr.pos, Math.min(1, 20 * dt));
         pr.mesh.rotation.y += 9 * dt;
         if (emitTrail) this.vfx.emitProjectileTrail(pr.mesh.position, pr.vel, pr.kind);
+        if (emitTrail) this.showWarning(pr, karts, collision, elapsed);
       }
       return;
     }
@@ -773,11 +813,12 @@ export class ItemSystem {
         if (box.respawnTimer <= 0) {
           box.active = true;
           box.mesh.visible = true;
+          box.appear = .22;
+          this.vfx.emitItemFeedback(box.pos, 'pickup');
         }
         continue;
       }
-      box.mesh.rotation.y = elapsed * 2.1 + box.pos.x * 0.15;
-      box.mesh.position.y = box.pos.y + Math.sin(elapsed * 3.0 + box.pos.x) * 0.13;
+      this.animateBox(box, elapsed, dt);
 
       for (const k of karts) {
         if (k.finished || k.heldProp !== 'NONE' || k.rouletteTimer > 0) continue;
@@ -894,14 +935,14 @@ export class ItemSystem {
                 k.heldCount = 0;
               }
               this.vfx.spawnExplosion(h.pos);
-              if (k.isPlayer) void this.audio.playSfx(51002, 0.7);
+              if (k.isPlayer) void this.audio.playSfx(51204, 0.7);
               this.onEffect?.({
                 kind: 'explosion',
                 x: h.pos.x,
                 y: h.pos.y,
                 z: h.pos.z,
                 color: 0xffaa22,
-                sfxId: 51002,
+                sfxId: 51204,
               });
               remove = true;
               break;
@@ -1011,6 +1052,7 @@ export class ItemSystem {
       pr.mesh.position.copy(pr.pos);
       pr.mesh.rotation.y += 9 * dt;
       if (emitTrail) this.vfx.emitProjectileTrail(pr.pos, pr.vel, pr.kind);
+      if (emitTrail) this.showWarning(pr, karts, collision, elapsed);
 
       let explode = pr.ttl <= 0;
       const segX = pr.pos.x - previousX;
@@ -1039,14 +1081,14 @@ export class ItemSystem {
               k.heldCount = 0;
             }
             this.vfx.spawnExplosion(pr.pos);
-            if (k.isPlayer) void this.audio.playSfx(51202, 0.75);
+            if (k.isPlayer) void this.audio.playSfx(51204, 0.75);
             this.onEffect?.({
               kind: 'explosion',
               x: pr.pos.x,
               y: pr.pos.y,
               z: pr.pos.z,
               color: 0xffaa22,
-              sfxId: 51202,
+              sfxId: 51204,
             });
             explode = true;
             pr.ttl = -1;
@@ -1104,7 +1146,7 @@ export class ItemSystem {
             sfxId: 51602,
           });
         }
-        this.group.remove(pr.mesh);
+        this.removeProjectile(pr);
         this.projectiles.splice(i, 1);
       }
     }
@@ -1136,6 +1178,7 @@ export class ItemSystem {
         vx: r2(p.vel.x),
         vy: r2(p.vel.y),
         vz: r2(p.vel.z),
+        fuse: p.kind === 'bomb' ? r2(p.ttl) : undefined,
       })),
     };
   }
@@ -1144,6 +1187,10 @@ export class ItemSystem {
     const inactive = new Set(snap.inactiveBoxIndices);
     for (let i = 0; i < this.boxes.length; i++) {
       const active = !inactive.has(i);
+      if (active && !this.boxes[i].active) {
+        this.boxes[i].appear = .22;
+        this.vfx.emitItemFeedback(this.boxes[i].pos, 'pickup');
+      }
       this.boxes[i].active = active;
       this.boxes[i].mesh.visible = active;
     }
@@ -1179,12 +1226,13 @@ export class ItemSystem {
       const p = this.projectiles[i];
       const next = pMap.get(p.uid);
       if (!next) {
-        this.group.remove(p.mesh);
+        this.removeProjectile(p);
         this.projectiles.splice(i, 1);
       } else {
         p.pos.set(next.x, next.y, next.z);
         p.vel.set(next.vx, next.vy, next.vz);
         p.targetId = next.targetId ?? null;
+        if (next.fuse !== undefined) p.ttl = next.fuse;
         pMap.delete(p.uid);
       }
     }
@@ -1199,6 +1247,7 @@ export class ItemSystem {
           new THREE.Vector3(p.vx, p.vy, p.vz),
           0,
           p.uid,
+          p.fuse,
         );
       }
     }
@@ -1266,7 +1315,7 @@ export class ItemSystem {
     this.pendingHazardUids.clear();
 
     for (const pr of this.projectiles) {
-      this.group.remove(pr.mesh);
+      this.removeProjectile(pr);
     }
     this.projectiles = [];
     this.pendingProjUids.clear();
@@ -1274,6 +1323,8 @@ export class ItemSystem {
     for (const box of this.boxes) {
       box.active = true;
       box.respawnTimer = 0;
+      box.appear = 0;
+      box.mesh.scale.setScalar(0.96);
       box.mesh.visible = true;
     }
 
@@ -1295,6 +1346,9 @@ export class ItemSystem {
     this.qMat = null;
     this.questionTex?.dispose();
     this.questionTex = null;
+    this.warningGeo.dispose();
+    this.warningOrange.dispose();
+    this.warningBlue.dispose();
     this.group.parent?.remove(this.group);
   }
 }

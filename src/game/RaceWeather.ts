@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { baseTrackKey } from '../types';
+import { baseTrackKey, isGlacierTrack, type QualityLevel } from '../types';
 
 export class RaceWeather {
   private readonly points: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
@@ -20,8 +20,8 @@ export class RaceWeather {
     map.colorSpace = THREE.SRGBColorSpace;
     const material = new THREE.PointsMaterial({
       map, color: type === 'embers' ? 0xff794d : 0xffffff,
-      size: type === 'leaves' ? 1.2 : type === 'snow' ? 0.47 : 0.6,
-      transparent: true, opacity: 0.85, depthWrite: false, alphaTest: 0.04,
+      size: type === 'leaves' ? 0.98 : type === 'snow' ? 0.39 : 0.46,
+      transparent: true, opacity: type === 'embers' ? 0.64 : 0.73, depthWrite: false, alphaTest: 0.04,
     });
     this.points = new THREE.Points(geo, material);
     this.points.name = 'race-weather';
@@ -32,8 +32,12 @@ export class RaceWeather {
   static create(scene: THREE.Scene, track: string): RaceWeather | undefined {
     const key = baseTrackKey(track);
     if (key === 'maple') return new RaceWeather(scene, 'leaves');
-    if (key === 'ice') return new RaceWeather(scene, 'snow');
-    if (key === 'volcano') return new RaceWeather(scene, 'embers');
+    if (isGlacierTrack(track)) return new RaceWeather(scene, 'snow');
+    if (key === 'volcano' || key === 'apk_volcano') return new RaceWeather(scene, 'embers');
+  }
+
+  setQuality(quality: QualityLevel): void {
+    this.points.geometry.setDrawRange(0, Math.min(this.positions.length / 3, quality === 'low' ? 28 : quality === 'medium' ? 76 : 155));
   }
 
   private createGlow(type: 'snow' | 'embers'): THREE.CanvasTexture {
@@ -53,12 +57,16 @@ export class RaceWeather {
     const wind = this.drift + Math.sin(elapsed * 0.65) * 1.2;
     const wrap = (value: number) => value > this.range ? value - 2 * this.range
       : value < -this.range ? value + 2 * this.range : value;
-    for (let i = 0; i < this.positions.length; i += 3) {
+    const active = Math.min(this.positions.length, this.points.geometry.drawRange.count * 3);
+    for (let i = 0; i < active; i += 3) {
       this.positions[i] = wrap(this.positions[i] + wind * dt);
       this.positions[i + 1] = wrap(this.positions[i + 1] - this.fall * dt);
       this.positions[i + 2] = wrap(this.positions[i + 2] + Math.sin(elapsed + i) * dt);
     }
-    this.points.geometry.getAttribute('position').needsUpdate = true;
+    const attribute = this.points.geometry.getAttribute('position') as THREE.BufferAttribute;
+    attribute.clearUpdateRanges();
+    attribute.addUpdateRange(0, active);
+    attribute.needsUpdate = true;
     this.points.position.copy(center);
   }
 

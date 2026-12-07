@@ -12,6 +12,7 @@ import './styles/responsive.css';
 import './styles/scrollbars.css';
 import { GameEngine } from './game/GameEngine';
 import { UIManager } from './ui/UIManager';
+import { bindInterfaceSounds } from './ui/InterfaceSounds';
 
 async function bootstrap() {
   const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
@@ -20,6 +21,7 @@ async function bootstrap() {
 
   const ui = new UIManager(engine);
   ui.init();
+  bindInterfaceSounds(engine.audio);
   (window as unknown as { __kdcwEngine?: GameEngine }).__kdcwEngine = engine;
 }
 

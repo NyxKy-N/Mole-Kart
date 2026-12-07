@@ -513,27 +513,22 @@ export class UIManager {
 
   private bindTitleEvents(): void {
     document.getElementById('btn-edition-mk1')?.addEventListener('click', () => {
-      void this.engine.audio.playSfx(60003, 0.8);
       this.applyEdition('mk1', true);
     });
     document.getElementById('btn-edition-mk2')?.addEventListener('click', () => {
-      void this.engine.audio.playSfx(60003, 0.8);
       this.applyEdition('mk2', true);
     });
     document.getElementById('btn-mode-prop')!.addEventListener('click', () => {
-      void this.engine.audio.playSfx(60003, 0.8);
       this.selectedMode = 'prop';
       this.practiceSelected = false;
       this.openCharacterSelect();
     });
     document.getElementById('btn-mode-timing')!.addEventListener('click', () => {
-      void this.engine.audio.playSfx(60003, 0.8);
       this.selectedMode = 'timing';
       this.practiceSelected = false;
       this.openCharacterSelect();
     });
     document.getElementById('btn-mode-race')!.addEventListener('click', () => {
-      void this.engine.audio.playSfx(60003, 0.8);
       this.selectedMode = 'race';
       this.practiceSelected = false;
       this.openCharacterSelect();
@@ -544,23 +539,18 @@ export class UIManager {
       this.openCharacterSelect();
     });
     document.getElementById('btn-mode-online')!.addEventListener('click', () => {
-      void this.engine.audio.playSfx(60003, 0.8);
       this.openLobby();
     });
     document.getElementById('btn-open-settings-title')!.addEventListener('click', () => {
-      void this.engine.audio.playSfx(60003, 0.8);
       this.openSettings();
     });
     document.getElementById('btn-open-records-title')?.addEventListener('click', () => {
-      void this.engine.audio.playSfx(60003, 0.8);
       this.openRecordsModal();
     });
     document.getElementById('btn-open-chapters-title')?.addEventListener('click', () => {
-      void this.engine.audio.playSfx(60003, 0.8);
       this.openChaptersModal();
     });
     document.getElementById('btn-open-career-title')?.addEventListener('click', () => {
-      void this.engine.audio.playSfx(60003, 0.8);
       this.openCareerModal();
     });
   }
@@ -616,7 +606,6 @@ export class UIManager {
       ['btn-tracks-custom', 'custom'],
     ] as const) {
       document.getElementById(id)?.addEventListener('click', () => {
-        void this.engine.audio.playSfx(60003, 0.75);
         this.trackCategory = cat;
         if (this.screens.track.classList.contains('active')) {
           this.theme.setMenuTheme(cat === 'mk1' ? 'mk1' : 'mk2');
@@ -625,12 +614,10 @@ export class UIManager {
       });
     }
     document.getElementById('btn-track-random')?.addEventListener('click', () => {
-      void this.engine.audio.playSfx(60003, 0.85);
       this.randomRace = !this.randomRace;
       this.updateTrackPreview(this.selectedTrack);
     });
     document.getElementById('btn-open-records-track')?.addEventListener('click', () => {
-      void this.engine.audio.playSfx(60003, 0.8);
       this.openRecordsModal();
     });
   }
@@ -710,7 +697,6 @@ export class UIManager {
   private bindFullscreenControls(): void {
     document.querySelectorAll('.btn-fs').forEach((el) => {
       el.addEventListener('click', () => {
-        void this.engine.audio.playSfx(60003, 0.75);
         void this.toggleFullscreen();
       });
     });
@@ -755,6 +741,7 @@ export class UIManager {
   }
 
   private showLobbyNotice(text: string, isWarn = false): void {
+    if (isWarn) void this.engine.audio.playSfx('ui-error', 0.65);
     const el = document.getElementById('lobby-notice')!;
     el.textContent = text;
     el.classList.remove('hidden', 'warn');
@@ -852,7 +839,6 @@ export class UIManager {
         if (picked) {
           this.selectedEvoTier = picked.tier ?? this.selectedEvoTier;
           this.selectCar(picked);
-          void this.engine.audio.playSfx(60003, 0.7);
           this.mp.updateLocalPlayer({ carId: picked.id, carLevel: this.kartLevel(picked), accessories: this.selectedAccessories });
         }
       });
@@ -860,7 +846,6 @@ export class UIManager {
 
     for (const [id, ed] of [['btn-lobby-ed-mk1', 'mk1'], ['btn-lobby-ed-mk2', 'mk2']] as const) {
       document.getElementById(id)?.addEventListener('click', () => {
-        void this.engine.audio.playSfx(60003, 0.7);
         this.lobbyCharEdition = ed;
         this.renderLobbyCharStrip();
         if (lobbyKartSelect) {
@@ -879,7 +864,6 @@ export class UIManager {
       el.addEventListener('click', () => {
         const text = (el as HTMLElement).dataset.emote;
         if (text) {
-          void this.engine.audio.playSfx(60003, 0.65);
           this.mp.sendLobbyEmote(text);
         }
       });
@@ -921,7 +905,6 @@ export class UIManager {
     };
 
     document.getElementById('btn-lobby-back')!.addEventListener('click', () => {
-      void this.engine.audio.playSfx(60003, 0.8);
       if (this.mp.isConnected) {
         this.mp.leaveRoom(true);
       }
@@ -976,7 +959,6 @@ export class UIManager {
     }
     document.getElementById('btn-lobby-random')?.addEventListener('click', () => {
       if (!this.mp.isHost) return;
-      void this.engine.audio.playSfx(60003, 0.75);
       this.mp.updateHostSettings({ randomRace: !this.mp.lobbyState?.randomRace });
     });
 
@@ -1050,13 +1032,11 @@ export class UIManager {
     document.getElementById('btn-lobby-ready')!.addEventListener('click', () => {
       const me = this.mp.lobbyState?.players.find((p) => p.peerId === this.mp.localPeerId);
       if (!me || me.isHost) return;
-      void this.engine.audio.playSfx(60003, 0.75);
       this.mp.updateLocalPlayer({ ready: !me.ready });
     });
 
     document.getElementById('btn-lobby-start')!.addEventListener('click', () => {
       if (!this.mp.isHost || !this.mp.lobbyState || this.checkingHostTrack) return;
-      void this.engine.audio.playSfx(60003, 0.85);
       const st = this.mp.lobbyState;
       const cupTotal = st.cupRaces === 3 || st.cupRaces === 4 ? st.cupRaces : 0;
       if (cupTotal === 3 || cupTotal === 4) {
@@ -1078,7 +1058,6 @@ export class UIManager {
     });
 
     document.getElementById('btn-lobby-leave')!.addEventListener('click', () => {
-      void this.engine.audio.playSfx(60003, 0.8);
       this.mp.leaveRoom(true);
       this.cupState = null;
       this.stopIcePolling();
@@ -1599,6 +1578,7 @@ export class UIManager {
       this.engine.cleanupRace();
     } catch (error) {
       console.error('Race loading failed', error);
+      void this.engine.audio.playSfx('ui-error', 0.75);
       this.engine.cleanupRace();
       this.clearMinimapHud();
       if (!this.screens.loading.classList.contains('active')) return false;
@@ -1884,7 +1864,6 @@ export class UIManager {
         chip.type = 'button';
         chip.disabled = locked;
         chip.addEventListener('click', () => {
-          void this.engine.audio.playSfx(60003, 0.7);
           onPick(item);
         });
       }
@@ -1937,7 +1916,6 @@ export class UIManager {
           btn.insertAdjacentHTML('beforeend', `<span class="acc-lock">${LOCK_MARK}</span>`);
         }
         btn.addEventListener('click', () => {
-          void this.engine.audio.playSfx(60003, 0.7);
           this.selectedAccessories = { ...this.selectedAccessories, [s.key]: lvl };
           this.storage.updatePreferences({ accessories: this.selectedAccessories });
           this.mp.updateLocalPlayer({ accessories: this.selectedAccessories });
@@ -1955,7 +1933,6 @@ export class UIManager {
   private initCharacterAndKartControls(): void {
     for (const [id, ed] of [['btn-chars-mk1', 'mk1'], ['btn-chars-mk2', 'mk2']] as const) {
       document.getElementById(id)?.addEventListener('click', () => {
-        void this.engine.audio.playSfx(60003, 0.75);
         this.applyEdition(ed, true);
         if (this.screens.character.classList.contains('active')) {
           this.selectCharacter(this.selectedChar);
@@ -1964,7 +1941,6 @@ export class UIManager {
     }
     for (const [id, ed] of [['btn-karts-mk1', 'mk1'], ['btn-karts-mk2', 'mk2']] as const) {
       document.getElementById(id)?.addEventListener('click', () => {
-        void this.engine.audio.playSfx(60003, 0.75);
         this.kartTabEdition = ed;
         this.refreshKartPickerForEdition();
         const groups = this.getUniqueKartGroups(ed);
@@ -1975,12 +1951,10 @@ export class UIManager {
       });
     }
     document.getElementById('btn-char-back')?.addEventListener('click', () => {
-      void this.engine.audio.playSfx(60003, 0.8);
       this.engine.hideShowcase();
       this.showScreen('title');
     });
     document.getElementById('btn-char-next')?.addEventListener('click', () => {
-      void this.engine.audio.playSfx(60003, 0.8);
       this.engine.hideShowcase();
       this.buildTrackGrid();
       this.showScreen('track');
@@ -2000,7 +1974,6 @@ export class UIManager {
         const picked = this.resolveCarForGroup(sel.value, this.selectedEvoTier, this.kartTabEdition);
         if (picked) {
           this.selectedEvoTier = picked.tier ?? this.selectedEvoTier;
-          void this.engine.audio.playSfx(60003, 0.7);
           this.selectCar(picked);
         }
       });
@@ -2015,7 +1988,6 @@ export class UIManager {
       const next = nextGrp ? this.resolveCarForGroup(nextGrp.groupKey, this.selectedEvoTier, this.kartTabEdition) : undefined;
       if (next) {
         this.selectedEvoTier = next.tier ?? this.selectedEvoTier;
-        void this.engine.audio.playSfx(60003, 0.7);
         this.selectCar(next);
       }
     };
@@ -2598,12 +2570,10 @@ export class UIManager {
         </div>
       `;
       btn.addEventListener('click', () => {
-        void this.engine.audio.playSfx(60003, 0.8);
         this.randomRace = false;
         this.updateTrackPreview(t);
       });
       btn.addEventListener('dblclick', () => {
-        void this.engine.audio.playSfx(60003, 0.85);
         void this.launchRace(t);
       });
       grid.appendChild(btn);
@@ -2612,14 +2582,12 @@ export class UIManager {
     this.updateTrackPreview(this.selectedTrack);
 
     document.getElementById('btn-track-back')!.onclick = () => {
-      void this.engine.audio.playSfx(60003, 0.8);
       this.openCharacterSelect(false);
     };
 
     const startBtn = document.getElementById('btn-track-start') as HTMLButtonElement | null;
     if (startBtn) {
       startBtn.onclick = () => {
-        void this.engine.audio.playSfx(60003, 0.85);
         void this.launchRace(this.selectedTrack || tracks[0]);
       };
     }
@@ -2773,12 +2741,10 @@ export class UIManager {
     };
     document.getElementById('btn-camera-hud')?.addEventListener('click', switchCamera);
     document.getElementById('btn-spec-prev')?.addEventListener('click', () => {
-      void this.engine.audio.playSfx(60003, 0.7);
       this.engine.cycleSpectateTarget(-1);
       this.setupMinimapFromEngine();
     });
     document.getElementById('btn-spec-next')?.addEventListener('click', () => {
-      void this.engine.audio.playSfx(60003, 0.7);
       this.engine.cycleSpectateTarget(1);
       this.setupMinimapFromEngine();
     });
@@ -2805,7 +2771,6 @@ export class UIManager {
         return;
       }
       if (!this.mp.isHost || !this.mp.lobbyState) return;
-      void this.engine.audio.playSfx(60003, 0.85);
       this.cupState.currentRaceIndex = nextIdx;
       const nextTrackId = this.cupState.trackOrder[nextIdx] ?? this.mp.lobbyState.trackId;
       this.mp.updateHostSettings({
@@ -2819,12 +2784,10 @@ export class UIManager {
     document.getElementById('btn-results-next-chapter')?.addEventListener('click', () => {
       const next = this.getNextChapter();
       if (!next) return;
-      void this.engine.audio.playSfx(60003, 0.85);
       void this.launchChapter(next);
     });
 
     document.getElementById('btn-play-again')!.addEventListener('click', () => {
-      void this.engine.audio.playSfx(60003, 0.8);
       if (this.engine.isOnline) {
         if (this.mp.isHost) {
           this.mp.broadcastReturnToLobby();
@@ -2841,7 +2804,6 @@ export class UIManager {
       else this.restartCurrentRace();
     });
     document.getElementById('btn-change-track')!.addEventListener('click', () => {
-      void this.engine.audio.playSfx(60003, 0.8);
       if (this.engine.isOnline) return;
       this.activeChapterRunning = null;
       this.lastChapterResult = null;
@@ -2852,7 +2814,6 @@ export class UIManager {
       void this.engine.audio.playBgm(60002);
     });
     document.getElementById('btn-back-title')!.addEventListener('click', () => {
-      void this.engine.audio.playSfx(60003, 0.8);
       const wasOnline = this.engine.isOnline;
       if (wasOnline) {
         this.mp.leaveRoom(true);
@@ -3094,7 +3055,6 @@ export class UIManager {
             </div>
           `;
           const launchMk1 = (mode: RaceMode) => {
-            void this.engine.audio.playSfx(60003, 0.85);
             if (this.chaptersDialog.open) this.chaptersDialog.close();
             this.selectedMode = mode;
             this.practiceSelected = false;
@@ -3136,7 +3096,6 @@ export class UIManager {
       btn.setAttribute('aria-selected', String(arc.key === this.activeChapterArc));
       btn.innerHTML = `${charInfo ? `<img src="${this.charIconPath(charInfo)}" alt="" />` : ''}<span>${escapeHtml(arc.name)}</span><small class="mono">${arcStars}/${arcChapters.length * 3}</small>`;
       btn.addEventListener('click', () => {
-        void this.engine.audio.playSfx(60003, 0.7);
         this.activeChapterArc = arc.key;
         this.renderChaptersModal();
       });
@@ -3175,7 +3134,6 @@ export class UIManager {
         </div>
       `;
       card.querySelector('.chapter-play-btn')!.addEventListener('click', () => {
-        void this.engine.audio.playSfx(60003, 0.85);
         if (this.chaptersDialog.open) this.chaptersDialog.close();
         void this.launchChapter(ch);
       });
@@ -3602,7 +3560,6 @@ export class UIManager {
     });
     for (const [id, ed] of [['btn-chapters-mk1', 'mk1'], ['btn-chapters-mk2', 'mk2']] as const) {
       document.getElementById(id)?.addEventListener('click', () => {
-        void this.engine.audio.playSfx(60003, 0.75);
         this.chaptersTabEdition = ed;
         this.renderChaptersModal();
       });
@@ -3613,7 +3570,6 @@ export class UIManager {
       ['btn-records-custom', 'custom'],
     ] as const) {
       document.getElementById(id)?.addEventListener('click', () => {
-        void this.engine.audio.playSfx(60003, 0.75);
         this.recordsCategory = cat;
         this.renderRecordsList();
       });
@@ -3950,9 +3906,13 @@ export class UIManager {
     }, dur);
   }
 
+  private lastLightningFlash = -Infinity;
+
   private triggerLightningFlash(): void {
     const el = document.getElementById('hud-lightning-flash');
-    if (!el) return;
+    const now = performance.now();
+    if (!el || now - this.lastLightningFlash < 330) return;
+    this.lastLightningFlash = now;
     el.classList.remove('active');
     void el.offsetWidth;
     el.classList.add('active');

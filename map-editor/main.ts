@@ -21,6 +21,9 @@ import type { TrackPlacedSolid } from '../src/types';
 import { draftKey, planMerge, readDraft, readLegacyDrafts, sameDirection } from './drafts';
 import { setupTrial } from './trial';
 import { openModelLibrary, takeModelLibraryReturn } from './library-session';
+import { bindEditorSounds } from '../src/ui/InterfaceSounds';
+
+bindEditorSounds();
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const button = (id: string) => byId<HTMLButtonElement>(id);

@@ -103,7 +103,7 @@ export class AssetLoader {
 
   async init(): Promise<void> {
     const [config, audio, chapters] = await Promise.all([
-      fetchAsset<GameConfig>(this.asset('assets/data/game_config.json?v=12'), res => res.json(), 'no-cache'),
+      fetchAsset<GameConfig>(this.asset('assets/data/game_config.json?v=13'), res => res.json(), 'no-cache'),
       fetchAsset<Record<string, string>>(this.asset('assets/audio/manifest.json?v=3'), res => res.json()),
       fetchAsset<{ arcs?: ChapterArcConfig[]; chapters?: ChapterLevelConfig[] }>(
         this.asset('assets/data/chapters.json?v=3'), res => res.json(),
@@ -648,7 +648,7 @@ export class AssetLoader {
     const approvedFile = !placements && configTrack?.placementLayouts?.[reversed ? 'reverse' : 'forward'];
     if (approvedFile) {
       if (!/^[\w-]+\.json$/.test(approvedFile)) throw new Error('Invalid approved layout file');
-      placements = await fetchAsset(this.asset(`assets/tracks/${trackId}/${approvedFile}${query}`),
+      placements = await fetchAsset(this.asset(`assets/tracks/${trackId}/${approvedFile}?layout=2`),
         async res => parseTrackPlacementLayout(await res.json()), 'no-cache');
       if (placements.trackId !== trackId || placements.reversed !== reversed) throw new Error('Approved layout direction mismatch');
     }

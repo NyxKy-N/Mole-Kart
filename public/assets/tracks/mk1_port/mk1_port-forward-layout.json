@@ -98,7 +98,8 @@
       "rise": 1.8,
       "distance": 0,
       "arc": 5,
-      "landingOffset": 0
+      "landingOffset": 0,
+      "hidden": true
     },
     {
       "id": "4ed3026b-0701-487e-9943-2cf94523e594",

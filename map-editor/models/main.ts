@@ -177,7 +177,7 @@ for (const [button, step] of [[previous, -1], [next, 1]] as const) {
 }
 applyFilters();
 
-void fetch(new URL('assets/data/game_config.json?v=12', base)).then(response => {
+void fetch(new URL('assets/data/game_config.json?v=13', base)).then(response => {
   if (!response.ok) return;
   return response.json() as Promise<GameConfig>;
 }).then(config => {

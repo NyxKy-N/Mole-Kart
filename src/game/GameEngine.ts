@@ -931,7 +931,7 @@ export class GameEngine {
 
     this.karts = [];
     this.aiControllers.clear();
-    const grid = expandStartingGrid(loaded.meta.startGrid, roster.length, this.graph, this.collision);
+    const grid = expandStartingGrid(loaded.meta, roster.length, this.graph, this.collision);
     const slots = roster.length > 1 ? shuffled(roster.map((_, index) => index)) : [0];
     let trialStart: PracticeStop | undefined;
     if (trial?.rampId) {
@@ -975,7 +975,7 @@ export class GameEngine {
 
       kart.reset(trialStart?.pos ?? startPos, trialStart?.forward ?? startFwd);
       kart.rank = slotIndex + 1;
-      if (slotIndex >= loaded.meta.startGrid.length && slot) kart.armRearGridStart();
+      if (slot?.row) kart.armRearGridStart();
       this.wireKartItemCallback(kart);
       this.karts.push(kart);
       if (i > 0) {
@@ -1124,7 +1124,7 @@ export class GameEngine {
 
     this.karts = [];
     this.aiControllers.clear();
-    const grid = expandStartingGrid(loaded.meta.startGrid, roster.length, this.graph, this.collision);
+    const grid = expandStartingGrid(loaded.meta, roster.length, this.graph, this.collision);
     const slots = shuffled(roster.map((_, index) => index));
 
     for (let i = 0; i < roster.length; i++) {
@@ -1145,7 +1145,7 @@ export class GameEngine {
       if (gh.hit) startPos.y = gh.y + 0.08;
       kart.reset(startPos, startFwd);
       kart.rank = slotIndex + 1;
-      if (slotIndex >= loaded.meta.startGrid.length && slot) kart.armRearGridStart();
+      if (slot?.row) kart.armRearGridStart();
       this.wireKartItemCallback(kart);
       this.karts.push(kart);
       if (i > 0) {
@@ -1322,7 +1322,7 @@ export class GameEngine {
     this.karts = [];
     this.aiControllers.clear();
     this.localKartIndex = 0;
-    const grid = expandStartingGrid(loaded.meta.startGrid, payload.slots.length, this.graph, this.collision);
+    const grid = expandStartingGrid(loaded.meta, payload.slots.length, this.graph, this.collision);
     const cars = this.loader.getCars();
     const isRejoin = typeof payload.rejoinSlotIndex === 'number' && payload.rejoinSlotIndex >= 0;
 
@@ -1368,7 +1368,7 @@ export class GameEngine {
       }
 
       kart.reset(startPos, startFwd);
-      if (!isRejoin && ctrlType !== 'remote' && i >= loaded.meta.startGrid.length && grid[i]) {
+      if (!isRejoin && ctrlType !== 'remote' && gridSlot?.row) {
         kart.armRearGridStart();
       }
       kart.rank = i + 1;
@@ -1480,7 +1480,7 @@ export class GameEngine {
 
     this.karts = [];
     this.aiControllers.clear();
-    const grid = expandStartingGrid(loaded.meta.startGrid, payload.slots.length, this.graph, this.collision);
+    const grid = expandStartingGrid(loaded.meta, payload.slots.length, this.graph, this.collision);
     const cars = this.loader.getCars();
 
     for (let i = 0; i < payload.slots.length; i++) {
@@ -2105,7 +2105,7 @@ export class GameEngine {
     if (!this.activeTrack || !this.collision || !this.graph) return;
     this.audio.stopDrift();
     this.audio.setDrillVolume(0);
-    const grid = expandStartingGrid(this.activeTrack.meta.startGrid, this.karts.length, this.graph, this.collision);
+    const grid = expandStartingGrid(this.activeTrack.meta, this.karts.length, this.graph, this.collision);
     const authoredSlots = this.karts.map((_, index) => index);
     const slots = this.isOnline || this.practice ? authoredSlots : shuffled(authoredSlots);
     for (let i = 0; i < this.karts.length; i++) {
@@ -2122,7 +2122,7 @@ export class GameEngine {
         if (ghAny.hit) startPos.y = ghAny.y + 0.08;
       }
       k.reset(startPos, startFwd);
-      if (k.controlType !== 'remote' && slotIndex >= this.activeTrack.meta.startGrid.length && slot) {
+      if (k.controlType !== 'remote' && slot?.row) {
         k.armRearGridStart();
       }
       k.rank = slotIndex + 1;

@@ -1875,6 +1875,10 @@
       "bgmId": 10201,
       "thumb": "mk1/tracks/mk1_farm.png",
       "assetRevision": "mk1v1",
+      "placementLayouts": {
+        "forward": "mk1_farm-forward-layout.json",
+        "reverse": "mk1_farm-reverse-layout.json"
+      },
       "minimap": "mk1/minimaps/mk1_farm.png",
       "waypoint": "waypoint_farm",
       "medalTimes": null
@@ -1892,6 +1896,10 @@
       "minimap": "mk1/minimaps/mogu.png",
       "waypoint": "waypoint_mogu",
       "assetRevision": "mk1v1",
+      "placementLayouts": {
+        "forward": "mogu-forward-layout.json",
+        "reverse": "mogu-reverse-layout.json"
+      },
       "edition": "mk1"
     },
     {

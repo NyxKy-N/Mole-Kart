@@ -4,6 +4,7 @@ import type { RaceGraph } from './RaceGraph';
 import type { TrackCollision } from './TrackCollision';
 
 type Grid = TrackMeta['startGrid'];
+type RaceSlot = Grid[number] & { row?: number };
 
 export function shuffled<T>(values: readonly T[]): T[] {
   const result = values.slice();
@@ -14,9 +15,15 @@ export function shuffled<T>(values: readonly T[]): T[] {
   return result;
 }
 
-export function expandStartingGrid(authored: Grid, count: number, graph: RaceGraph, collision: TrackCollision): Grid {
+export function expandStartingGrid(meta: TrackMeta, count: number, graph: RaceGraph, collision: TrackCollision): RaceSlot[] {
+  const authored = meta.startGrid;
+  const perRow = count === 6 ? 6 : count === 8 || count === 10 ? count / 2 : 0;
+  if (perRow && authored.length) {
+    const formation = buildAlignedGrid(authored, meta.centeredPlacementStart === true, count, perRow, collision);
+    if (formation) return formation;
+  }
   if (authored.length >= count || !authored.length) return authored;
-  const grid = [...authored];
+  const grid: RaceSlot[] = [...authored];
   const center = new THREE.Vector3();
   for (const slot of authored) center.add(new THREE.Vector3(...slot.pos));
   center.divideScalar(authored.length);
@@ -40,6 +47,7 @@ export function expandStartingGrid(authored: Grid, count: number, graph: RaceGra
       slot: String(grid.length),
       pos: [point.x, floor.y + 0.08, point.z],
       forward: [facing.x, 0, facing.z],
+      row: 1,
     });
   };
 
@@ -58,4 +66,52 @@ export function expandStartingGrid(authored: Grid, count: number, graph: RaceGra
     for (const lane of lanes) trySlot(row.pos.clone().addScaledVector(right, lane), facing, depth < 32);
   }
   return grid;
+}
+
+function buildAlignedGrid(
+  authored: Grid, centered: boolean, count: number, perRow: number, collision: TrackCollision,
+): RaceSlot[] | undefined {
+  const forward = new THREE.Vector3(...authored[0].forward).setY(0).normalize();
+  if (forward.lengthSq() < 0.9) return;
+  const across = new THREE.Vector3(forward.z, 0, -forward.x);
+  const center = new THREE.Vector3(...authored[0].pos);
+  if (!centered) {
+    const authoredFloor = collision.raycastRoadColumn(center.x, center.z, center.y);
+    if (authoredFloor.hit) center.y = authoredFloor.y;
+    const offsets = authored.map(slot => new THREE.Vector3(...slot.pos).sub(center));
+    const lanes = offsets.map(offset => offset.dot(across));
+    center.addScaledVector(across, (Math.min(...lanes) + Math.max(...lanes)) * 0.5);
+    center.addScaledVector(forward, Math.max(...offsets.map(offset => offset.dot(forward))));
+  }
+
+  const directions = [forward, across, forward.clone().negate(), across.clone().negate()];
+  const floorAt = (point: THREE.Vector3) => {
+    const floor = collision.raycastRoadColumn(point.x, point.z, point.y);
+    if (!floor.hit || Math.abs(floor.y - point.y) > 3.2 || floor.normal.y < 0.7) return;
+    const contact = collision.raycastGround(point.x, floor.y + 0.25, point.z, 3.5);
+    if (!contact.hit || (contact.surface !== 'road' && contact.surface !== 'boost') ||
+      Math.abs(contact.y - floor.y) > 0.45) return;
+    return floor;
+  };
+  for (const depth of [0, 1.5, 3, 5, 8, 12, 17, 23]) {
+    for (const laneShift of [0, -0.75, 0.75, -1.5, 1.5, -2.5, 2.5, -3.5, 3.5]) {
+      for (const spacing of [3.1, 2.85, 2.6, 2.4]) {
+        const grid: RaceSlot[] = [];
+        for (let i = 0; i < count; i++) {
+          const row = Math.floor(i / perRow);
+          const lane = (i % perRow - (perRow - 1) / 2) * spacing + laneShift;
+          const point = center.clone().addScaledVector(across, lane).addScaledVector(forward, -(depth + row * 5));
+          const floor = floorAt(point);
+          if (!floor) break;
+          point.y = floor.y + 0.08;
+          if (!collision.isClearOfPlacedModels(point) || directions.some(dir => {
+            const edge = point.clone().addScaledVector(dir, 0.85);
+            return !floorAt(edge) || collision.raycastWall(point.clone().add(new THREE.Vector3(0, 0.65, 0)), dir, 1.25) < 1.2;
+          })) break;
+          grid.push({ slot: String(i), pos: point.toArray(), forward: forward.toArray(), row });
+        }
+        if (grid.length === count) return grid;
+      }
+    }
+  }
 }

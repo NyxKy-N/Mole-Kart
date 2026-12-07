@@ -496,7 +496,11 @@ export async function applyTrackPlacementLayout(
   ground.setExtraSurfaces(mushroomCaps);
   meta.placedSolids = solids;
   if (layout.start) {
-    meta.startGrid = buildPlacementStartingGrid(layout.start, meta.startGrid, ground, solids) ?? meta.startGrid;
+    const grid = buildPlacementStartingGrid(layout.start, meta.startGrid, ground, solids);
+    if (grid) {
+      meta.startGrid = grid;
+      meta.centeredPlacementStart = true;
+    }
   }
   for (const part of layout.parts) {
     if (part.kind === 'model') continue;

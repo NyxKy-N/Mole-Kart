@@ -770,16 +770,19 @@ export class ItemSystem {
 
       for (const k of karts) {
         if (k.finished || k.heldProp !== 'NONE' || k.rouletteTimer > 0) continue;
-        const midX = (k.pos.x + k.prevPos.x) * 0.5;
-        const midY = (k.pos.y + k.prevPos.y) * 0.5;
-        const midZ = (k.pos.z + k.prevPos.z) * 0.5;
-        const dx = k.pos.x - box.pos.x;
-        const dz = k.pos.z - box.pos.z;
-        const mdx = midX - box.pos.x;
-        const mdz = midZ - box.pos.z;
-        const dSq = Math.min(dx * dx + dz * dz, mdx * mdx + mdz * mdz);
-        const dy = Math.min(Math.abs(k.pos.y - box.pos.y), Math.abs(midY - box.pos.y));
-        if (dSq < 5.5 && dy < 2.6) {
+        const x = k.prevPos.x - box.pos.x;
+        const y = k.prevPos.y - box.pos.y;
+        const z = k.prevPos.z - box.pos.z;
+        const dx = k.pos.x - k.prevPos.x;
+        const dy = k.pos.y - k.prevPos.y;
+        const dz = k.pos.z - k.prevPos.z;
+        const halfHeight = 2.6;
+        if (Math.min(y, y + dy) >= halfHeight || Math.max(y, y + dy) <= -halfHeight) continue;
+        const closer = -(x * dx + z * dz) / (dx * dx + dz * dz || 1);
+        const low = dy === 0 ? 0 : (Math.sign(dy) * -halfHeight - y) / dy;
+        const high = dy === 0 ? 1 : (Math.sign(dy) * halfHeight - y) / dy;
+        const t = THREE.MathUtils.clamp(closer, Math.max(0, low), Math.min(1, high));
+        if ((x + t * dx) ** 2 + (z + t * dz) ** 2 < 2.55 ** 2) {
           box.active = false;
           box.mesh.visible = false;
           box.respawnTimer = this.crazyItems ? 2.0 : 4.0;

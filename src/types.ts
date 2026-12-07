@@ -395,6 +395,7 @@ export interface TrackMeta {
   propBoxHeightOffsets?: number[];
   waypoints: [number, number, number][];
   startGrid: { slot: string; pos: [number, number, number]; forward: [number, number, number] }[];
+  centeredPlacementStart?: boolean;
   recoverPoints: { name: string; pos: [number, number, number]; forward: [number, number, number] }[];
   speedUps: TrackTriggerBox[];
   jumpPlatforms: TrackTriggerBox[];

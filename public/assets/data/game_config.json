@@ -1972,7 +1972,11 @@
       "assetRevision": "mk1v1",
       "minimap": "mk1/minimaps/mk1_manor.png",
       "waypoint": "waypoint_manor",
-      "medalTimes": null
+      "medalTimes": null,
+      "placementLayouts": {
+        "forward": "mk1_manor-forward-layout.json",
+        "reverse": "mk1_manor-reverse-layout.json"
+      }
     },
     {
       "id": "mk1_maple",
@@ -1988,7 +1992,11 @@
       "assetRevision": "mk1v1",
       "minimap": "mk1/minimaps/mk1_maple.png",
       "waypoint": "waypoint_maple",
-      "medalTimes": null
+      "medalTimes": null,
+      "placementLayouts": {
+        "forward": "mk1_maple-forward-layout.json",
+        "reverse": "mk1_maple-reverse-layout.json"
+      }
     },
     {
       "id": "mk1_factory",
@@ -2004,7 +2012,11 @@
       "assetRevision": "mk1v1",
       "minimap": "mk1/minimaps/mk1_factory.png",
       "waypoint": "waypoint_factory",
-      "medalTimes": null
+      "medalTimes": null,
+      "placementLayouts": {
+        "forward": "mk1_factory-forward-layout.json",
+        "reverse": "mk1_factory-reverse-layout.json"
+      }
     },
     {
       "id": "novice",

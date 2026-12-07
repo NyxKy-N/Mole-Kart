@@ -4,11 +4,11 @@ const TAU = Math.PI * 2;
 type Voice = [delay: number, duration: number, startHz: number, endHz: number, gain: number, rasp?: number];
 
 const cues: Record<string, Voice[]> = {
-  '40002': [[0, .31, 165, 630, .43, .32], [.06, .48, 510, 990, .27, .65]],
+  '40002': [[0, .29, 162, 550, .39], [.05, .40, 440, 940, .22, .15]],
   '40011': [[0, .14, 530, 710, .4], [.08, .19, 800, 900, .33]],
   '40012': [[0, .14, 600, 800, .37], [.075, .19, 800, 1060, .35], [.15, .26, 1060, 1270, .31]],
-  'drift-boost-small': [[0, .26, 185, 870, .39, .52], [.06, .23, 720, 1090, .25]],
-  'drift-boost-big': [[0, .46, 135, 760, .45, .55], [.045, .36, 550, 1400, .27], [.15, .29, 1050, 1800, .15]],
+  'drift-boost-small': [[0, .24, 200, 820, .4, .16], [.048, .21, 700, 1060, .2]],
+  'drift-boost-big': [[0, .41, 126, 660, .43, .18], [.045, .32, 490, 1140, .29], [.13, .26, 950, 1510, .16]],
   '51001': [[0, .24, 710, 235, .38, .67]],
   '51002': [[0, .26, 205, 64, .48, .48], [.04, .15, 456, 125, .18, .42]],
   '51201': [[0, .22, 370, 180, .41, .18], [.06, .18, 660, 240, .17, .45]],
@@ -53,6 +53,7 @@ const cues: Record<string, Voice[]> = {
   'kart-wall': [[0, .24, 170, 72, .43, .58]],
   'kart-water': [[0, .42, 500, 140, .35, .76], [.10, .45, 122, 60, .22, .44]],
   'kart-reset': [[0, .20, 300, 490, .30], [.1, .23, 560, 840, .23]],
+  'item-box-pickup': [[0, .08, 470, 840, .38], [.045, .11, 790, 1270, .24]],
   'item-warning': [[0, .13, 760, 990, .40], [.065, .12, 1120, 840, .29]],
   'item-cloud-end': [[0, .21, 1000, 260, .32, .72], [.11, .33, 130, 55, .28, .48]],
   'item-star-end': [[0, .17, 980, 750, .27], [.09, .20, 620, 470, .24]],
@@ -97,10 +98,42 @@ export function makeRaceCue(context: BaseAudioContext, id: string, variant = 0):
 }
 
 const continuousEffects = {
-  skid: [.13, .36, .44, 24, 1330, 79],
   drill: [.10, .57, .33, 29, 172, 44],
-  nitro: [.18, .45, .32, 23, 515, 38],
+  nitro: [.08, .68, .06, 13, 410, 23],
 } as const;
+
+export const DRIFT_LOOP_START = .16;
+
+export function makeDriftSkid(context: BaseAudioContext): AudioBuffer {
+  const buffer = context.createBuffer(1, Math.round(1.48 * RATE), RATE);
+  const samples = buffer.getChannelData(0);
+  const random = randomSeed(1493);
+  let phase = 0, upperPhase = 0, slowNoise = 0, fastNoise = 0;
+  for (let i = 0; i < samples.length; i++) {
+    const time = i / RATE;
+    const bite = Math.exp(-time * 28);
+    const flutter = Math.sin(TAU * time * 8.2);
+    const noise = random();
+    slowNoise += (noise - slowNoise) * .14;
+    fastNoise += (noise - fastNoise) * .47;
+    const pitch = 1490 + 375 * bite + 85 * flutter + 49 * Math.sin(TAU * time * 2.8) + 115 * slowNoise;
+    phase += TAU * pitch / RATE;
+    upperPhase += TAU * (pitch * 1.53 + 95 * Math.sin(TAU * time * 4.5)) / RATE;
+    const squeal = .29 * Math.sin(phase) + .13 * Math.sin(upperPhase) + .042 * Math.sin(2 * phase);
+    const friction = (fastNoise - slowNoise) * (.41 + .30 * bite);
+    const attack = Math.min(1, time / .005);
+    samples[i] = attack * (squeal * (.82 + .16 * flutter) + friction) * (1 + .38 * bite);
+  }
+  // Match the seam to the signal immediately before the loop starts.
+  const blend = Math.round(.045 * RATE);
+  const loopStart = Math.round(DRIFT_LOOP_START * RATE);
+  for (let i = 0; i < blend; i++) {
+    const tail = samples.length - blend + i;
+    const mix = .5 - .5 * Math.cos(Math.PI * i / (blend - 1));
+    samples[tail] = samples[tail] * (1 - mix) + samples[loopStart - blend + i] * mix;
+  }
+  return buffer;
+}
 
 export function makeTreadLoop(context: BaseAudioContext, effect: keyof typeof continuousEffects): AudioBuffer {
   const [cutoff, body, texture, pulseRate, resonance, decay] = continuousEffects[effect];

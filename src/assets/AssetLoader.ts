@@ -104,8 +104,8 @@ export class AssetLoader {
 
   async init(): Promise<void> {
     const [config, audio, chapters] = await Promise.all([
-      fetchAsset<GameConfig>(this.asset('assets/data/game_config.json?v=15'), res => res.json(), 'no-cache'),
-      fetchAsset<Record<string, string>>(this.asset('assets/audio/manifest.json?v=3'), res => res.json()),
+      fetchAsset<GameConfig>(this.asset('assets/data/game_config.json?v=16'), res => res.json(), 'no-cache'),
+      fetchAsset<Record<string, string>>(this.asset('assets/audio/manifest.json?v=4'), res => res.json()),
       fetchAsset<{ arcs?: ChapterArcConfig[]; chapters?: ChapterLevelConfig[] }>(
         this.asset('assets/data/chapters.json?v=3'), res => res.json(),
       ).catch(() => null),
@@ -636,7 +636,7 @@ export class AssetLoader {
       if (file && !/^[\w-]+\.json$/.test(file)) throw new Error('Invalid approved layout file');
       const [meta, layout] = await Promise.all([
         fetchAsset<TrackMeta>(this.asset(`assets/tracks/${trackId}/meta.json${query}`), res => res.json(), 'no-cache'),
-        file ? fetchAsset(this.asset(`assets/tracks/${trackId}/${file}?layout=2`),
+        file ? fetchAsset(this.asset(`assets/tracks/${trackId}/${file}?layout=3`),
           async res => parseTrackPlacementLayout(await res.json()), 'no-cache') : undefined,
       ]);
       if (layout && (layout.trackId !== trackId || layout.reversed !== reversed)) {
@@ -748,7 +748,6 @@ export class AssetLoader {
         asset => this.loadPlacementModel(asset));
       if (approved?.layout && trackId === 'mk1_volcano') {
         configureCourseJumps(meta, visGltf.scene, colGltf.scene, reversed);
-        installLaunchBeacons(meta, visGltf.scene, colGltf.scene);
       }
     }
     if (placements !== 'clean') await installTrackCreatures(meta, visGltf.scene, colGltf.scene, url => this.loadGLTF(url));

@@ -55,7 +55,7 @@ export function createOfflineCourseManifest(): string {
     const sky = Object.values(meta.renderSettings?.skybox ?? {}).filter((file): file is string => typeof file === 'string' && !!file);
     return [track.id, collectPack([
       ...['meta.json', 'visual.glb', 'collision.glb'].map(file => `${directory}/${file}${query}`),
-      ...layoutFiles.map(file => `${directory}/${file}?layout=2`),
+      ...layoutFiles.map(file => `${directory}/${file}?layout=3`),
       ...sky.map(file => `assets/skyboxes/${file}`),
       ...dependencies,
     ])];

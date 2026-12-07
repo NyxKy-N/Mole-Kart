@@ -51,7 +51,9 @@ const ALL_ROULETTE_PROPS: PropType[] = [
   'LUCKY_STAR', 'LIGHTNING', 'CUTTLE_FISH', 'CHEAT_BOX', 'QUAKE', 'THUNDER_CLOUD',
 ];
 
+const ROULETTE_DURATION = 1.25;
 const ROULETTE_SOUND_DELAY = 0.22;
+const ROULETTE_SOUND_DURATION = ROULETTE_DURATION - ROULETTE_SOUND_DELAY;
 
 const CRAZY_HIGH_IMPACT_PROPS = new Set<PropType>([
   'LUCKY_STAR',
@@ -80,7 +82,8 @@ export class ItemSystem {
   private pendingProjUids = new Set<number>();
   private dragVisuals = new Map<number, { kind: 'banana' | 'green_shell'; mesh: THREE.Group; ownerRoot: THREE.Object3D }>();
   private pendingDragKarts = new Set<number>();
-  private rouletteSoundDelay = 0;
+  private rouletteAudioRemaining = 0;
+  private rouletteAudio?: AbortController;
 
   public isGuestMode = false;
   public crazyItems = false;
@@ -106,11 +109,19 @@ export class ItemSystem {
   }
 
   queueRouletteSound(): void {
-    this.rouletteSoundDelay = ROULETTE_SOUND_DELAY;
+    this.pauseRouletteSound();
+    this.rouletteAudioRemaining = ROULETTE_DURATION;
+    void this.audio.playSfx('item-box-pickup', 0.67);
+  }
+
+  pauseRouletteSound(): void {
+    this.rouletteAudio?.abort();
+    this.rouletteAudio = undefined;
   }
 
   finishRouletteSound(): void {
-    this.rouletteSoundDelay = 0;
+    this.pauseRouletteSound();
+    this.rouletteAudioRemaining = 0;
     void this.audio.playSfx(50002, 0.75);
   }
 
@@ -778,9 +789,15 @@ export class ItemSystem {
   }
 
   update(dt: number, elapsed: number, karts: KartEntity[], collision: TrackCollision, graph: RaceGraph): void {
-    if (this.rouletteSoundDelay > 0) {
-      this.rouletteSoundDelay = Math.max(0, this.rouletteSoundDelay - dt);
-      if (this.rouletteSoundDelay === 0) void this.audio.playSfx(50001, 0.75);
+    if (this.rouletteAudioRemaining > 0) {
+      this.rouletteAudioRemaining = Math.max(0, this.rouletteAudioRemaining - dt);
+      if (!this.rouletteAudio && this.rouletteAudioRemaining <= ROULETTE_SOUND_DURATION && this.rouletteAudioRemaining > 0) {
+        this.rouletteAudio = new AbortController();
+        void this.audio.playSfx('item-roulette', 0.75, 1, {
+          offset: ROULETTE_SOUND_DURATION - this.rouletteAudioRemaining,
+          signal: this.rouletteAudio.signal,
+        });
+      }
     }
     const emitTrail = Math.floor(elapsed * 20) !== Math.floor((elapsed - dt) * 20);
     if (this.isGuestMode) {
@@ -859,7 +876,7 @@ export class ItemSystem {
             const rolled = this.rollProp(k.rank);
             k.heldProp = rolled;
             k.heldCount = this.initialCount(rolled);
-            k.rouletteTimer = 1.25;
+            k.rouletteTimer = ROULETTE_DURATION;
             k.rouletteDisplayProp = ALL_ROULETTE_PROPS[Math.floor(Math.random() * ALL_ROULETTE_PROPS.length)];
             if (k.isPlayer) this.queueRouletteSound();
             this.onEffect?.({ kind: 'pickup_sfx', kartId: k.id, stage: 'roll' });
@@ -1320,7 +1337,8 @@ export class ItemSystem {
   }
 
   public reset(): void {
-    this.rouletteSoundDelay = 0;
+    this.pauseRouletteSound();
+    this.rouletteAudioRemaining = 0;
     this.resetEpoch += 1;
     this.nextUid = 1;
 

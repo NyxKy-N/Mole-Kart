@@ -162,6 +162,7 @@ export class KartEntity {
   // Status effects (FStateMachine)
   public spinoutTimer = 0;
   private clawFall?: { elapsed: number; avoid: RecoveryHazard };
+  private clawBlackoutHold = 0;
   public clawFade = 0;
   public npcStunTimer = 0;
   public launchTimer = 0;
@@ -329,6 +330,7 @@ export class KartEntity {
     this.padAcceleration = undefined;
     this.spinoutTimer = 0;
     this.clawFall = undefined;
+    this.clawBlackoutHold = 0;
     this.clawFade = 0;
     this.npcStunTimer = 0;
     this.launchTimer = 0;
@@ -598,15 +600,17 @@ export class KartEntity {
       const fall = this.clawFall;
       const fallStep = Math.min(dt, 1.05 - fall.elapsed);
       fall.elapsed += fallStep;
-      this.clawFade = THREE.MathUtils.smoothstep(fall.elapsed, .32, .78);
+      this.clawFade = THREE.MathUtils.smoothstep(fall.elapsed, .24, .56);
       if (fall.elapsed > .48) this.pos.y -= fallStep * (5 + (fall.elapsed - .48) * 35);
       this.recordRecoveryPosition(dt, collision, fall.avoid);
       if (fall.elapsed >= 1.05) {
         this.respawnOnTrack(graph, collision, fall.avoid);
+        if (!this.clawFall) this.clawBlackoutHold = .13;
       }
       return;
     }
-    this.clawFade = Math.max(0, this.clawFade - dt * 3.4);
+    if (this.clawBlackoutHold > 0) this.clawBlackoutHold = Math.max(0, this.clawBlackoutHold - dt);
+    else this.clawFade = Math.max(0, this.clawFade - dt * 3.4);
     if (this.boostPadCooldown > 0) this.boostPadCooldown -= dt;
     if (this.jumpPadCooldown > 0) this.jumpPadCooldown -= dt;
     if (this.bouncePadCooldown > 0) this.bouncePadCooldown -= dt;

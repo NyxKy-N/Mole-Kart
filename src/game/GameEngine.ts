@@ -2465,6 +2465,7 @@ export class GameEngine {
     this.isPaused = p;
     if (p) {
       this.getLocalKart()?.cancelDrift();
+      this.itemSystem?.pauseRouletteSound();
       this.audio.stopDrift();
       this.audio.setDrillVolume(0);
       this.audio.updateEngine(0, false, true);
@@ -3294,8 +3295,10 @@ export class GameEngine {
           }
 
           const sliding = canMove && !this.isPaused && !this.isFinished && !this.isSpectating &&
-            !viewKart.finished && viewKart.drifting && viewKart.grounded;
-          this.audio.setDriftSurface(sliding ? (viewKart.surface === 'offroad' ? 'grass' : 'road') : null);
+            !viewKart.finished && viewKart.drifting && viewKart.grounded && viewKart.boostTimer <= 0;
+          const skidIntensity = THREE.MathUtils.smoothstep(Math.abs(viewKart.forwardSpeed), 7, 27);
+          this.audio.setDriftSurface(sliding && skidIntensity > 0 ? (viewKart.surface === 'offroad' ? 'grass' : 'road') : null,
+            skidIntensity);
           this.audio.setDrillVolume(drillVolume);
 
           // Spatial SFX for nearby shell flyby warning

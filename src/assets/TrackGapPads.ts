@@ -462,13 +462,15 @@ export function configureCourseJumps(
       removeSupersededRamp(visual, collision, [start, graph.getMainLoopPointAtS(557).pos.setY(32),
         new THREE.Vector3(-115 * mirror, 31, 104)]);
     }
-    meta.jumpPlatforms = meta.jumpPlatforms.filter(({ pos: [x, y, z] }) => {
-      const progress = graph.projectPosition(x, z, y).s;
-      return progress < assisted.start - 7 || progress > assisted.end;
-    });
+    if (!assisted.hidden) {
+      meta.jumpPlatforms = meta.jumpPlatforms.filter(({ pos: [x, y, z] }) => {
+        const progress = graph.projectPosition(x, z, y).s;
+        return progress < assisted.start - 7 || progress > assisted.end;
+      });
+      paintTakeoffStrip(visual, roadY, start, new THREE.Vector3(...pad.forward!),
+        assisted.width - 1.5, pad.footprint!.length - 0.4, stripMaterial(visual));
+    }
     meta.jumpPlatforms.push(pad);
-    paintTakeoffStrip(visual, trackRoadSampler(collision), start, new THREE.Vector3(...pad.forward!),
-      assisted.width - 1.5, pad.footprint!.length - 0.4, stripMaterial(visual));
     if (!reversed) {
       const { pos, tangentX, tangentZ } = graph.getMainLoopPointAtS(assisted.start - 14);
       const y = roadY(pos.setY(startY), 4);

@@ -2088,7 +2088,11 @@
       "waypoint": "waypoint_farm",
       "assetRevision": "evo4",
       "edition": "mk2",
-      "cover": "mk2/tracks/preview_farm.png"
+      "cover": "mk2/tracks/preview_farm.png",
+      "placementLayouts": {
+        "forward": "farm-forward-layout.json",
+        "reverse": "farm-reverse-layout.json"
+      }
     },
     {
       "id": "sky",

@@ -537,6 +537,7 @@
       <div id="hud-lightning-flash" class="hud-lightning-flash"></div>
       <div id="hud-ink-overlay" class="hud-ink-overlay hidden"></div>
       <div id="hud-claw-fade" aria-hidden="true"></div>
+      <button id="skip-race-intro" type="button" class="btn-ghost hidden">跳过开局镜头</button>
       <div id="hud-nameplates" class="hud-nameplates"></div>
 
       <div class="hud-top">
@@ -884,11 +885,25 @@
         <label class="setting-row">
           <span>渲染画质档位</span>
           <select id="set-quality" class="lobby-select setting-select">
+            <option value="ultra">极致画质（推荐电脑）</option>
             <option value="high">高画质（全特效）</option>
             <option value="medium">中画质（均衡）</option>
             <option value="low">低画质（流畅省电）</option>
           </select>
         </label>
+        <label class="setting-row">
+          <span>开局镜头</span>
+          <select id="set-race-intro" class="lobby-select setting-select">
+            <option value="full">完整</option>
+            <option value="short">简短</option>
+            <option value="off">关闭</option>
+          </select>
+        </label>
+        <div id="set-ultra-options" class="setting-checks-grid hidden">
+          <label class="setting-check"><input id="set-ultra-shadows" type="checkbox" checked />近处阴影</label>
+          <label class="setting-check"><input id="set-ultra-reflections" type="checkbox" checked />环境反射</label>
+          <label class="setting-check"><input id="set-ultra-post" type="checkbox" checked />后期辉光</label>
+        </div>
         <div class="setting-checks-grid">
           <label class="setting-check">
             <input id="set-camera-slope" type="checkbox" checked />

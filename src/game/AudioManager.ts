@@ -63,6 +63,7 @@ export class AudioManager {
 
   private driftSurface: 'road' | 'grass' | null = null;
   private driftGeneration = 0;
+  private nextDriftAttempt = 0;
   private driftLoop: { source: AudioBufferSourceNode; gain: GainNode; filter: BiquadFilterNode } | null = null;
   private driftTail: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
   private driftCueGeneration = 0;
@@ -375,6 +376,9 @@ export class AudioManager {
     if (this.settings.muted) surface = null;
     if (surface === this.driftSurface) {
       if (quickRelease) this.stopDriftTail();
+      if (surface && !this.driftLoop && performance.now() >= this.nextDriftAttempt) {
+        void this.startDriftLoop(++this.driftGeneration);
+      }
       return;
     }
     this.driftSurface = surface;
@@ -426,6 +430,7 @@ export class AudioManager {
   }
 
   private async startDriftLoop(generation: number): Promise<void> {
+    this.nextDriftAttempt = performance.now() + 400;
     this.unlock();
     const buffer = await this.loadBuffer('40003');
     if (!buffer || !this.ctx || !this.sfxGain || this.settings.muted || generation !== this.driftGeneration) return;
@@ -447,7 +452,7 @@ export class AudioManager {
     };
     this.driftLoop = { source, filter, gain };
     this.mixDriftLoop();
-    source.start(0, 0.22);
+    source.start(0, 0.10);
   }
 
   private fadeDriftCue(): void {

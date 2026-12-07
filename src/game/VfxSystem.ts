@@ -25,6 +25,7 @@ const MAX_POOL_SIZE = 180;
 const MAX_SKIDMARKS = 1600;
 
 const QUALITY_POOL_CAP: Record<QualityLevel, number> = {
+  ultra: 180,
   high: 180,
   medium: 96,
   low: 40,

@@ -75,7 +75,7 @@ export type ControlMode = 'manual' | 'auto';
 export type HandlingPreset = 'grip' | 'classic' | 'slide';
 export type CameraMode = 'chase' | 'first-person';
 
-export type QualityLevel = 'high' | 'medium' | 'low';
+export type QualityLevel = 'ultra' | 'high' | 'medium' | 'low';
 
 export interface CarStats {
   desp: string;

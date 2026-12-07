@@ -104,7 +104,7 @@ export class AssetLoader {
 
   async init(): Promise<void> {
     const [config, audio, chapters] = await Promise.all([
-      fetchAsset<GameConfig>(this.asset('assets/data/game_config.json?v=17'), res => res.json(), 'no-cache'),
+      fetchAsset<GameConfig>(this.asset('assets/data/game_config.json?v=18'), res => res.json(), 'no-cache'),
       fetchAsset<Record<string, string>>(this.asset('assets/audio/manifest.json?v=4'), res => res.json()),
       fetchAsset<{ arcs?: ChapterArcConfig[]; chapters?: ChapterLevelConfig[] }>(
         this.asset('assets/data/chapters.json?v=3'), res => res.json(),

@@ -1,5 +1,7 @@
 import type { Language } from './Localization';
 import type { PracticeCheckpoint } from '../game/PracticeTrackTools';
+import type { RaceIntroMode } from '../game/RaceIntro';
+import { DEFAULT_ULTRA_OPTIONS, type UltraOptions } from '../game/UltraRaceRenderer';
 import {
   AI_DIFFICULTY_LABELS,
   DEFAULT_CAR_ACCESSORIES,
@@ -57,6 +59,8 @@ export interface UserPreferences {
   hudOpacity: number;
   swipeSteer: boolean;
   quality: QualityLevel;
+  ultra: UltraOptions;
+  raceIntro: RaceIntroMode;
   showFps: boolean;
   showAiDebug: boolean;
   turnHint: boolean;
@@ -84,6 +88,8 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   hudOpacity: 1,
   swipeSteer: false,
   quality: 'high',
+  ultra: DEFAULT_ULTRA_OPTIONS,
+  raceIntro: 'full',
   showFps: false,
   showAiDebug: false,
   turnHint: true,
@@ -266,7 +272,13 @@ export class StorageManager {
     if (Number.isFinite(raw.cameraShake)) out.cameraShake = Math.max(0, Math.min(1, raw.cameraShake!));
     if (typeof raw.hudScale === 'number' && Number.isFinite(raw.hudScale)) out.hudScale = Math.min(1.25, Math.max(0.65, raw.hudScale));
     if (typeof raw.hudOpacity === 'number' && Number.isFinite(raw.hudOpacity)) out.hudOpacity = Math.min(1, Math.max(0.3, raw.hudOpacity));
-    if (raw.quality === 'high' || raw.quality === 'medium' || raw.quality === 'low') out.quality = raw.quality;
+    if (raw.quality === 'ultra' || raw.quality === 'high' || raw.quality === 'medium' || raw.quality === 'low') out.quality = raw.quality;
+    if (raw.raceIntro === 'full' || raw.raceIntro === 'short' || raw.raceIntro === 'off') out.raceIntro = raw.raceIntro;
+    if (raw.ultra) out.ultra = {
+      shadows: raw.ultra.shadows !== false,
+      reflections: raw.ultra.reflections !== false,
+      post: raw.ultra.post !== false,
+    };
     if (typeof raw.showFps === 'boolean') out.showFps = raw.showFps;
     if (typeof raw.turnHint === 'boolean') out.turnHint = raw.turnHint;
     if (typeof raw.tiltSteer === 'boolean') out.tiltSteer = raw.tiltSteer;
@@ -442,9 +454,11 @@ export class StorageManager {
     if (Number.isFinite(patch.cameraShake)) this.prefs.cameraShake = Math.max(0, Math.min(1, patch.cameraShake!));
     if (patch.hudScale !== undefined) this.prefs.hudScale = patch.hudScale;
     if (patch.hudOpacity !== undefined) this.prefs.hudOpacity = patch.hudOpacity;
-    if (patch.quality === 'high' || patch.quality === 'medium' || patch.quality === 'low') {
+    if (patch.quality === 'ultra' || patch.quality === 'high' || patch.quality === 'medium' || patch.quality === 'low') {
       this.prefs.quality = patch.quality;
     }
+    if (patch.ultra) this.prefs.ultra = { ...patch.ultra };
+    if (patch.raceIntro === 'full' || patch.raceIntro === 'short' || patch.raceIntro === 'off') this.prefs.raceIntro = patch.raceIntro;
     if (typeof patch.showFps === 'boolean') {
       this.prefs.showFps = patch.showFps;
     }

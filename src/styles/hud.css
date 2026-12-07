@@ -9,6 +9,16 @@
   pointer-events: none;
   opacity: 0;
 }
+#skip-race-intro {
+  position: absolute;
+  z-index: 45;
+  top: calc(3.65rem + env(safe-area-inset-top, 0px));
+  left: max(.8rem, env(safe-area-inset-left, 0px));
+  min-height: 42px;
+  padding-inline: 1rem;
+  pointer-events: auto;
+  background-color: #142841ed;
+}
 .hud-top {
   gap: 0.65rem;
 }

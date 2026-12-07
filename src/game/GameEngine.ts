@@ -44,6 +44,8 @@ import { DrivingFeedback } from './DrivingFeedback';
 import { IceCrushers } from './IceCrushers';
 import { ColdFountains } from './ColdFountains';
 import { CameraController } from './CameraController';
+import { ONLINE_COUNTDOWN_SECONDS, RaceIntro, type RaceIntroMode } from './RaceIntro';
+import { DEFAULT_ULTRA_OPTIONS, UltraRaceRenderer } from './UltraRaceRenderer';
 import { FunMaker } from './FunMaker';
 import { RacePodium } from './RacePodium';
 import { RaceWeather } from './RaceWeather';
@@ -129,7 +131,6 @@ export interface HudSnapshot {
   nameplates: HudNameplate[];
 }
 
-const INTRO_DURATION = 2.4;
 
 export class GameEngine {
   public renderer: THREE.WebGLRenderer;
@@ -425,6 +426,11 @@ export class GameEngine {
   public controlMode: ControlMode = 'manual';
   private handlingPreset: HandlingPreset = 'classic';
   public qualityLevel: QualityLevel = 'high';
+  public introMode: RaceIntroMode = 'full';
+  private raceIntro?: RaceIntro;
+  private introSkipped = false;
+  private ultraOptions = DEFAULT_ULTRA_OPTIONS;
+  private readonly ultraRenderer: UltraRaceRenderer;
   public turnHintEnabled = true;
 
   public currentTrackInfo: TrackInfo | null = null;
@@ -462,7 +468,7 @@ export class GameEngine {
   private countdownTimer = 0;
   private prevCountdownNum = 4;
   private rocketArmed = false;
-  private onlineIntroClock = 0;
+  private onlineStartAtLocalMs = 0;
   private raceElapsed = 0;
   private totalElapsed = 0;
   private physicsAccum = 0;
@@ -523,6 +529,7 @@ export class GameEngine {
 
   constructor(private canvas: HTMLCanvasElement, public loader = new AssetLoader()) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.ultraRenderer = new UltraRaceRenderer(this.renderer, this.scene);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -570,16 +577,18 @@ export class GameEngine {
     }
   }
 
-  public setQuality(level: QualityLevel): void {
+  public setQuality(level: QualityLevel, options = this.ultraOptions): void {
     this.qualityLevel = level;
+    this.ultraOptions = options;
     const nativeDpr = window.devicePixelRatio || 1;
-    const dpr = level === 'high' ? Math.min(nativeDpr, 2) : level === 'medium' ? Math.min(nativeDpr, 1.35) : 1.0;
+    const dpr = level === 'ultra' || level === 'high' ? Math.min(nativeDpr, 2) : level === 'medium' ? Math.min(nativeDpr, 1.35) : 1.0;
     this.renderer.setPixelRatio(dpr);
     const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
-    const targetAniso = level === 'high' ? 8 : level === 'medium' ? 4 : 1;
+    const targetAniso = level === 'ultra' ? 16 : level === 'high' ? 8 : level === 'medium' ? 4 : 1;
     this.loader.setMaxAnisotropy(Math.min(targetAniso, maxAniso));
     this.vfx?.setQuality(level);
     this.raceWeather?.setQuality(level);
+    this.ultraRenderer.configure(this.activeTrack, level === 'ultra', options);
   }
 
   public setTurnHintEnabled(enabled: boolean): void {
@@ -915,6 +924,16 @@ export class GameEngine {
     } else {
       this.scene.fog = null;
     }
+    this.ultraRenderer.configure(loaded, this.qualityLevel === 'ultra', this.ultraOptions);
+  }
+
+  private prepareRaceIntro(hero: KartEntity, mode: RaceIntroMode): number {
+    this.introSkipped = false;
+    this.raceIntro = mode !== 'off' && this.activeTrack && this.graph && this.collision
+      ? new RaceIntro(this.activeTrack.meta.id, mode, this.graph, this.collision,
+        this.activeTrack.visualScene, hero, this.isMirroredTrack)
+      : undefined;
+    return this.raceIntro?.seconds ?? 0;
   }
 
   private wireKartItemCallback(kart: KartEntity): void {
@@ -1139,7 +1158,8 @@ export class GameEngine {
     this.resetRaceTrackers();
     this.handleResize();
     this.cameraCtrl.reset(this.karts[0], this.camera);
-    this.introTimer = trial ? 0 : INTRO_DURATION;
+    this.introTimer = this.prepareRaceIntro(this.karts[0],
+      trial ? 'off' : mode === 'timing' && this.introMode === 'full' ? 'short' : this.introMode);
     this.countdownTimer = trial ? 0 : 3.4;
     this.prevCountdownNum = 4;
     this.syncedCountdownPhase = -1;
@@ -1296,7 +1316,7 @@ export class GameEngine {
     this.resetRaceTrackers();
     this.handleResize();
     this.cameraCtrl.reset(this.karts[0], this.camera);
-    this.introTimer = INTRO_DURATION;
+    this.introTimer = this.prepareRaceIntro(this.karts[0], this.introMode);
     this.countdownTimer = 3.4;
     this.prevCountdownNum = 4;
     this.syncedCountdownPhase = -1;
@@ -1517,7 +1537,8 @@ export class GameEngine {
     this.handleResize();
     this.cameraCtrl.reset(localKart, this.camera);
     this.introTimer = 0;
-    this.onlineIntroClock = 0;
+    this.onlineStartAtLocalMs = 0;
+    this.prepareRaceIntro(localKart, isRejoin ? 'off' : this.introMode);
     this.waitingForRaceGo = !isRejoin;
     this.pendingRejoinSnapshot = isRejoin;
     this.isRejoiningRace = isRejoin;
@@ -1755,9 +1776,8 @@ export class GameEngine {
       this.isRejoiningRace = false;
       return;
     }
-    const hostNowMs = Date.now() + (this.mp && !this.mp.isHost ? this.mp.hostClockOffsetMs : 0);
-    const delaySec = Math.max(0.25, (startAtHostMs - hostNowMs) / 1000);
-    this.countdownTimer = Math.min(4.0, delaySec + 0.35);
+    this.onlineStartAtLocalMs = startAtHostMs - (this.mp && !this.mp.isHost ? this.mp.hostClockOffsetMs : 0);
+    this.countdownTimer = Math.max(0, (this.onlineStartAtLocalMs - Date.now()) / 1000 + .35);
     this.volcanoClock = volcanoClock;
     this.waitingForRaceGo = false;
     this.prevCountdownNum = 4;
@@ -2334,6 +2354,10 @@ export class GameEngine {
   }
 
   public cleanupRace(): void {
+    this.ultraRenderer.detach();
+    this.raceIntro = undefined;
+    this.introSkipped = false;
+    this.onlineStartAtLocalMs = 0;
     this.isRacing = false;
     this.isPaused = false;
     this.isFinished = false;
@@ -2675,7 +2699,8 @@ export class GameEngine {
     let firstPersonKart: KartEntity | undefined;
     const tick = (nowMs: number) => {
       this.rafId = requestAnimationFrame(tick);
-      const rawDt = Math.min(0.05, Math.max(0.001, (nowMs - this.lastFrameMs) / 1000));
+      const presentationDt = Math.max(0, (nowMs - this.lastFrameMs) / 1000);
+      const rawDt = Math.min(0.05, Math.max(0.001, presentationDt));
       this.lastFrameMs = nowMs;
       this.totalElapsed += rawDt;
 
@@ -2783,9 +2808,8 @@ export class GameEngine {
           canMove = false;
           cdPhase = -1;
           isIntroActive = true;
-          this.onlineIntroClock += rawDt;
         } else if (this.introTimer > 0) {
-          this.introTimer = Math.max(0, this.introTimer - rawDt);
+          this.introTimer = Math.max(0, this.introTimer - presentationDt);
           canMove = false;
           cdPhase = -1;
           isIntroActive = true;
@@ -2794,9 +2818,12 @@ export class GameEngine {
           }
         } else if (this.countdownTimer > 0) {
           const prev = this.countdownTimer;
-          this.countdownTimer = Math.max(0, this.countdownTimer - rawDt);
+          this.countdownTimer = Math.max(0, this.onlineStartAtLocalMs
+            ? (this.onlineStartAtLocalMs - Date.now()) / 1000 + .35
+            : this.countdownTimer - presentationDt);
           const ceilNum = Math.ceil(this.countdownTimer - 0.35);
-          cdPhase = ceilNum >= 1 ? Math.min(3, ceilNum) : 0;
+          isIntroActive = this.isOnline && this.countdownTimer > ONLINE_COUNTDOWN_SECONDS + .35;
+          cdPhase = isIntroActive ? -1 : ceilNum >= 1 ? Math.min(3, ceilNum) : 0;
           if (cdPhase > 0 && cdPhase !== this.prevCountdownNum && !this.isPaused) void this.audio.playSfx('race-count', 0.8);
 
           const pinNow = this.isPaused ? { throttle: 0, steer: 0, drift: false, useItem: false } : this.readPlayerInput();
@@ -3295,9 +3322,9 @@ export class GameEngine {
           }
 
           const sliding = canMove && !this.isPaused && !this.isFinished && !this.isSpectating &&
-            !viewKart.finished && viewKart.drifting && viewKart.grounded && viewKart.boostTimer <= 0;
+            !viewKart.finished && viewKart.drifting && viewKart.grounded;
           this.audio.setDriftSurface(sliding && Math.abs(viewKart.forwardSpeed) > 7
-            ? (viewKart.surface === 'offroad' ? 'grass' : 'road') : null, viewKart.boostTimer > 0);
+            ? (viewKart.surface === 'offroad' ? 'grass' : 'road') : null, !sliding && viewKart.boostTimer > 0);
           this.audio.setDrillVolume(drillVolume);
 
           // Spatial SFX for nearby shell flyby warning
@@ -3311,27 +3338,16 @@ export class GameEngine {
           }
 
           const lookBack = !this.isSpectating && (this.keys.has(this.keyBindings.lookBack) || this.touchInput.lookBack);
-          if (this.waitingForRaceGo) {
-            const p = (this.onlineIntroClock % 3.2) / 3.2;
-            const center = this.graph.getMainLoopPointAtS(0).pos;
-            this.cameraCtrl.updateIntroFlyover(this.camera, center, viewKart.renderPos, viewKart.renderYaw, p * 0.6);
-          } else if (this.introTimer > 0) {
-            const p = 1 - this.introTimer / INTRO_DURATION;
-            const center = this.graph.getMainLoopPointAtS(0).pos;
-            this.cameraCtrl.updateIntroFlyover(this.camera, center, viewKart.renderPos, viewKart.renderYaw, p);
-          } else if (this.isOnline && this.countdownTimer > 1.8) {
-            const p = 0.6 + 0.4 * (1 - (this.countdownTimer - 1.8) / 1.65);
-            const center = this.graph.getMainLoopPointAtS(0).pos;
-            this.cameraCtrl.updateIntroFlyover(this.camera, center, viewKart.renderPos, viewKart.renderYaw, p);
-          } else if (this.countdownTimer > 0.35) {
-            const p = 1 - (this.countdownTimer - 0.35) / (this.isOnline ? 1.45 : 3.05);
-            this.cameraCtrl.updateCountdown(viewKart, this.camera, p);
-          } else {
+          const intro = this.raceIntro;
+          const cinematic = this.canSkipIntro && !!intro && intro.apply(this.camera, viewKart,
+            this.isOnline ? intro.seconds - (this.countdownTimer - ONLINE_COUNTDOWN_SECONDS - .35)
+              : intro.seconds - this.introTimer, this.isMirroredTrack);
+          if (!cinematic) {
             const firstPerson = this.cameraCtrl.updateRace(
               viewKart,
               this.camera,
               rawDt,
-              lookBack,
+              canMove && lookBack,
               this.isFinished || viewKart.finished,
               this.totalElapsed,
               this.collision,
@@ -3452,7 +3468,7 @@ export class GameEngine {
         cockpit.driverGroup.visible = false;
       }
       try {
-        this.renderer.render(this.scene, this.camera);
+        this.ultraRenderer.render(this.camera, this.karts, this.getCameraTargetKart(), this.collision);
       } finally {
         if (cockpit) {
           cockpit.root.visible = kartWasVisible ?? true;
@@ -3550,11 +3566,19 @@ export class GameEngine {
     }
   }
 
+  public get canSkipIntro(): boolean {
+    if (!this.isRacing || this.introSkipped || !this.raceIntro) return false;
+    if (!this.isOnline) return this.introTimer > 0;
+    const time = this.countdownTimer - ONLINE_COUNTDOWN_SECONDS - .35;
+    return !this.waitingForRaceGo && time > 0 && time <= this.raceIntro.seconds;
+  }
+
   public skipIntro(): void {
-    if (this.isRacing && !this.isOnline && this.introTimer > 0) {
-      this.introTimer = 0;
-      void this.audio.playSfx(60004, 0.85);
-    }
+    if (!this.canSkipIntro) return;
+    this.introSkipped = true;
+    if (this.isOnline) return;
+    this.introTimer = 0;
+    void this.audio.playSfx(60004, 0.85);
   }
 
   public resize(): void {
@@ -3575,6 +3599,7 @@ export class GameEngine {
     }
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h, false);
+    this.ultraRenderer.resize(w, h);
   };
 
   private handleCanvasPointerDown = (e: PointerEvent) => {
@@ -3584,9 +3609,7 @@ export class GameEngine {
       this.showcaseAutoResumeMs = Infinity;
       return;
     }
-    if (this.isRacing && !this.isOnline && this.introTimer > 0) {
-      this.skipIntro();
-    }
+    if (this.canSkipIntro) this.skipIntro();
   };
 
   private handleCanvasPointerMove = (e: PointerEvent) => {
@@ -3604,11 +3627,11 @@ export class GameEngine {
 
   private handleKeyDown = (e: KeyboardEvent) => {
     if (e.target instanceof HTMLElement && e.target.closest('input, select, textarea, [contenteditable="true"]')) return;
-    this.keys.add(e.code);
-    if (this.isRacing && !this.isOnline && this.introTimer > 0 && (e.code === 'Space' || e.code === 'Enter')) {
+    if (this.canSkipIntro && (e.code === 'Space' || e.code === 'Enter')) {
       this.skipIntro();
       return;
     }
+    this.keys.add(e.code);
     if (this.isSpectating && this.isRacing && !this.isPaused) {
       if (e.code === this.keyBindings.left || e.code === 'ArrowLeft') {
         this.cycleSpectateTarget(-1);

@@ -6,6 +6,7 @@ import { Localization } from './Localization';
 import { Challenges } from './Challenges';
 import { GhostSystem, encodeGhostChallenge, decodeGhostChallenge, type GhostChallenge } from '../game/GhostSystem';
 import type { GameEngine, HudSnapshot } from '../game/GameEngine';
+import { ONLINE_COUNTDOWN_SECONDS, ONLINE_INTRO_SECONDS } from '../game/RaceIntro';
 import { MultiplayerManager, normalizeRoomCode } from '../net/MultiplayerManager';
 import {
   baseTrackKey,
@@ -245,7 +246,8 @@ export class UIManager {
     this.engine.setHandlingPreset(prefs.handlingPreset);
     this.applyCameraPreferences();
     this.applyHudPreferences();
-    this.engine.setQuality(prefs.quality);
+    this.engine.setQuality(prefs.quality, prefs.ultra);
+    this.engine.introMode = prefs.raceIntro;
     this.engine.setTurnHintEnabled(prefs.turnHint);
     this.engine.aiDebugEnabled = prefs.showAiDebug;
 
@@ -1242,7 +1244,7 @@ export class UIManager {
     };
     this.mp.onAllGuestsLoaded = () => {
       if (this.mp.isHost) {
-        this.mp.broadcastRaceGo(Date.now() + 3100, 0);
+        this.mp.broadcastRaceGo(Date.now() + (ONLINE_INTRO_SECONDS + ONLINE_COUNTDOWN_SECONDS) * 1000, 0);
       }
     };
     this.mp.onRaceGo = (startAtHostMs, volcanoClock) => {
@@ -2876,6 +2878,11 @@ export class UIManager {
     (document.getElementById('set-hud-opacity') as HTMLInputElement).value = String(prefs.hudOpacity);
     const qSel = document.getElementById('set-quality') as HTMLSelectElement | null;
     if (qSel) qSel.value = prefs.quality;
+    (document.getElementById('set-race-intro') as HTMLSelectElement).value = prefs.raceIntro;
+    document.getElementById('set-ultra-options')?.classList.toggle('hidden', prefs.quality !== 'ultra');
+    for (const key of ['shadows', 'reflections', 'post'] as const) {
+      (document.getElementById(`set-ultra-${key}`) as HTMLInputElement).checked = prefs.ultra[key];
+    }
     const fpsChk = document.getElementById('set-fps') as HTMLInputElement | null;
     if (fpsChk) fpsChk.checked = prefs.showFps;
     const turnChk = document.getElementById('set-turn-hint') as HTMLInputElement | null;
@@ -3615,10 +3622,27 @@ export class UIManager {
     hudScale.addEventListener('input', syncHud);
     hudOpacity.addEventListener('input', syncHud);
     qSel?.addEventListener('change', () => {
-      const quality = (qSel.value === 'medium' || qSel.value === 'low' ? qSel.value : 'high') as QualityLevel;
-      this.storage.updatePreferences({ quality });
-      this.engine.setQuality(quality);
+      const quality = qSel.value as QualityLevel;
+      const updated = this.storage.updatePreferences({ quality });
+      this.engine.setQuality(updated.quality, updated.ultra);
+      document.getElementById('set-ultra-options')?.classList.toggle('hidden', updated.quality !== 'ultra');
     });
+    document.getElementById('set-race-intro')?.addEventListener('change', event => {
+      const value = (event.currentTarget as HTMLSelectElement).value;
+      if (value === 'full' || value === 'short' || value === 'off') {
+        this.storage.updatePreferences({ raceIntro: value });
+        this.engine.introMode = value;
+      }
+    });
+    for (const key of ['shadows', 'reflections', 'post'] as const) {
+      document.getElementById(`set-ultra-${key}`)?.addEventListener('change', event => {
+        const checked = (event.currentTarget as HTMLInputElement).checked;
+        const prefs = this.storage.getPreferences();
+        const updated = this.storage.updatePreferences({ ultra: { ...prefs.ultra, [key]: checked } });
+        this.engine.setQuality(updated.quality, updated.ultra);
+      });
+    }
+    document.getElementById('skip-race-intro')?.addEventListener('click', () => this.engine.skipIntro());
     fpsChk?.addEventListener('change', () => {
       this.storage.updatePreferences({ showFps: fpsChk.checked });
     });
@@ -3934,6 +3958,7 @@ export class UIManager {
   }
 
   private updateHud(snap: HudSnapshot): void {
+    document.getElementById('skip-race-intro')?.classList.toggle('hidden', !this.engine.canSkipIntro);
     document.getElementById('hud-claw-fade')!.style.opacity = String(this.engine.getLocalKart()?.clawFade ?? 0);
     const ghostGap = document.getElementById('hud-ghost-sector')!;
     ghostGap.classList.toggle('hidden', !snap.ghostSector);

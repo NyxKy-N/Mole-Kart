@@ -963,7 +963,7 @@ export class GameEngine {
           this.itemSystem.startDragItem(k);
           return;
         }
-        this.itemSystem.useItem(k, this.karts, this.graph, throwForward);
+        this.itemSystem.useItem(k, this.karts, throwForward);
         if (k.controlType === 'local') {
           this.audio.playVoice(k.character.id, 'throw', k.character.voices);
         }
@@ -1677,6 +1677,7 @@ export class GameEngine {
   }
 
   private resetRaceTrackers(): void {
+    this.ultraRenderer.resetTemporal();
     this.drivingFeedback = new DrivingFeedback();
     this.nextCollisionFx = 0;
     this.raceTelemetry.reset();
@@ -1946,9 +1947,9 @@ export class GameEngine {
       return;
     }
     if (k.draggingProp !== null) {
-      this.itemSystem.releaseDragItem(k, this.karts, this.graph, throwForward);
+      this.itemSystem.releaseDragItem(k, this.karts, throwForward);
     } else if (k.rouletteTimer <= 0 && k.heldProp !== 'NONE') {
-      this.itemSystem.useItem(k, this.karts, this.graph, throwForward);
+      this.itemSystem.useItem(k, this.karts, throwForward);
     }
   }
 
@@ -2966,7 +2967,7 @@ export class GameEngine {
               const throwForward = inp.throwDir === 1 ? true : inp.throwDir === -1 ? false : undefined;
               this.localDragHoldGuardUntil = 0;
               if (authoritative) {
-                this.itemSystem?.releaseDragItem(k, this.karts, this.graph, throwForward);
+                this.itemSystem?.releaseDragItem(k, this.karts, throwForward);
                 this.audio.playVoice(k.character.id, 'throw', k.character.voices);
               } else {
                 this.itemSystem?.cancelDragItem(k);

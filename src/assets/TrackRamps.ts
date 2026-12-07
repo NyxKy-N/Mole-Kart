@@ -376,7 +376,6 @@ export function installSolidAlignedRamps(
     }
 
     const origClimb = new THREE.Vector2(origExitW.x - origEntryW.x, origExitW.z - origEntryW.z);
-    const rampLen = Math.max(2.0, origClimb.length());
     origClimb.normalize();
     const rampWidth = Math.max(2.5, Math.hypot(origRightW.x - origLeftW.x, origRightW.z - origLeftW.z));
 

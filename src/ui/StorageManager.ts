@@ -280,6 +280,7 @@ export class StorageManager {
       post: raw.ultra.post !== false,
       antialiasing: raw.ultra.antialiasing !== false,
       waterReflections: raw.ultra.waterReflections !== false,
+      iceReflections: raw.ultra.iceReflections !== false,
       extendedShadows: raw.ultra.extendedShadows !== false,
     };
     if (typeof raw.showFps === 'boolean') out.showFps = raw.showFps;

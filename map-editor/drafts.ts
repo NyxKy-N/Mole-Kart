@@ -41,7 +41,34 @@ function fingerprint(part: PlacedTrackPart) {
 }
 
 export function planMerge(base: TrackPlacementLayout, imports: TrackPlacementLayout[], replace: boolean) {
-  let parts = [...base.parts];
+  type Slot = { part: PlacedTrackPart; key: string; removed: boolean };
+  const slots: Slot[] = [];
+  const byId = new Map<string, Slot[]>();
+  const fingerprintCounts = new Map<string, number>();
+  const keys = new WeakMap<PlacedTrackPart, string>();
+  const keyOf = (part: PlacedTrackPart) => {
+    let key = keys.get(part);
+    if (key === undefined) {
+      key = fingerprint(part);
+      keys.set(part, key);
+    }
+    return key;
+  };
+  const addFingerprint = (key: string) => fingerprintCounts.set(key, (fingerprintCounts.get(key) ?? 0) + 1);
+  const removeFingerprint = (key: string) => {
+    const remaining = fingerprintCounts.get(key)! - 1;
+    if (remaining === 0) fingerprintCounts.delete(key);
+    else fingerprintCounts.set(key, remaining);
+  };
+  const insert = (part: PlacedTrackPart, key: string) => {
+    const slot = { part, key, removed: false };
+    slots.push(slot);
+    const matches = byId.get(part.id);
+    if (matches) matches.push(slot);
+    else byId.set(part.id, [slot]);
+    addFingerprint(key);
+  };
+  for (const part of base.parts) insert(part, keyOf(part));
   let start = base.start;
   const startChanges: Array<{ start: NonNullable<TrackPlacementLayout['start']>; type: 'add' | 'duplicate' | 'conflict' }> = [];
   const changes: Array<{ part: PlacedTrackPart; previous?: PlacedTrackPart; type: 'add' | 'duplicate' | 'conflict' }> = [];
@@ -56,21 +83,32 @@ export function planMerge(base: TrackPlacementLayout, imports: TrackPlacementLay
       if (type === 'add' || (type === 'conflict' && replace)) start = incomingStart;
     }
     for (const part of draft.parts) {
-      const current = parts.find(existing => existing.id === part.id);
-      const identical = parts.find(existing => fingerprint(existing) === fingerprint(part));
-      if (current && fingerprint(current) !== fingerprint(part)) {
-        changes.push({ part, previous: current, type: 'conflict' });
+      const key = keyOf(part);
+      const matches = byId.get(part.id);
+      const current = matches?.[0];
+      const identical = fingerprintCounts.has(key);
+      if (current && matches && current.key !== key) {
+        changes.push({ part, previous: current.part, type: 'conflict' });
         if (replace) {
-          parts = identical ? parts.filter(existing => existing.id !== part.id) :
-            parts.map(existing => existing.id === part.id ? part : existing);
+          for (const slot of matches) {
+            removeFingerprint(slot.key);
+            if (identical) slot.removed = true;
+            else {
+              slot.part = part;
+              slot.key = key;
+              addFingerprint(key);
+            }
+          }
+          if (identical) byId.delete(part.id);
         }
       } else if (identical) {
         changes.push({ part, type: 'duplicate' });
       } else {
-        parts.push(part);
+        insert(part, key);
         changes.push({ part, type: 'add' });
       }
     }
   }
+  const parts = slots.filter(slot => !slot.removed).map(slot => slot.part);
   return { draft: { ...base, parts, ...(start ? { start } : {}) }, changes, startChanges };
 }

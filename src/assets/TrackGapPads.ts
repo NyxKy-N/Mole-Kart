@@ -78,7 +78,6 @@ export function installLaunchBeacons(meta: TrackMeta, visual: THREE.Group, colli
 
 export function installReverseFarmLogApproach(meta: TrackMeta, visual: THREE.Group, collision: THREE.Group): void {
   const graph = new RaceGraph(meta);
-  const sampleRoad = trackRoadSampler(collision);
   const entrance = graph.getMainLoopPointAtS(626).pos.setY(0.5);
   const surfaceRay = new THREE.Raycaster(entrance.clone().add(new THREE.Vector3(0, 1, 0)), new THREE.Vector3(0, -1, 0), 0, 2);
   const surface = surfaceRay.intersectObject(visual, true).find(hit => hit.object instanceof THREE.Mesh && hit.object.visible);

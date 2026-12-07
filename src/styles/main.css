@@ -1363,7 +1363,6 @@ button:disabled {
 .hud-ai-debug output { left: .55rem; top: max(8rem, 27%); }
 .hud-ai-debug span { transform: translate(-50%, -50%); }
 #hud-ai-brake { color: #ffe2af; border-color: #f0ad5a; }
-.track-offline { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; font-size: .73rem; }
 .cup-history { border-collapse: collapse; width: 100%; }
 .cup-history :is(th,td) { padding: .35rem .45rem; text-align: left; white-space: nowrap; border-bottom: 1px solid #6c91b048; }
 .cup-history td span { color: #9dd5ff; padding-left: .22rem; }

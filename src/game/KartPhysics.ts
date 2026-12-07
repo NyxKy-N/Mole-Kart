@@ -209,6 +209,7 @@ export class KartEntity {
   public renderGroundNormal = new THREE.Vector3(0, 1, 0);
   public justRespawned = false;
   public recoveryCount = 0;
+  public renderPoseRevision = 0;
   public readonly lastRecoveryOrigin = new THREE.Vector3();
 
   private lastRecoverPos = new THREE.Vector3();
@@ -256,7 +257,6 @@ export class KartEntity {
   private driftExitDuration = 0.48;
   private driftExitDir = 0;
   private driftExitYawVel = 0;
-  private prevForwardSpeed = 0;
   private accelPitchTarget = 0;
   private lateralSlipVisual = 0;
   private pitchVisual = 0;
@@ -360,7 +360,6 @@ export class KartEntity {
     this.driftExitTimer = 0;
     this.driftExitDir = 0;
     this.driftExitYawVel = 0;
-    this.prevForwardSpeed = 0;
     this.accelPitchTarget = 0;
     this.lateralSlipVisual = 0;
     this.pitchVisual = 0;
@@ -383,6 +382,7 @@ export class KartEntity {
     this.remoteTargetHop = 0;
     this.justRespawned = false;
     this.recoveryCount = 0;
+    this.renderPoseRevision++;
     this.prevPos.copy(pos);
     this.renderPos.copy(pos);
     this.prevYaw = this.yaw;
@@ -954,7 +954,6 @@ export class KartEntity {
     this.prevDrift = input.drift;
 
     // Track longitudinal acceleration for chassis pitch inertia in syncVisual()
-    this.prevForwardSpeed = speedBeforeStep;
     const accelDelta = (this.forwardSpeed - speedBeforeStep) / Math.max(0.008, dt);
     this.accelPitchTarget = Math.max(-0.045, Math.min(0.045, -accelDelta * 0.0014));
 
@@ -1299,6 +1298,7 @@ export class KartEntity {
   ): void {
     this.lastRecoveryOrigin.copy(this.pos);
     this.recoveryCount++;
+    this.renderPoseRevision++;
     this.pos.copy(target);
     this.clawFall = undefined;
     this.yaw = Math.atan2(sample.tangentX, sample.tangentZ);
@@ -1337,7 +1337,6 @@ export class KartEntity {
     this.driftExitTimer = 0;
     this.driftExitDir = 0;
     this.driftExitYawVel = 0;
-    this.prevForwardSpeed = 0;
     this.accelPitchTarget = 0;
     this.lateralSlipVisual = 0;
     this.pitchVisual = 0;
@@ -1613,6 +1612,7 @@ export class KartEntity {
     const snap = snapAll || !this.hasRemoteTarget || this.shouldSnapRemote(jumpDistSq);
     this.bufferRemoteFrame(snap);
     if (snap) {
+      this.renderPoseRevision++;
       this.pos.set(x, y, z);
       this.prevPos.copy(this.pos);
       this.yaw = yaw;
@@ -1677,6 +1677,7 @@ export class KartEntity {
     const snap = snapAll || !this.hasRemoteTarget || this.shouldSnapRemote(jumpDistSq);
     this.bufferRemoteFrame(snap);
     if (snap) {
+      this.renderPoseRevision++;
       this.pos.set(st.x, st.y, st.z);
       this.prevPos.copy(this.pos);
       this.yaw = st.yaw;

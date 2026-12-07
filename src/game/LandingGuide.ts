@@ -5,6 +5,7 @@ import type { RaceGraph } from './RaceGraph';
 import type { TrackCollision } from './TrackCollision';
 
 export type LandingCue = { kind: 'landing' | 'crest'; distance: number };
+const CREST_STEPS = [6, 12, 18, 24, 30, 36];
 
 export class LandingGuide {
   private readonly marker = new THREE.Mesh(
@@ -14,6 +15,9 @@ export class LandingGuide {
   private readonly pointer = new THREE.Mesh(new THREE.ConeGeometry(0.58, 1.15, 4), this.marker.material);
   private readonly takeoffs;
   private readonly up = new THREE.Vector3(0, 0, 1);
+  private readonly routePoint = { pos: new THREE.Vector3(), tangentX: 0, tangentZ: 0 };
+  private readonly sweepStart = new THREE.Vector3();
+  private readonly sweepEnd = new THREE.Vector3();
   private nextSample = -Infinity;
   private cue: LandingCue | null = null;
 
@@ -66,8 +70,8 @@ export class LandingGuide {
     const grade = -(kart.groundNormal.x * headingX + kart.groundNormal.z * headingZ);
     if (grade < 0.12 || kart.forwardSpeed < 8) return null;
     let lastY = kart.pos.y;
-    for (const step of [6, 12, 18, 24, 30, 36]) {
-      const { pos } = this.graph.getMainLoopPointAtS(kart.trackS + step);
+    for (const step of CREST_STEPS) {
+      const { pos } = this.graph.getMainLoopPointAtS(kart.trackS + step, this.routePoint);
       const road = this.collision.raycastRoadColumn(pos.x, pos.z, lastY);
       if (!road.hit || Math.abs(road.y - lastY) > 4) break;
       if (step > 6 && road.y - lastY < 0.25 && this.show(pos.setY(road.y), 0xffcb70, false)) {
@@ -80,7 +84,7 @@ export class LandingGuide {
 
   private show(target: THREE.Vector3, color: number, allowMushroom: boolean): boolean {
     const cap = allowMushroom && this.collision.sweepMushroomLanding(
-      target.clone().setY(target.y + 0.9), target.clone().setY(target.y - 0.9),
+      this.sweepStart.copy(target).setY(target.y + 0.9), this.sweepEnd.copy(target).setY(target.y - 0.9),
     );
     const floor = cap || this.collision.raycastRoadColumn(target.x, target.z, target.y);
     if (!floor.hit || Math.abs(floor.y - target.y) > 1 || floor.normal.y < 0.55 ||

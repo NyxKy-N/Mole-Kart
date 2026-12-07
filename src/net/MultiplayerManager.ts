@@ -214,7 +214,6 @@ export class MultiplayerManager {
   private guests = new Map<string, PeerRecord>();
   private hostLink: TransportLink | null = null;
   private hostLastSeenMs = 0;
-  private hostLastPingSentMs = 0;
   private hostEpoch = 0;
   private hostPeerJsId = '';
 
@@ -1665,7 +1664,6 @@ export class MultiplayerManager {
           this.handleHostDrop('房主连接超时，已返回联机大厅');
           return;
         }
-        this.hostLastPingSentMs = now;
         this.hostLink?.send({ type: 'ping', sentAt: now, hostTimeMs: now });
       }
     }, HEARTBEAT_INTERVAL_MS);

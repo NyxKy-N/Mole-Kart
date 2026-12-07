@@ -232,9 +232,10 @@ export class ItemSystem {
     }
     const route = graph.projectPosition(x, z, y - 1.45);
     const offsets = [0, 4, -4, 8, -8, 14, -14, 22, -22, 32, -32, 45, -45];
+    const sample = { pos: new THREE.Vector3(), tangentX: 0, tangentZ: 0 };
     for (let distance = 55; distance < graph.lapLength * 0.5; distance += 9) offsets.push(distance, -distance);
     for (const distance of offsets) {
-      const sample = graph.getMainLoopPointAtS(route.s + distance);
+      graph.getMainLoopPointAtS(route.s + distance, sample);
       for (const lane of [0, -2.6, 2.6, -5, 5]) {
         point = tryPoint(sample.pos.x + lane * sample.tangentZ, sample.pos.z - lane * sample.tangentX, graph.hasElevation ? 6 : Infinity);
         if (point) return point;
@@ -345,14 +346,13 @@ export class ItemSystem {
   public releaseDragItem(
     kart: KartEntity,
     allKarts: KartEntity[],
-    graph: RaceGraph,
     throwForward?: boolean,
   ): void {
     const wasDragging = kart.draggingProp;
     kart.draggingProp = null;
     this.clearDragVisual(kart);
     if (wasDragging !== null && kart.heldProp !== 'NONE' && kart.rouletteTimer <= 0) {
-      this.useItem(kart, allKarts, graph, throwForward);
+      this.useItem(kart, allKarts, throwForward);
     }
   }
 
@@ -426,7 +426,7 @@ export class ItemSystem {
     if (horizontalSpeed > 0.1) pr.vel.multiplyScalar(speed / horizontalSpeed);
   }
 
-  useItem(kart: KartEntity, allKarts: KartEntity[], graph: RaceGraph, throwForward?: boolean): void {
+  useItem(kart: KartEntity, allKarts: KartEntity[], throwForward?: boolean): void {
     if (kart.heldProp !== 'NONE' && kart.rouletteTimer > 0 && kart.rouletteTimer < 0.9 && !kart.finished) {
       kart.rouletteTimer = 0;
       kart.rouletteDisplayProp = kart.heldProp;

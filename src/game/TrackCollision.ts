@@ -84,6 +84,7 @@ export class TrackCollision {
   private raycaster = new THREE.Raycaster();
   private tmpDown = new THREE.Vector3(0, -1, 0);
   private tmpOrigin = new THREE.Vector3();
+  private readonly groundIntersections: THREE.Intersection[] = [];
   private tmpSphere = new THREE.Sphere();
   private tmpVec = new THREE.Vector3();
   private tmpClosest = new THREE.Vector3();
@@ -379,48 +380,44 @@ export class TrackCollision {
     return [filtered];
   }
 
-  raycastGround(x: number, y: number, z: number, maxDist = 25): GroundHit {
-    const startY = y + 1.65;
+  raycastGround(x: number, y: number, z: number, maxDist = 25, upperClearance = 1.65, output?: GroundHit): GroundHit {
+    const startY = y + upperClearance;
     this.tmpOrigin.set(x, startY, z);
     this.raycaster.set(this.tmpOrigin, this.tmpDown);
     this.raycaster.near = 0;
-    this.raycaster.far = maxDist + 1.65;
+    this.raycaster.far = maxDist + upperClearance;
     (this.raycaster as THREE.Raycaster & { firstHitOnly: boolean }).firstHitOnly = true;
 
-    let bestY = -Infinity;
-    let bestNormal = new THREE.Vector3(0, 1, 0);
-    let bestSurface: SurfaceType = 'air';
+    const result = output ?? { hit: false, y: -Infinity, surface: 'air', normal: new THREE.Vector3() };
+    result.hit = false;
+    result.y = -Infinity;
+    result.surface = 'air';
+    result.normal.set(0, 1, 0);
+    this.testGroundMesh(result, this.roadMesh, 'road');
+    this.testGroundMesh(result, this.boostMesh, 'boost');
+    this.testGroundMesh(result, this.offroadMesh, 'offroad');
+    this.testGroundMesh(result, this.placedTopMesh, 'offroad', y + 0.18);
+    this.testGroundMesh(result, this.shallowWaterMesh, 'water_shallow');
+    this.testGroundMesh(result, this.deepWaterMesh, 'water_deep');
+    this.testGroundMesh(result, this.deathMesh, 'death');
 
-    const testMesh = (mesh: THREE.Mesh | null, surface: SurfaceType, maxY = Infinity) => {
-      if (!mesh) return;
-      const hits = this.raycaster.intersectObject(mesh, false);
-      if (hits.length > 0) {
-        const h = hits[0];
-        if (h.point.y > bestY && h.point.y <= maxY) {
-          bestY = h.point.y;
-          bestSurface = surface;
-          if (h.face) {
-            bestNormal.copy(h.face.normal);
-            if (bestNormal.y < 0) bestNormal.negate();
-          } else {
-            bestNormal.set(0, 1, 0);
-          }
-        }
-      }
-    };
+    if (result.hit) result.normal.normalize();
+    else result.y = -999;
+    return result;
+  }
 
-    testMesh(this.roadMesh, 'road');
-    testMesh(this.boostMesh, 'boost');
-    testMesh(this.offroadMesh, 'offroad');
-    testMesh(this.placedTopMesh, 'offroad', y + 0.18);
-    testMesh(this.shallowWaterMesh, 'water_shallow');
-    testMesh(this.deepWaterMesh, 'water_deep');
-    testMesh(this.deathMesh, 'death');
-
-    if (bestSurface === 'air') {
-      return { hit: false, y: -999, normal: new THREE.Vector3(0, 1, 0), surface: 'air' };
-    }
-    return { hit: true, y: bestY, normal: bestNormal.normalize(), surface: bestSurface };
+  private testGroundMesh(result: GroundHit, mesh: THREE.Mesh | null, surface: SurfaceType, maxY = Infinity): void {
+    if (!mesh) return;
+    const hit = this.raycaster.intersectObject(mesh, false, this.groundIntersections)[0];
+    this.groundIntersections.length = 0;
+    if (!hit || !(hit.point.y > result.y && hit.point.y <= maxY)) return;
+    result.hit = true;
+    result.y = hit.point.y;
+    result.surface = surface;
+    if (hit.face) {
+      result.normal.copy(hit.face.normal);
+      if (result.normal.y < 0) result.normal.negate();
+    } else result.normal.set(0, 1, 0);
   }
 
   raycastRoadOnly(x: number, y: number, z: number, maxDist = 40): GroundHit {

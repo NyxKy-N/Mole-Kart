@@ -26,6 +26,12 @@ export interface ProgressSample {
   maxSpeed: number | null;
 }
 
+export interface MainLoopPoint {
+  pos: THREE.Vector3;
+  tangentX: number;
+  tangentZ: number;
+}
+
 export class RaceGraph {
   public nodes = new Map<number, RaceNodeData>();
   public edges: GraphEdge[] = [];
@@ -37,6 +43,7 @@ export class RaceGraph {
   public readonly sectorFractions: [number, number];
   private readonly timedEdgeLengths = new Map<number, number>();
   private readonly mainEdges = new Set<number>();
+  private readonly mainSegments: { edge: GraphEdge; start: number; end: number }[] = [];
 
   public crossOver: { p1: [number, number]; p2: [number, number] } | null = null;
   public recoverPoints: { pos: THREE.Vector3; forward: THREE.Vector3; s: number }[] = [];
@@ -93,20 +100,17 @@ export class RaceGraph {
     }
     this.lapLength = Math.max(accumS, 100);
 
-    // Assign s to any shortcut branch nodes via BFS from mainLoop
-    let changed = true;
-    while (changed) {
-      changed = false;
-      for (const e of this.edges) {
-        if (this.nodeS.has(e.from) && !this.nodeS.has(e.to)) {
-          this.nodeS.set(e.to, (this.nodeS.get(e.from)! + e.length) % this.lapLength);
-          changed = true;
-        }
-      }
-    }
+    this.assignShortcutProgress();
 
     this.crossOver = meta.raceGraph.crossOver;
     if (this.hasElevation) this.alignShortcutProgress();
+    for (const node of this.mainLoop) {
+      const index = this.adjacency.get(node)?.[0];
+      if (index === undefined) continue;
+      const edge = this.edges[index];
+      const start = this.nodeS.get(node) ?? 0;
+      this.mainSegments.push({ edge, start, end: start + edge.length });
+    }
     const checkpoints = this.hasElevation
       ? [meta.raceGraph.time1[0], meta.raceGraph.time2[0]].map(node => this.nodeS.get(node) ?? 0).sort((a, b) => a - b)
       : [];
@@ -120,6 +124,78 @@ export class RaceGraph {
       const fwd = new THREE.Vector3(rp.forward[0], rp.forward[1], rp.forward[2]).normalize();
       const sample = this.projectPosition(pos.x, pos.z, pos.y);
       this.recoverPoints.push({ pos, forward: fwd, s: sample.s });
+    }
+  }
+
+  private assignShortcutProgress(): void {
+    if (this.nodeS.size >= this.nodes.size) return;
+
+    // Each edge has a departure and an arrival event. At a node, time can advance
+    // to the next incident event in edge order for free. Wrapping to the first
+    // event costs one pass. This reproduces the old ordered scan's first winner
+    // at a merge, including winners that arrive by a longer path in the same pass.
+    const first = new Map<number, number>();
+    const last = new Map<number, number>();
+    const after = new Int32Array(this.edges.length * 2);
+    const register = (node: number, event: number) => {
+      const previous = last.get(node);
+      if (previous === undefined) first.set(node, event);
+      else after[previous] = event;
+      last.set(node, event);
+    };
+    for (let index = 0; index < this.edges.length; index++) {
+      const edge = this.edges[index];
+      register(edge.from, index * 2);
+      register(edge.to, index * 2 + 1);
+    }
+    for (const [node, event] of last) after[event] = first.get(node)!;
+
+    const earliest = new Int32Array(after.length).fill(-1);
+    let active: number[] = [];
+    let delayed: number[] = [];
+    for (const node of this.mainLoop) {
+      const event = first.get(node);
+      if (event === undefined) continue;
+      earliest[event] = 0;
+      active.push(event);
+    }
+    let pass = 0;
+    const reach = (event: number, time: number, pending: number[]) => {
+      if (earliest[event] >= 0 && earliest[event] <= time) return;
+      earliest[event] = time;
+      pending.push(event);
+    };
+    while (active.length) {
+      while (active.length) {
+        const event = active.pop()!;
+        if (earliest[event] !== pass) continue;
+        const next = after[event];
+        if (next > event) reach(next, pass, active);
+        else reach(next, pass + 1, delayed);
+        if ((event & 1) === 0) reach(event + 1, pass, active);
+      }
+      const finished = active;
+      active = delayed;
+      delayed = finished;
+      pass++;
+    }
+
+    // Bucket departures by the pass that first reaches them. Appending in edge
+    // order preserves both the winner's distance and floating-point addition order.
+    const departures: number[][] = [];
+    for (let index = 0; index < this.edges.length; index++) {
+      const time = earliest[index * 2];
+      if (time >= 0) (departures[time] ??= []).push(index);
+    }
+    for (const queue of departures) {
+      if (!queue) continue;
+      for (const index of queue) {
+        const edge = this.edges[index];
+        const start = this.nodeS.get(edge.from);
+        if (start !== undefined && !this.nodeS.has(edge.to)) {
+          this.nodeS.set(edge.to, (start + edge.length) % this.lapLength);
+        }
+      }
     }
   }
 
@@ -308,30 +384,32 @@ export class RaceGraph {
     };
   }
 
-  getMainLoopPointAtS(targetS: number): { pos: THREE.Vector3; tangentX: number; tangentZ: number } {
+  getMainLoopPointAtS(targetS: number, output?: THREE.Vector3 | MainLoopPoint): MainLoopPoint {
     let wrappedS = targetS % this.lapLength;
     if (wrappedS < 0) wrappedS += this.lapLength;
-    for (let i = 0; i < this.mainLoop.length; i++) {
-      const u = this.mainLoop[i];
-      const outEdges = this.adjacency.get(u);
-      if (!outEdges || outEdges.length === 0) continue;
-      const e = this.edges[outEdges[0]];
-      const s0 = this.nodeS.get(u) ?? 0;
-      if (wrappedS >= s0 && wrappedS <= s0 + e.length) {
-        const t = (wrappedS - s0) / (e.length || 1);
-        return {
-          pos: new THREE.Vector3(e.ax + t * (e.bx - e.ax), THREE.MathUtils.lerp(e.ay ?? 0, e.by ?? 0, t), e.az + t * (e.bz - e.az)),
-          tangentX: e.dirX,
-          tangentZ: e.dirZ,
-        };
-      }
+    const point = output && 'pos' in output ? output : { pos: output ?? new THREE.Vector3(), tangentX: 0, tangentZ: -1 };
+    let low = 0, high = this.mainSegments.length;
+    // Both ends are inclusive in the original query. At a seam keep the incoming tangent.
+    while (low < high) {
+      const middle = (low + high) >>> 1;
+      if (this.mainSegments[middle].end < wrappedS) low = middle + 1;
+      else high = middle;
+    }
+    const segment = this.mainSegments[low];
+    if (segment && wrappedS >= segment.start && wrappedS <= segment.end) {
+      const { edge: e, start } = segment;
+      const t = (wrappedS - start) / e.length;
+      point.pos.set(e.ax + t * (e.bx - e.ax), THREE.MathUtils.lerp(e.ay ?? 0, e.by ?? 0, t),
+        e.az + t * (e.bz - e.az));
+      point.tangentX = e.dirX;
+      point.tangentZ = e.dirZ;
+      return point;
     }
     const e0 = this.edges[0];
-    return {
-      pos: new THREE.Vector3(e0?.ax ?? 0, 0, e0?.az ?? 0),
-      tangentX: e0?.dirX ?? 0,
-      tangentZ: e0?.dirZ ?? -1,
-    };
+    point.pos.set(e0?.ax ?? 0, 0, e0?.az ?? 0);
+    point.tangentX = e0?.dirX ?? 0;
+    point.tangentZ = e0?.dirZ ?? -1;
+    return point;
   }
 
   getNearestRecoverPoint(pos: THREE.Vector3, currentS: number): { pos: THREE.Vector3; forward: THREE.Vector3 } {

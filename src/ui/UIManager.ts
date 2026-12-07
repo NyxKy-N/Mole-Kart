@@ -44,7 +44,6 @@ import {
 } from '../types';
 import { MinimapHUD } from './MinimapHUD';
 import { StorageManager, type MedalTier } from './StorageManager';
-import { OfflineCourses } from './OfflineCourses';
 import { shuffled } from '../game/RaceStartingGrid';
 import { drawAiRoster, drawCupTracks, drawDifficulty, drawLaps, drawTrack, raceLaps } from '../game/RaceDraw';
 import { ACCESSORY_SLOTS, KART_LEVEL_XP, KartProgress } from './KartProgress';
@@ -102,8 +101,6 @@ function escapeHtml(raw: string): string {
 
 export class UIManager {
   private storage = new StorageManager();
-  private offlineCourses = new OfflineCourses();
-  private offlineDownload?: string;
   private challenges = new Challenges();
   private localization = new Localization();
   private challengeResultKey?: object;
@@ -268,7 +265,6 @@ export class UIManager {
     this.buildCharacterGrid();
     this.initKartOverridePicker();
     this.bindLiveryWorkshop();
-    document.getElementById('btn-track-offline')!.onclick = () => { void this.downloadOfflineCourse(); };
     document.getElementById('kart-compare-select')!.addEventListener('change', () => this.renderKartComparison());
     this.buildTrackGrid();
     this.initLobbyUi();
@@ -2272,7 +2268,6 @@ export class UIManager {
       document.getElementById('track-preview-stars')!.replaceChildren();
       document.getElementById('track-preview-record')!.textContent = this.randomRace
         ? '开赛时抽取地图、圈数和 AI 难度' : '每站从一代、二代和自定义地图中抽取';
-      document.getElementById('track-offline')!.classList.add('hidden');
       document.getElementById('btn-ghost-share')!.classList.add('hidden');
       document.getElementById('track-ghost-status')!.classList.add('hidden');
       document.querySelectorAll('.track-card.selected').forEach(card => {
@@ -2281,7 +2276,6 @@ export class UIManager {
       });
       return;
     }
-    void this.updateOfflineCourse(t.id);
     const ghost = !this.practiceSelected && this.selectedMode === 'timing' &&
       GhostSystem.loadGhost(trackRecordId(t.id, this.reverseTrack), this.mirrorTrack, raceLaps(t.id, this.customLaps));
     document.getElementById('btn-ghost-share')!.classList.toggle('hidden', !ghost);
@@ -2380,51 +2374,6 @@ export class UIManager {
     const entry = trackId ? this.release?.layouts[trackId] : undefined;
     element.hidden = !entry;
     element.textContent = entry ? `布局版本 ${entry[reversed ? 'reverse' : 'forward']}` : '';
-  }
-
-  private async updateOfflineCourse(id: string): Promise<void> {
-    const block = document.getElementById('track-offline')!;
-    block.classList.toggle('hidden', !this.offlineCourses.supported);
-    if (!this.offlineCourses.supported) return;
-    const button = document.getElementById('btn-track-offline') as HTMLButtonElement;
-    const status = document.getElementById('track-offline-status')!;
-    button.disabled = true;
-    if (this.offlineDownload) {
-      status.textContent = '正在下载离线包';
-      return;
-    }
-    status.textContent = '正在读取离线包大小';
-    try {
-      const pack = await this.offlineCourses.status(id);
-      if (this.selectedTrack.id !== id || this.offlineDownload) return;
-      button.disabled = pack.installed || !navigator.onLine;
-      status.textContent = pack.installed ? '已缓存，可离线游玩'
-        : `预计下载 ${(pack.bytes / 1024 ** 2).toFixed(1)} MB`;
-    } catch {
-      if (this.selectedTrack.id === id && !this.offlineDownload) status.textContent = '离线包暂不可用';
-    }
-  }
-
-  private async downloadOfflineCourse(): Promise<void> {
-    if (this.offlineDownload || !this.selectedTrack) return;
-    const id = this.selectedTrack.id;
-    this.offlineDownload = id;
-    const button = document.getElementById('btn-track-offline') as HTMLButtonElement;
-    const status = document.getElementById('track-offline-status')!;
-    button.disabled = true;
-    try {
-      status.textContent = '正在下载离线包';
-      await this.offlineCourses.install(id, fraction => {
-        status.textContent = `正在下载离线包 ${Math.round(fraction * 100)}%`;
-      });
-      this.offlineDownload = undefined;
-      await this.updateOfflineCourse(this.selectedTrack.id);
-    } catch (error) {
-      console.error('Offline course download failed', error);
-      this.offlineDownload = undefined;
-      await this.updateOfflineCourse(this.selectedTrack.id);
-      if (this.selectedTrack.id === id) status.textContent = '下载未完成，可重试';
-    }
   }
 
   private async openItemAudit(): Promise<void> {
@@ -2880,7 +2829,7 @@ export class UIManager {
     if (qSel) qSel.value = prefs.quality;
     (document.getElementById('set-race-intro') as HTMLSelectElement).value = prefs.raceIntro;
     document.getElementById('set-ultra-options')?.classList.toggle('hidden', prefs.quality !== 'ultra');
-    for (const key of ['shadows', 'reflections', 'post', 'antialiasing', 'waterReflections', 'extendedShadows'] as const) {
+    for (const key of ['shadows', 'reflections', 'post', 'antialiasing', 'waterReflections', 'iceReflections', 'extendedShadows'] as const) {
       (document.getElementById(`set-ultra-${key}`) as HTMLInputElement).checked = prefs.ultra[key];
     }
     const fpsChk = document.getElementById('set-fps') as HTMLInputElement | null;
@@ -3634,7 +3583,7 @@ export class UIManager {
         this.engine.introMode = value;
       }
     });
-    for (const key of ['shadows', 'reflections', 'post', 'antialiasing', 'waterReflections', 'extendedShadows'] as const) {
+    for (const key of ['shadows', 'reflections', 'post', 'antialiasing', 'waterReflections', 'iceReflections', 'extendedShadows'] as const) {
       document.getElementById(`set-ultra-${key}`)?.addEventListener('change', event => {
         const checked = (event.currentTarget as HTMLInputElement).checked;
         const prefs = this.storage.getPreferences();

@@ -34,6 +34,7 @@ const QUALITY_POOL_CAP: Record<QualityLevel, number> = {
 export class VfxSystem {
   private group = new THREE.Group();
   private shadows: THREE.Mesh[] = [];
+  private drawLegacyShadows = true;
   private clouds: THREE.Mesh[] = [];
   private dizzyGroups: THREE.Group[] = [];
   private starHues: number[] = [];
@@ -333,6 +334,8 @@ export class VfxSystem {
   }
 
   public setQuality(level: QualityLevel): void {
+    this.drawLegacyShadows = level !== 'ultra';
+    for (const shadow of this.shadows) shadow.visible = this.drawLegacyShadows;
     this.activePoolLimit = QUALITY_POOL_CAP[level] ?? QUALITY_POOL_CAP.high;
     this.skidmarksEnabled = level !== 'low';
     this.terrainParticlesEnabled = level !== 'low';
@@ -674,7 +677,7 @@ export class VfxSystem {
 
       // Ground shadow
       const sh = this.shadows[i];
-      if (sh) {
+      if (sh && this.drawLegacyShadows) {
         sh.position.set(k.renderPos.x, k.renderPos.y + 0.06, k.renderPos.z);
         sh.rotation.y = k.renderYaw;
         const sc = k.scaleBigTimer > 0 ? 1.65 : k.scaleSmallTimer > 0 ? 0.6 : 1.0;

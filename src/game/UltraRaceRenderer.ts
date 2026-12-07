@@ -11,8 +11,9 @@ import type { KartEntity } from './KartPhysics';
 import type { TrackCollision } from './TrackCollision';
 import type { RaceGraph } from './RaceGraph';
 import { RACE_PRESENTATION, type MaterialDetail } from './RacePresentationProfiles';
-import { ShadowWindow, useBlendedShadows } from './UltraShadows';
+import { ShadowWindow, UltraKartShadows, useBlendedShadows } from './UltraShadows';
 import { UltraWater } from './UltraWater';
+import { iceSurface, useIceSurface } from './UltraIce';
 
 export interface UltraOptions {
   shadows: boolean;
@@ -20,11 +21,12 @@ export interface UltraOptions {
   post: boolean;
   antialiasing: boolean;
   waterReflections: boolean;
+  iceReflections: boolean;
   extendedShadows: boolean;
 }
 
 export const DEFAULT_ULTRA_OPTIONS: UltraOptions = {
-  shadows: true, reflections: true, post: true, antialiasing: true, waterReflections: true, extendedShadows: true,
+  shadows: true, reflections: true, post: true, antialiasing: true, waterReflections: true, iceReflections: true, extendedShadows: true,
 };
 
 const PRESERVE = /sky(?:box|sphere|dome|[-_ ]?star)|(?:^|\s)(?:portsky|sky-sky01|sky-standard_21)(?:\s|$)|water|river|glass|smoke|cloud|sunflare|speed.?speed|star_\d|shadow|halo|banner|decal|checker|marking|guide|sign|flag|(?:^|_)ui_/i;
@@ -98,7 +100,6 @@ export class UltraRaceRenderer {
   private readonly group = new THREE.Group();
   private readonly textures = new Map<MaterialDetail, THREE.DataTexture>();
   private readonly swaps: { mesh: THREE.Mesh; original: THREE.Mesh['material']; cast: boolean; receive: boolean }[] = [];
-  private readonly kartShadows = new Map<THREE.Mesh, boolean>();
   private readonly materials = new Set<THREE.Material>();
   private readonly textureSettings = new Map<THREE.Texture, { anisotropy: number; minFilter: THREE.MinificationTextureFilter; generateMipmaps: boolean }>();
   private readonly lightAnchors: THREE.Vector3[] = [];
@@ -113,13 +114,14 @@ export class UltraRaceRenderer {
   private readonly halfFloat: boolean;
   private readonly multisamples: number;
   private water?: UltraWater;
+  private readonly iceEnabled = { value: 1 };
   private reflection?: THREE.WebGLRenderTarget;
   private track?: LoadedTrack;
   private priorFog?: THREE.Scene['fog'];
   private options = DEFAULT_ULTRA_OPTIONS;
   private readonly contactGeometry = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   private readonly contactMaterial: THREE.MeshBasicMaterial;
-  private readonly contacts: THREE.Mesh[] = [];
+  private readonly kartShadows: UltraKartShadows;
   private readonly shadowOffset = new THREE.Vector3();
   private readonly focus = new THREE.Vector3();
   private readonly nearCenter = new THREE.Vector3();
@@ -127,7 +129,19 @@ export class UltraRaceRenderer {
   private readonly cameraDirection = new THREE.Vector3();
   private readonly previousEye = new THREE.Vector3(Infinity, Infinity, Infinity);
   private readonly previousDirection = new THREE.Vector3();
-  private frame = 0;
+  private readonly shadowFrame: {
+    camera?: THREE.PerspectiveCamera; karts?: readonly KartEntity[]; collision?: TrackCollision;
+    now: number; before?: THREE.Scene['onBeforeRender'];
+  } = { now: 0 };
+  private readonly beforeShadowRender: THREE.Scene['onBeforeRender'] = (renderer, scene, drawnCamera, target, material, group) => {
+    const { camera, karts, collision, now, before } = this.shadowFrame;
+    before?.call(this.scene, renderer, scene, drawnCamera, target, material, group);
+    if (camera === drawnCamera && karts && collision &&
+        this.kartShadows.update(karts, collision, camera.position, this.nearCenter, now)) {
+      this.sun.shadow.needsUpdate = true;
+    }
+  };
+  private readonly routePoint = { pos: new THREE.Vector3(), tangentX: 0, tangentZ: 0 };
   private width = 1;
   private height = 1;
   private readonly softwareRenderer: boolean;
@@ -156,6 +170,7 @@ export class UltraRaceRenderer {
       opacity: .67, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 });
     this.nearShadow = new ShadowWindow(this.sun, 36, this.softwareRenderer ? 512 : 1536, 185, 1);
     this.farShadow = new ShadowWindow(this.distantSun, 102, this.softwareRenderer ? 384 : 768, 285, .74);
+    this.kartShadows = new UltraKartShadows(this.group, this.contactGeometry, this.contactMaterial, this.distantSun.shadow.camera);
     this.group.add(this.sun, this.sun.target, this.distantSun, this.distantSun.target, this.sky, this.accent);
   }
 
@@ -176,9 +191,13 @@ export class UltraRaceRenderer {
     this.distantSun.castShadow = options.shadows && options.extendedShadows;
     this.sun.shadow.needsUpdate = true;
     this.distantSun.shadow.needsUpdate = this.distantSun.castShadow;
-    if (!options.shadows) this.nearShadow.release();
+    if (!options.shadows) {
+      this.nearShadow.release();
+      this.kartShadows.clear();
+    }
     if (!this.distantSun.castShadow) this.farShadow.release();
     this.water?.configure(this.options.waterReflections);
+    this.iceEnabled.value = Number(this.options.iceReflections);
     this.configureTextureFiltering(this.options.antialiasing);
     if (options.reflections && !this.reflection) this.setupReflection(this.track);
     if (!options.reflections) this.disposeReflection();
@@ -214,14 +233,14 @@ export class UltraRaceRenderer {
     this.scene.add(this.group);
     const water = this.water = new UltraWater(track, this.softwareRenderer);
     track.visualScene.updateMatrixWorld(true);
-    const conversions = new Map<THREE.Material, Map<MaterialDetail, THREE.Material>>();
+    const conversions = new Map<THREE.Material, Map<string, THREE.Material>>();
+    const icySky = new THREE.Color(sky);
     track.visualScene.traverse(object => {
       const mesh = object as THREE.Mesh;
       if (!mesh.isMesh || !mesh.geometry.getAttribute('normal')) return;
       const original = mesh.material;
       const source = Array.isArray(original) ? original : [original];
       const label = `${mesh.name} ${mesh.parent?.name ?? ''} ${mesh.userData.name ?? ''} ${source.map(mat => mat.name).join(' ')}`.toLowerCase();
-      const kind = surfaceDetail(label, profile.details);
       water.registerScenery(mesh, label);
       for (const material of source) {
         const map = (material as THREE.MeshBasicMaterial).map;
@@ -243,11 +262,13 @@ export class UltraRaceRenderer {
           this.materials.add(waterMaterial);
           return waterMaterial;
         }
+        const ice = iceSurface(track.meta.id, name.toLowerCase());
         if (!(material instanceof THREE.MeshBasicMaterial || material instanceof THREE.MeshStandardMaterial) ||
-          material.transparent || material.blending === THREE.AdditiveBlending || PRESERVE.test(name)) return material;
+          (material.transparent && !ice) || material.blending === THREE.AdditiveBlending || PRESERVE.test(name)) return material;
+        const kind = ice ? 'ice' : surfaceDetail(label, profile.details === 'ice' ? 'stone' : profile.details);
         const emitter = EMITTER.test(name);
-        const key = kind;
-        const byKind = conversions.get(material) ?? new Map<MaterialDetail, THREE.Material>();
+        const key = ice ?? kind;
+        const byKind = conversions.get(material) ?? new Map<string, THREE.Material>();
         conversions.set(material, byKind);
         const shared = !emitter && byKind.get(key);
         if (shared) return shared;
@@ -255,9 +276,11 @@ export class UltraRaceRenderer {
         const lit = new THREE.MeshStandardMaterial({ color: material.color, map: material.map, side: material.side,
           name: material.name, vertexColors: material.vertexColors, alphaTest: material.alphaTest,
           alphaMap: material.alphaMap, fog: material.fog, depthWrite: material.depthWrite,
+          transparent: material.transparent, opacity: material.opacity, depthTest: material.depthTest,
           polygonOffset: material.polygonOffset, polygonOffsetFactor: material.polygonOffsetFactor,
           polygonOffsetUnits: material.polygonOffsetUnits, roughness, metalness, envMapIntensity: .34 });
         useBlendedShadows(lit);
+        if (ice) useIceSurface(lit, ice, this.iceEnabled, icySky, track.skyboxTex);
         if (mesh.geometry.hasAttribute('uv') && material.map) {
           if (!this.textures.has(kind)) this.textures.set(kind, bumpTexture(kind));
           lit.bumpMap = this.textures.get(kind)!;
@@ -343,7 +366,7 @@ export class UltraRaceRenderer {
     this.farCenter.copy(this.focus).addScaledVector(this.cameraDirection, 18);
     if (!cinematic && hero && graph && hero.renderPos.distanceToSquared(camera.position) < 42 ** 2) {
       const distance = Math.min(33, 6 + Math.max(0, hero.forwardSpeed) * .61);
-      const roadAhead = graph.getMainLoopPointAtS(hero.trackS + distance).pos;
+      const roadAhead = graph.getMainLoopPointAtS(hero.trackS + distance, this.routePoint).pos;
       this.nearCenter.copy(hero.renderPos).lerp(roadAhead, .48);
       this.farCenter.copy(hero.renderPos).lerp(roadAhead, .95).addScaledVector(this.cameraDirection, 16);
       this.focus.copy(hero.renderPos);
@@ -368,51 +391,21 @@ export class UltraRaceRenderer {
     }
   }
 
-  private updateContacts(karts: readonly KartEntity[], collision: TrackCollision, camera: THREE.Camera): void {
-    let active = 0;
-    for (const kart of karts) {
-      if (!kart.grounded || kart.finished || kart.renderPos.distanceToSquared(camera.position) > 85 ** 2) continue;
-      const sin = Math.sin(kart.renderYaw), cos = Math.cos(kart.renderYaw);
-      for (const [side, along] of [[-.73, -.76], [.73, -.76], [-.73, .8], [.73, .8]]) {
-        const x = kart.renderPos.x + side * cos + along * sin;
-        const z = kart.renderPos.z - side * sin + along * cos;
-        const hit = collision.raycastRoadColumn(x, z, kart.renderPos.y);
-        if (!hit.hit || Math.abs(hit.y - kart.renderPos.y) > 1.1) continue;
-        let contact = this.contacts[active++];
-        if (!contact) {
-          contact = new THREE.Mesh(this.contactGeometry, this.contactMaterial);
-          contact.scale.set(.73, 1, .9);
-          this.contacts.push(contact);
-          this.group.add(contact);
-        }
-        contact.position.set(x, hit.y + .032, z);
-        contact.visible = true;
-      }
-    }
-    for (let i = active; i < this.contacts.length; i++) this.contacts[i].visible = false;
+  resetTemporal(): void {
+    this.water?.resetHistory();
+    this.kartShadows.clear();
+    this.previousEye.setScalar(Infinity);
   }
 
   render(camera: THREE.PerspectiveCamera, karts: readonly KartEntity[], hero: KartEntity | undefined,
     collision: TrackCollision, graph?: RaceGraph, cinematic = false, nextFocus?: THREE.Vector3): void {
     if (!this.track) { this.renderer.render(this.scene, camera); return; }
-    this.frame++;
     const now = performance.now();
     this.updateLights(camera, hero, graph, cinematic, now, nextFocus);
     this.water?.update(this.renderer, this.scene, camera, now);
-    for (const kart of karts) {
-      kart.visual.root.traverse(object => {
-        const mesh = object as THREE.Mesh;
-        if (!mesh.isMesh || (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).some(mat => mat.transparent)) return;
-        if (!this.kartShadows.has(mesh)) this.kartShadows.set(mesh, mesh.castShadow);
-        mesh.castShadow = this.options.shadows;
-      });
-    }
-    if (this.options.shadows) {
-      if (this.frame % 2 === 0 || !this.contacts.length) this.updateContacts(karts, collision, camera);
-    } else for (const contact of this.contacts) contact.visible = false;
     if (!this.options.post && this.options.antialiasing && this.nativeAA) {
       this.aaMode = 'direct';
-      this.renderer.render(this.scene, camera);
+      this.renderFrame(camera, karts, collision, now, false);
       return;
     }
     if (!this.composer) {
@@ -444,7 +437,31 @@ export class UltraRaceRenderer {
     // The composer alternates read/write targets on passes that swap.
     // RenderPass always writes into readBuffer.
     if (this.aaMode === 'msaa' && this.composer.readBuffer.samples === 0) this.composer.swapBuffers();
-    this.composer.render();
+    this.renderFrame(camera, karts, collision, now, true);
+  }
+
+  private renderFrame(camera: THREE.PerspectiveCamera, karts: readonly KartEntity[], collision: TrackCollision,
+    now: number, post: boolean): void {
+    const before = this.scene.onBeforeRender;
+    if (this.options.shadows) {
+      // Three has already updated the scene matrices when this hook runs.
+      // Reflection draws happen earlier and never use this hook.
+      this.shadowFrame.camera = camera;
+      this.shadowFrame.karts = karts;
+      this.shadowFrame.collision = collision;
+      this.shadowFrame.now = now;
+      this.shadowFrame.before = before;
+      this.scene.onBeforeRender = this.beforeShadowRender;
+    }
+    try {
+      if (post) this.composer!.render();
+      else this.renderer.render(this.scene, camera);
+    } finally {
+      if (this.options.shadows) {
+        this.scene.onBeforeRender = before;
+        this.shadowFrame.karts = this.shadowFrame.collision = undefined;
+      }
+    }
   }
 
   detach(): void {
@@ -466,12 +483,10 @@ export class UltraRaceRenderer {
       mesh.castShadow = cast;
       mesh.receiveShadow = receive;
     }
-    for (const [mesh, cast] of this.kartShadows) mesh.castShadow = cast;
     this.kartShadows.clear();
     this.configureTextureFiltering(false);
     this.textureSettings.clear();
     this.lightAnchors.length = 0;
-    for (const contact of this.contacts) contact.visible = false;
     for (const material of this.materials) material.dispose();
     this.materials.clear();
   }

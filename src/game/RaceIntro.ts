@@ -16,6 +16,7 @@ export class RaceIntro {
   private readonly eye = new THREE.Vector3();
   private readonly look = new THREE.Vector3();
   private readonly ray = new THREE.Vector3();
+  private readonly routePoint = { pos: new THREE.Vector3(), tangentX: 0, tangentZ: 0 };
   readonly seconds: number;
 
   constructor(id: string, mode: RaceIntroMode, graph: RaceGraph, private readonly collision: TrackCollision,
@@ -46,7 +47,7 @@ export class RaceIntro {
   }
 
   private nearbyLandmark(graph: RaceGraph, distance: number, lead: number, candidates: THREE.Vector3[]): THREE.Vector3 | undefined {
-    const road = graph.getMainLoopPointAtS(distance + lead * .65).pos;
+    const road = graph.getMainLoopPointAtS(distance + lead * .65, this.routePoint).pos;
     let bestDistance = 35 ** 2;
     let closest: THREE.Vector3 | undefined;
     for (const point of candidates) {
@@ -59,13 +60,13 @@ export class RaceIntro {
 
   private pose(graph: RaceGraph, start: number, shot: CourseShot, sign: number, travel: number, landmark?: THREE.Vector3): Pose {
     const [distance, side, height, lead, fov] = shot;
-    const anchor = graph.getMainLoopPointAtS(start + distance + travel);
+    const anchor = graph.getMainLoopPointAtS(start + distance + travel, this.routePoint);
     const target = graph.getMainLoopPointAtS(start + distance + travel + lead);
     const road = this.collision.raycastRoadColumn(target.pos.x, target.pos.z, target.pos.y);
     const look = target.pos.setY((road.hit && Math.abs(road.y - target.pos.y) < 10 ? road.y : target.pos.y) + 1.35);
     if (landmark) look.lerp(landmark, .32);
     const eye = anchor.pos.clone().setY(anchor.pos.y + height).addScaledVector(
-      new THREE.Vector3(-anchor.tangentZ, 0, anchor.tangentX), side * sign * (1 - travel * .035));
+      this.ray.set(-anchor.tangentZ, 0, anchor.tangentX), side * sign * (1 - travel * .035));
     this.safeEye(eye, look, target.pos.y);
     return { eye, look, fov };
   }

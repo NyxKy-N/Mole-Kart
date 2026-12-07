@@ -3600,15 +3600,15 @@ dialog h1 {
 .results-podium {
   width: min(45vw, 650px);
   height: min(65vh, 500px);
-  border: 1px solid #e0b95588;
-  border-radius: 0.85rem;
+  border: none;
   background: transparent;
+  pointer-events: none;
 }
 .screen-results:has(.results-podium:not(.hidden)) { flex-direction: row; gap: clamp(0.65rem, 2vw, 2rem); }
 .screen-results:has(.results-podium:not(.hidden)) .results-card { width: min(49vw, 620px); }
 .screen-results:has(.results-podium:not(.hidden)) .results-bg {
   backdrop-filter: none;
-  background: transparent;
+  background: linear-gradient(90deg, transparent 0%, rgba(8, 16, 40, 0.08) 46%, rgba(8, 16, 40, 0.42) 100%);
 }
 .results-laps { width: 100%; }
 .results-laps summary { cursor: pointer; }
@@ -3618,8 +3618,11 @@ dialog h1 {
 .results-card { max-height: 94dvh; overflow-y: auto; }
 @media (max-width: 760px) {
   .screen-results:has(.results-podium:not(.hidden)) { flex-direction: column; }
-  .results-podium { width: min(94vw, 540px); height: 25dvh; flex-shrink: 0; }
-  .screen-results:has(.results-podium:not(.hidden)) .results-card { width: min(94vw, 620px); max-height: 67dvh; }
+  .results-podium { width: min(94vw, 540px); height: 30dvh; flex-shrink: 0; }
+  .screen-results:has(.results-podium:not(.hidden)) .results-bg {
+    background: linear-gradient(180deg, transparent 0%, rgba(8, 16, 40, 0.36) 100%);
+  }
+  .screen-results:has(.results-podium:not(.hidden)) .results-card { width: min(94vw, 620px); max-height: 62dvh; }
 }
 
 .livery-workshop { max-width: 100%; padding: 0.35rem; font-size: 0.82rem; }

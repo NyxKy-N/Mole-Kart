@@ -101,6 +101,13 @@ export class LandingGuide {
     return true;
   }
 
+  public setVisible(visible: boolean): void {
+    if (!visible) {
+      this.marker.visible = false;
+      this.pointer.visible = false;
+    }
+  }
+
   dispose(): void {
     this.marker.removeFromParent();
     this.pointer.removeFromParent();

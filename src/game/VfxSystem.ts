@@ -362,6 +362,10 @@ export class VfxSystem {
     wave.life = 0.55;
   }
 
+  public setVisible(visible: boolean): void {
+    this.group.visible = visible;
+  }
+
   public setQuality(level: QualityLevel): void {
     this.drawLegacyShadows = level !== 'ultra';
     for (const shadow of this.shadows) shadow.visible = this.drawLegacyShadows;

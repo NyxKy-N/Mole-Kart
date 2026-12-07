@@ -120,6 +120,10 @@ export class ItemSystem {
     this.crazyItems = enabled;
   }
 
+  public setVisible(visible: boolean): void {
+    this.group.visible = visible;
+  }
+
   queueRouletteSound(): void {
     this.pauseRouletteSound();
     this.rouletteAudioRemaining = ROULETTE_DURATION;

@@ -507,15 +507,39 @@ export class GameEngine {
   public readonly raceTelemetry = new RaceTelemetry();
   public bananaBlockCount = 0;
   private podium?: RacePodium;
+  private readonly tmpPodiumCenter = new THREE.Vector3();
   private raceWeather?: RaceWeather;
 
   public showResultsPodium(results: RacerResult[]): void {
     this.podium?.dispose();
+    this.podium = undefined;
     const viewport = document.getElementById('results-podium');
     const winners = results.filter(result => result.finished).slice(0, 3)
       .map(result => this.karts.find(kart => kart.id === result.id))
       .filter((kart): kart is KartEntity => !!kart);
-    this.podium = viewport && winners.length ? new RacePodium(viewport, winners) : undefined;
+    if (viewport && winners.length) {
+      const hiddenKarts = new Map<KartEntity, boolean>();
+      for (const kart of this.karts) {
+        hiddenKarts.set(kart, kart.visual.root.visible);
+        kart.visual.root.visible = false;
+      }
+      this.itemSystem?.setVisible(false);
+      this.vfx?.setVisible(false);
+      this.landingGuide?.setVisible(false);
+      this.podium = new RacePodium(viewport, winners, {
+        scene: this.scene,
+        graph: this.graph,
+        collision: this.collision,
+        useUltraShadows: this.qualityLevel === 'ultra' && this.ultraOptions.shadows,
+        onDispose: () => {
+          for (const [kart, visible] of hiddenKarts) {
+            if (this.karts.includes(kart)) kart.visual.root.visible = visible;
+          }
+          this.itemSystem?.setVisible(true);
+          this.vfx?.setVisible(true);
+        },
+      });
+    }
     if (this.podium) void this.audio.playSfx('race-podium', 0.78);
     const winner = winners[0];
     const local = this.getLocalKart();
@@ -2989,7 +3013,28 @@ export class GameEngine {
       }
 
       if (this.podium) {
-        this.podium.render(this.renderer, rawDt);
+        for (const am of this.animatedMats) {
+          am.map.offset.x = (am.map.offset.x + am.speedX * rawDt) % 1;
+          am.map.offset.y = (am.map.offset.y + am.speedY * rawDt) % 1;
+        }
+        this.podium.getWorldCenter(this.tmpPodiumCenter);
+        this.coldFountains?.update(this.totalElapsed, this.tmpPodiumCenter, this.qualityLevel === 'low');
+        this.raceWeather?.update(this.tmpPodiumCenter, rawDt, this.totalElapsed);
+        if (this.podium.update(rawDt)) {
+          if (this.qualityLevel === 'ultra' && this.activeTrack && this.collision) {
+            this.ultraRenderer.render(
+              this.podium.getCamera(),
+              [],
+              undefined,
+              this.collision,
+              this.graph ?? undefined,
+              true,
+              this.tmpPodiumCenter,
+            );
+          } else {
+            this.renderer.render(this.scene, this.podium.getCamera());
+          }
+        }
         return;
       }
 

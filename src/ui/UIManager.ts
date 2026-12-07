@@ -1,4 +1,4 @@
-import { applyCarAccessories } from '../game/KartPhysics';
+import { applyCarAccessories, getKartComparison } from '../game/KartPhysics';
 import { raceCapacity } from '../types';
 import { HitReplayViewer } from './HitReplayViewer';
 import { HudLayoutEditor } from './HudLayoutEditor';
@@ -43,7 +43,9 @@ import {
 } from '../types';
 import { MinimapHUD } from './MinimapHUD';
 import { StorageManager, type MedalTier } from './StorageManager';
+import { OfflineCourses } from './OfflineCourses';
 import { shuffled } from '../game/RaceStartingGrid';
+import { drawAiRoster, drawCupTracks, drawDifficulty, drawLaps, drawTrack, raceLaps } from '../game/RaceDraw';
 import { ACCESSORY_SLOTS, KART_LEVEL_XP, KartProgress } from './KartProgress';
 import { HudControlsView } from './HudControlsView';
 import { getPropIconPath, ThemeManager, type VisualTheme } from './ThemeManager';
@@ -99,6 +101,8 @@ function escapeHtml(raw: string): string {
 
 export class UIManager {
   private storage = new StorageManager();
+  private offlineCourses = new OfflineCourses();
+  private offlineDownload?: string;
   private challenges = new Challenges();
   private localization = new Localization();
   private challengeResultKey?: object;
@@ -145,6 +149,7 @@ export class UIManager {
   private pausedByPortrait = false;
 
   private mp = new MultiplayerManager();
+  private checkingHostTrack = false;
   private nickname = '';
   private noticeTimer: number | null = null;
   private bannerTimer: number | null = null;
@@ -153,6 +158,14 @@ export class UIManager {
 
   private cupState: CupState | null = null;
   private offlineCupTier: 'bronze' | 'silver' | 'gold' | null = null;
+  private previousOnlineAi = new Set<number>();
+  private randomRace = false;
+  private offlineRacePlan?: { id: string; laps: number; difficulty: AiDifficulty };
+  private release?: {
+    build: string;
+    layouts: Record<string, { forward: string; reverse: string }>;
+    notes: Array<{ date: string; changes: string[] }>;
+  };
   private cupPointsAwardedForRace = -1;
 
   private screens!: Record<GameScreen, HTMLElement>;
@@ -234,6 +247,7 @@ export class UIManager {
     this.applyHudPreferences();
     this.engine.setQuality(prefs.quality);
     this.engine.setTurnHintEnabled(prefs.turnHint);
+    this.engine.aiDebugEnabled = prefs.showAiDebug;
 
     for (const art of document.querySelectorAll<HTMLImageElement>('.top-bar-title-img')) {
       const caption = document.createElement('span');
@@ -247,10 +261,13 @@ export class UIManager {
     this.applyRaceEdition(this.currentEdition);
     this.updateTitleEvoBadge();
     this.bindRuleSelectors();
+    this.bindReleaseInfo();
     this.initCharacterAndKartControls();
     this.buildCharacterGrid();
     this.initKartOverridePicker();
     this.bindLiveryWorkshop();
+    document.getElementById('btn-track-offline')!.onclick = () => { void this.downloadOfflineCourse(); };
+    document.getElementById('kart-compare-select')!.addEventListener('change', () => this.renderKartComparison());
     this.buildTrackGrid();
     this.initLobbyUi();
     this.bindMultiplayerEvents();
@@ -264,7 +281,9 @@ export class UIManager {
       if (!clips.length) return;
       const racers = this.engine.getMinimapSetupData()?.racers ?? [];
       const name = (id: number) => racers.find(kart => kart.id === id)?.name ?? String(id + 1);
-      replays.open(clips, clip => `${name(clip.attacker)} → ${name(clip.victim)} · ${PROP_LABELS[clip.item as keyof typeof PROP_LABELS] ?? clip.item}`);
+      replays.open(clips, clip => clip.kind === 'item'
+        ? `${name(clip.attacker)} → ${name(clip.victim)} · ${PROP_LABELS[clip.item as keyof typeof PROP_LABELS] ?? clip.item}`
+        : `${name(clip.victim)} · ${clip.kind === 'recovery' ? '复位' : '撞墙'}`);
     };
     document.getElementById('btn-item-audit')!.onclick = () => { void this.openItemAudit(); };
     document.getElementById('btn-item-audit-all')!.onclick = () => { void this.runItemAudit(true); };
@@ -555,6 +574,7 @@ export class UIManager {
     const spDiff = document.getElementById('sp-ai-diff-select') as HTMLSelectElement | null;
     const spMirror = document.getElementById('sp-mirror-toggle') as HTMLInputElement | null;
     const spCrazy = document.getElementById('sp-crazy-toggle') as HTMLInputElement | null;
+    document.getElementById('sp-cup')?.addEventListener('change', () => this.updateTrackPreview(this.selectedTrack));
 
     if (spLaps) {
       spLaps.value = String(this.customLaps);
@@ -605,12 +625,9 @@ export class UIManager {
       });
     }
     document.getElementById('btn-track-random')?.addEventListener('click', () => {
-      const tracks = this.trackChoices(this.trackCategory);
-      if (tracks.length === 0) return;
       void this.engine.audio.playSfx(60003, 0.85);
-      const others = tracks.filter((t) => t.id !== this.selectedTrack?.id);
-      const pick = (others.length > 0 ? others : tracks)[Math.floor(Math.random() * (others.length || tracks.length))];
-      this.updateTrackPreview(pick);
+      this.randomRace = !this.randomRace;
+      this.updateTrackPreview(this.selectedTrack);
     });
     document.getElementById('btn-open-records-track')?.addEventListener('click', () => {
       void this.engine.audio.playSfx(60003, 0.8);
@@ -882,6 +899,26 @@ export class UIManager {
     roomIn.addEventListener('input', () => {
       roomIn.value = normalizeRoomCode(roomIn.value);
     });
+    const fillCode = (value: string) => {
+      let raw = value.trim();
+      try { raw = new URL(raw, window.location.href).searchParams.get('room') ?? raw; } catch { /* use the typed code */ }
+      if (!/^[a-z0-9]{6}$/i.test(raw)) return false;
+      roomIn.value = normalizeRoomCode(raw);
+      roomIn.focus();
+      return true;
+    };
+    roomIn.addEventListener('paste', event => {
+      if (fillCode(event.clipboardData?.getData('text') ?? '')) event.preventDefault();
+    });
+    document.getElementById('btn-paste-room')!.onclick = async () => {
+      const status = document.getElementById('lobby-entry-status')!;
+      try {
+        status.textContent = fillCode(await navigator.clipboard.readText()) ? '已填入房间码' : '剪贴板里没有有效的房间码或邀请链接';
+      } catch {
+        roomIn.focus();
+        status.textContent = '请直接在输入框粘贴房间码或邀请链接';
+      }
+    };
 
     document.getElementById('btn-lobby-back')!.addEventListener('click', () => {
       void this.engine.audio.playSfx(60003, 0.8);
@@ -922,7 +959,7 @@ export class UIManager {
 
     trackSelect.addEventListener('change', () => {
       if (this.mp.isHost && trackSelect.value) {
-        this.mp.updateHostSettings({ trackId: trackSelect.value });
+        this.mp.updateHostSettings({ trackId: trackSelect.value, randomRace: false });
       }
     });
 
@@ -939,12 +976,8 @@ export class UIManager {
     }
     document.getElementById('btn-lobby-random')?.addEventListener('click', () => {
       if (!this.mp.isHost) return;
-      const tracks = this.trackChoices(this.lobbyTrackCategory);
-      const pick = tracks[Math.floor(Math.random() * tracks.length)];
-      if (pick) {
-        void this.engine.audio.playSfx(60003, 0.75);
-        this.mp.updateHostSettings({ trackId: pick.id });
-      }
+      void this.engine.audio.playSfx(60003, 0.75);
+      this.mp.updateHostSettings({ randomRace: !this.mp.lobbyState?.randomRace });
     });
 
     const modeSelect = document.getElementById('lobby-mode-select') as HTMLSelectElement;
@@ -959,7 +992,7 @@ export class UIManager {
       if (this.mp.isHost) {
         const val = Number(cupSelect.value);
         const cupRaces: 0 | 3 | 4 = val === 3 ? 3 : val === 4 ? 4 : 0;
-        this.mp.updateHostSettings({ cupRaces, cupRaceIndex: 0, cupScores: {} });
+        this.mp.updateHostSettings({ cupRaces, cupRaceIndex: 0, cupScores: {}, cupRounds: [] });
       }
     });
 
@@ -1022,12 +1055,12 @@ export class UIManager {
     });
 
     document.getElementById('btn-lobby-start')!.addEventListener('click', () => {
-      if (!this.mp.isHost || !this.mp.lobbyState) return;
+      if (!this.mp.isHost || !this.mp.lobbyState || this.checkingHostTrack) return;
       void this.engine.audio.playSfx(60003, 0.85);
       const st = this.mp.lobbyState;
       const cupTotal = st.cupRaces === 3 || st.cupRaces === 4 ? st.cupRaces : 0;
       if (cupTotal === 3 || cupTotal === 4) {
-        const order = this.buildCupTrackOrder(st.trackId, cupTotal);
+        const order = drawCupTracks(this.engine.loader.config.tracks, cupTotal).map(track => track.id);
         this.cupState = {
           enabled: true,
           totalRaces: cupTotal,
@@ -1035,11 +1068,12 @@ export class UIManager {
           trackOrder: order,
           scores: {},
         };
-        this.mp.updateHostSettings({ cupRaceIndex: 0, cupScores: {} });
-        this.startOnlineHostRaceFromLobby(st, st.trackId, 0);
+        this.mp.updateHostSettings({ cupRaceIndex: 0, cupScores: {}, cupRounds: [] });
+        void this.startOnlineHostRaceFromLobby(st, order[0], 0);
       } else {
         this.cupState = null;
-        this.startOnlineHostRaceFromLobby(st, st.trackId, undefined);
+        const trackId = st.randomRace ? drawTrack(this.engine.loader.config.tracks).id : st.trackId;
+        void this.startOnlineHostRaceFromLobby(st, trackId);
       }
     });
 
@@ -1052,18 +1086,23 @@ export class UIManager {
     });
   }
 
-  private buildCupTrackOrder(firstTrackId: string, count: 3 | 4): string[] {
-    const first = this.engine.loader.config.tracks.find((t) => t.id === firstTrackId);
-    const cat: TrackCategory = first?.edition === 'mk1' ? 'mk1' : 'mk2';
-    const rest = this.trackChoices(cat).map(track => track.id).filter(id => id !== firstTrackId);
-    for (let i = rest.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [rest[i], rest[j]] = [rest[j], rest[i]];
+  private async startOnlineHostRaceFromLobby(st: LobbyState, trackId: string, cupRaceIndex?: number): Promise<void> {
+    if (this.checkingHostTrack) return;
+    this.checkingHostTrack = true;
+    const reverse = !!st.reverseTrack, mirror = !!st.mirrorTrack;
+    const difficulty = st.randomRace ? drawDifficulty() : st.aiDifficulty || this.aiDifficulty;
+    const laps = st.randomRace || cupRaceIndex !== undefined ? drawLaps(trackId) : raceLaps(trackId, st.laps || this.customLaps);
+    let trackVersion: string;
+    try {
+      trackVersion = await this.engine.loader.getRaceTrackVersion(trackId, reverse, mirror);
+    } catch (error) {
+      console.error('Could not verify host race track', error);
+      this.showLobbyNotice('无法读取赛道版本，请检查连接后再试。', true);
+      return;
+    } finally {
+      this.checkingHostTrack = false;
     }
-    return [firstTrackId, ...rest].slice(0, count);
-  }
-
-  private startOnlineHostRaceFromLobby(st: LobbyState, trackId: string, cupRaceIndex?: number): void {
+    if (!this.mp.isHost || this.mp.roomCode !== st.roomCode) return;
     const slots: NetRaceSlot[] = [];
     const capacity = raceCapacity(st.raceCapacity);
     for (const p of st.players) {
@@ -1082,42 +1121,35 @@ export class UIManager {
       });
     }
     if (st.fillWithAi) {
-      const targetTrack = this.engine.loader.config.tracks.find((t) => t.id === trackId);
-      const trEd = targetTrack?.edition;
-      const usedCharIds = new Set(slots.map((x) => x.charId));
-      const sameEdPool = (trEd === 'mk1' || trEd === 'mk2')
-        ? this.engine.loader.config.characters.filter((c) => !usedCharIds.has(c.id) && c.edition === trEd)
-        : [];
-      const otherPool = this.engine.loader.config.characters.filter(
-        (c) => !usedCharIds.has(c.id) && !sameEdPool.some((s) => s.id === c.id),
-      );
-      const pool = [...shuffled(sameEdPool), ...shuffled(otherPool)];
-      const fallback = this.engine.loader.config.characters;
-      let idx = 0;
-      while (slots.length < capacity) {
-        const c = pool[idx] ?? fallback[(slots.length + idx) % fallback.length];
+      const ai = drawAiRoster(this.engine.loader.config.characters, this.engine.loader.getCars(),
+        capacity - slots.length, difficulty, new Set(slots.map(slot => slot.charId)), this.previousOnlineAi);
+      this.previousOnlineAi = new Set(ai.map(entry => entry.character.id));
+      for (const [index, { character, car, level, accessories }] of ai.entries()) {
         slots.push({
           slotIndex: slots.length,
           controlType: 'ai',
           peerId: null,
-          nickname: idx < pool.length ? `${c.name} (AI)` : `${c.name} (AI ${slots.length + 1})`,
-          charId: c.id,
-          carId: c.carId,
+          nickname: cupRaceIndex === undefined ? `${character.name} (AI)` : `AI ${index + 1}`,
+          charId: character.id,
+          carId: car.id,
+          carLevel: level,
+          accessories,
         });
-        idx++;
       }
     }
     const payload: NetRacePreparePayload = {
       trackId,
+      trackVersion,
       mode: st.mode,
-      laps: st.laps || this.customLaps,
-      aiDifficulty: st.aiDifficulty || this.aiDifficulty,
-      reverseTrack: !!st.reverseTrack,
-      mirrorTrack: !!st.mirrorTrack,
+      laps,
+      aiDifficulty: difficulty,
+      reverseTrack: reverse,
+      mirrorTrack: mirror,
       crazyItems: !!st.crazyItems,
       cupRaces: st.cupRaces ?? 0,
       cupRaceIndex,
       slots: shuffled(slots).map((slot, slotIndex) => ({ ...slot, slotIndex })),
+      cupTrackOrder: cupRaceIndex === undefined ? undefined : this.cupState?.trackOrder,
     };
     this.mp.startOnlineMatch(payload);
   }
@@ -1272,12 +1304,12 @@ export class UIManager {
         this.renderResultsRows(results);
       }
     };
-    this.mp.onReturnLobby = () => {
+    this.mp.onReturnLobby = (reason) => {
       if (this.pauseDialog.open) this.pauseDialog.close();
       if (this.settingsDialog.open) this.settingsDialog.close();
       this.engine.cleanupRace();
       this.clearMinimapHud();
-      this.openLobby();
+      this.openLobby(undefined, reason, Boolean(reason));
       void this.engine.audio.playBgm(60002);
     };
     this.mp.onHostDisconnected = (reason) => {
@@ -1297,6 +1329,10 @@ export class UIManager {
     const badge = document.getElementById('lobby-status-badge')!;
     const capacity = raceCapacity(state.raceCapacity);
     const racers = state.players.filter(player => !player.spectating).length;
+    const ready = state.players.filter(player => !player.spectating && (player.ready || player.isHost)).length;
+    const seats = state.fillWithAi ? Math.max(0, capacity - racers) : 0;
+    document.getElementById('lobby-room-summary')!.textContent =
+      `真人就绪 ${ready}/${racers} · AI 补位 ${seats} · 观战 ${state.players.length - racers}`;
     badge.textContent = this.mp.isHost ? `房主 · ${racers}/${capacity} 人` : `${racers}/${capacity} 人 · 延迟 ${this.mp.localPingMs || '--'} ms`;
 
     const list = document.getElementById('lobby-player-list')!;
@@ -1402,16 +1438,29 @@ export class UIManager {
     const track = this.engine.loader.config.tracks.find((t) => t.id === state.trackId) ?? this.engine.loader.config.tracks[0];
     this.selectedTrack = track;
     this.selectedMode = state.mode;
+    const mystery = !state.inRace && (!!state.randomRace || !!state.cupRaces);
     const trackSelect = document.getElementById('lobby-track-select') as HTMLSelectElement;
     if (this.lobbyDisplayedTrackId !== track.id) {
       this.lobbyDisplayedTrackId = track.id;
       this.lobbyTrackCategory = track.custom ? 'custom' : track.edition === 'mk1' ? 'mk1' : 'mk2';
       this.renderLobbyTrackChoices(track.id);
     }
-    trackSelect.disabled = !this.mp.isHost;
+    if (mystery) {
+      const prompt = [...trackSelect.options].find(option => option.value === '') ?? new Option('待抽取赛道', '');
+      prompt.text = '待抽取赛道';
+      prompt.disabled = true;
+      if (!prompt.parentElement) trackSelect.prepend(prompt);
+      trackSelect.value = '';
+    } else if (trackSelect.value === '' && [...trackSelect.options].some(option => option.value === track.id)) {
+      trackSelect.value = track.id;
+    }
+    trackSelect.disabled = !this.mp.isHost || !!state.cupRaces;
     const trackThumb = document.getElementById('lobby-track-thumb') as HTMLImageElement;
-    trackThumb.src = this.trackCoverPath(track);
+    if (!mystery) trackThumb.src = this.trackCoverPath(track);
     trackThumb.alt = track.name;
+    trackThumb.hidden = mystery;
+    document.getElementById('lobby-mystery-cover')!.hidden = !mystery;
+    this.renderLayoutVersion('lobby-layout-version', mystery ? undefined : track.id, !!state.reverseTrack);
 
     const mk1TrBtn = document.getElementById('btn-lobby-tracks-mk1') as HTMLButtonElement | null;
     const mk2TrBtn = document.getElementById('btn-lobby-tracks-mk2') as HTMLButtonElement | null;
@@ -1420,7 +1469,10 @@ export class UIManager {
     if (mk2TrBtn) mk2TrBtn.disabled = !this.mp.isHost;
     if (customBtn) customBtn.disabled = !this.mp.isHost || this.trackChoices('custom').length === 0;
     const randomBtn = document.getElementById('btn-lobby-random') as HTMLButtonElement | null;
-    if (randomBtn) randomBtn.disabled = !this.mp.isHost;
+    if (randomBtn) {
+      randomBtn.disabled = !this.mp.isHost;
+      randomBtn.setAttribute('aria-pressed', String(!!state.randomRace));
+    }
 
     const modeSelect = document.getElementById('lobby-mode-select') as HTMLSelectElement;
     modeSelect.value = state.mode;
@@ -1433,12 +1485,12 @@ export class UIManager {
     }
 
     const lapsSelect = document.getElementById('lobby-laps-select') as HTMLSelectElement;
-    lapsSelect.value = String(state.laps || 3);
-    lapsSelect.disabled = !this.mp.isHost;
+    this.showDrawValue(lapsSelect, String(raceLaps(track.id, state.laps || 3)), mystery);
+    lapsSelect.disabled = !this.mp.isHost || mystery || track.id === 'abyss';
 
     const aiDiffSelect = document.getElementById('lobby-ai-diff-select') as HTMLSelectElement;
-    aiDiffSelect.value = state.aiDifficulty || 'normal';
-    aiDiffSelect.disabled = !this.mp.isHost;
+    this.showDrawValue(aiDiffSelect, state.aiDifficulty || 'normal', !!state.randomRace);
+    aiDiffSelect.disabled = !this.mp.isHost || !!state.randomRace;
 
     const mirrorToggle = document.getElementById('lobby-mirror-toggle') as HTMLInputElement | null;
     const reverseToggle = document.getElementById('lobby-reverse-toggle') as HTMLInputElement;
@@ -1475,7 +1527,7 @@ export class UIManager {
       startBtn.disabled = !allReady;
       hint.textContent =
         guests.length === 0
-          ? '可直接开始（将由 AI 陪跑），或复制房间码邀请好友加入'
+          ? state.fillWithAi ? '可直接开始（将由 AI 陪跑），或复制房间码邀请好友加入' : '可直接开始单人比赛，或复制房间码邀请好友加入'
           : allReady
             ? `所有 ${racers} 名玩家均已就绪，可以发车！`
             : '还有好友未点击“准备”...';
@@ -1573,6 +1625,7 @@ export class UIManager {
   }
 
   private async launchOnlineRace(payload: NetRacePreparePayload): Promise<void> {
+    if (!await this.checkOnlineTrackVersion(payload)) return;
     this.activeChapterRunning = null;
     this.lastChapterResult = null;
     const track = this.engine.loader.config.tracks.find((t) => t.id === payload.trackId) ?? this.engine.loader.config.tracks[0];
@@ -1582,26 +1635,30 @@ export class UIManager {
     this.cupPointsAwardedForRace = -1;
     if (payload.cupRaces === 3 || payload.cupRaces === 4) {
       const idx = payload.cupRaceIndex ?? 0;
-      if (!this.cupState || !this.cupState.enabled || this.cupState.totalRaces !== payload.cupRaces) {
+      if (!this.cupState || !this.cupState.enabled || this.cupState.totalRaces !== payload.cupRaces ||
+        (idx === 0 && !this.mp.isHost)) {
         this.cupState = {
           enabled: true,
           totalRaces: payload.cupRaces,
           currentRaceIndex: idx,
-          trackOrder: [track.id],
+          trackOrder: payload.cupTrackOrder ?? [track.id],
           scores: { ...(this.mp.lobbyState?.cupScores ?? {}) },
+          rounds: this.mp.lobbyState?.cupRounds ?? [],
         };
       } else {
         this.cupState.currentRaceIndex = idx;
+        if (payload.cupTrackOrder) this.cupState.trackOrder = payload.cupTrackOrder;
         if (this.mp.lobbyState?.cupScores) {
           this.cupState.scores = { ...this.mp.lobbyState.cupScores };
         }
+        if (this.mp.lobbyState?.cupRounds) this.cupState.rounds = [...this.mp.lobbyState.cupRounds];
       }
     } else {
       this.cupState = null;
     }
 
     if (!await this.loadRace(
-      `正在同步进入联机赛道：${track.name}${payload.reverseTrack ? ' (反向)' : ''}${payload.mirrorTrack ? ' (镜像)' : ''}...`,
+      `正在同步进入联机赛道：${track.name}${payload.reverseTrack ? ' (反向)' : ''}${payload.mirrorTrack ? ' (镜像)' : ''} · ${payload.laps} 圈 · ${AI_DIFFICULTY_LABELS[payload.aiDifficulty]}`,
       progress => this.engine.startMultiplayerRace(this.mp, payload, progress),
       () => this.returnAfterOnlineLoadFailure(), undefined, '返回房间',
     )) return;
@@ -1609,10 +1666,32 @@ export class UIManager {
     this.setupMinimapFromEngine();
     this.showScreen('race');
     this.updateTouchVisibility();
-    this.mp.notifyLoaded();
+    this.mp.notifyLoaded(payload.trackVersion!);
+  }
+
+  private async checkOnlineTrackVersion(payload: NetRacePreparePayload): Promise<boolean> {
+    const roomCode = this.mp.roomCode;
+    try {
+      const local = await this.engine.loader.getRaceTrackVersion(payload.trackId, !!payload.reverseTrack, !!payload.mirrorTrack);
+      if (roomCode !== this.mp.roomCode) return false;
+      if (local === payload.trackVersion) return !!this.mp.lobbyState?.inRace;
+    } catch (error) {
+      console.error('Could not verify online race track', error);
+      if (roomCode !== this.mp.roomCode) return false;
+    }
+    const reason = '赛道版本校验失败。请和房主一起刷新页面，再加入比赛。';
+    if (this.mp.isHost) this.mp.broadcastReturnToLobby(reason);
+    else {
+      this.mp.reportRaceVersionMismatch();
+      this.engine.cleanupRace();
+      this.clearMinimapHud();
+      this.openLobby(undefined, reason, true);
+    }
+    return false;
   }
 
   private async launchSpectatorRace(msg: Extract<NetMessage, { type: 'race_spectate' }>): Promise<void> {
+    if (!await this.checkOnlineTrackVersion(msg.payload)) return;
     this.activeChapterRunning = null;
     this.lastChapterResult = null;
     const track = this.engine.loader.config.tracks.find((t) => t.id === msg.payload.trackId) ?? this.engine.loader.config.tracks[0];
@@ -1641,8 +1720,17 @@ export class UIManager {
     select.replaceChildren(...stops.map((stop, index) =>
       new Option(`${labels[stop.kind]} · ${Math.round(stop.distance)} m`, String(index))));
     (document.getElementById('btn-practice-teleport') as HTMLButtonElement).disabled = !stops.length;
+    this.updatePracticeCheckpointControls();
     document.getElementById('btn-practice-collision')?.setAttribute('aria-pressed', 'false');
     document.getElementById('practice-collision-legend')?.classList.add('hidden');
+  }
+
+  private updatePracticeCheckpointControls(message?: string): void {
+    const key = this.engine.getPracticeCheckpointKey();
+    const saved = key && this.storage.getPracticeCheckpoint(key);
+    (document.getElementById('btn-practice-load') as HTMLButtonElement).disabled = !saved;
+    document.getElementById('practice-checkpoint-status')!.textContent =
+      message ?? (saved ? '当前赛道方向已有存档点' : '');
   }
 
   private openCharacterSelect(syncFromEdition = true): void {
@@ -2047,8 +2135,37 @@ export class UIManager {
     (document.getElementById('stat-accel') as HTMLElement).style.width = `${accelPct}%`;
     (document.getElementById('stat-drift') as HTMLElement).style.width = `${driftPct}%`;
     (document.getElementById('stat-mass') as HTMLElement).style.width = `${massPct}%`;
+    this.renderKartComparison();
 
     void this.engine.showShowcaseCharacter(c, car, this.storage.getPreferences().livery, this.characterShowcaseViewport());
+  }
+
+  private renderKartComparison(): void {
+    const sel = document.getElementById('kart-compare-select') as HTMLSelectElement;
+    const current = this.selectedCar;
+    if (!current) return;
+    const groups = this.getUniqueKartGroups(this.kartTabEdition);
+    const previous = sel.value;
+    const group = this.carGroupKey(current);
+    sel.replaceChildren(...groups.filter(entry => entry.groupKey !== group)
+      .map(entry => new Option(entry.baseName, entry.groupKey)));
+    if ([...sel.options].some(option => option.value === previous)) sel.value = previous;
+    const other = this.resolveCarForGroup(sel.value, 4, this.kartTabEdition);
+    if (!other) return;
+    const currentBase = this.resolveCarForGroup(group, 1, this.kartTabEdition) ?? current;
+    const otherBase = this.resolveCarForGroup(this.carGroupKey(other), 1, this.kartTabEdition) ?? other;
+    const before = [getKartComparison(currentBase), getKartComparison(otherBase)];
+    const after = [getKartComparison(applyCarAccessories(current, this.selectedAccessories, this.kartLevel(current))),
+      getKartComparison(applyCarAccessories(other, this.selectedAccessories, this.kartLevel(other)))];
+    document.getElementById('kart-compare-current')!.textContent = current.name;
+    document.getElementById('kart-compare-other')!.textContent = other.name;
+    const tableRows = [
+      ['极速（km/h）', 'speed'], ['起步加速度（m/s²）', 'acceleration'], ['路面抓地响应', 'grip'],
+      ['小喷蓄力（秒）', 'drift'], ['大喷速度（km/h）', 'driftSpeed'],
+    ] as const;
+    const body = document.querySelector('#kart-compare tbody')!;
+    body.innerHTML = tableRows.map(([label, key]) => `<tr><th scope="row">${label}</th>${before.map((base, index) =>
+      `<td>${base[key].toFixed(2)} → <strong>${after[index][key].toFixed(2)}</strong></td>`).join('')}</tr>`).join('');
   }
 
   private characterShowcaseViewport(): HTMLElement | undefined {
@@ -2128,16 +2245,18 @@ export class UIManager {
   private ghostMatches(trackId: string): boolean {
     const challenge = this.ghostChallenge;
     return !!challenge && !this.practiceSelected && this.selectedMode === 'timing' && challenge.track === trackId &&
-      challenge.reversed === this.reverseTrack && challenge.mirrored === this.mirrorTrack && challenge.laps === this.customLaps;
+      challenge.reversed === this.reverseTrack && challenge.mirrored === this.mirrorTrack &&
+      challenge.laps === raceLaps(trackId, this.customLaps);
   }
 
   private async shareSelectedGhost(): Promise<void> {
     const status = document.getElementById('track-ghost-status')!;
-    const record = GhostSystem.loadGhost(trackRecordId(this.selectedTrack.id, this.reverseTrack), this.mirrorTrack, this.customLaps);
+    const laps = raceLaps(this.selectedTrack.id, this.customLaps);
+    const record = GhostSystem.loadGhost(trackRecordId(this.selectedTrack.id, this.reverseTrack), this.mirrorTrack, laps);
     if (!record) return;
     try {
       const code = await encodeGhostChallenge({
-        track: this.selectedTrack.id, mirrored: this.mirrorTrack, reversed: this.reverseTrack, laps: this.customLaps, record,
+        track: this.selectedTrack.id, mirrored: this.mirrorTrack, reversed: this.reverseTrack, laps, record,
       });
       const url = new URL(location.pathname, location.origin);
       url.hash = `ghost=${code}`;
@@ -2161,8 +2280,36 @@ export class UIManager {
 
   private updateTrackPreview(t: TrackInfo): void {
     this.selectedTrack = t;
+    const cupDraw = this.selectedMode === 'prop' && (document.getElementById('sp-cup') as HTMLSelectElement).value !== 'off';
+    const mystery = this.randomRace || cupDraw;
+    const laps = document.getElementById('sp-laps-select') as HTMLSelectElement;
+    const difficulty = document.getElementById('sp-ai-diff-select') as HTMLSelectElement;
+    this.showDrawValue(laps, String(raceLaps(t.id, this.customLaps)), mystery);
+    this.showDrawValue(difficulty, this.aiDifficulty, this.randomRace);
+    laps.disabled = mystery || t.id === 'abyss';
+    difficulty.disabled = this.randomRace;
+    document.getElementById('btn-track-random')!.setAttribute('aria-pressed', String(this.randomRace));
+    document.getElementById('track-mystery-cover')!.hidden = !mystery;
+    document.getElementById('track-preview-img')!.hidden = mystery;
+    document.getElementById('track-preview-medal')!.hidden = mystery;
+    this.renderLayoutVersion('track-preview-layout', mystery ? undefined : t.id, this.reverseTrack);
+    if (mystery) {
+      document.getElementById('track-preview-name')!.textContent = cupDraw ? '杯赛随机赛道' : '完全随机';
+      document.getElementById('track-preview-stars')!.replaceChildren();
+      document.getElementById('track-preview-record')!.textContent = this.randomRace
+        ? '开赛时抽取地图、圈数和 AI 难度' : '每站从一代、二代和自定义地图中抽取';
+      document.getElementById('track-offline')!.classList.add('hidden');
+      document.getElementById('btn-ghost-share')!.classList.add('hidden');
+      document.getElementById('track-ghost-status')!.classList.add('hidden');
+      document.querySelectorAll('.track-card.selected').forEach(card => {
+        card.classList.remove('selected');
+        card.setAttribute('aria-pressed', 'false');
+      });
+      return;
+    }
+    void this.updateOfflineCourse(t.id);
     const ghost = !this.practiceSelected && this.selectedMode === 'timing' &&
-      GhostSystem.loadGhost(trackRecordId(t.id, this.reverseTrack), this.mirrorTrack, this.customLaps);
+      GhostSystem.loadGhost(trackRecordId(t.id, this.reverseTrack), this.mirrorTrack, raceLaps(t.id, this.customLaps));
     document.getElementById('btn-ghost-share')!.classList.toggle('hidden', !ghost);
     const ghostStatus = document.getElementById('track-ghost-status')!;
     const challenge = this.ghostMatches(t.id) ? this.ghostChallenge : undefined;
@@ -2193,7 +2340,117 @@ export class UIManager {
     const starsEl = document.getElementById('track-preview-stars');
     if (starsEl) starsEl.innerHTML = this.renderStarsHtml(t.difficulty, 'mk1');
     const recEl = document.getElementById('track-preview-record');
-    if (recEl) recEl.textContent = `${this.customLaps} 圈 · ${recStr}`;
+    if (recEl) recEl.textContent = `${raceLaps(t.id, this.customLaps)} 圈 · ${recStr}`;
+  }
+
+  private showDrawValue(select: HTMLSelectElement, value: string, randomized: boolean): void {
+    let placeholder = [...select.options].find(option => option.value === 'draw');
+    if (randomized && !placeholder) {
+      placeholder = new Option('随机', 'draw');
+      placeholder.disabled = true;
+      placeholder.hidden = true;
+      select.prepend(placeholder);
+    }
+    select.value = randomized ? 'draw' : value;
+  }
+
+  private bindReleaseInfo(): void {
+    const dialog = document.getElementById('dialog-release-info') as HTMLDialogElement;
+    const select = document.getElementById('release-track') as HTMLSelectElement;
+    const render = () => {
+      const version = this.release?.layouts[select.value];
+      document.getElementById('release-layouts')!.textContent = version
+        ? `正向 ${version.forward} · 反向 ${version.reverse}` : '发布构建中可查赛道布局版本';
+    };
+    select.replaceChildren(...this.engine.loader.config.tracks.map(track => new Option(track.name, track.id)));
+    select.onchange = render;
+    document.getElementById('btn-release-info')!.onclick = () => {
+      select.value = this.selectedTrack.id;
+      document.getElementById('release-dialog-build')!.textContent = `构建编号 ${this.release?.build ?? '本地开发'}`;
+      render();
+      dialog.showModal();
+    };
+    if (!import.meta.env.PROD) return;
+    void fetch(new URL('release-info.json', document.baseURI)).then(async response => {
+      if (!response.ok) return;
+      this.release = await response.json() as NonNullable<UIManager['release']>;
+      document.getElementById('release-build')!.textContent = this.release.build;
+      const notes = document.getElementById('release-notes')!;
+      notes.replaceChildren(...this.release.notes.map(note => {
+        const section = document.createElement('section');
+        const heading = document.createElement('h2');
+        heading.textContent = note.date;
+        const list = document.createElement('ul');
+        for (const change of note.changes) {
+          const item = document.createElement('li');
+          item.textContent = change;
+          list.append(item);
+        }
+        section.append(heading, list);
+        return section;
+      }));
+      this.renderLayoutVersion('track-preview-layout',
+        document.getElementById('track-mystery-cover')!.hidden ? this.selectedTrack.id : undefined, this.reverseTrack);
+      const state = this.mp.lobbyState;
+      if (state) this.renderLayoutVersion('lobby-layout-version',
+        state.inRace || !(state.randomRace || state.cupRaces) ? state.trackId : undefined, !!state.reverseTrack);
+      if (dialog.open) {
+        document.getElementById('release-dialog-build')!.textContent = `构建编号 ${this.release.build}`;
+        render();
+      }
+    }).catch(error => console.warn('Release information unavailable', error));
+  }
+
+  private renderLayoutVersion(elementId: string, trackId?: string, reversed = false): void {
+    const element = document.getElementById(elementId)!;
+    const entry = trackId ? this.release?.layouts[trackId] : undefined;
+    element.hidden = !entry;
+    element.textContent = entry ? `布局版本 ${entry[reversed ? 'reverse' : 'forward']}` : '';
+  }
+
+  private async updateOfflineCourse(id: string): Promise<void> {
+    const block = document.getElementById('track-offline')!;
+    block.classList.toggle('hidden', !this.offlineCourses.supported);
+    if (!this.offlineCourses.supported) return;
+    const button = document.getElementById('btn-track-offline') as HTMLButtonElement;
+    const status = document.getElementById('track-offline-status')!;
+    button.disabled = true;
+    if (this.offlineDownload) {
+      status.textContent = '正在下载离线包';
+      return;
+    }
+    status.textContent = '正在读取离线包大小';
+    try {
+      const pack = await this.offlineCourses.status(id);
+      if (this.selectedTrack.id !== id || this.offlineDownload) return;
+      button.disabled = pack.installed || !navigator.onLine;
+      status.textContent = pack.installed ? '已缓存，可离线游玩'
+        : `预计下载 ${(pack.bytes / 1024 ** 2).toFixed(1)} MB`;
+    } catch {
+      if (this.selectedTrack.id === id && !this.offlineDownload) status.textContent = '离线包暂不可用';
+    }
+  }
+
+  private async downloadOfflineCourse(): Promise<void> {
+    if (this.offlineDownload || !this.selectedTrack) return;
+    const id = this.selectedTrack.id;
+    this.offlineDownload = id;
+    const button = document.getElementById('btn-track-offline') as HTMLButtonElement;
+    const status = document.getElementById('track-offline-status')!;
+    button.disabled = true;
+    try {
+      status.textContent = '正在下载离线包';
+      await this.offlineCourses.install(id, fraction => {
+        status.textContent = `正在下载离线包 ${Math.round(fraction * 100)}%`;
+      });
+      this.offlineDownload = undefined;
+      await this.updateOfflineCourse(this.selectedTrack.id);
+    } catch (error) {
+      console.error('Offline course download failed', error);
+      this.offlineDownload = undefined;
+      await this.updateOfflineCourse(this.selectedTrack.id);
+      if (this.selectedTrack.id === id) status.textContent = '下载未完成，可重试';
+    }
   }
 
   private async openItemAudit(): Promise<void> {
@@ -2286,13 +2543,15 @@ export class UIManager {
     const select = document.getElementById('lobby-track-select') as HTMLSelectElement;
     const tracks = this.trackChoices(this.lobbyTrackCategory);
     const options = tracks.map(track => new Option(`${track.name} (${track.laps}圈)`, track.id));
-    if (selectedId && !tracks.some(track => track.id === selectedId)) {
-      const prompt = new Option('选择地图', '');
+    const state = this.mp.lobbyState;
+    const mystery = state && !state.inRace && (state.randomRace || state.cupRaces);
+    if (mystery || selectedId && !tracks.some(track => track.id === selectedId)) {
+      const prompt = new Option(mystery ? '待抽取赛道' : '选择地图', '');
       prompt.disabled = true;
       options.unshift(prompt);
     }
     select.replaceChildren(...options);
-    if (selectedId) select.value = tracks.some(track => track.id === selectedId) ? selectedId : '';
+    if (selectedId || mystery) select.value = !mystery && tracks.some(track => track.id === selectedId) ? selectedId! : '';
     document.getElementById('btn-lobby-tracks-mk1')?.setAttribute('aria-pressed', String(this.lobbyTrackCategory === 'mk1'));
     document.getElementById('btn-lobby-tracks-mk2')?.setAttribute('aria-pressed', String(this.lobbyTrackCategory === 'mk2'));
     const customBtn = document.getElementById('btn-lobby-tracks-custom') as HTMLButtonElement | null;
@@ -2340,6 +2599,7 @@ export class UIManager {
       `;
       btn.addEventListener('click', () => {
         void this.engine.audio.playSfx(60003, 0.8);
+        this.randomRace = false;
         this.updateTrackPreview(t);
       });
       btn.addEventListener('dblclick', () => {
@@ -2368,45 +2628,49 @@ export class UIManager {
   private async launchRace(track: TrackInfo, continueCup = false): Promise<void> {
     this.activeChapterRunning = null;
     this.lastChapterResult = null;
-    this.selectedTrack = track;
-    const raceEd: GameEdition = track.edition === 'mk1' ? 'mk1' : track.edition === 'mk2' ? 'mk2' : this.currentEdition;
-    this.applyRaceEdition(raceEd);
     if (!continueCup) {
       this.cupState = null;
       this.offlineCupTier = null;
+      this.offlineRacePlan = undefined;
       this.cupPointsAwardedForRace = -1;
       const selection = (document.getElementById('sp-cup') as HTMLSelectElement).value;
       if (this.selectedMode === 'prop' && (selection === 'bronze' || selection === 'silver' || selection === 'gold')) {
         this.offlineCupTier = selection;
         const totalRaces = selection === 'gold' ? 4 : 3;
-        const poolCat: TrackCategory = track.edition === 'mk1' ? 'mk1' : 'mk2';
-        const remaining = this.trackChoices(poolCat).filter(candidate => candidate.id !== track.id);
-        const trackOrder = [track.id];
-        while (trackOrder.length < totalRaces && remaining.length > 0) {
-          const index = Math.floor(Math.random() * remaining.length);
-          trackOrder.push(remaining.splice(index, 1)[0].id);
-        }
+        const selected = drawCupTracks(this.engine.loader.config.tracks, totalRaces);
+        const trackOrder = selected.map(candidate => candidate.id);
+        track = selected[0];
         this.cupState = { enabled: true, totalRaces, currentRaceIndex: 0, trackOrder, scores: {} };
-      }
+      } else if (this.randomRace) track = drawTrack(this.engine.loader.config.tracks, this.engine.currentTrackInfo?.id);
     }
+    this.selectedTrack = track;
+    const raceEd: GameEdition = track.edition === 'mk1' ? 'mk1' : track.edition === 'mk2' ? 'mk2' : this.currentEdition;
+    this.applyRaceEdition(raceEd);
+    if (this.offlineRacePlan?.id !== track.id) {
+      this.offlineRacePlan = {
+        id: track.id,
+        laps: this.randomRace || this.cupState ? drawLaps(track.id) : raceLaps(track.id, this.customLaps),
+        difficulty: this.randomRace ? drawDifficulty() : this.offlineCupTier === 'gold' ? 'hard'
+          : this.offlineCupTier === 'silver' ? 'normal' : this.offlineCupTier === 'bronze' ? 'easy' : this.aiDifficulty,
+      };
+    }
+    const plan = this.offlineRacePlan;
     if (!await this.loadRace(
-      `正在加载赛道：${track.name}${this.reverseTrack ? ' (反向)' : ''}${this.mirrorTrack ? ' (镜像)' : ''}...`,
+      `正在加载赛道：${track.name}${this.reverseTrack ? ' (反向)' : ''}${this.mirrorTrack ? ' (镜像)' : ''} · ${plan.laps} 圈 · ${AI_DIFFICULTY_LABELS[plan.difficulty]}`,
       progress => this.engine.startRace(
-        track, this.selectedChar, this.selectedMode, progress, this.customLaps,
-        this.offlineCupTier === 'gold' ? 'hard'
-          : this.offlineCupTier === 'silver' ? 'normal'
-          : this.offlineCupTier === 'bronze' ? 'easy' : this.aiDifficulty,
+        track, this.selectedChar, this.selectedMode, progress, plan.laps, plan.difficulty,
         {
           livery: this.storage.getPreferences().livery,
           weather: this.selectedMode === 'prop' && (document.getElementById('sp-weather') as HTMLInputElement).checked,
           playerCar: this.selectedCar,
           accessories: this.selectedAccessories,
           carLevel: this.kartLevel(this.selectedCar),
-          challengeGhost: this.ghostMatches(track.id) ? this.ghostChallenge?.record : undefined,
+          challengeGhost: !this.randomRace && this.ghostMatches(track.id) ? this.ghostChallenge?.record : undefined,
           practice: this.practiceSelected,
           reverseTrack: this.reverseTrack,
           mirrorTrack: this.mirrorTrack,
           crazyItems: this.crazyItems && this.selectedMode === 'prop',
+          cupEntrants: Boolean(this.cupState),
         },
       ),
       () => {
@@ -2443,8 +2707,28 @@ export class UIManager {
   private bindHudEvents(): void {
     const panel = document.getElementById('practice-panel')!;
     const item = document.getElementById('practice-item') as HTMLSelectElement;
+    const targetMode = document.getElementById('practice-target-mode') as HTMLSelectElement;
+    const targetStatus = document.getElementById('practice-target-status')!;
     const grant = () => this.engine.grantPracticeItem(item.value as import('../types').PropType);
     document.getElementById('btn-practice-grant')!.onclick = grant;
+    document.getElementById('btn-practice-target')!.onclick = async event => {
+      const control = event.currentTarget as HTMLButtonElement;
+      control.disabled = true;
+      const mode = targetMode.value === 'moving' || targetMode.value === 'defense' ? targetMode.value : 'still';
+      try {
+        targetStatus.textContent = await this.engine.placePracticeTarget(mode)
+          ? mode === 'defense' ? '已补充香蕉。按住道具键防御后方红龟壳。' : '靶车已放置'
+          : '请到足够宽敞的赛段再放置靶车。';
+      } catch {
+        targetStatus.textContent = '靶车加载失败';
+      } finally {
+        control.disabled = false;
+      }
+    };
+    document.getElementById('btn-practice-target-clear')!.onclick = () => {
+      this.engine.removePracticeTarget();
+      targetStatus.textContent = '';
+    };
     document.getElementById('btn-practice-line')!.onclick = event => {
       (event.currentTarget as HTMLButtonElement).setAttribute('aria-pressed', String(this.engine.togglePracticeGuide()));
     };
@@ -2452,13 +2736,33 @@ export class UIManager {
       const select = document.getElementById('practice-stop') as HTMLSelectElement;
       if (select.selectedIndex >= 0) this.engine.teleportPractice(Number(select.value));
     };
+    document.getElementById('btn-practice-save')!.onclick = () => {
+      const key = this.engine.getPracticeCheckpointKey();
+      const point = this.engine.capturePracticeCheckpoint();
+      if (!key || !point) {
+        this.updatePracticeCheckpointControls('请在平整、无障碍的赛道路面上保存。');
+      } else {
+        this.updatePracticeCheckpointControls(this.storage.savePracticeCheckpoint(key, point)
+          ? '已保存存档点' : '浏览器无法保存存档点');
+      }
+    };
+    const resumeCheckpoint = () => {
+      const key = this.engine.getPracticeCheckpointKey();
+      const point = key && this.storage.getPracticeCheckpoint(key);
+      if (point) this.updatePracticeCheckpointControls(this.engine.restorePracticeCheckpoint(point)
+        ? '已回到存档点' : '这个位置当前无法复位，可重新保存。');
+    };
+    document.getElementById('btn-practice-load')!.onclick = resumeCheckpoint;
     document.getElementById('btn-practice-collision')!.onclick = event => {
       const visible = this.engine.togglePracticeCollision();
       (event.currentTarget as HTMLButtonElement).setAttribute('aria-pressed', String(visible));
       document.getElementById('practice-collision-legend')?.classList.toggle('hidden', !visible);
     };
     window.addEventListener('keydown', event => {
-      if (event.code === 'KeyV' && !event.repeat && this.screens.race.classList.contains('active') && !panel.classList.contains('hidden')) grant();
+      if (event.repeat || !this.screens.race.classList.contains('active') || panel.classList.contains('hidden') ||
+        (event.target instanceof HTMLElement && !!event.target.closest('input, select, textarea, [contenteditable]'))) return;
+      if (event.code === 'KeyV') grant();
+      if (event.code === 'KeyU' && !Object.values(this.keyBindings).includes(event.code)) resumeCheckpoint();
     });
     document.getElementById('btn-pause')!.addEventListener('click', () => this.openPause());
     const switchCamera = () => {
@@ -2490,7 +2794,7 @@ export class UIManager {
     });
 
     document.getElementById('btn-cup-next')?.addEventListener('click', () => {
-      if (!this.cupState) return;
+      if (!this.cupState || this.checkingHostTrack) return;
       const nextIdx = this.cupState.currentRaceIndex + 1;
       if (nextIdx >= this.cupState.totalRaces) return;
       if (!this.engine.isOnline) {
@@ -2509,7 +2813,7 @@ export class UIManager {
         cupRaceIndex: nextIdx,
         cupScores: this.cupState.scores,
       });
-      this.startOnlineHostRaceFromLobby(this.mp.lobbyState, nextTrackId, nextIdx);
+      void this.startOnlineHostRaceFromLobby(this.mp.lobbyState, nextTrackId, nextIdx);
     });
 
     document.getElementById('btn-results-next-chapter')?.addEventListener('click', () => {
@@ -2533,7 +2837,8 @@ export class UIManager {
         }
         return;
       }
-      this.restartCurrentRace();
+      if (this.randomRace && !this.activeChapterRunning) void this.launchRace(this.selectedTrack);
+      else this.restartCurrentRace();
     });
     document.getElementById('btn-change-track')!.addEventListener('click', () => {
       void this.engine.audio.playSfx(60003, 0.8);
@@ -2614,6 +2919,7 @@ export class UIManager {
     if (fpsChk) fpsChk.checked = prefs.showFps;
     const turnChk = document.getElementById('set-turn-hint') as HTMLInputElement | null;
     if (turnChk) turnChk.checked = prefs.turnHint;
+    (document.getElementById('set-ai-debug') as HTMLInputElement).checked = prefs.showAiDebug;
     const tiltChk = document.getElementById('set-tilt-steer') as HTMLInputElement | null;
     if (tiltChk) tiltChk.checked = prefs.tiltSteer;
 
@@ -3334,6 +3640,16 @@ export class UIManager {
       this.storage.updatePreferences({ cameraFollowSlope: cameraSlope.checked });
       this.applyCameraPreferences();
     });
+    const cameraShake = document.getElementById('set-camera-shake') as HTMLInputElement;
+    cameraShake.addEventListener('input', () => {
+      this.storage.updatePreferences({ cameraShake: cameraShake.valueAsNumber });
+      this.applyCameraPreferences();
+    });
+    const aiDebug = document.getElementById('set-ai-debug') as HTMLInputElement;
+    aiDebug.onchange = () => {
+      this.engine.aiDebugEnabled = aiDebug.checked;
+      this.storage.updatePreferences({ showAiDebug: aiDebug.checked });
+    };
     const hudScale = document.getElementById('set-hud-scale') as HTMLInputElement;
     const hudOpacity = document.getElementById('set-hud-opacity') as HTMLInputElement;
     const syncHud = () => {
@@ -3378,10 +3694,12 @@ export class UIManager {
 
   private applyCameraPreferences(): void {
     const prefs = this.storage.getPreferences();
-    this.engine.setCameraPreferences(prefs.cameraMode, prefs.cameraFollowSlope);
+    this.engine.setCameraPreferences(prefs.cameraMode, prefs.cameraFollowSlope, prefs.cameraShake);
     this.screens.race.classList.toggle('first-person-view', prefs.cameraMode === 'first-person');
     (document.getElementById('set-camera-mode') as HTMLSelectElement).value = prefs.cameraMode;
     (document.getElementById('set-camera-slope') as HTMLInputElement).checked = prefs.cameraFollowSlope;
+    (document.getElementById('set-camera-shake') as HTMLInputElement).value = String(prefs.cameraShake);
+    document.getElementById('set-camera-shake-value')!.textContent = `${Math.round(prefs.cameraShake * 100)}%`;
     document.getElementById('btn-camera-hud')?.setAttribute('aria-pressed', String(prefs.cameraMode === 'first-person'));
   }
 
@@ -3666,9 +3984,29 @@ export class UIManager {
     }
     document.getElementById('practice-panel')!.classList.toggle('hidden', !snap.practice);
     if (snap.practice) {
-      const { angle, boosts, distance, combo, score } = snap.practice;
+      const { angle, boosts, distance, combo, score, hits, blocks } = snap.practice;
       document.getElementById('practice-metrics')!.textContent =
-        `漂移角 ${angle.toFixed(1)}° · 小喷 ${boosts} 次 · 滑行 ${distance.toFixed(0)} 米 · 连段 ${combo} · ${score} 分`;
+        `漂移角 ${angle.toFixed(1)}° · 小喷 ${boosts} 次 · 滑行 ${distance.toFixed(0)} 米 · 连段 ${combo} · ${score} 分 · 靶车命中 ${hits} · 防守 ${blocks}`;
+    }
+    document.getElementById('hud-ai-debug')!.classList.toggle('hidden', !snap.aiDebug);
+    if (snap.aiDebug) {
+      const debug = snap.aiDebug;
+      const actions = { racing: '走线', box: '抢道具箱', merge: '并线', jump: '起跳' };
+      const readout = document.getElementById('hud-ai-readout')!;
+      const label = `${debug.name} · ${actions[debug.action]} · 复位 ${debug.recoveries}`;
+      if (readout.dataset.text !== label) {
+        readout.dataset.text = label;
+        readout.textContent = label;
+      }
+      for (const kind of ['target', 'brake'] as const) {
+        const el = document.getElementById(`hud-ai-${kind}`)!;
+        const point = debug[kind];
+        el.hidden = !point;
+        if (point) {
+          el.style.left = `${point.x}%`;
+          el.style.top = `${point.y}%`;
+        }
+      }
     }
     if (!this.seenRaceControlsTip && !snap.isOnline && !snap.isIntro && snap.countdownPhase >= 0) {
       this.seenRaceControlsTip = true;
@@ -3923,6 +4261,21 @@ export class UIManager {
     if (snap.minimapUpdate) {
       this.minimapHud.update(snap.minimapUpdate);
     }
+    const courseGuide = document.getElementById('hud-course-guide')!;
+    const rear = document.getElementById('hud-rear-assist')!;
+    const landing = document.getElementById('hud-landing-guide')!;
+    rear.hidden = !snap.rearStartAssist;
+    landing.hidden = !snap.landingCue;
+    if (snap.landingCue) {
+      const label = snap.landingCue.kind === 'landing' ? '落点已标记 · 距起跳' : '坡顶后路线已标记 · 前方';
+      const distance = Math.ceil(snap.landingCue.distance / 5) * 5;
+      const message = `${label} ${distance} m`;
+      if (landing.dataset.cue !== message) {
+        landing.dataset.cue = message;
+        landing.textContent = message;
+      }
+    }
+    courseGuide.classList.toggle('hidden', !snap.rearStartAssist && !snap.landingCue);
   }
 
   private renderResultsRows(results: RacerResult[]): void {
@@ -3981,6 +4334,13 @@ export class UIManager {
         <td>${lap.topSpeed}</td><td>${lap.driftBoosts}</td><td>${lap.itemHits}</td></tr>`;
     });
     telemetry.querySelector('tbody')!.innerHTML = rows.join('');
+    const corners = document.getElementById('results-corners') as HTMLDetailsElement;
+    const cornerRows = laps.flatMap(lap => lap.corners.map(corner => `<tr><th scope="row">${lap.lap}</th>
+      <td>${corner.direction === 'left' ? '↶' : '↷'} ${corner.index} · ${Math.round(corner.distance)} m</td>
+      <td>${corner.entry}</td><td>${corner.minimum}</td><td>${corner.exit}</td></tr>`));
+    corners.open = false;
+    corners.classList.toggle('hidden', cornerRows.length === 0);
+    corners.querySelector('tbody')!.innerHTML = cornerRows.join('');
     const summary = document.getElementById('results-ghost-sector')!;
     const loss = losses.sort((a, b) => b.delta - a.delta)[0];
     summary.textContent = loss ? `相较影子车耗时最多 · 第 ${loss.lap} 圈第 ${loss.sector} 段 · +${loss.delta.toFixed(2)}s` : '';
@@ -3991,12 +4351,23 @@ export class UIManager {
     if (this.cupState && this.cupState.enabled) {
       if (this.cupPointsAwardedForRace !== this.cupState.currentRaceIndex) {
         this.cupPointsAwardedForRace = this.cupState.currentRaceIndex;
+        const gained = new Map<string, number>();
         for (const r of results) {
           const pts = CUP_POINTS[r.rank - 1] ?? 0;
-          this.cupState.scores[r.name] = (this.cupState.scores[r.name] ?? 0) + pts;
+          const previous = Object.hasOwn(this.cupState.scores, r.name) ? this.cupState.scores[r.name] : 0;
+          this.cupState.scores = { ...this.cupState.scores, [r.name]: previous + pts };
+          gained.set(r.name, (gained.get(r.name) ?? 0) + pts);
         }
+        const ordered = Object.entries(this.cupState.scores).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+        const standings = ordered.map(([name, total], i) => ({
+          name, gained: gained.get(name) ?? 0, total, rank: i > 0 && ordered[i - 1][1] === total
+            ? ordered.findIndex(row => row[1] === total) + 1 : i + 1,
+        }));
+        const rounds = this.cupState.rounds ??= [];
+        rounds[this.cupState.currentRaceIndex] = { index: this.cupState.currentRaceIndex,
+          trackId: this.selectedTrack.id, standings };
         if (this.engine.isOnline && this.mp.isHost) {
-          this.mp.updateHostSettings({ cupScores: this.cupState.scores });
+          this.mp.updateHostSettings({ cupScores: this.cupState.scores, cupRounds: rounds });
         }
       }
       if (cupBox) {
@@ -4004,11 +4375,27 @@ export class UIManager {
         const tier = this.engine.isOnline || !this.offlineCupTier ? '积分杯赛'
           : { bronze: '青铜杯', silver: '白银杯', gold: '黄金杯' }[this.offlineCupTier];
         const roundText = `${tier} 第 ${this.cupState.currentRaceIndex + 1} / ${this.cupState.totalRaces} 场`;
+        const rounds = this.cupState.rounds ?? [];
+        const roundsHeader = Array.from({ length: this.cupState.totalRaces }, (_, index) => {
+          const track = this.engine.loader.config.tracks.find(entry => entry.id === rounds[index]?.trackId);
+          return `<th scope="col">${index + 1}${track ? ` · ${escapeHtml(track.name)}` : ''}</th>`;
+        });
         cupBox.innerHTML = `
           <div class="cup-head">${roundText}</div>
           <div class="cup-chips">
-            ${sortedCup.map(([nm, pts], i) => `<span class="cup-chip">#${i + 1} ${escapeHtml(nm)}: <b>${pts}分</b></span>`).join('')}
+            ${sortedCup.map(([nm, pts]) => `<span class="cup-chip">#${sortedCup.findIndex(entry => entry[1] === pts) + 1} ${escapeHtml(nm)}: <b>${Number(pts)}分</b></span>`).join('')}
           </div>
+          <div class="results-laps-scroll"><table class="cup-history">
+            <thead><tr><th scope="col">车手</th>${roundsHeader.join('')}<th scope="col">总积分</th></tr></thead>
+            <tbody>${sortedCup.map(([name, total]) => {
+              const cells = Array.from({ length: this.cupState!.totalRaces }, (_, index) => {
+                const row = rounds[index]?.standings.find(entry => entry.name === name);
+                const before = rounds[index - 1]?.standings.find(entry => entry.name === name)?.rank;
+                return row ? `<td>+${Number(row.gained)} <span>#${Number(row.rank)}${before && before !== row.rank ? before > row.rank ? ' ↑' : ' ↓' : ''}</span></td>`
+                  : '<td>—</td>';
+              });
+              return `<tr><th scope="row">${escapeHtml(name)}</th>${cells.join('')}<td>${Number(total)}</td></tr>`;
+            }).join('')}</tbody></table></div>
         `;
         cupBox.classList.remove('hidden');
       }

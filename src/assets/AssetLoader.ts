@@ -81,6 +81,7 @@ export class AssetLoader {
   private placementModels = new Map<string, Promise<THREE.Group>>();
   private loadPlacementSource = cacheTrackMeshSources(url => this.loadGLTF(url));
   private trackCache = new Map<string, LoadedTrack>();
+  private raceTrackSources = new Map<string, Promise<{ meta: TrackMeta; layout?: TrackPlacementLayout; digest: string }>>();
   private sharedItemBoxMaterials = new Map<string, THREE.MeshStandardMaterial>();
   private flameGeo: THREE.ConeGeometry | null = null;
   private maxAnisotropy = 4;
@@ -103,7 +104,7 @@ export class AssetLoader {
 
   async init(): Promise<void> {
     const [config, audio, chapters] = await Promise.all([
-      fetchAsset<GameConfig>(this.asset('assets/data/game_config.json?v=13'), res => res.json(), 'no-cache'),
+      fetchAsset<GameConfig>(this.asset('assets/data/game_config.json?v=14'), res => res.json(), 'no-cache'),
       fetchAsset<Record<string, string>>(this.asset('assets/audio/manifest.json?v=3'), res => res.json()),
       fetchAsset<{ arcs?: ChapterArcConfig[]; chapters?: ChapterLevelConfig[] }>(
         this.asset('assets/data/chapters.json?v=3'), res => res.json(),
@@ -619,6 +620,44 @@ export class AssetLoader {
     });
   }
 
+  private readRaceTrackSource(trackId: string, reversed: boolean, query: string) {
+    const key = `${trackId}:${Number(reversed)}`;
+    const cached = this.raceTrackSources.get(key);
+    if (cached) return cached;
+    const file = this.config.tracks.find(track => track.id === trackId)?.placementLayouts?.[reversed ? 'reverse' : 'forward'];
+    const request = (async () => {
+      if (file && !/^[\w-]+\.json$/.test(file)) throw new Error('Invalid approved layout file');
+      const [meta, layout] = await Promise.all([
+        fetchAsset<TrackMeta>(this.asset(`assets/tracks/${trackId}/meta.json${query}`), res => res.json(), 'no-cache'),
+        file ? fetchAsset(this.asset(`assets/tracks/${trackId}/${file}?layout=2`),
+          async res => parseTrackPlacementLayout(await res.json()), 'no-cache') : undefined,
+      ]);
+      if (layout && (layout.trackId !== trackId || layout.reversed !== reversed)) {
+        throw new Error('Approved layout direction mismatch');
+      }
+      const data = JSON.stringify(['race-rules-2', query, meta, layout]);
+      let hash = 2166136261;
+      for (let i = 0; i < data.length; i++) hash = Math.imul(hash ^ data.charCodeAt(i), 16777619);
+      return { meta, layout, digest: (hash >>> 0).toString(16).padStart(8, '0') };
+    })().catch(error => {
+      this.raceTrackSources.delete(key);
+      throw error;
+    });
+    this.raceTrackSources.set(key, request);
+    return request;
+  }
+
+  async getRaceTrackVersion(trackId: string, reversed = false, mirrored = false): Promise<string> {
+    const track = this.config.tracks.find(entry => entry.id === trackId);
+    if (!track) throw new Error('Unknown race track');
+    const { digest } = await this.readRaceTrackSource(trackId, reversed, this.trackAssetQuery(track.assetRevision));
+    return `${trackId}:${Number(reversed)}:${Number(mirrored)}:${digest}`;
+  }
+
+  private trackAssetQuery(revision?: string): string {
+    return revision ? `?v=${encodeURIComponent(revision)}&opt=6` : '?opt=6';
+  }
+
   async loadTrack(
     trackId: string,
     onProgress?: (p: number) => void,
@@ -643,16 +682,11 @@ export class AssetLoader {
 
     onProgress?.(0.05);
     const configTrack = this.config.tracks.find(track => track.id === trackId);
-    const revision = configTrack?.assetRevision;
-    const query = revision ? `?v=${encodeURIComponent(revision)}&opt=6` : '?opt=6';
-    const approvedFile = !placements && configTrack?.placementLayouts?.[reversed ? 'reverse' : 'forward'];
-    if (approvedFile) {
-      if (!/^[\w-]+\.json$/.test(approvedFile)) throw new Error('Invalid approved layout file');
-      placements = await fetchAsset(this.asset(`assets/tracks/${trackId}/${approvedFile}?layout=2`),
-        async res => parseTrackPlacementLayout(await res.json()), 'no-cache');
-      if (placements.trackId !== trackId || placements.reversed !== reversed) throw new Error('Approved layout direction mismatch');
-    }
-    const rawMeta = await fetchAsset<TrackMeta>(this.asset(`assets/tracks/${trackId}/meta.json${query}`), res => res.json(), 'no-cache');
+    const query = this.trackAssetQuery(configTrack?.assetRevision);
+    const approved = !placements ? await this.readRaceTrackSource(trackId, reversed, query) : undefined;
+    placements ??= approved?.layout;
+    const rawMeta = approved ? structuredClone(approved.meta)
+      : await fetchAsset<TrackMeta>(this.asset(`assets/tracks/${trackId}/meta.json${query}`), res => res.json(), 'no-cache');
     const meta = mirrored ? this.mirrorTrackMeta(rawMeta) : rawMeta;
     if (reversed) reverseTrackMeta(meta);
     const raceDirection = reversed ? 'reverse' : 'forward';

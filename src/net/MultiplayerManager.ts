@@ -269,7 +269,7 @@ export class MultiplayerManager {
   ) => void;
   public onItemEffect?: (effect: NetItemEffectEvent) => void;
   public onRaceResults?: (results: RacerResult[], raceEnded: boolean) => void;
-  public onReturnLobby?: () => void;
+  public onReturnLobby?: (reason?: string) => void;
   public onGuestReturnToLobby?: (peerId: string) => void;
   public onPeerDisconnected?: (peerId: string) => void;
   public onHostDisconnected?: (reason: string) => void;
@@ -1149,7 +1149,20 @@ export class MultiplayerManager {
         break;
       }
 
+      case 'race_version_mismatch':
+        if (this.awaitingRaceGo && this.racingPeers.has(peerId)) {
+          this.broadcastReturnToLobby('有玩家的赛道版本不同。请大家刷新页面后重新准备。');
+        }
+        break;
+
       case 'race_loaded': {
+        const expected = this.activeRacePayload?.trackVersion;
+        if (!expected || msg.trackVersion !== expected) {
+          if (this.awaitingRaceGo && this.racingPeers.has(peerId)) {
+            this.broadcastReturnToLobby('有玩家的赛道版本不同。请大家刷新页面后重新准备。');
+          }
+          return;
+        }
         if (this.rejoiningPeers.has(peerId)) {
           this.rejoiningPeers.delete(peerId);
           const live = this.getLiveRaceSnapshot?.();
@@ -1352,7 +1365,7 @@ export class MultiplayerManager {
       }
 
       case 'return_lobby': {
-        this.onReturnLobby?.();
+        this.onReturnLobby?.(msg.reason);
         break;
       }
 
@@ -1704,6 +1717,8 @@ export class MultiplayerManager {
     cupRaces?: 0 | 3 | 4;
     cupRaceIndex?: number;
     cupScores?: Record<string, number>;
+    cupRounds?: LobbyState['cupRounds'];
+    randomRace?: boolean;
   }): void {
     if (!this.isHost || !this.lobbyState) return;
     if (patch.trackId !== undefined) this.lobbyState.trackId = patch.trackId;
@@ -1725,6 +1740,8 @@ export class MultiplayerManager {
     if (patch.cupRaces !== undefined) this.lobbyState.cupRaces = patch.cupRaces;
     if (patch.cupRaceIndex !== undefined) this.lobbyState.cupRaceIndex = patch.cupRaceIndex;
     if (patch.cupScores !== undefined) this.lobbyState.cupScores = { ...patch.cupScores };
+    if (patch.cupRounds !== undefined) this.lobbyState.cupRounds = structuredClone(patch.cupRounds);
+    if (patch.randomRace !== undefined) this.lobbyState.randomRace = patch.randomRace;
     this.broadcastLobbyState();
   }
 
@@ -1936,6 +1953,7 @@ export class MultiplayerManager {
   public startOnlineMatch(payload: NetRacePreparePayload): void {
     if (!this.isHost || !this.lobbyState) return;
     this.lobbyState.inRace = true;
+    this.lobbyState.trackId = payload.trackId;
     const racingIds = new Set(payload.slots.filter(slot => slot.controlType === 'human').map(slot => slot.peerId));
     for (const p of this.lobbyState.players) p.spectating = !racingIds.has(p.peerId);
     this.activeRacePayload = payload;
@@ -1958,13 +1976,19 @@ export class MultiplayerManager {
     this.onRacePrepare?.(payload);
   }
 
-  public notifyLoaded(): void {
+  public notifyLoaded(trackVersion: string): void {
     if (this.isHost) {
+      if (this.activeRacePayload?.trackVersion !== trackVersion) return;
       this.loadedPeers.add(this.localPeerId);
       this.checkAllGuestsLoaded();
     } else {
-      this.hostLink?.send({ type: 'race_loaded' });
+      this.hostLink?.send({ type: 'race_loaded', trackVersion });
     }
+  }
+
+  public reportRaceVersionMismatch(): void {
+    this.hostLink?.send({ type: 'race_version_mismatch' });
+    this.sendReturnToLobbyRequest();
   }
 
   private checkAllGuestsLoaded(): void {
@@ -2079,7 +2103,7 @@ export class MultiplayerManager {
     this.hostLink?.send({ type: 'player_return_lobby' });
   }
 
-  public broadcastReturnToLobby(): void {
+  public broadcastReturnToLobby(reason?: string): void {
     if (!this.isHost || !this.lobbyState) return;
     this.lobbyState.inRace = false;
     this.awaitingRaceGo = false;
@@ -2095,9 +2119,9 @@ export class MultiplayerManager {
     this.reindexSlots();
     this.broadcastLobbyState();
     for (const rec of this.guests.values()) {
-      rec.link.send({ type: 'return_lobby' });
+      rec.link.send({ type: 'return_lobby', reason });
     }
-    this.onReturnLobby?.();
+    this.onReturnLobby?.(reason);
   }
 
   public async getIceDiagnostics(): Promise<IceConnectionStatus> {

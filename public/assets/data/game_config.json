@@ -1914,6 +1914,10 @@
       "bgmId": 10401,
       "thumb": "mk1/tracks/mk1_sky.png",
       "assetRevision": "mk1v1",
+      "placementLayouts": {
+        "forward": "mk1_sky-forward-layout.json",
+        "reverse": "mk1_sky-reverse-layout.json"
+      },
       "minimap": "mk1/minimaps/mk1_sky.png",
       "waypoint": "waypoint_sky",
       "medalTimes": null

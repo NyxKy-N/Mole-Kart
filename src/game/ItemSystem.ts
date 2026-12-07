@@ -357,6 +357,14 @@ export class ItemSystem {
     return target;
   }
 
+  public throwTrainingShell(source: KartEntity, target: KartEntity): void {
+    const forward = new THREE.Vector3(Math.sin(source.yaw), 0, Math.cos(source.yaw));
+    const spawn = source.pos.clone().addScaledVector(forward, 2);
+    spawn.y += 0.45;
+    void this.spawnProjectile('red', source.id, target.id, spawn, forward.multiplyScalar(50), source.currentEdge);
+    source.visual.driverAnimator.throwItem(true);
+  }
+
   private guideShell(pr: Projectile, karts: KartEntity[], graph: RaceGraph, collision: TrackCollision, dt: number): void {
     const blue = pr.kind === 'blue';
     const speed = blue ? 62 : 50;

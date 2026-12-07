@@ -1,4 +1,5 @@
 import { expandStartingGrid, shuffled } from './RaceStartingGrid';
+import { drawAiRoster, raceLaps } from './RaceDraw';
 import { HitReplay } from './HitReplay';
 import * as THREE from 'three';
 import { AssetLoader, type AnimatedUvMat, type LoadedTrack } from '../assets/AssetLoader';
@@ -45,13 +46,14 @@ import { RaceTelemetry } from './RaceTelemetry';
 import { GhostSystem, type GhostRecord } from './GhostSystem';
 import { ItemSystem } from './ItemSystem';
 import { KartAI } from './KartAI';
+import { LandingGuide, type LandingCue } from './LandingGuide';
 import { applyCarAccessories, KartEntity, resolveKartCollisions, type KartInput } from './KartPhysics';
 import { RaceGraph } from './RaceGraph';
 import { TrackActors } from './TrackActors';
 import { VolcanoEruption } from './VolcanoEruption';
 import { PirateCannons } from './PirateCannons';
 import { TrackCollision } from './TrackCollision';
-import { addPracticeJumpMarkers, getPracticeStops, stagedApproach, type PracticeStop } from './PracticeTrackTools';
+import { addPracticeJumpMarkers, getPracticeStops, resolvePracticeCheckpoint, stagedApproach, type PracticeCheckpoint, type PracticeStop } from './PracticeTrackTools';
 import { VfxSystem } from './VfxSystem';
 
 export interface HudBuffInfo {
@@ -76,7 +78,9 @@ export interface HudNameplate {
 
 export interface HudSnapshot {
   ghostSector?: { index: number; delta: number };
-  practice?: { angle: number; boosts: number; distance: number; combo: number; score: number };
+  practice?: { angle: number; boosts: number; distance: number; combo: number; score: number; hits: number; blocks: number };
+  aiDebug?: { name: string; action: 'racing' | 'box' | 'merge' | 'jump'; recoveries: number;
+    target?: { x: number; y: number }; brake?: { x: number; y: number } };
   rank: number;
   totalRacers: number;
   lap: number;
@@ -108,6 +112,8 @@ export interface HudSnapshot {
   localFinishedWaiting: boolean;
   buffBar: HudBuffInfo | null;
   turnHint: { dir: 'left' | 'right'; angleDeg: number } | null;
+  rearStartAssist: boolean;
+  landingCue: LandingCue | null;
   shellWarning: { kind: 'red' | 'blue'; distance: number } | null;
   gapBar: HudGapInfo | null;
   speedLinesActive: boolean;
@@ -197,6 +203,14 @@ export class GameEngine {
   private practiceGuide?: THREE.Line;
   private practiceCollision?: THREE.Group;
   private practiceStops: PracticeStop[] = [];
+  private practiceTarget?: KartEntity;
+  private previousOfflineAi = new Set<number>();
+  private practiceTargetMode: 'still' | 'moving' | 'defense' = 'still';
+  private practiceTargetTicket = 0;
+  private practiceShellDelay = 0;
+  private practiceHits = 0;
+  public aiDebugEnabled = false;
+  private landingGuide?: LandingGuide;
 
   public getPracticeStops(): ReadonlyArray<Pick<PracticeStop, 'kind' | 'distance'>> {
     if (!this.practice || !this.activeTrack || !this.graph || !this.collision) return [];
@@ -207,10 +221,34 @@ export class GameEngine {
   public teleportPractice(index: number): boolean {
     if (!this.practice || this.isPaused || !Number.isInteger(index)) return false;
     const stop = this.practiceStops[index];
+    return !!stop && this.movePracticeKart(stop.pos, stop.forward);
+  }
+
+  public getPracticeCheckpointKey(): string | undefined {
+    if (!this.practice || !this.currentTrackInfo) return;
+    return `${this.currentTrackInfo.id}:${Number(this.isReversedTrack)}:${Number(this.isMirroredTrack)}`;
+  }
+
+  public capturePracticeCheckpoint(): PracticeCheckpoint | undefined {
     const kart = this.getLocalKart();
-    if (!kart || !stop) return false;
+    if (!this.practice || this.isPaused || !kart?.grounded || !this.graph || !this.collision ||
+        (kart.surface !== 'road' && kart.surface !== 'boost')) return;
+    const route = this.graph.projectPosition(kart.pos.x, kart.pos.z, kart.pos.y);
+    const checkpoint = { pos: kart.pos.toArray(), yaw: Math.atan2(route.tangentX, route.tangentZ) };
+    if (resolvePracticeCheckpoint(checkpoint, this.collision)) return checkpoint;
+  }
+
+  public restorePracticeCheckpoint(checkpoint: PracticeCheckpoint): boolean {
+    if (!this.practice || this.isPaused || !this.collision) return false;
+    const stop = resolvePracticeCheckpoint(checkpoint, this.collision);
+    return !!stop && this.movePracticeKart(stop.pos, stop.forward);
+  }
+
+  private movePracticeKart(pos: THREE.Vector3, forward: THREE.Vector3): boolean {
+    const kart = this.getLocalKart();
+    if (!kart) return false;
     this.itemSystem?.cancelDragItem(kart);
-    kart.reset(stop.pos, stop.forward);
+    kart.reset(pos, forward);
     this.introTimer = 0;
     this.countdownTimer = 0;
     this.rocketArmed = false;
@@ -241,6 +279,55 @@ export class GameEngine {
     kart.heldCount = 1;
     kart.goldenMushroomTimer = 0;
     kart.rouletteTimer = 0;
+  }
+
+  public async placePracticeTarget(mode: 'still' | 'moving' | 'defense'): Promise<boolean> {
+    const kart = this.getLocalKart(), graph = this.graph, collision = this.collision;
+    if (!this.practice || this.isPaused || !kart?.grounded || !graph || !collision) return false;
+    const sample = graph.projectPosition(kart.pos.x, kart.pos.z, kart.pos.y);
+    let setup: ReturnType<typeof graph.getMainLoopPointAtS> | undefined;
+    for (const distance of mode === 'defense' ? [-18, -24, -12] : [18, 24, 12]) {
+      const point = graph.getMainLoopPointAtS(sample.s + distance);
+      const floor = collision.raycastRoadColumn(point.pos.x, point.pos.z, kart.pos.y);
+      point.pos.y = floor.y + 0.08;
+      if (floor.hit && Math.abs(floor.y - kart.pos.y) < 3.2 &&
+        collision.isClearOfPlacedModels(point.pos) && !collision.resolveWalls(point.pos.clone(), new THREE.Vector3(), 1.2) &&
+        Math.hypot(point.pos.x - kart.pos.x, point.pos.z - kart.pos.z) > 8) {
+        setup = point;
+        break;
+      }
+    }
+    if (!setup) return false;
+    this.removePracticeTarget();
+    const ticket = this.practiceTargetTicket;
+    const visual = await this.loader.createAssembledKart(kart.character.key, kart.car.key);
+    if (ticket !== this.practiceTargetTicket || !this.practice) {
+      this.disposeAssembledKart(visual);
+      return false;
+    }
+    const id = 100 + ticket;
+    const target = new KartEntity(id, false, kart.character, visual, 'ai', '道具练习靶', null, kart.car);
+    target.reset(setup.pos, new THREE.Vector3(setup.tangentX, 0, setup.tangentZ));
+    this.scene.add(visual.root);
+    this.karts.push(target);
+    this.aiControllers.set(id, new KartAI(id, 'easy'));
+    this.practiceTarget = target;
+    this.practiceTargetMode = mode;
+    this.practiceShellDelay = mode === 'defense' ? 0.9 : 0;
+    if (mode === 'defense') this.grantPracticeItem('BANANA');
+    return true;
+  }
+
+  public removePracticeTarget(): void {
+    this.practiceTargetTicket++;
+    const target = this.practiceTarget;
+    if (!target) return;
+    this.practiceTarget = undefined;
+    this.practiceShellDelay = 0;
+    this.aiControllers.delete(target.id);
+    this.karts = this.karts.filter(entry => entry !== target);
+    this.scene.remove(target.visual.root);
+    this.disposeAssembledKart(target.visual);
   }
 
   public togglePracticeGuide(): boolean {
@@ -457,9 +544,10 @@ export class GameEngine {
     if (localKart) localKart.handlingPreset = preset;
   }
 
-  public setCameraPreferences(mode: CameraMode, followSlope: boolean): void {
+  public setCameraPreferences(mode: CameraMode, followSlope: boolean, shakeStrength = 1): void {
     this.cameraCtrl.setMode(mode);
     this.cameraCtrl.followSlope = followSlope;
+    this.cameraCtrl.shakeStrength = shakeStrength;
   }
 
   public setControlMode(mode: ControlMode): void {
@@ -864,6 +952,7 @@ export class GameEngine {
       draftTrial?: { layout: TrackPlacementLayout; rampId?: string };
       weather?: boolean;
       livery?: string;
+      cupEntrants?: boolean;
     },
   ): Promise<void> {
     this.cleanupRace();
@@ -873,7 +962,7 @@ export class GameEngine {
     const trial = options?.draftTrial;
     this.practice = Boolean(options?.practice || trial);
     if (options?.weather) this.raceWeather = RaceWeather.create(this.scene, track.id);
-    this.raceTotalLaps = Math.max(1, Math.min(5, customLaps));
+    this.raceTotalLaps = raceLaps(track.id, customLaps);
     this.aiDifficulty = aiDifficulty;
     this.isReversedTrack = !!options?.reverseTrack;
     this.isMirroredTrack = !!options?.mirrorTrack;
@@ -904,22 +993,18 @@ export class GameEngine {
 
     // Choose racers: 1 player + 5 AI (prop mode), or 1 player (timing mode)
     const cars = this.loader.getCars();
-    const roster: Array<{ char: CharacterInfo; car: CarInfo }> = [{ char: playerChar, car: playerCar }];
+    const roster: Array<{ char: CharacterInfo; car: CarInfo; name: string }> = [{ char: playerChar, car: playerCar, name: playerChar.name }];
     if (!trial && mode !== 'timing') {
-      const sameEdition = (track.edition === 'mk1' || track.edition === 'mk2')
-        ? this.loader.config.characters.filter((c) => c.id !== playerChar.id && c.edition === track.edition)
-        : [];
-      const fallbackOthers = this.loader.config.characters.filter(
-        (c) => c.id !== playerChar.id && !sameEdition.some((s) => s.id === c.id),
-      );
-      const others = [...shuffled(sameEdition), ...shuffled(fallbackOthers)];
-      for (let i = 0; i < 5 && i < others.length; i++) {
-        const oc = others[i];
-        roster.push({ char: oc, car: this.resolveCarInfo(oc, cars.find((x) => x.id === oc.carId)) });
-      }
+      const opponents = drawAiRoster(this.loader.config.characters, cars, 5, aiDifficulty,
+        new Set([playerChar.id]), this.previousOfflineAi);
+      this.previousOfflineAi = new Set(opponents.map(entry => entry.character.id));
+      roster.push(...opponents.map(({ character, car, level, accessories }, i) => ({
+        char: character, car: applyCarAccessories(car, accessories, level),
+        name: options?.cupEntrants ? `AI ${i + 1}` : character.name,
+      })));
     }
 
-    this.vfx = new VfxSystem(this.scene, this.loader, roster.length);
+    this.vfx = new VfxSystem(this.scene, this.loader, roster.length + (this.practice ? 1 : 0));
     this.vfx.setQuality(this.qualityLevel);
     this.itemSystem = new ItemSystem(this.scene, this.loader, this.loader.config, this.audio, this.vfx);
     this.itemSystem.setCrazyItems(this.isCrazyItems);
@@ -946,11 +1031,11 @@ export class GameEngine {
     }
 
     for (let i = 0; i < roster.length; i++) {
-      const { char: c, car } = roster[i];
+      const { char: c, car, name } = roster[i];
       const assembled = await this.loader.createAssembledKart(c.key, car.key);
       if (i === 0) this.loader.applyKartLivery(assembled, options?.livery);
       this.scene.add(assembled.root);
-      const kart = new KartEntity(i, i === 0, c, assembled, i === 0 ? 'local' : 'ai', c.name, null, car);
+      const kart = new KartEntity(i, i === 0, c, assembled, i === 0 ? 'local' : 'ai', name, null, car);
       if (i === 0) {
         kart.controlMode = this.controlMode;
         kart.handlingPreset = this.handlingPreset;
@@ -1078,7 +1163,7 @@ export class GameEngine {
     this.chapterLeadSec = 0;
     this.chapterCollisionCount = 0;
     this.raceMode = chapter.allowItems ? 'prop' : 'timing';
-    this.raceTotalLaps = Math.max(1, Math.min(5, chapter.laps || 2));
+    this.raceTotalLaps = raceLaps(track.id, chapter.laps || 2);
     this.aiDifficulty = chapter.hostileNpcs.length > 0 ? 'hard' : 'normal';
     this.isReversedTrack = false;
     this.isMirroredTrack = false;
@@ -1282,7 +1367,7 @@ export class GameEngine {
     this.spectateIndex = 0;
     this.mp = mp;
     this.raceMode = payload.mode;
-    this.raceTotalLaps = Math.max(1, Math.min(5, payload.laps || track.laps || 3));
+    this.raceTotalLaps = raceLaps(track.id, payload.laps || track.laps || 3);
     this.aiDifficulty = payload.aiDifficulty || 'normal';
     this.isReversedTrack = !!payload.reverseTrack;
     this.isMirroredTrack = !!payload.mirrorTrack;
@@ -1443,7 +1528,7 @@ export class GameEngine {
     this.spectateIndex = 0;
     this.mp = mp;
     this.raceMode = payload.mode;
-    this.raceTotalLaps = Math.max(1, Math.min(5, payload.laps || track.laps || 3));
+    this.raceTotalLaps = raceLaps(track.id, payload.laps || track.laps || 3);
     this.aiDifficulty = payload.aiDifficulty || 'normal';
     this.isReversedTrack = !!payload.reverseTrack;
     this.isMirroredTrack = !!payload.mirrorTrack;
@@ -1535,11 +1620,13 @@ export class GameEngine {
 
   private resetRaceTrackers(): void {
     this.raceTelemetry.reset();
+    this.raceTelemetry.setCourse(this.graph ?? undefined);
     this.raceTelemetry.sectorFractions = this.graph?.sectorFractions ?? [1 / 3, 2 / 3];
     this.hitReplay.reset();
     this.bananaBlockCount = 0;
     this.practiceCombo = 0;
     this.practiceScore = 0;
+    this.practiceHits = 0;
     this.lastPracticeBoostAt = -Infinity;
     this.activePowerBgm = null;
     this.audio.setBgmPlaybackRate(1.0);
@@ -1809,6 +1896,7 @@ export class GameEngine {
   private recordItemHit(effect: Extract<NetItemEffectEvent, { kind: 'item_hit_credit' }>): void {
     const localKart = this.getLocalKart();
     if (localKart && effect.kartId === localKart.id) {
+      if (this.practiceTarget?.id === effect.victimId) this.practiceHits++;
       this.raceTelemetry.addHit();
       localKart.propHitsLanded++;
     }
@@ -2103,6 +2191,7 @@ export class GameEngine {
     this.podium?.dispose();
     this.podium = undefined;
     if (!this.activeTrack || !this.collision || !this.graph) return;
+    this.removePracticeTarget();
     this.audio.stopDrift();
     this.audio.setDrillVolume(0);
     const grid = expandStartingGrid(this.activeTrack.meta, this.karts.length, this.graph, this.collision);
@@ -2232,6 +2321,12 @@ export class GameEngine {
     this.raceWeather = undefined;
     this.practice = false;
     this.practiceStops = [];
+    this.practiceTarget = undefined;
+    this.practiceTargetTicket++;
+    this.practiceShellDelay = 0;
+    this.practiceHits = 0;
+    this.landingGuide?.dispose();
+    this.landingGuide = undefined;
     if (this.practiceCollision) {
       this.practiceCollision.removeFromParent();
       for (const object of this.practiceCollision.children) {
@@ -2476,6 +2571,34 @@ export class GameEngine {
     return out;
   }
 
+  private getAiDebug(view: KartEntity): HudSnapshot['aiDebug'] {
+    if (!this.aiDebugEnabled || !this.collision || (this.isOnline && !this.isOnlineHost)) return;
+    let subject: KartEntity | undefined;
+    let best = Infinity;
+    for (const kart of this.karts) {
+      if (kart.finished || !this.aiControllers.get(kart.id)?.drivingDebug) continue;
+      const distance = kart.pos.distanceToSquared(view.pos);
+      if (distance < best) {
+        subject = kart;
+        best = distance;
+      }
+    }
+    if (!subject) return;
+    const frame = this.aiControllers.get(subject.id)!.drivingDebug!;
+    const project = (x: number, y: number, z: number) => {
+      const point = this.tmpProj.set(x, y, z).project(this.camera);
+      if (Math.abs(point.x) <= 1 && Math.abs(point.y) <= 1 && Math.abs(point.z) <= 1) {
+        return { x: (point.x + 1) * 50, y: (1 - point.y) * 50 };
+      }
+    };
+    const floor = this.collision.raycastRoadColumn(frame.target.x, frame.target.z, subject.pos.y);
+    return {
+      name: subject.nickname, action: frame.action, recoveries: subject.recoveryCount,
+      target: floor.hit ? project(frame.target.x, floor.y + 0.6, frame.target.z) : undefined,
+      brake: frame.brake ? project(frame.brake.x, frame.brake.y + 0.65, frame.brake.z) : undefined,
+    };
+  }
+
   private startLoop(): void {
     this.lastFrameMs = performance.now();
     let firstPersonKart: KartEntity | undefined;
@@ -2693,11 +2816,22 @@ export class GameEngine {
                       allKarts: this.karts,
                       funMaker: this.funMaker ?? undefined,
                       incomingThreatDist: threat?.distance ?? null,
+                      debug: this.aiDebugEnabled && (!this.isOnline || this.isOnlineHost),
                     },
                   )
                 : { throttle: 0.9, steer: 0, drift: false, useItem: false };
             } else {
               inp = { throttle: 0, steer: 0, drift: false, useItem: false };
+            }
+            if (k === this.practiceTarget) {
+              const limit = this.practiceTargetMode === 'moving' ? 9 : this.practiceTargetMode === 'defense' ? 16 : 0;
+              inp = limit > 0
+                ? { ...inp, throttle: k.forwardSpeed < limit ? inp.throttle : -0.25, drift: false, useItem: false }
+                : { throttle: 0, steer: 0, drift: false, useItem: false };
+              if (canMove && localKart && this.practiceShellDelay > 0) {
+                this.practiceShellDelay -= fixedDt;
+                if (this.practiceShellDelay <= 0) this.itemSystem?.throwTrainingShell(k, localKart);
+              }
             }
 
             if (canMove) {
@@ -2715,6 +2849,7 @@ export class GameEngine {
                 Math.abs(k.forwardSpeed),
                 k.driftBoostCount - previousDriftBoosts,
                 k.finished,
+                k.trackS,
               );
             }
             if (this.practice && k.controlType === 'local') {
@@ -2766,6 +2901,7 @@ export class GameEngine {
               }
             }
             this.hitReplay.record(this.totalElapsed, this.karts);
+            if (localKart && !this.practice && !localKart.finished) this.hitReplay.recordDriving(this.totalElapsed, localKart);
             this.itemSystem?.update(fixedDt, this.totalElapsed, this.karts, this.collision, this.graph);
 
             for (const trap of this.volcanoTraps) {
@@ -3115,6 +3251,8 @@ export class GameEngine {
           if (!this.isSpectating && !viewKart.finished) {
             const speedRatio = Math.abs(viewKart.forwardSpeed) / Math.max(1, viewKart.car.stats.maxSpeed);
             this.audio.updateEngine(speedRatio, viewKart.boostTimer > 0, this.isPaused);
+            if (!this.isPaused) this.audio.updateTires(speedRatio, viewKart.grounded ? viewKart.surface : 'air',
+              this.currentTrackInfo?.id ?? '', viewKart.drifting);
           } else {
             this.audio.updateEngine(0, false, true);
           }
@@ -3128,6 +3266,8 @@ export class GameEngine {
               x: k.renderPos.x,
               z: k.renderPos.z,
               yaw: k.renderYaw,
+              edgeIndex: this.graph!.hasElevation && k.controlType === 'remote'
+                ? this.graph!.projectPosition(k.renderPos.x, k.renderPos.z, k.renderPos.y).edgeIndex : k.currentEdge,
             })),
             itemBoxes: this.itemSystem?.getActiveItemBoxPositions() ?? [],
             blueShells: this.itemSystem?.getActiveBlueShellPositions() ?? [],
@@ -3137,6 +3277,9 @@ export class GameEngine {
             this.turnHintEnabled && !this.isSpectating && canMove
               ? this.graph.getUpcomingTurnHint(viewKart.currentEdge, viewKart.pos.x, viewKart.pos.z)
               : null;
+          this.landingGuide ??= new LandingGuide(this.scene, this.activeTrack.meta, this.graph, this.collision);
+          const landingCue = this.landingGuide.update(viewKart,
+            this.turnHintEnabled && !this.isSpectating && !this.isPaused && !this.isFinished && canMove, this.totalElapsed);
 
           const sector = this.raceTelemetry.lastSector;
           const ghostTime = sector && !this.isOnline && this.raceElapsed - sector.elapsed <= 5
@@ -3149,7 +3292,10 @@ export class GameEngine {
               distance: viewKart.driftExitDistance,
               combo: this.practiceCombo,
               score: this.practiceScore,
+              hits: this.practiceHits,
+              blocks: this.bananaBlockCount,
             } : undefined,
+            aiDebug: this.getAiDebug(viewKart),
             rank: viewKart.rank,
             totalRacers: this.karts.length,
             lap: Math.min(viewKart.lap, this.raceTotalLaps),
@@ -3190,6 +3336,8 @@ export class GameEngine {
             localFinishedWaiting: !!(localKart && localKart.finished && !this.isFinished),
             buffBar: this.isSpectating ? null : this.computeBuffBar(viewKart),
             turnHint,
+            rearStartAssist: !this.isSpectating && !this.isFinished && viewKart.hasRearGridAssist(),
+            landingCue,
             shellWarning: !this.isSpectating && canMove ? shellWarn : null,
             gapBar: this.karts.length > 1 ? this.computeGapBar(viewKart) : null,
             speedLinesActive:

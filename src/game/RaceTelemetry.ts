@@ -1,3 +1,16 @@
+import type { RaceGraph } from './RaceGraph';
+
+export interface CornerSpeed {
+  index: number;
+  distance: number;
+  direction: 'left' | 'right';
+  entry: number;
+  minimum: number;
+  exit: number;
+}
+
+type CornerZone = { start: number; end: number; direction: CornerSpeed['direction'] };
+
 export interface LapStats {
   lap: number;
   time: number;
@@ -5,6 +18,7 @@ export interface LapStats {
   topSpeed: number;
   driftBoosts: number;
   itemHits: number;
+  corners: CornerSpeed[];
 }
 
 export class RaceTelemetry {
@@ -16,6 +30,11 @@ export class RaceTelemetry {
   private boosts = 0;
   private hits = 0;
   private complete = false;
+  private cornerZones: CornerZone[] = [];
+  private corners: CornerSpeed[] = [];
+  private activeCorner?: Omit<CornerSpeed, 'exit'>;
+  private previousPosition = 0;
+  private previousSpeed = 0;
   public lastSector: { index: number; elapsed: number } | null = null;
   public readonly sectorCheckpoints: [number, number][] = [];
   public sectorFractions: readonly [number, number] = [1 / 3, 2 / 3];
@@ -29,11 +48,36 @@ export class RaceTelemetry {
     this.boosts = 0;
     this.hits = 0;
     this.complete = false;
+    this.resetCorners();
     this.lastSector = null;
     this.sectorCheckpoints.length = 0;
   }
 
-  update(elapsed: number, lap: number, lapProgress: number, speed: number, driftBoosts: number, finished: boolean): void {
+  setCourse(graph?: RaceGraph): void {
+    this.cornerZones = [];
+    if (!graph) return;
+    const step = 5;
+    for (let s = step * 2; s < graph.lapLength - step; s += step) {
+      const before = graph.getMainLoopPointAtS(s - 9);
+      const after = graph.getMainLoopPointAtS(s + 9);
+      const cross = before.tangentZ * after.tangentX - before.tangentX * after.tangentZ;
+      const dot = before.tangentX * after.tangentX + before.tangentZ * after.tangentZ;
+      if (dot > 0.87 || Math.abs(cross) < 0.06) continue;
+      const direction = cross > 0 ? 'right' : 'left';
+      const last = this.cornerZones.at(-1);
+      if (last?.direction === direction && s <= last.end + step * 1.5) last.end = s + step;
+      else this.cornerZones.push({ start: s - step, end: s + step, direction });
+    }
+  }
+
+  private resetCorners(): void {
+    this.corners = [];
+    this.activeCorner = undefined;
+    this.previousPosition = 0;
+    this.previousSpeed = 0;
+  }
+
+  update(elapsed: number, lap: number, lapProgress: number, speed: number, driftBoosts: number, finished: boolean, trackS?: number): void {
     if (this.complete) return;
     if (finished) {
       this.topSpeed = Math.max(this.topSpeed, speed);
@@ -47,11 +91,13 @@ export class RaceTelemetry {
       this.topSpeed = 0;
       this.boosts = 0;
       this.hits = 0;
+      this.resetCorners();
       this.complete = finished;
       if (finished) return;
     }
     this.topSpeed = Math.max(this.topSpeed, speed);
     this.boosts += driftBoosts;
+    if (trackS !== undefined) this.recordCorner(trackS, Math.round(speed * 4.2));
     while (this.sectorTimes.length < 2 && lapProgress >= this.sectorFractions[this.sectorTimes.length]) {
       this.sectorTimes.push(elapsed - this.startedAt);
       this.lastSector = { index: (this.lap - 1) * 3 + this.sectorTimes.length, elapsed };
@@ -67,6 +113,31 @@ export class RaceTelemetry {
     return this.laps;
   }
 
+  private recordCorner(position: number, speed: number): void {
+    const previous = this.previousPosition;
+    const previousSpeed = this.previousSpeed;
+    this.previousPosition = position;
+    this.previousSpeed = speed;
+    if (position < previous - 2 || position - previous > 12) {
+      this.activeCorner = undefined;
+      return;
+    }
+    if (this.activeCorner) {
+      const zone = this.cornerZones[this.activeCorner.index - 1];
+      this.activeCorner.minimum = Math.min(this.activeCorner.minimum, speed);
+      if (position >= zone.end) {
+        this.corners.push({ ...this.activeCorner, exit: speed });
+        this.activeCorner = undefined;
+      }
+    }
+    if (this.activeCorner) return;
+    const index = this.cornerZones.findIndex(zone => previous < zone.start && position >= zone.start && position < zone.end);
+    if (index >= 0 && !this.corners.some(corner => corner.index === index + 1)) {
+      const { start, direction } = this.cornerZones[index];
+      this.activeCorner = { index: index + 1, distance: start, direction, entry: previousSpeed, minimum: Math.min(previousSpeed, speed) };
+    }
+  }
+
   private closeLap(elapsed: number): void {
     const time = Math.max(0, elapsed - this.startedAt);
     if (time <= 0) return;
@@ -80,6 +151,7 @@ export class RaceTelemetry {
       topSpeed: Math.round(this.topSpeed * 4.2),
       driftBoosts: this.boosts,
       itemHits: this.hits,
+      corners: this.corners,
     });
   }
 }

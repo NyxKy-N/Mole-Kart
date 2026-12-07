@@ -11,6 +11,78 @@ AI 难度|AI difficulty
 后视镜|Rear view
 按住查看后方|Hold to look back
 镜头跟随坡度|Follow road gradient
+镜头晃动|Camera shake
+版本与更新|Version and updates
+构建编号|Build
+本地开发|Local development
+赛道布局版本|Track layout revisions
+布局版本|Layout revision
+待抽取赛道|Track mystery draw
+杯赛随机赛道|Random cup track
+完全随机|Fully random
+开赛时抽取地图、圈数和 AI 难度|Track, laps, and AI difficulty are drawn at the start
+每站从一代、二代和自定义地图中抽取|Each round draws from MK1, MK2, and custom tracks
+粘贴房间码|Paste room code
+已填入房间码|Room code filled
+剪贴板里没有有效的房间码或邀请链接|The clipboard has no valid room code or invitation link
+请直接在输入框粘贴房间码或邀请链接|Paste a room code or invitation link into the field
+真人就绪|Players ready
+AI 补位|AI seats
+查看弯道速度|Corner speeds
+弯道|Corner
+入弯 km/h|Entry km/h
+最低 km/h|Minimum km/h
+出弯 km/h|Exit km/h
+车辆与改装对比|Compare karts and upgrades
+对比车辆|Compare with
+当前车辆|Current kart
+起步加速度（m/s²）|Launch acceleration (m/s²)
+路面抓地响应|Road grip response
+小喷蓄力（秒）|Mini-turbo charge (s)
+大喷速度（km/h）|Strong turbo speed (km/h)
+AI 调试视图|AI debug view
+道具练习靶|Item practice target
+静止靶 · 瞄准|Stationary target · aiming
+移动靶 · 预判|Moving target · lead the shot
+后方追车 · 香蕉防守|Chasing kart · banana defense
+放置靶车|Place target
+靶车已放置|Target placed
+靶车命中|Target hits
+已补充香蕉。按住道具键防御后方红龟壳。|Banana added. Hold the item button to block the incoming red shell.
+请到足够宽敞的赛段再放置靶车。|Move to a clear stretch of road before placing a target.
+靶车加载失败|Could not load the target
+下载离线包|Download offline pack
+正在读取离线包大小|Checking download size
+已缓存，可离线游玩|Cached and ready for offline play
+预计下载|Estimated download
+离线包暂不可用|Offline pack unavailable
+正在下载离线包|Downloading offline pack
+下载未完成，可重试|Download incomplete. Try again.
+总积分|Total points
+第二排起步补偿|Rear-row launch assist
+落点已标记 · 距起跳|Landing marked · takeoff in
+坡顶后路线已标记 · 前方|Route over the crest · ahead
+保存当前位置|Save current position
+回到存档点 (U)|Return to checkpoint (U)
+当前赛道方向已有存档点|Checkpoint saved for this track direction
+请在平整、无障碍的赛道路面上保存。|Save on a level, clear part of the track.
+已保存存档点|Checkpoint saved
+浏览器无法保存存档点|Browser could not save the checkpoint
+已回到存档点|Returned to the checkpoint
+这个位置当前无法复位，可重新保存。|This checkpoint is blocked. Save a new position.
+比赛事件回放|Race event replay
+比赛事件俯视回放|Overhead race event replay
+比赛事件|Race events
+复位|Reset
+撞墙|Wall hit
+进攻车手|Attacking driver
+被击中车手|Hit driver
+事件车手|Driver involved
+定位事件|Jump to event
+↑ 上层 · ↓ 下层|↑ Upper road · ↓ Lower road
+有玩家的赛道版本不同。请大家刷新页面后重新准备。|A player has a different track version. Refresh and ready up again.
+赛道版本校验失败。请和房主一起刷新页面，再加入比赛。|Track version check failed. Refresh along with the host and then rejoin.
+无法读取赛道版本，请检查连接后再试。|Could not read the track version. Check your connection and try again.
 比赛规则|Race rules
 赛道方向|Track direction
 道具与天气|Items and weather

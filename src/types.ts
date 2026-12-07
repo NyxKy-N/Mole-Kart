@@ -283,11 +283,12 @@ export interface MinimapRacerDot {
   x: number;
   z: number;
   yaw: number;
+  edgeIndex?: number;
 }
 
 export interface MinimapSetupData {
   trackId: string;
-  route: Array<{ ax: number; az: number; bx: number; bz: number; width: number }>;
+  route: Array<{ ax: number; ay?: number; az: number; bx: number; by?: number; bz: number; width: number }>;
   startLine: { x: number; z: number; tangentX: number; tangentZ: number };
   racers: Array<{ id: number; charId: number; isHero: boolean; name: string }>;
 }
@@ -319,6 +320,13 @@ export interface CupState {
   currentRaceIndex: number;
   trackOrder: string[];
   scores: Record<string, number>;
+  rounds?: CupRoundSummary[];
+}
+
+export interface CupRoundSummary {
+  index: number;
+  trackId: string;
+  standings: { name: string; gained: number; total: number; rank: number }[];
 }
 
 export interface IceConnectionStatus {
@@ -586,6 +594,8 @@ export interface LobbyState {
   cupRaces?: 0 | 3 | 4;
   cupRaceIndex?: number;
   cupScores?: Record<string, number>;
+  cupRounds?: CupRoundSummary[];
+  randomRace?: boolean;
   players: LobbyPlayer[];
 }
 
@@ -603,6 +613,7 @@ export interface NetRaceSlot {
 
 export interface NetRacePreparePayload {
   trackId: string;
+  trackVersion?: string;
   mode: RaceMode;
   laps: number;
   aiDifficulty: AiDifficulty;
@@ -613,6 +624,7 @@ export interface NetRacePreparePayload {
   cupRaceIndex?: number;
   rejoinSlotIndex?: number;
   slots: NetRaceSlot[];
+  cupTrackOrder?: string[];
 }
 
 export interface NetKartState {
@@ -764,7 +776,8 @@ export type NetMessage =
       karts: NetKartState[];
       items: NetItemSnapshot;
     }
-  | { type: 'race_loaded' }
+  | { type: 'race_loaded'; trackVersion?: string }
+  | { type: 'race_version_mismatch' }
   | { type: 'race_go'; startAtHostMs: number; volcanoClock: number }
   | { type: 'kart_state'; state: NetKartState; compact?: NetCompactKartTuple }
   | {
@@ -782,7 +795,7 @@ export type NetMessage =
   | { type: 'item_effect'; effect: NetItemEffectEvent }
   | { type: 'race_results'; results: RacerResult[]; raceEnded?: boolean }
   | { type: 'player_return_lobby' }
-  | { type: 'return_lobby' }
+  | { type: 'return_lobby'; reason?: string }
   | { type: 'lobby_emote'; peerId: string; text: string }
   | { type: 'kick_player'; targetPeerId: string }
   | { type: 'kicked'; reason: string }

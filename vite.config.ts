@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
+import { createOfflineCourseManifest } from './offline-course-manifest';
 
 export default defineConfig({
   base: './',
@@ -10,9 +11,16 @@ export default defineConfig({
     apply: 'build',
     enforce: 'post',
     generateBundle(_, bundle) {
+      const offline = createOfflineCourseManifest();
+      this.emitFile({ type: 'asset', fileName: 'assets/offline-courses.json', source: offline });
       const assets = Object.keys(bundle).filter(file => /\.(?:[cm]?js|css)$/.test(file)).sort();
       const source = readFileSync(new URL('./public/sw.js', import.meta.url), 'utf8');
-      const version = createHash('sha256').update(source).update(JSON.stringify(assets)).digest('hex').slice(0, 12);
+      const notes = readFileSync(new URL('./release-notes.json', import.meta.url), 'utf8');
+      const version = createHash('sha256').update(source).update(JSON.stringify(assets)).update(offline).update(notes).digest('hex').slice(0, 12);
+      this.emitFile({
+        type: 'asset', fileName: 'release-info.json',
+        source: JSON.stringify({ build: version, layouts: JSON.parse(offline).layoutVersions, notes: JSON.parse(notes) }),
+      });
       this.emitFile({
         type: 'asset',
         fileName: 'sw.js',

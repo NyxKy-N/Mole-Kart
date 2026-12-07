@@ -22,6 +22,13 @@ export class HitReplayViewer {
       this.draw(this.seek.valueAsNumber);
     };
     document.getElementById('item-replay-play')!.onclick = () => this.play();
+    document.getElementById('item-replay-event')!.onclick = () => {
+      const clip = this.clip();
+      if (!clip?.frames.length) return;
+      cancelAnimationFrame(this.raf);
+      this.seek.value = String(clip.impact);
+      this.draw(this.seek.valueAsNumber);
+    };
     this.dialog.addEventListener('close', () => cancelAnimationFrame(this.raf));
   }
 
@@ -38,6 +45,8 @@ export class HitReplayViewer {
     cancelAnimationFrame(this.raf);
     const clip = this.clip();
     if (!clip?.frames.length) return;
+    document.getElementById('item-replay-attacker')!.hidden = clip.kind !== 'item';
+    document.getElementById('item-replay-subject')!.textContent = clip.kind === 'item' ? '被击中车手' : '事件车手';
     const min = clip.frames[0].time;
     const max = clip.frames.at(-1)!.time;
     this.seek.min = String(min);
@@ -57,8 +66,8 @@ export class HitReplayViewer {
     if (!clip?.frames.length) return;
     const ctx = this.canvas.getContext('2d')!;
     const { width, height } = this.canvas;
-    const subjects = [clip.attacker, clip.victim];
-    const focus = clip.frames.flatMap(frame => frame.karts.filter(point => subjects.includes(point.id)));
+    const subjects = clip.kind === 'item' ? [clip.attacker, clip.victim] : [clip.victim];
+    const focus = [clip.point, ...clip.frames.flatMap(frame => frame.karts.filter(point => subjects.includes(point.id)))];
     if (!focus.length) return;
     const minX = Math.min(...focus.map(point => point.x));
     const maxX = Math.max(...focus.map(point => point.x));
@@ -71,17 +80,17 @@ export class HitReplayViewer {
     ctx.fillRect(0, 0, width, height);
 
     const last = frameAt(clip.frames, time);
-    for (const [index, id] of subjects.entries()) {
-      ctx.strokeStyle = ctx.fillStyle = index ? '#ffd178' : '#81dfff';
+    for (const id of subjects) {
+      ctx.strokeStyle = ctx.fillStyle = id === clip.victim ? '#ffd178' : '#81dfff';
       ctx.lineWidth = 2.5;
       ctx.beginPath();
-      let started = false;
+      let previous: { x: number; z: number } | undefined;
       for (let i = 0; i <= last; i++) {
         const point = clip.frames[i].karts.find(kart => kart.id === id);
         if (!point) continue;
-        if (started) ctx.lineTo(px(point.x), py(point.z));
+        if (previous && Math.hypot(point.x - previous.x, point.z - previous.z) < 14) ctx.lineTo(px(point.x), py(point.z));
         else ctx.moveTo(px(point.x), py(point.z));
-        started = true;
+        previous = point;
       }
       ctx.stroke();
     }
@@ -89,22 +98,20 @@ export class HitReplayViewer {
     const mix = Math.max(0, (time - a.time) / Math.max(0.001, b.time - a.time));
     for (const point of a.karts) {
       const next = b.karts.find(kart => kart.id === point.id) ?? point;
-      const x = px(point.x + (next.x - point.x) * mix);
-      const y = py(point.z + (next.z - point.z) * mix);
-      ctx.fillStyle = point.id === clip.attacker ? '#81dfff' : point.id === clip.victim ? '#ffd178' : '#8593a9';
+      const blend = Math.hypot(next.x - point.x, next.z - point.z) < 14 ? mix : 0;
+      const x = px(point.x + (next.x - point.x) * blend);
+      const y = py(point.z + (next.z - point.z) * blend);
+      ctx.fillStyle = point.id === clip.victim ? '#ffd178' : clip.kind === 'item' && point.id === clip.attacker ? '#81dfff' : '#8593a9';
       ctx.beginPath();
       ctx.arc(x, y, subjects.includes(point.id) ? 6.5 : 4, 0, Math.PI * 2);
       ctx.fill();
     }
     if (time >= clip.impact) {
-      const impact = clip.frames[frameAt(clip.frames, clip.impact)]?.karts.find(point => point.id === clip.victim);
-      if (impact) {
-        ctx.strokeStyle = '#ff795f';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(px(impact.x), py(impact.z), 13 + Math.min(1, time - clip.impact) * 11, 0, Math.PI * 2);
-        ctx.stroke();
-      }
+      ctx.strokeStyle = clip.kind === 'recovery' ? '#9eb6ff' : '#ff795f';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(px(clip.point.x), py(clip.point.z), 13 + Math.min(1, time - clip.impact) * 11, 0, Math.PI * 2);
+      ctx.stroke();
     }
   }
 }

@@ -85,6 +85,7 @@
           <button id="btn-open-chapters-title" class="btn-mole-pill btn-mole-pill-evo" type="button">进化剧情</button>
           <button id="btn-open-records-title" class="btn-mole-pill" type="button">赛道纪录</button>
           <button id="btn-open-career-title" class="btn-mole-pill" type="button">个人生涯</button>
+          <button id="btn-release-info" class="btn-mole-pill" type="button">版本与更新 · <span id="release-build">本地开发</span></button>
           <span id="title-evo-badge" class="evo-progress-pill" aria-label="剧情星级进度">0/210</span>
         </div>
         <div class="controls-pill">
@@ -152,6 +153,14 @@
               <div class="stat-row"><span>漂移</span><div class="bar"><i id="stat-drift"></i></div></div>
               <div class="stat-row"><span>重量</span><div class="bar"><i id="stat-mass"></i></div></div>
             </div>
+            <details id="kart-compare" class="results-laps">
+              <summary>车辆与改装对比</summary>
+              <label>对比车辆 <select id="kart-compare-select" class="lobby-select"></select></label>
+              <div class="results-laps-scroll"><table>
+                <thead><tr><th>性能</th><th id="kart-compare-current">当前车辆</th><th id="kart-compare-other">对比车辆</th></tr></thead>
+                <tbody></tbody>
+              </table></div>
+            </details>
             <details class="livery-workshop">
               <summary>涂装工坊</summary>
               <div class="paint-options">
@@ -247,6 +256,7 @@
         <aside class="track-preview-panel mole-panel" id="track-preview-panel">
           <div class="track-preview-frame">
             <img id="track-preview-img" src="assets/ui/mk2/tracks/preview_novice.png" alt="赛道预览" />
+            <span id="track-mystery-cover" class="mystery-track" role="img" aria-label="待抽取赛道" hidden>?</span>
             <img id="track-preview-medal" class="track-preview-medal" src="assets/ui/sliced/medal_silver.png" alt="" />
           </div>
           <div class="track-preview-meta">
@@ -255,6 +265,11 @@
               <div id="track-preview-stars" class="track-stars-row"></div>
             </div>
             <p id="track-preview-record" class="track-preview-record">3 圈 · 尚无个人纪录</p>
+            <p id="track-preview-layout" class="release-version" hidden></p>
+            <div id="track-offline" class="track-offline hidden">
+              <button id="btn-track-offline" class="btn-ghost btn-xs" type="button" disabled>下载离线包</button>
+              <output id="track-offline-status" aria-live="polite"></output>
+            </div>
           </div>
           <button id="btn-track-start" class="btn-primary btn-lg" type="button">开始比赛</button>
         </aside>
@@ -303,7 +318,10 @@
                   placeholder="ABC123"
                   autocomplete="off"
                 />
-                <button id="btn-join-room" class="btn-secondary btn-lg" type="button">进入房间</button>
+                <div class="lobby-join-actions">
+                  <button id="btn-paste-room" class="btn-ghost btn-xs" type="button">粘贴房间码</button>
+                  <button id="btn-join-room" class="btn-secondary btn-lg" type="button">进入房间</button>
+                </div>
               </div>
             </div>
           </div>
@@ -352,6 +370,7 @@
           <div class="lobby-room-col lobby-room-right mole-panel">
             <div class="lobby-track-preview">
               <img id="lobby-track-thumb" src="" alt="" />
+              <span id="lobby-mystery-cover" class="mystery-track" role="img" aria-label="待抽取赛道" hidden>?</span>
               <div class="lobby-track-meta">
                 <div class="lobby-track-head-row">
                   <label for="lobby-track-select">比赛赛道</label>
@@ -372,6 +391,7 @@
                   <span>模式</span>
                   <select id="lobby-mode-select" class="lobby-select">
                     <option value="prop">道具赛</option>
+                    <option value="race">普通竞速</option>
                     <option value="timing">计时赛</option>
                   </select>
                 </label>
@@ -428,11 +448,13 @@
               </label>
             </div>
 
+            <p id="lobby-room-summary" class="lobby-room-summary"></p>
+            <p id="lobby-layout-version" class="release-version" hidden></p>
             <p id="lobby-wait-hint" class="lobby-wait-hint">等待好友准备...</p>
 
             <div class="lobby-room-actions">
               <button id="btn-lobby-ready" class="btn-secondary btn-lg hidden" type="button"><span id="lobby-ready-text">点击准备</span></button>
-              <button id="btn-lobby-start" class="btn-primary btn-lg hidden" type="button"><span>开始比赛</span></button>
+              <button id="btn-lobby-start" class="btn-primary btn-lg hidden" type="button"><span>开始比赛</span><span class="lobby-start-chevron" aria-hidden="true">›</span></button>
               <button id="btn-lobby-leave" class="btn-ghost" type="button">离开房间</button>
             </div>
           </div>
@@ -485,6 +507,22 @@
             <select id="practice-stop" class="lobby-select"></select>
             <button id="btn-practice-teleport" class="btn-primary btn-xs" type="button">传送</button>
           </div>
+          <div class="practice-stop-row">
+            <button id="btn-practice-save" class="btn-ghost btn-xs" type="button">保存当前位置</button>
+            <button id="btn-practice-load" class="btn-primary btn-xs" type="button" disabled>回到存档点 (U)</button>
+          </div>
+          <output id="practice-checkpoint-status" aria-live="polite"></output>
+          <label for="practice-target-mode">道具练习靶</label>
+          <div class="practice-stop-row">
+            <select id="practice-target-mode" class="lobby-select">
+              <option value="still">静止靶 · 瞄准</option>
+              <option value="moving">移动靶 · 预判</option>
+              <option value="defense">后方追车 · 香蕉防守</option>
+            </select>
+            <button id="btn-practice-target" class="btn-primary btn-xs" type="button">放置靶车</button>
+            <button id="btn-practice-target-clear" class="btn-ghost btn-xs" type="button">移除</button>
+          </div>
+          <output id="practice-target-status" aria-live="polite"></output>
           <button id="btn-practice-collision" class="btn-ghost btn-xs" type="button" aria-pressed="false">碰撞视图</button>
           <div id="practice-collision-legend" class="practice-collision-legend hidden">
             <span>路面</span><span>墙与护栏</span><span>起跳区</span><span>落地区</span>
@@ -566,6 +604,15 @@
 
       <!-- Dynamic Event Banner (Rocket Start / Lap / Final Lap) -->
       <div id="hud-banner" class="hud-banner hidden" role="status"></div>
+      <div id="hud-course-guide" class="hud-course-guide hidden">
+        <span id="hud-rear-assist" hidden>第二排起步补偿</span>
+        <span id="hud-landing-guide" hidden></span>
+      </div>
+      <div id="hud-ai-debug" class="hud-ai-debug hidden">
+        <output id="hud-ai-readout"></output>
+        <span id="hud-ai-target" hidden>目标</span>
+        <span id="hud-ai-brake" hidden>制动</span>
+      </div>
 
       <!-- Sharp Turn Hint Arrow -->
       <div id="hud-turn-hint" class="hud-turn-hint hidden">
@@ -658,9 +705,16 @@
             <tbody></tbody>
           </table></div>
         </details>
+        <details id="results-corners" class="results-laps hidden">
+          <summary>查看弯道速度</summary>
+          <div class="results-laps-scroll"><table>
+            <thead><tr><th>圈</th><th>弯道</th><th>入弯 km/h</th><th>最低 km/h</th><th>出弯 km/h</th></tr></thead>
+            <tbody></tbody>
+          </table></div>
+        </details>
         <div id="results-cup-standings" class="results-cup-standings hidden"></div>
         <div id="results-actions" class="results-actions">
-          <button id="btn-item-replay" class="btn-ghost hidden" type="button">道具命中回放</button>
+          <button id="btn-item-replay" class="btn-ghost hidden" type="button">比赛事件回放</button>
           <button id="btn-results-next-chapter" class="btn-primary btn-lg hidden" type="button">下一关卡</button>
           <button id="btn-cup-next" class="btn-primary btn-lg hidden" type="button">下一场杯赛</button>
           <button id="btn-play-again" class="btn-primary" type="button">再玩一次</button>
@@ -671,6 +725,16 @@
     </section>
 
     <!-- Native Pause Modal Dialog -->
+    <dialog id="dialog-release-info" class="mole-dialog" aria-labelledby="release-title">
+      <h1 id="release-title">版本与更新</h1>
+      <p class="release-version" id="release-dialog-build"></p>
+      <label for="release-track">赛道布局版本</label>
+      <select id="release-track" class="lobby-select"></select>
+      <p class="release-version" id="release-layouts"></p>
+      <div id="release-notes"></div>
+      <form method="dialog"><button class="btn-secondary" type="submit">关闭</button></form>
+    </dialog>
+
     <dialog id="dialog-pause" class="mole-dialog" aria-labelledby="pause-title">
       <h1 id="pause-title">游戏暂停</h1>
       <form method="dialog" class="dialog-stack">
@@ -847,6 +911,10 @@
             <span>显示实时帧率</span>
           </label>
           <label class="setting-check">
+            <input id="set-ai-debug" type="checkbox" />
+            <span>AI 调试视图</span>
+          </label>
+          <label class="setting-check">
             <input id="set-turn-hint" type="checkbox" />
             <span>急弯方向提示</span>
           </label>
@@ -855,6 +923,10 @@
             <span>重力倾斜转向</span>
           </label>
         </div>
+        <label class="setting-row">
+          <span>镜头晃动 <output id="set-camera-shake-value">100%</output></span>
+          <input id="set-camera-shake" type="range" min="0" max="1" step="0.05" value="1" />
+        </label>
         <button id="btn-open-layout-editor" class="btn-secondary btn-layout-entry" type="button">
           自定义触控按键布局
         </button>
@@ -879,11 +951,12 @@
       <button id="btn-item-audit-all" class="btn-secondary" type="button">巡检所有赛道</button>
       <form method="dialog" class="dialog-footer"><button class="btn-primary">关闭</button></form>
     </dialog>
-    <dialog id="dialog-item-replay" class="mole-dialog item-replay-dialog" aria-label="道具命中回放">
-      <h1>道具命中回放</h1>
-      <label>命中事件 <select id="item-replay-select" class="lobby-select"></select></label>
-      <canvas id="item-replay-canvas" width="640" height="270" role="img" aria-label="道具命中俯视回放"></canvas>
-      <p class="item-replay-legend"><span>进攻车手</span><span>被击中车手</span></p>
+    <dialog id="dialog-item-replay" class="mole-dialog item-replay-dialog" aria-label="比赛事件回放">
+      <h1>比赛事件回放</h1>
+      <label>比赛事件 <select id="item-replay-select" class="lobby-select"></select></label>
+      <canvas id="item-replay-canvas" width="640" height="270" role="img" aria-label="比赛事件俯视回放"></canvas>
+      <p class="item-replay-legend"><span id="item-replay-attacker">进攻车手</span><span id="item-replay-subject">事件车手</span></p>
+      <button id="item-replay-event" class="btn-ghost btn-xs" type="button">定位事件</button>
       <label>播放进度 <input id="item-replay-seek" type="range" step="0.01" /></label>
       <button id="item-replay-play" class="btn-secondary" type="button">重播</button>
       <form method="dialog" class="dialog-footer"><button class="btn-primary">关闭</button></form>

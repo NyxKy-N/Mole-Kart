@@ -17,6 +17,7 @@ export class CameraController {
   private cameraGrade = 0;
   public mode: CameraMode = 'chase';
   public followSlope = true;
+  public shakeStrength = 1;
 
   private shakeTimer = 0;
   private shakeDuration = 0.4;
@@ -198,7 +199,7 @@ export class CameraController {
     const dirSign = lookBack ? -1 : 1;
     const changedDirection = this.lastLookBack !== lookBack;
     this.lastLookBack = lookBack;
-    const driftSwing = -kart.driftBlend * 0.13;
+    const driftSwing = -kart.driftBlend * 0.13 * this.shakeStrength;
     const camYaw = kYaw + driftSwing;
     const fwdX = Math.sin(camYaw) * dirSign;
     const fwdZ = Math.cos(camYaw) * dirSign;
@@ -248,7 +249,7 @@ export class CameraController {
 
     if (this.shakeTimer > 0) {
       const decay = Math.min(1, this.shakeTimer / Math.max(0.05, this.shakeDuration));
-      const amp = this.shakeIntensity * decay * (firstPerson ? 0.28 : 1);
+      const amp = this.shakeIntensity * decay * this.shakeStrength * (firstPerson ? 0.28 : 1);
       camera.position.set(
         this.currentPos.x + (Math.random() - 0.5) * 2 * amp,
         this.currentPos.y + (Math.random() - 0.5) * 2 * amp,
@@ -262,10 +263,12 @@ export class CameraController {
     if (collision) this.keepAboveTrack(camera.position, kart, collision, firstPerson);
     camera.lookAt(this.currentLook);
 
-    const targetFov =
+    const baseFov = firstPerson ? 70 : 62;
+    const dynamicFov =
       kart.boostTimer > 0 || kart.autopilotTimer > 0 || kart.invincibleTimer > 0
         ? (firstPerson ? 79 : 74)
-        : (firstPerson ? 70 : 62) + Math.min(6, Math.abs(kart.forwardSpeed) * 0.16);
+        : baseFov + Math.min(6, Math.abs(kart.forwardSpeed) * 0.16);
+    const targetFov = baseFov + (dynamicFov - baseFov) * this.shakeStrength;
     if (Math.abs(camera.fov - targetFov) > 0.05) {
       camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-8 * dt));
       camera.updateProjectionMatrix();

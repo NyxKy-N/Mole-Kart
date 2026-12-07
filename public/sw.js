@@ -5,8 +5,10 @@ const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './assets/data/game_config.json?v=13',
+  './assets/data/game_config.json?v=14',
+  './release-info.json',
   './assets/data/chapters.json?v=3',
+  './assets/offline-courses.json',
   './assets/audio/manifest.json?v=3',
   './assets/ui/back_ipad.png',
   './assets/ui/uigamehome_hans.png',
@@ -80,8 +82,14 @@ self.addEventListener('fetch', (event) => {
     relPath.startsWith('assets/') ||
     relPath.startsWith('icons/') ||
     relPath === 'manifest.webmanifest';
+  if (relPath === 'release-info.json') {
+    event.respondWith(caches.open(CACHE_VERSION).then(async cache => await cache.match(req) ?? fetch(req)));
+    return;
+  }
 
   if (!isCacheableAsset) return;
+  // Pack downloads must read the deployed revision, even if an older pack is installed.
+  if (req.cache === 'reload') return;
 
   event.respondWith(
     // Precached public assets and browser module requests can have different
@@ -94,6 +102,16 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE_VERSION).then((c) => c.put(req, copy)).catch(() => undefined);
         }
         return res;
+      }).catch(async error => {
+        const names = (await caches.keys()).filter(name => name.startsWith('kart-offline:')).reverse();
+        for (const name of names) {
+          const pack = await caches.open(name);
+          if (!await pack.match(resolveScoped('./offline-pack-complete'))) continue;
+          // Character and creature loaders add cache-busting query strings to the same model files.
+          const match = await pack.match(req, { ignoreVary: true, ignoreSearch: relPath.startsWith('assets/models/') });
+          if (match) return match;
+        }
+        throw error;
       });
     }),
   );

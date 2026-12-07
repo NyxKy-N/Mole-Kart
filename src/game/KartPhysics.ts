@@ -77,6 +77,27 @@ export function applyCarAccessories(car: CarInfo, rawAcc?: CarAccessoriesConfig,
   };
 }
 
+function massHandlingRatio(mass: number): number {
+  return Math.max(0, Math.min(1, ((mass || 2600) - 2000) / 2000));
+}
+
+function roadGripAt(speed: number, massRatio: number): number {
+  const speedRatio = Math.min(1, Math.max(0, (Math.abs(speed) - 10) / 26));
+  return 10.6 - speedRatio * (3.5 + 0.8 * massRatio);
+}
+
+export function getKartComparison(car: CarInfo) {
+  const stats = car.stats;
+  const mass = massHandlingRatio(stats.mass);
+  return {
+    speed: stats.maxSpeed * 4.2,
+    acceleration: 24 - 2.5 * mass,
+    grip: roadGripAt(20, mass),
+    drift: stats.shiftBoostSmallTime * .72,
+    driftSpeed: stats.shiftBoostSpeed1 * 4.2,
+  };
+}
+
 export class KartEntity {
   public id: number;
   public isPlayer: boolean;
@@ -177,6 +198,8 @@ export class KartEntity {
   public renderHopOffset = 0;
   public renderGroundNormal = new THREE.Vector3(0, 1, 0);
   public justRespawned = false;
+  public recoveryCount = 0;
+  public readonly lastRecoveryOrigin = new THREE.Vector3();
 
   private lastRecoverPos = new THREE.Vector3();
   private lastSafeSample?: RecoveryPosition;
@@ -205,6 +228,10 @@ export class KartEntity {
 
   public armRearGridStart(): void {
     this.rearStartRemaining = KartEntity.REAR_START_DURATION;
+  }
+
+  public hasRearGridAssist(): boolean {
+    return this.rearStartRemaining > 0;
   }
   private prevDrift = false;
   private prevUseItem = false;
@@ -341,6 +368,7 @@ export class KartEntity {
     this.remoteTargetYaw = this.yaw;
     this.remoteTargetHop = 0;
     this.justRespawned = false;
+    this.recoveryCount = 0;
     this.prevPos.copy(pos);
     this.renderPos.copy(pos);
     this.prevYaw = this.yaw;
@@ -668,7 +696,7 @@ export class KartEntity {
     }
 
     const stats = this.car.stats;
-    const massRatio = Math.max(0, Math.min(1, ((stats.mass || 2600) - 2000) / 2000));
+    const massRatio = massHandlingRatio(stats.mass);
     const speedBeforeStep = this.forwardSpeed;
     if (this.grounded) {
       this.jumpPadFlight = false;
@@ -929,8 +957,7 @@ export class KartEntity {
     const targetVx = fwdX * this.forwardSpeed;
     const targetVz = fwdZ * this.forwardSpeed;
 
-    const speedRatio = Math.min(1, Math.max(0, (Math.abs(this.forwardSpeed) - 10) / 26));
-    const baseRoadGrip = 10.6 - speedRatio * (3.5 + 0.8 * massRatio);
+    const baseRoadGrip = roadGripAt(this.forwardSpeed, massRatio);
     const normalGrip =
       this.surface === 'offroad'
         ? Math.min(baseRoadGrip, 5.4)
@@ -1252,6 +1279,8 @@ export class KartEntity {
   private restoreRecoveryPosition(
     sample: ReturnType<RaceGraph['projectPosition']>, target: THREE.Vector3, landedSurface: SurfaceType, landedNormal: THREE.Vector3,
   ): void {
+    this.lastRecoveryOrigin.copy(this.pos);
+    this.recoveryCount++;
     this.pos.copy(target);
     this.clawFall = undefined;
     this.yaw = Math.atan2(sample.tangentX, sample.tangentZ);

@@ -8,14 +8,64 @@ interface RacerMarkerNodes {
   root: HTMLElement;
   icon: HTMLImageElement;
   arrow: HTMLElement | null;
+  height: HTMLElement;
   charId: number;
   isHero: boolean;
+}
+
+type MapEdge = MinimapSetupData['route'][number];
+const layerStyles = {
+  0: { label: '', color: '#cddaf0' },
+  1: { label: '↓', color: '#719ada' },
+  2: { label: '↑', color: '#81f0e2' },
+  3: { label: '↕', color: '#c7acee' },
+} as const;
+type Layer = keyof typeof layerStyles;
+
+/** Lower and upper flags are relative to the other road at the crossing. */
+export function minimapLayers(route: MapEdge[]): Layer[] {
+  const layers: Layer[] = route.map(() => 0);
+  for (let i = 0; i < route.length; i++) {
+    const a = route[i];
+    if (a.ay === undefined || a.by === undefined) continue;
+    for (let j = i + 1; j < route.length; j++) {
+      const b = route[j];
+      if (b.ay === undefined || b.by === undefined) continue;
+      if (Math.max(a.ay, a.by) - Math.min(b.ay, b.by) < 4.5 &&
+        Math.max(b.ay, b.by) - Math.min(a.ay, a.by) < 4.5) continue;
+      const clearance = Math.min(7, Math.max(2, (a.width + b.width) * 0.26));
+      if (Math.max(a.ax, a.bx) + clearance < Math.min(b.ax, b.bx) ||
+        Math.max(b.ax, b.bx) + clearance < Math.min(a.ax, a.bx) ||
+        Math.max(a.az, a.bz) + clearance < Math.min(b.az, b.bz) ||
+        Math.max(b.az, b.bz) + clearance < Math.min(a.az, a.bz)) continue;
+      const dx = a.bx - a.ax, dz = a.bz - a.az;
+      const ex = b.bx - b.ax, ez = b.bz - b.az;
+      const cross = dx * ez - dz * ex;
+      const startsX = b.ax - a.ax, startsZ = b.az - a.az;
+      const crossing = cross ? (startsX * ez - startsZ * ex) / cross : -1;
+      const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / clearance));
+      for (let step = -1; step <= steps; step++) {
+        const t = step < 0 ? crossing : step / steps;
+        if (t < 0 || t > 1) continue;
+        const x = a.ax + dx * t - b.ax, z = a.az + dz * t - b.az;
+        const u = Math.max(0, Math.min(1, (x * ex + z * ez) / (ex * ex + ez * ez || 1)));
+        if ((x - ex * u) ** 2 + (z - ez * u) ** 2 > clearance ** 2) continue;
+        const delta = a.ay + (a.by - a.ay) * t - b.ay - (b.by - b.ay) * u;
+        if (Math.abs(delta) < 4.5) continue;
+        layers[i] = (layers[i] | (delta > 0 ? 2 : 1)) as Layer;
+        layers[j] = (layers[j] | (delta > 0 ? 1 : 2)) as Layer;
+      }
+    }
+  }
+  return layers;
 }
 
 export class MinimapHUD {
   private readonly container: HTMLElement;
   private readonly map: HTMLCanvasElement;
   private readonly markersLayer: HTMLElement;
+  private readonly layerKey: HTMLElement;
+  private layers: Layer[] = [];
   private readonly racerNodes = new Map<number, RacerMarkerNodes>();
   private readonly itemBoxPool: HTMLElement[] = [];
   private readonly blueShellPool: HTMLElement[] = [];
@@ -38,7 +88,11 @@ export class MinimapHUD {
     this.markersLayer = document.createElement('div');
     this.markersLayer.className = 'minimap-markers';
 
-    this.container.replaceChildren(this.map, this.markersLayer);
+    this.layerKey = document.createElement('span');
+    this.layerKey.className = 'minimap-layer-key';
+    this.layerKey.textContent = '↑ 上层 · ↓ 下层';
+    this.layerKey.hidden = true;
+    this.container.replaceChildren(this.map, this.markersLayer, this.layerKey);
   }
 
   public setup(data: MinimapSetupData): void {
@@ -80,6 +134,10 @@ export class MinimapHUD {
     icon.className = 'minimap-dot-icon';
     icon.draggable = false;
     root.appendChild(icon);
+    const height = document.createElement('span');
+    height.className = 'minimap-height';
+    height.hidden = true;
+    root.appendChild(height);
 
     let arrow: HTMLElement | null = null;
     if (isHero) {
@@ -90,13 +148,15 @@ export class MinimapHUD {
     }
 
     this.markersLayer.appendChild(root);
-    const node: RacerMarkerNodes = { root, icon, arrow, charId, isHero };
+    const node: RacerMarkerNodes = { root, icon, arrow, height, charId, isHero };
     this.racerNodes.set(id, node);
     return node;
   }
 
   private drawRoute(route: MinimapSetupData['route']): void {
     this.bounds = null;
+    this.layers = minimapLayers(route);
+    this.layerKey.hidden = !this.layers.some(Boolean);
     if (!route.length) return;
     let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
     for (const edge of route) {
@@ -118,16 +178,19 @@ export class MinimapHUD {
     if (!ctx) return;
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
-    for (const outline of [true, false]) {
-      ctx.strokeStyle = outline ? '#102039' : '#cddaf0';
-      for (const edge of route) {
-        const a = this.project(edge.ax, edge.az)!;
-        const b = this.project(edge.bx, edge.bz)!;
-        ctx.lineWidth = Math.max(3, Math.min(20, edge.width * resolution * 0.82)) + (outline ? 3 : 0);
-        ctx.beginPath();
-        ctx.moveTo(a[0] / 100 * this.map.width, a[1] / 100 * this.map.height);
-        ctx.lineTo(b[0] / 100 * this.map.width, b[1] / 100 * this.map.height);
-        ctx.stroke();
+    for (const layer of [1, 0, 3, 2] as const) {
+      for (const outline of [true, false]) {
+        ctx.strokeStyle = outline ? '#102039' : layerStyles[layer].color;
+        for (const [index, edge] of route.entries()) {
+          if (this.layers[index] !== layer) continue;
+          const a = this.project(edge.ax, edge.az)!;
+          const b = this.project(edge.bx, edge.bz)!;
+          ctx.lineWidth = Math.max(3, Math.min(20, edge.width * resolution * 0.82)) + (outline ? 3 : 0);
+          ctx.beginPath();
+          ctx.moveTo(a[0] / 100 * this.map.width, a[1] / 100 * this.map.height);
+          ctx.lineTo(b[0] / 100 * this.map.width, b[1] / 100 * this.map.height);
+          ctx.stroke();
+        }
       }
     }
   }
@@ -229,6 +292,12 @@ export class MinimapHUD {
       if (!pos) continue;
       node.root.style.left = `${pos[0].toFixed(2)}%`;
       node.root.style.top = `${pos[1].toFixed(2)}%`;
+      const layer = this.layers[r.edgeIndex ?? -1] ?? 0;
+      node.height.hidden = layer === 0;
+      if (layer && node.height.textContent !== layerStyles[layer].label) {
+        node.height.textContent = layerStyles[layer].label;
+        node.height.style.color = layerStyles[layer].color;
+      }
 
       if (r.isHero && node.arrow) {
         const deg = (Math.atan2(Math.sin(r.yaw), -Math.cos(r.yaw)) * 180) / Math.PI;
@@ -239,6 +308,8 @@ export class MinimapHUD {
 
   public clear(): void {
     this.bounds = null;
+    this.layers = [];
+    this.layerKey.hidden = true;
     this.map.getContext('2d')?.clearRect(0, 0, this.map.width, this.map.height);
     this.markersLayer.replaceChildren();
     this.racerNodes.clear();

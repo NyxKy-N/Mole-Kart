@@ -1059,6 +1059,26 @@ button:disabled {
   object-fit: cover;
   filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.75));
 }
+.minimap-height {
+  position: absolute;
+  left: 80%;
+  top: 55%;
+  padding: 0 .15rem;
+  border-radius: .2rem;
+  background: #10233d;
+  font: bold .62rem/1.1 system-ui;
+}
+.minimap-layer-key {
+  position: absolute;
+  right: .15rem;
+  bottom: .1rem;
+  padding: .08rem .2rem;
+  border-radius: .25rem;
+  background: #10233de8;
+  color: #e6faff;
+  font: .6rem/1.15 system-ui;
+  pointer-events: none;
+}
 .minimap-hero-arrow {
   position: absolute;
   left: 50%;
@@ -1309,6 +1329,42 @@ button:disabled {
   white-space: nowrap;
   animation: banner-pop 0.25s ease-out;
 }
+.hud-course-guide {
+  position: absolute;
+  top: max(4.5rem, 19%);
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: .3rem;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.hud-course-guide span:not([hidden]) {
+  padding: .26rem .65rem;
+  border: 1px solid #9ed8e2;
+  border-radius: .55rem;
+  background: #10233de8;
+  color: #e6faff;
+  font-size: clamp(.72rem, 1.7vw, .9rem);
+}
+
+#hud-rear-assist:not([hidden]) { color: #ffe198; border-color: #e8ba59; }
+
+.hud-ai-debug { position: absolute; inset: 0; pointer-events: none; z-index: 15; }
+.hud-ai-debug output, .hud-ai-debug span {
+  position: absolute; padding: .2rem .45rem; border-radius: .45rem; font-size: .75rem;
+  background: #10233de8; color: #d7fff5; border: 1px solid #73e5ce;
+}
+.hud-ai-debug output { left: .55rem; top: max(8rem, 27%); }
+.hud-ai-debug span { transform: translate(-50%, -50%); }
+#hud-ai-brake { color: #ffe2af; border-color: #f0ad5a; }
+.track-offline { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; font-size: .73rem; }
+.cup-history { border-collapse: collapse; width: 100%; }
+.cup-history :is(th,td) { padding: .35rem .45rem; text-align: left; white-space: nowrap; border-bottom: 1px solid #6c91b048; }
+.cup-history td span { color: #9dd5ff; padding-left: .22rem; }
+
 .hud-banner.final {
   background: linear-gradient(180deg, rgba(235, 58, 92, 0.96), rgba(145, 16, 48, 0.96));
   color: #fff8cf;
@@ -2304,6 +2360,28 @@ dialog h1 {
   padding: 0.55rem 1.15rem;
   font-size: 0.95rem;
 }
+.lobby-card .lobby-join-row { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; }
+.lobby-join-actions { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: flex-end; }
+.lobby-join-actions > button { flex: 0 0 auto; }
+.lobby-room-summary { font-size: .79rem; color: #c3def5; }
+.mystery-track {
+  display: grid;
+  place-items: center;
+  background: #07090d;
+  color: #fff;
+  font: 900 clamp(2.5rem, 9vw, 6rem)/1 system-ui, sans-serif;
+  font-style: oblique 10deg;
+  text-shadow: 0 2px #b7c5d5, 0 4px #65788e, 3px 6px #161f31, -1px -1px #465169;
+}
+.mystery-track[hidden] { display: none; }
+.track-preview-frame > .mystery-track { width: 100%; aspect-ratio: 370 / 265; }
+.track-preview-frame > img[hidden], .lobby-track-preview > img[hidden] { display: none !important; }
+.lobby-track-preview > .mystery-track {
+  align-self: stretch; min-height: 4.7rem; aspect-ratio: 4 / 3; border-radius: .55rem;
+  font-size: clamp(2.1rem, 5vw, 3.6rem);
+}
+.release-version { color: var(--text-muted); font: .73rem/1.35 ui-monospace, monospace; }
+#release-notes li { padding-block: .2rem; }
 .lobby-entry-status {
   text-align: center;
   min-height: 1.2em;
@@ -3623,6 +3701,9 @@ html[lang="en"] .top-bar-title-en {
   pointer-events: none;
 }
 .screen-hud.touch-active .hud-turn-arrow { font-size: 1.35rem; }
+.screen-hud.touch-active .hud-course-guide {
+  top: calc(env(safe-area-inset-top, 0px) + clamp(2.6rem, 11vh, 4.4rem) + 2.5rem);
+}
 
 .hud-layout-dialog { width: min(94vw, 680px); }
 .hud-layout-dialog p { margin: 0.4rem 0 0.65rem; }

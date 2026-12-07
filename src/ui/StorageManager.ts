@@ -1,4 +1,5 @@
 import type { Language } from './Localization';
+import type { PracticeCheckpoint } from '../game/PracticeTrackTools';
 import {
   AI_DIFFICULTY_LABELS,
   DEFAULT_CAR_ACCESSORIES,
@@ -51,11 +52,13 @@ export interface UserPreferences {
   handlingPreset: HandlingPreset;
   cameraMode: CameraMode;
   cameraFollowSlope: boolean;
+  cameraShake: number;
   hudScale: number;
   hudOpacity: number;
   swipeSteer: boolean;
   quality: QualityLevel;
   showFps: boolean;
+  showAiDebug: boolean;
   turnHint: boolean;
   tiltSteer: boolean;
   selectedCharId: number;
@@ -76,11 +79,13 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   handlingPreset: 'classic',
   cameraMode: 'chase',
   cameraFollowSlope: true,
+  cameraShake: 1,
   hudScale: 1,
   hudOpacity: 1,
   swipeSteer: false,
   quality: 'high',
   showFps: false,
+  showAiDebug: false,
   turnHint: true,
   tiltSteer: false,
   selectedCharId: 3306,
@@ -257,6 +262,8 @@ export class StorageManager {
     if (raw.handlingPreset === 'grip' || raw.handlingPreset === 'slide') out.handlingPreset = raw.handlingPreset;
     if (raw.cameraMode === 'first-person') out.cameraMode = raw.cameraMode;
     if (typeof raw.cameraFollowSlope === 'boolean') out.cameraFollowSlope = raw.cameraFollowSlope;
+    if (typeof raw.showAiDebug === 'boolean') out.showAiDebug = raw.showAiDebug;
+    if (Number.isFinite(raw.cameraShake)) out.cameraShake = Math.max(0, Math.min(1, raw.cameraShake!));
     if (typeof raw.hudScale === 'number' && Number.isFinite(raw.hudScale)) out.hudScale = Math.min(1.25, Math.max(0.65, raw.hudScale));
     if (typeof raw.hudOpacity === 'number' && Number.isFinite(raw.hudOpacity)) out.hudOpacity = Math.min(1, Math.max(0.3, raw.hudOpacity));
     if (raw.quality === 'high' || raw.quality === 'medium' || raw.quality === 'low') out.quality = raw.quality;
@@ -405,6 +412,20 @@ export class StorageManager {
     return { ...this.prefs };
   }
 
+  public getPracticeCheckpoint(key: string): PracticeCheckpoint | null {
+    return safeReadJson<PracticeCheckpoint>(`kart-practice-checkpoint:${key}`);
+  }
+
+  public savePracticeCheckpoint(key: string, checkpoint: PracticeCheckpoint): boolean {
+    const storageKey = `kart-practice-checkpoint:${key}`;
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(checkpoint));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   public updatePreferences(patch: Partial<UserPreferences>): UserPreferences {
     if (patch.edition === 'mk1' || patch.edition === 'mk2') this.prefs.edition = patch.edition;
     if (patch.accessories !== undefined) this.prefs.accessories = normalizeAccessories(patch.accessories);
@@ -417,6 +438,8 @@ export class StorageManager {
     if (patch.handlingPreset !== undefined) this.prefs.handlingPreset = patch.handlingPreset;
     if (patch.cameraMode !== undefined) this.prefs.cameraMode = patch.cameraMode;
     if (patch.cameraFollowSlope !== undefined) this.prefs.cameraFollowSlope = patch.cameraFollowSlope;
+    if (patch.showAiDebug !== undefined) this.prefs.showAiDebug = patch.showAiDebug;
+    if (Number.isFinite(patch.cameraShake)) this.prefs.cameraShake = Math.max(0, Math.min(1, patch.cameraShake!));
     if (patch.hudScale !== undefined) this.prefs.hudScale = patch.hudScale;
     if (patch.hudOpacity !== undefined) this.prefs.hudOpacity = patch.hudOpacity;
     if (patch.quality === 'high' || patch.quality === 'medium' || patch.quality === 'low') {

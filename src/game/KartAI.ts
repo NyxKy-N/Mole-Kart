@@ -13,6 +13,7 @@ export interface KartAiContext {
   allKarts?: KartEntity[];
   funMaker?: FunMaker;
   incomingThreatDist?: number | null;
+  debug?: boolean;
 }
 
 interface AiProfile {
@@ -96,7 +97,16 @@ const AI_PROFILES: Record<AiDifficulty, AiProfile> = {
   legend: { ...BASE_AI_PROFILES.master, baseSpeed: 1.15, cornerSlowFactor: 0.82, driftThreshold: 0.38, itemDelayMin: 0.25 },
 };
 
+type ItemBoxTarget = { pos: { x: number; y: number; z: number }; active: boolean };
+export interface AiDrivingDebug {
+  target: { x: number; z: number };
+  action: 'racing' | 'box' | 'merge' | 'jump';
+  brake?: { x: number; y: number; z: number };
+  braking: boolean;
+}
+
 export class KartAI {
+  public drivingDebug?: AiDrivingDebug;
   private laneOffset: number;
   private itemDelay = 1.5;
   private stuckTimer = 0;
@@ -105,6 +115,10 @@ export class KartAI {
   private lastHeldProp: PropType = 'NONE';
   private difficulty: AiDifficulty;
   private profile: AiProfile;
+  private boxTarget?: { box: ItemBoxTarget; lane: number; distance: number };
+  private boxRefresh = 0;
+  private mergeTime = 0;
+  private mergeLane = 0;
 
   constructor(private slotIndex: number, difficulty: AiDifficulty = 'normal') {
     const lanes = [-3.2, 2.8, -1.6, 1.8, 0.2];
@@ -123,6 +137,10 @@ export class KartAI {
     this.rubberTimer = 0;
     this.defensiveHoldTimer = 0;
     this.lastHeldProp = 'NONE';
+    this.boxTarget = undefined;
+    this.boxRefresh = 0;
+    this.mergeTime = 0;
+    this.drivingDebug = undefined;
     this.itemDelay = this.profile.itemDelayMin + Math.random() * this.profile.itemDelaySpan;
   }
 
@@ -131,7 +149,7 @@ export class KartAI {
     player: KartEntity | null,
     graph: RaceGraph,
     dt: number,
-    propBoxes: { pos: { x: number; z: number }; active: boolean }[],
+    propBoxes: ItemBoxTarget[],
     collision?: TrackCollision,
     canMove = true,
     ctx?: KartAiContext,
@@ -201,25 +219,29 @@ export class KartAI {
       }
     }
 
-    // Seek active item boxes according to difficulty
-    if (!launch && kart.heldProp === 'NONE' && kart.rouletteTimer <= 0 && (this.slotIndex % 2 === 0 || prof.boxSeekChance >= 0.8)) {
-      for (const box of propBoxes) {
-        if (!box.active) continue;
-        const dx = box.pos.x - kart.pos.x;
-        const dz = box.pos.z - kart.pos.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist < 26 && dist > 3) {
-          if ((dx * fwdX + dz * fwdZ) / dist > 0.72) {
-            const lat = dx * rightX + dz * rightZ;
-            targetLane = this.laneOffset * (1 - prof.boxSeekChance * 0.7) + lat * (prof.boxSeekChance * 0.7);
-            break;
-          }
-        }
-      }
+    const seeking = !launch && kart.heldProp === 'NONE' && kart.rouletteTimer <= 0 &&
+      (this.slotIndex % 2 === 0 || prof.boxSeekChance >= 0.8);
+    this.boxRefresh -= dt;
+    this.mergeTime = Math.max(0, this.mergeTime - dt);
+    if (this.boxTarget && kart.heldProp !== 'NONE' && kart.rouletteTimer > 0) {
+      this.mergeLane = this.pickMergeLane(kart, graph, this.boxTarget.lane, ctx?.allKarts ?? []);
+      this.mergeTime = 1.65;
+    }
+    if (!seeking) {
+      this.boxTarget = undefined;
+    } else if (this.boxRefresh <= 0 || (this.boxTarget && !this.boxTarget.box.active)) {
+      this.boxTarget = this.pickBox(kart, graph, propBoxes, fwdX, fwdZ, ctx?.allKarts ?? []);
+      this.boxRefresh = 0.16;
+    }
+    if (this.boxTarget) {
+      targetLane = this.boxTarget.lane;
+    } else if (this.mergeTime > 0) {
+      const blend = Math.min(1, (1.65 - this.mergeTime) / 0.28, this.mergeTime / 0.45);
+      targetLane += (this.mergeLane - targetLane) * blend;
     }
 
     // Hard/Master: steer toward boost pads & jump platforms within 26m ahead when aligned
-    if (isAdvanced && (ctx?.speedUps?.length || ctx?.jumpPlatforms?.length)) {
+    if (!this.boxTarget && this.mergeTime <= 0 && isAdvanced && (ctx?.speedUps?.length || ctx?.jumpPlatforms?.length)) {
       let bestPadDist = 26;
       let bestPadLat: number | null = null;
       const checkPad = (px: number, pz: number) => {
@@ -284,8 +306,9 @@ export class KartAI {
       }
     }
 
+    const aimDistance = this.boxTarget ? Math.min(lookDist, Math.max(3, this.boxTarget.distance)) : lookDist;
     const target = graph.getLookaheadTarget(kart.currentEdge, kart.pos.x, kart.pos.z,
-      launch ? Math.min(lookDist, launchAhead) : lookDist, launch ? 0 : targetLane, !ctx?.courseLaunches);
+      launch ? Math.min(aimDistance, launchAhead) : aimDistance, launch ? 0 : targetLane, !ctx?.courseLaunches);
     if (launch && kart.grounded) {
       const weight = Math.max(0.36, Math.min(1, (37 - launchAhead) / 22));
       target.x += (launch.pos[0] - target.x) * weight;
@@ -299,6 +322,19 @@ export class KartAI {
     const steer = Math.max(-1, Math.min(1, err * prof.steerGain));
     const throttle = launch && kart.grounded && Math.abs(err) > 0.62 && kart.forwardSpeed > 20
       ? 0.12 : Math.abs(err) > 1.15 && kart.forwardSpeed > 18 ? prof.cornerSlowFactor : 1.0;
+    if (ctx?.debug) {
+      const braking = throttle < 0.95;
+      const brake = braking && !this.drivingDebug?.braking
+        ? { x: kart.pos.x, y: kart.pos.y, z: kart.pos.z } : this.drivingDebug?.brake;
+      this.drivingDebug = {
+        target,
+        action: launch ? 'jump' : this.boxTarget ? 'box' : this.mergeTime > 0 ? 'merge' : 'racing',
+        brake,
+        braking,
+      };
+    } else {
+      this.drivingDebug = undefined;
+    }
 
     // Smart item usage (including defensive hold in top 2 ranks for hard/master)
     let useItem = false;
@@ -351,5 +387,53 @@ export class KartAI {
       useItem,
       throwDir,
     };
+  }
+
+  private pickBox(
+    kart: KartEntity, graph: RaceGraph, boxes: ItemBoxTarget[], fwdX: number, fwdZ: number, rivals: readonly KartEntity[],
+  ): typeof this.boxTarget {
+    let best: typeof this.boxTarget;
+    let bestScore = Infinity;
+    for (const box of boxes) {
+      if (!box.active || Math.abs(box.pos.y - kart.pos.y - 1.3) > 3.2) continue;
+      const dx = box.pos.x - kart.pos.x, dz = box.pos.z - kart.pos.z;
+      const distance = Math.hypot(dx, dz);
+      if (distance > 29 || dx * fwdX + dz * fwdZ < distance * 0.62) continue;
+      const route = graph.projectPosition(box.pos.x, box.pos.z, box.pos.y - 1.3);
+      const ahead = (route.s - kart.trackS + graph.lapLength) % graph.lapLength;
+      if (ahead > 34 || Math.abs(route.lateralOffset) > route.roadWidth * 0.5 + 2.45) continue;
+      const contested = rivals.some(rival => {
+        if (rival.id === kart.id || rival.finished || rival.heldProp !== 'NONE' || Math.abs(box.pos.y - rival.pos.y - 1.3) > 3.2) return false;
+        const rx = box.pos.x - rival.pos.x, rz = box.pos.z - rival.pos.z;
+        return rx * Math.sin(rival.yaw) + rz * Math.cos(rival.yaw) > 0 &&
+          Math.hypot(rx, rz) / Math.max(10, rival.forwardSpeed) + 0.15 < distance / Math.max(10, kart.forwardSpeed);
+      });
+      const score = distance + Math.abs(route.lateralOffset - this.laneOffset) * (1.7 - this.profile.boxSeekChance) +
+        (contested ? 10 : 0) - (box === this.boxTarget?.box ? 4 : 0);
+      if (score >= bestScore) continue;
+      bestScore = score;
+      best = { box, lane: route.lateralOffset, distance: ahead };
+    }
+    return best;
+  }
+
+  private pickMergeLane(kart: KartEntity, graph: RaceGraph, boxLane: number, rivals: readonly KartEntity[]): number {
+    const route = graph.projectPosition(kart.pos.x, kart.pos.z, kart.pos.y);
+    const width = Math.min(5.5, route.roadWidth * 0.38);
+    const clamp = (lane: number) => Math.max(-width, Math.min(width, lane));
+    const nearby = rivals.filter(rival => rival.id !== kart.id && !rival.finished &&
+      Math.abs(rival.pos.y - kart.pos.y) < 3 && rival.pos.distanceToSquared(kart.pos) < 13 ** 2)
+      .map(rival => graph.projectPosition(rival.pos.x, rival.pos.z, rival.pos.y).lateralOffset);
+    let best = clamp(this.laneOffset);
+    let bestScore = Infinity;
+    for (const lane of [best, clamp(boxLane + 3.1), clamp(boxLane - 3.1), 0]) {
+      const traffic = nearby.reduce((sum, other) => sum + Math.max(0, 3.6 - Math.abs(lane - other)), 0);
+      const score = traffic * 2.8 + Math.abs(lane - this.laneOffset) * 0.3 + Math.abs(lane - boxLane) * 0.15;
+      if (score < bestScore) {
+        bestScore = score;
+        best = lane;
+      }
+    }
+    return best;
   }
 }

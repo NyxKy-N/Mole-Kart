@@ -1,5 +1,19 @@
 import type * as THREE from 'three';
-import type { CharacterInfo, GameEdition, RoleVoiceMap, SoundMetaEntry } from '../types';
+import type { CharacterInfo, GameEdition, RoleVoiceMap, SoundMetaEntry, SurfaceType } from '../types';
+
+export function tireSurfaceProfile(surface: SurfaceType, trackId: string): 'grass' | 'ice' | 'stone' | 'water' | null {
+  if (surface === 'water_shallow') return 'water';
+  if (surface !== 'road' && surface !== 'boost' && surface !== 'offroad') return null;
+  if (/(?:^|_)ice$/.test(trackId)) return 'ice';
+  return surface === 'offroad' ? 'grass' : 'stone';
+}
+
+const TIRE_TONES = {
+  stone: { frequency: 385, q: .62, rate: .86, volume: .073 },
+  grass: { frequency: 205, q: .86, rate: .56, volume: .09 },
+  ice: { frequency: 1240, q: 1.55, rate: 1.25, volume: .049 },
+  water: { frequency: 640, q: .48, rate: .78, volume: .083 },
+};
 
 export interface AudioSettings {
   masterVolume: number;
@@ -64,6 +78,7 @@ export class AudioManager {
   private engineBands: { source: AudioBufferSourceNode; gain: GainNode }[] = [];
   private engineActive = false;
   private engineEdition: GameEdition = 'mk2';
+  private tireLoop?: { source: AudioBufferSourceNode; filter: BiquadFilterNode; gain: GainNode };
 
   public settings: AudioSettings = {
     masterVolume: 0.8,
@@ -682,10 +697,43 @@ export class AudioManager {
     this.engineBands.length = 0;
   }
 
+  updateTires(speedRatio: number, surface: SurfaceType, trackId: string, drifting: boolean): void {
+    if (!this.ctx || !this.sfxGain || this.ctx.state !== 'running') return;
+    const now = this.ctx.currentTime;
+    const profile = tireSurfaceProfile(surface, trackId);
+    if (!profile || speedRatio < 0.045 || this.settings.muted) {
+      this.tireLoop?.gain.gain.setTargetAtTime(0, now, .045);
+      return;
+    }
+    if (!this.tireLoop) {
+      const source = this.ctx.createBufferSource();
+      const buffer = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate);
+      const samples = buffer.getChannelData(0);
+      for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+      source.buffer = buffer;
+      source.loop = true;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      const gain = this.ctx.createGain();
+      gain.gain.value = 0;
+      source.connect(filter).connect(gain).connect(this.sfxGain);
+      source.start();
+      this.tireLoop = { source, filter, gain };
+    }
+    const tone = TIRE_TONES[profile];
+    const speed = Math.min(1.35, speedRatio);
+    const { source, filter, gain } = this.tireLoop;
+    source.playbackRate.setTargetAtTime(tone.rate + speed * .42, now, .09);
+    filter.frequency.setTargetAtTime(tone.frequency * (0.82 + speed * .49), now, .09);
+    filter.Q.setTargetAtTime(tone.q, now, .09);
+    gain.gain.setTargetAtTime(tone.volume * speed ** .8 * (drifting ? 1.25 : 1), now, .065);
+  }
+
   updateEngine(speedRatio: number, isBoosting: boolean, paused: boolean): void {
     if (!this.ctx || !this.engineGain) return;
     const now = this.ctx.currentTime;
     if (paused || this.settings.muted) {
+      this.tireLoop?.gain.gain.setTargetAtTime(0, now, .035);
       this.engineGain.gain.setTargetAtTime(0, now, 0.05);
       for (const band of this.engineBands) {
         band.gain.gain.setTargetAtTime(0, now, 0.05);
@@ -726,6 +774,14 @@ export class AudioManager {
     this.stopDrift();
     this.setDrillVolume(0);
     this.stopSampledEngine();
+    if (this.tireLoop) {
+      const { source, filter, gain } = this.tireLoop;
+      source.stop();
+      source.disconnect();
+      filter.disconnect();
+      gain.disconnect();
+      this.tireLoop = undefined;
+    }
     if (!this.engineActive) return;
     this.engineActive = false;
     for (const osc of [this.engineOsc, this.engineOsc2]) {

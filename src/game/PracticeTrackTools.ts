@@ -10,6 +10,28 @@ export interface PracticeStop {
   forward: THREE.Vector3;
 }
 
+export interface PracticeCheckpoint {
+  pos: [number, number, number];
+  yaw: number;
+}
+
+export function resolvePracticeCheckpoint(
+  checkpoint: PracticeCheckpoint, collision: TrackCollision,
+): { pos: THREE.Vector3; forward: THREE.Vector3 } | undefined {
+  if (!Array.isArray(checkpoint.pos) || checkpoint.pos.length !== 3 ||
+    !checkpoint.pos.every(Number.isFinite) || !Number.isFinite(checkpoint.yaw)) return;
+  const pos = new THREE.Vector3(...checkpoint.pos);
+  const road = collision.raycastRoadColumn(pos.x, pos.z, pos.y);
+  if (!road.hit || Math.abs(road.y - pos.y) > 0.85 || road.normal.y < 0.65) return;
+  pos.y = road.y + 0.14;
+  for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const edge = collision.raycastRoadColumn(pos.x + dx, pos.z + dz, road.y);
+    if (!edge.hit || Math.abs(edge.y - road.y) > 0.65) return;
+  }
+  if (!collision.isClearOfPlacedModels(pos) || collision.resolveWalls(pos.clone(), new THREE.Vector3(), 1.15)) return;
+  return { pos, forward: new THREE.Vector3(Math.sin(checkpoint.yaw), 0, Math.cos(checkpoint.yaw)) };
+}
+
 export function stagedApproach(
   pad: TrackTriggerBox, graph: RaceGraph, collision: TrackCollision,
   ramp?: { anchor: [number, number, number] },

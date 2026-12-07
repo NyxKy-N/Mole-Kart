@@ -2062,9 +2062,11 @@ export class GameEngine {
 
       case 'pickup_sfx':
         if (localKart && localKart.id === effect.kartId) {
-          if (effect.stage === 'roll') this.creditItemBox(effect.kartId);
-          void this.audio.playSfx(effect.stage === 'roll' ? 50001 : 50002, 0.75);
-          if (effect.stage === 'done') {
+          if (effect.stage === 'roll') {
+            this.creditItemBox(effect.kartId);
+            this.itemSystem?.queueRouletteSound();
+          } else {
+            this.itemSystem?.finishRouletteSound();
             this.audio.playVoice(localKart.character.id, 'happy', localKart.character.voices);
           }
         }

@@ -2068,7 +2068,11 @@
       "waypoint": "waypoint_bay",
       "assetRevision": "evo3",
       "edition": "mk2",
-      "cover": "mk2/tracks/preview_port.png"
+      "cover": "mk2/tracks/preview_port.png",
+      "placementLayouts": {
+        "forward": "port-forward-layout.json",
+        "reverse": "port-reverse-layout.json"
+      }
     },
     {
       "id": "farm",
@@ -2082,7 +2086,7 @@
       "thumb": "mk2/tracks/thumb_farm.png",
       "minimap": "mk2/minimaps/farm.png",
       "waypoint": "waypoint_farm",
-      "assetRevision": "evo3",
+      "assetRevision": "evo4",
       "edition": "mk2",
       "cover": "mk2/tracks/preview_farm.png"
     },

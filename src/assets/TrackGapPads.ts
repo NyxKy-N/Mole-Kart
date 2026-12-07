@@ -110,34 +110,49 @@ export function installReverseFarmLogApproach(meta: TrackMeta, visual: THREE.Gro
   lip.name = 'road__reverse_farm_log_entry';
   visual.add(lip);
   collision.add(lip.clone());
+  collision.updateMatrixWorld(true);
+}
 
-  const wall: number[] = [];
+export function installFarmLogDeckWalls(meta: TrackMeta, collision: THREE.Group, reversed: boolean): void {
+  const graph = new RaceGraph(meta);
+  const sampleRoad = trackRoadSampler(collision);
+  const positions: number[] = [];
+  // Distances on the reversed loop locate the raised deck, including the exit beyond the old guards.
   for (const side of [-1, 1]) {
     let previous: THREE.Vector3 | undefined;
-    for (let s = 639; s <= 716; s += 1.5) {
-      const base = point(s, 0, 3.5);
-      const y = sampleRoad(base, 0.9);
+    for (let s = 633; s <= 768; s += 1.0) {
+      const { pos, tangentX, tangentZ } = graph.getMainLoopPointAtS(reversed ? s : graph.lapLength - s);
+      const cross = new THREE.Vector3(-tangentZ * side, 0, tangentX * side);
+      const y = sampleRoad(pos.setY(3.5), 1.45);
       if (y === undefined) { previous = undefined; continue; }
-      let width = 2.5;
-      for (let d = 3; d <= 8; d += 0.5) {
-        if (sampleRoad(point(s, side * d, y), 0.9) === undefined) break;
-        width = d;
+      pos.y = y;
+      let edge: THREE.Vector3 | undefined;
+      let hasDrop = false;
+      for (let d = 0.35; d <= 9; d += 0.35) {
+        const probe = pos.clone().addScaledVector(cross, d);
+        const deckY = sampleRoad(probe, 0.92);
+        if (deckY === undefined) { hasDrop = true; break; }
+        if (d >= 2.45) {
+          edge = probe.addScaledVector(cross, -0.12).setY(deckY);
+        }
       }
-      const edge = point(s, (width - 0.1) * side, y);
-      if (previous) {
-        for (const [p, lift] of [[previous, -1.5], [edge, -1.5], [edge, 3.1],
-          [previous, -1.5], [edge, 3.1], [previous, 3.1]] as const) {
-          wall.push(...collision.worldToLocal(p.clone().add(new THREE.Vector3(0, lift, 0))).toArray());
+      if (!edge || !hasDrop) { previous = undefined; continue; }
+      if (previous && previous.distanceToSquared(edge) < 16) {
+        for (const [p, lift] of [[previous, -0.45], [edge, -0.45], [edge, 3.25],
+          [previous, -0.45], [edge, 3.25], [previous, 3.25]] as const) {
+          positions.push(...collision.worldToLocal(p.clone().add(new THREE.Vector3(0, lift, 0))).toArray());
         }
       }
       previous = edge;
     }
   }
+  if (!positions.length) return;
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(wall, 3));
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.computeVertexNormals();
   const guard = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
-  guard.name = 'guardrail__reverse_farm_log';
+  guard.name = 'guardrail__farm_log_deck';
+  guard.visible = false;
   collision.add(guard);
   collision.updateMatrixWorld(true);
 }

@@ -3296,9 +3296,8 @@ export class GameEngine {
 
           const sliding = canMove && !this.isPaused && !this.isFinished && !this.isSpectating &&
             !viewKart.finished && viewKart.drifting && viewKart.grounded && viewKart.boostTimer <= 0;
-          const skidIntensity = THREE.MathUtils.smoothstep(Math.abs(viewKart.forwardSpeed), 7, 27);
-          this.audio.setDriftSurface(sliding && skidIntensity > 0 ? (viewKart.surface === 'offroad' ? 'grass' : 'road') : null,
-            skidIntensity);
+          this.audio.setDriftSurface(sliding && Math.abs(viewKart.forwardSpeed) > 7
+            ? (viewKart.surface === 'offroad' ? 'grass' : 'road') : null, viewKart.boostTimer > 0);
           this.audio.setDrillVolume(drillVolume);
 
           // Spatial SFX for nearby shell flyby warning

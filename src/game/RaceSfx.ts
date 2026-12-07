@@ -102,39 +102,6 @@ const continuousEffects = {
   nitro: [.08, .68, .06, 13, 410, 23],
 } as const;
 
-export const DRIFT_LOOP_START = .16;
-
-export function makeDriftSkid(context: BaseAudioContext): AudioBuffer {
-  const buffer = context.createBuffer(1, Math.round(1.48 * RATE), RATE);
-  const samples = buffer.getChannelData(0);
-  const random = randomSeed(1493);
-  let phase = 0, upperPhase = 0, slowNoise = 0, fastNoise = 0;
-  for (let i = 0; i < samples.length; i++) {
-    const time = i / RATE;
-    const bite = Math.exp(-time * 28);
-    const flutter = Math.sin(TAU * time * 8.2);
-    const noise = random();
-    slowNoise += (noise - slowNoise) * .14;
-    fastNoise += (noise - fastNoise) * .47;
-    const pitch = 1490 + 375 * bite + 85 * flutter + 49 * Math.sin(TAU * time * 2.8) + 115 * slowNoise;
-    phase += TAU * pitch / RATE;
-    upperPhase += TAU * (pitch * 1.53 + 95 * Math.sin(TAU * time * 4.5)) / RATE;
-    const squeal = .29 * Math.sin(phase) + .13 * Math.sin(upperPhase) + .042 * Math.sin(2 * phase);
-    const friction = (fastNoise - slowNoise) * (.41 + .30 * bite);
-    const attack = Math.min(1, time / .005);
-    samples[i] = attack * (squeal * (.82 + .16 * flutter) + friction) * (1 + .38 * bite);
-  }
-  // Match the seam to the signal immediately before the loop starts.
-  const blend = Math.round(.045 * RATE);
-  const loopStart = Math.round(DRIFT_LOOP_START * RATE);
-  for (let i = 0; i < blend; i++) {
-    const tail = samples.length - blend + i;
-    const mix = .5 - .5 * Math.cos(Math.PI * i / (blend - 1));
-    samples[tail] = samples[tail] * (1 - mix) + samples[loopStart - blend + i] * mix;
-  }
-  return buffer;
-}
-
 export function makeTreadLoop(context: BaseAudioContext, effect: keyof typeof continuousEffects): AudioBuffer {
   const [cutoff, body, texture, pulseRate, resonance, decay] = continuousEffects[effect];
   const seconds = 1.5;

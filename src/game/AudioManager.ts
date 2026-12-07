@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 import type { CarInfo, CharacterInfo, GameEdition, RoleVoiceMap, SoundMetaEntry } from '../types';
-import { DRIFT_LOOP_START, makeDriftSkid, makeEngineBand, makeRaceCue, makeTreadLoop } from './RaceSfx';
+import { makeEngineBand, makeRaceCue, makeTreadLoop } from './RaceSfx';
 
 const PRIORITY_CUES = new Set(['race-go', 'race-final', 'item-warning', '51204', '51202', '51602', '51701', '52801']);
 const FIXED_CUES = new Set(['race-count', 'race-go', 'item-roulette', '50001', '50002', '60004', '60007']);
@@ -62,7 +62,6 @@ export class AudioManager {
   private bgmGeneration = 0;
 
   private driftSurface: 'road' | 'grass' | null = null;
-  private driftIntensity = 0;
   private driftGeneration = 0;
   private driftLoop: { source: AudioBufferSourceNode; gain: GainNode; filter: BiquadFilterNode } | null = null;
   private driftTail: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
@@ -372,11 +371,10 @@ export class AudioManager {
     if (context && context.state !== 'closed') void context.close().catch(() => undefined);
   }
 
-  setDriftSurface(surface: 'road' | 'grass' | null, intensity = 0): void {
+  setDriftSurface(surface: 'road' | 'grass' | null, quickRelease = false): void {
     if (this.settings.muted) surface = null;
-    this.driftIntensity = intensity;
     if (surface === this.driftSurface) {
-      if (surface) this.mixDriftLoop();
+      if (quickRelease) this.stopDriftTail();
       return;
     }
     this.driftSurface = surface;
@@ -385,12 +383,13 @@ export class AudioManager {
       if (this.driftLoop && this.ctx) {
         const { source, gain, filter } = this.driftLoop;
         const t = this.ctx.currentTime;
-        source.playbackRate.setTargetAtTime(0.76, t, 0.028);
-        filter.frequency.setTargetAtTime(1280, t, 0.035);
-        gain.gain.setTargetAtTime(0, t, 0.036);
-        source.stop(t + 0.14);
+        source.loop = false;
+        source.playbackRate.setTargetAtTime(0.82, t, 0.19);
+        filter.frequency.setTargetAtTime(1300, t, 0.22);
+        gain.gain.setTargetAtTime(0, t, 0.29);
         this.driftTail = this.driftLoop;
         this.driftLoop = null;
+        if (quickRelease) this.stopDriftTail();
       }
     } else if (this.driftLoop) {
       this.mixDriftLoop();
@@ -421,19 +420,20 @@ export class AudioManager {
     const grass = this.driftSurface === 'grass';
     const { source, gain, filter } = this.driftLoop;
     const t = this.ctx.currentTime;
-    const intensity = this.driftIntensity;
-    source.playbackRate.setTargetAtTime((grass ? 0.74 : 0.88) + intensity * 0.23, t, 0.045);
-    gain.gain.setTargetAtTime((grass ? 0.17 : 0.36) * intensity, t, 0.018);
-    filter.frequency.setTargetAtTime((grass ? 1280 : 2350) + intensity * (grass ? 430 : 1650), t, 0.045);
+    source.playbackRate.setTargetAtTime(grass ? 0.85 : 1, t, 0.04);
+    gain.gain.setTargetAtTime(grass ? 0.21 : 0.43, t, 0.035);
+    filter.frequency.setTargetAtTime(grass ? 1600 : 3600, t, 0.045);
   }
 
-  private startDriftLoop(generation: number): void {
+  private async startDriftLoop(generation: number): Promise<void> {
     this.unlock();
-    if (!this.ctx || !this.sfxGain || generation !== this.driftGeneration) return;
+    const buffer = await this.loadBuffer('40003');
+    if (!buffer || !this.ctx || !this.sfxGain || this.settings.muted || generation !== this.driftGeneration) return;
     const source = this.ctx.createBufferSource();
-    source.buffer = this.treadBuffer(this.ctx, 'skid');
+    source.buffer = buffer;
     source.loop = true;
-    source.loopStart = DRIFT_LOOP_START;
+    source.loopStart = 0.55;
+    source.loopEnd = 1.18;
     const filter = this.ctx.createBiquadFilter();
     filter.Q.value = 0.65;
     const gain = this.ctx.createGain();
@@ -447,7 +447,7 @@ export class AudioManager {
     };
     this.driftLoop = { source, filter, gain };
     this.mixDriftLoop();
-    source.start();
+    source.start(0, 0.22);
   }
 
   private fadeDriftCue(): void {
@@ -686,7 +686,7 @@ export class AudioManager {
 
   startEngine(): void {
     this.unlock();
-    for (const id of ['40011', '40012', 'drift-boost-small', 'drift-boost-big', 'item-box-pickup', 'item-roulette', '50002']) {
+    for (const id of ['40003', '40011', '40012', 'drift-boost-small', 'drift-boost-big', 'item-box-pickup', 'item-roulette', '50002']) {
       void this.loadBuffer(id);
     }
     if (!this.ctx || !this.sfxGain || this.engineActive) return;
@@ -776,10 +776,10 @@ export class AudioManager {
     this.sampledTone = null;
   }
 
-  private treadBuffer(context: AudioContext, profile: 'skid' | 'drill' | 'nitro'): AudioBuffer {
+  private treadBuffer(context: AudioContext, profile: 'drill' | 'nitro'): AudioBuffer {
     let buffer = this.treadBuffers.get(profile);
     if (!buffer) {
-      buffer = profile === 'skid' ? makeDriftSkid(context) : makeTreadLoop(context, profile);
+      buffer = makeTreadLoop(context, profile);
       this.treadBuffers.set(profile, buffer);
     }
     return buffer;

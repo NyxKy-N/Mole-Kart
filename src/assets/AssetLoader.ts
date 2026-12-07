@@ -1,6 +1,6 @@
 import { addVisibleMushroomCaps } from './MushroomCollision';
 import { alignFlatBoostPads, placeReversePads } from './ReversePads';
-import { paintVolcanoStrips, placeMushroomReverseLaunches, placeSkyReverseLaunches, ensureReverseTrackPassable, configureSkySmileyBalls, installFarmLogWalls, installReverseFarmLogApproach, installFactoryContainerDeck, configureCourseJumps, settleReversePads, installLaunchBeacons } from './TrackGapPads';
+import { paintVolcanoStrips, placeMushroomReverseLaunches, placeSkyReverseLaunches, ensureReverseTrackPassable, configureSkySmileyBalls, installFarmLogWalls, installFarmLogDeckWalls, installReverseFarmLogApproach, installFactoryContainerDeck, configureCourseJumps, settleReversePads, installLaunchBeacons } from './TrackGapPads';
 import { installSolidAlignedRamps, installProceduralTrackRamps } from './TrackRamps';
 import { installTrackCreatures } from './TrackCreatureAssets';
 import { applyTrackPlacementLayout, parseTrackPlacementLayout, stripLegacyTrackParts, trackPlacementView, type TrackPlacementLayout } from './TrackPlacementLayout';
@@ -104,7 +104,7 @@ export class AssetLoader {
 
   async init(): Promise<void> {
     const [config, audio, chapters] = await Promise.all([
-      fetchAsset<GameConfig>(this.asset('assets/data/game_config.json?v=16'), res => res.json(), 'no-cache'),
+      fetchAsset<GameConfig>(this.asset('assets/data/game_config.json?v=17'), res => res.json(), 'no-cache'),
       fetchAsset<Record<string, string>>(this.asset('assets/audio/manifest.json?v=4'), res => res.json()),
       fetchAsset<{ arcs?: ChapterArcConfig[]; chapters?: ChapterLevelConfig[] }>(
         this.asset('assets/data/chapters.json?v=3'), res => res.json(),
@@ -729,8 +729,11 @@ export class AssetLoader {
     }
     if (baseKey === 'factory') installFactoryContainerDeck(colGltf.scene);
     if (baseKey === 'farm') installFarmLogWalls(meta, colGltf.scene);
+    if (meta.id === 'farm') {
+      if (reversed && !placements) installReverseFarmLogApproach(meta, visGltf.scene, colGltf.scene);
+      installFarmLogDeckWalls(meta, colGltf.scene, reversed);
+    }
     if (!placements) {
-      if (reversed && meta.id === 'farm') installReverseFarmLogApproach(meta, visGltf.scene, colGltf.scene);
       alignFlatBoostPads(meta, visGltf.scene);
       if (reversed && baseKey === 'sky') placeSkyReverseLaunches(meta, visGltf.scene, colGltf.scene);
       else if (reversed) placeReversePads(meta, visGltf.scene, colGltf.scene);

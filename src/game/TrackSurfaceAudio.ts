@@ -52,6 +52,7 @@ export class TrackSurfaceAudio {
   private readonly normal = new THREE.Vector3();
   private readonly hits: THREE.Intersection[] = [];
   private readonly groundHit: GroundHit = { hit: false, y: -999, surface: 'air', normal: new THREE.Vector3(0, 1, 0) };
+  private readonly underneathHit: GroundHit = { hit: false, y: -999, surface: 'air', normal: new THREE.Vector3(0, 1, 0) };
   private lastContactAt = -Infinity;
   private contactSurface: SurfaceType = 'air';
   private contacts: TireContact[] = [];
@@ -95,7 +96,7 @@ export class TrackSurfaceAudio {
       let floor = hit.surface === 'water_shallow' ? 'water' as const : this.materialAt(this.wheel, hit.surface);
       let depth = 0;
       if (floor === 'water') {
-        const underneath = collision.raycastRoadColumn(x, z, hit.y - 0.4);
+        const underneath = collision.raycastRoadColumn(x, z, hit.y - 0.4, this.underneathHit);
         depth = underneath.hit && underneath.y <= hit.y ? Math.min(1, (hit.y - underneath.y) / 1.1) : 0.48;
       } else if (floor === 'dirt' && kart.surface === 'water_shallow') floor = 'mud';
       const previous = this.contactBySurface.get(floor);

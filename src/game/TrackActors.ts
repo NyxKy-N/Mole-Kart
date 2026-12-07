@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { animateSolidRampTexture } from '../assets/TrackRamps';
 import { baseTrackKey, type TrackMeta, type TrackStunNpc } from '../types';
 import type { KartEntity } from './KartPhysics';
-import type { TrackCollision } from './TrackCollision';
+import type { GroundHit, TrackCollision } from './TrackCollision';
 import type { RaceGraph } from './RaceGraph';
 import type { CreatureGrounding } from '../assets/TrackCreatureAssets';
 
@@ -92,6 +92,8 @@ interface BoundCreature {
   ambushCooldown: number;
   chasing: boolean;
   moleJumpDuration: number;
+  groundCheckTimer: number;
+  skippedAnimDt: number;
   horseLeap?: { from: THREE.Vector3; to: THREE.Vector3; elapsed: number; height: number };
 }
 
@@ -297,6 +299,12 @@ export class TrackActors {
   private strideQuat = new THREE.Quaternion();
   private bindQuat = new THREE.Quaternion();
   private tmpAxisY = new THREE.Vector3(0, 1, 0);
+  private readonly scratchGroundHit: GroundHit = {
+    hit: false,
+    y: -999,
+    surface: 'air',
+    normal: new THREE.Vector3(0, 1, 0),
+  };
 
   constructor(
     private visualScene: THREE.Group,
@@ -389,6 +397,8 @@ export class TrackActors {
         ambushCooldown: 0,
         chasing: false,
         moleJumpDuration,
+        groundCheckTimer: 0,
+        skippedAnimDt: 0,
       };
       if (npc.kind === 'mole' && actions.attack) {
         // Hold mole calmly peeking at t=0 of burrow animation until a racer nears
@@ -846,6 +856,17 @@ export class TrackActors {
     });
   }
 
+  public getDynamicNodes(): THREE.Object3D[] {
+    const nodes: THREE.Object3D[] = [];
+    for (const c of this.creatures) nodes.push(c.node);
+    for (const g of this.tollgates) {
+      nodes.push(g.armNode);
+      if (g.signal) nodes.push(g.signal.red, g.signal.green);
+    }
+    for (const claw of this.claws) nodes.push(claw.pivot);
+    return nodes;
+  }
+
   public blocksClawRecoveryAt(pos: THREE.Vector3): boolean {
     return this.claws.some(claw => clawBlocksRecovery(claw, pos));
   }
@@ -976,27 +997,35 @@ export class TrackActors {
 
         const hover = flying ? movement.hover + Math.sin(patrolTime * 2.9) * movement.lift : 0;
         if (waterPatrol || flying) {
-          const ground = flying ? this.collision.raycastRoadColumn(this.tmpVec.x, this.tmpVec.z, rest.y - 8) : null;
+          const ground = flying ? this.collision.raycastRoadColumn(this.tmpVec.x, this.tmpVec.z, rest.y - 8, this.scratchGroundHit) : null;
           this.tmpVec.y = flying
             ? Math.max(rest.y + hover - movement.hover, ground?.hit ? ground.y + 8 : -Infinity)
             : rest.y + Math.sin(patrolTime * 3.1) * movement.lift;
         } else {
           const heightOffset = npc.placementHeightOffset ?? 0;
           const groundY = npc.pos[1] - heightOffset;
-          const ground = this.collision.raycastRoadColumn(this.tmpVec.x, this.tmpVec.z, groundY);
-          let floor = ground.hit && Math.abs(ground.y - groundY) <= 1.1 ? ground.y : undefined;
-          if (floor === undefined) {
-            const dx = this.tmpVec.x - actor.scenicContact.x, dz = this.tmpVec.z - actor.scenicContact.z;
-            if (dx * dx + dz * dz < 0.36) floor = actor.scenicContact.y;
-            else {
-              const height = actor.terrainY?.(this.tmpVec.setY(groundY), 1.2);
-              if (height !== undefined && Math.abs(height - groundY) <= 1.0) {
-                actor.scenicContact.set(this.tmpVec.x, height, this.tmpVec.z);
-                floor = height;
-              }
-            }
+          const farFromKarts = nearestDistSq > 95 * 95;
+          actor.groundCheckTimer -= dt;
+          let floor: number | undefined;
+          if (farFromKarts && actor.groundCheckTimer > 0) {
+            floor = actor.scenicContact.y;
           } else {
-            actor.scenicContact.set(this.tmpVec.x, floor, this.tmpVec.z);
+            actor.groundCheckTimer = farFromKarts ? 0.18 : 0;
+            const ground = this.collision.raycastRoadColumn(this.tmpVec.x, this.tmpVec.z, groundY, this.scratchGroundHit);
+            floor = ground.hit && Math.abs(ground.y - groundY) <= 1.1 ? ground.y : undefined;
+            if (floor === undefined) {
+              const dx = this.tmpVec.x - actor.scenicContact.x, dz = this.tmpVec.z - actor.scenicContact.z;
+              if (dx * dx + dz * dz < 0.36) floor = actor.scenicContact.y;
+              else {
+                const height = actor.terrainY?.(this.tmpVec.setY(groundY), 1.2);
+                if (height !== undefined && Math.abs(height - groundY) <= 1.0) {
+                  actor.scenicContact.set(this.tmpVec.x, height, this.tmpVec.z);
+                  floor = height;
+                }
+              }
+            } else {
+              actor.scenicContact.set(this.tmpVec.x, floor, this.tmpVec.z);
+            }
           }
           if (floor === undefined) {
             this.tmpVec.set(...npc.pos);
@@ -1031,7 +1060,7 @@ export class TrackActors {
         const lean = flying ? Math.sin(turn) * -0.2 : 0;
         actor.node.rotation.z = THREE.MathUtils.lerp(actor.node.rotation.z, (npc.roll ?? 0) * mirror + lean, blend);
 
-        if (!actor.mixer) {
+        if (!actor.mixer && nearestDistSq <= 105 * 105) {
           for (const { bone, rest: bind, axis, phase, amplitude, idle } of actor.joints) {
             const stride = Math.sin(actor.gait + phase) * amplitude * actor.effort;
             const breathing = idle ? Math.sin(clock * 2.15 + phase + actor.phase) * amplitude * 0.35 : 0;
@@ -1042,12 +1071,18 @@ export class TrackActors {
       }
 
       if (actor.mixer) {
+        if (nearestDistSq > 105 * 105) {
+          actor.skippedAnimDt = Math.min(0.25, actor.skippedAnimDt + dt);
+          continue;
+        }
         if (npc.kind !== 'mole' || actor.hitCooldown > 0) {
           this.setCreatureState(actor, desiredState);
         }
         const speedMul = desiredState === 'run' ? 1.25 : desiredState === 'walk' ? 0.68 + actor.effort * 0.43 : 1.0;
-        actor.mixer.update(dt * speedMul);
-        this.placeFeet(actor, 1 - Math.exp(-36 * dt));
+        const stepDt = dt + actor.skippedAnimDt;
+        actor.skippedAnimDt = 0;
+        actor.mixer.update(stepDt * speedMul);
+        this.placeFeet(actor, 1 - Math.exp(-36 * stepDt));
       }
     }
 

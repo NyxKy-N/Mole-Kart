@@ -1,5 +1,6 @@
 import { normalizeAccessories, normalizeLivery, raceCapacity, type CarAccessoriesConfig, type RaceCapacity } from '../types';
-import Peer, { type DataConnection, type PeerOptions } from 'peerjs';
+import type Peer from 'peerjs';
+import type { DataConnection, PeerOptions } from 'peerjs';
 import {
   PROP_ORDER,
   type AiDifficulty,
@@ -175,6 +176,7 @@ export function unpackCompactKartTuple(t: NetCompactKartTuple): NetKartState {
 interface TransportLink {
   remotePeerId: string;
   send: (msg: NetMessage) => void;
+  sendRaw?: (serialized: string) => void;
   close: () => void;
   getBufferedAmount: () => number;
 }
@@ -444,9 +446,15 @@ export class MultiplayerManager {
     }
   }
 
-  private openPeerJsHost(desiredPeerId: string, iceServers: RTCIceServer[]): Promise<void> {
+  private async loadPeerCtor(): Promise<typeof Peer> {
+    const mod = await import('peerjs');
+    return mod.default;
+  }
+
+  private async openPeerJsHost(desiredPeerId: string, iceServers: RTCIceServer[]): Promise<void> {
+    const PeerCtor = await this.loadPeerCtor();
     return new Promise((resolve, reject) => {
-      const peer = new Peer(desiredPeerId, this.buildPeerOptions(iceServers));
+      const peer = new PeerCtor(desiredPeerId, this.buildPeerOptions(iceServers));
       this.peer = peer;
       let settled = false;
 
@@ -586,6 +594,9 @@ export class MultiplayerManager {
             remotePeerId: sig.from,
             send: (msg) => {
               if (dc.readyState === 'open') dc.send(JSON.stringify(msg));
+            },
+            sendRaw: (serialized) => {
+              if (dc.readyState === 'open') dc.send(serialized);
             },
             close: () => {
               try {
@@ -739,9 +750,10 @@ export class MultiplayerManager {
     }
   }
 
-  private openPeerJsGuest(guestId: string, hostId: string, iceServers: RTCIceServer[]): Promise<TransportLink> {
+  private async openPeerJsGuest(guestId: string, hostId: string, iceServers: RTCIceServer[]): Promise<TransportLink> {
+    const PeerCtor = await this.loadPeerCtor();
     return new Promise((resolve, reject) => {
-      const peer = new Peer(guestId, this.buildPeerOptions(iceServers));
+      const peer = new PeerCtor(guestId, this.buildPeerOptions(iceServers));
       this.peer = peer;
       let settled = false;
 
@@ -856,6 +868,9 @@ export class MultiplayerManager {
         remotePeerId: hostId,
         send: (msg) => {
           if (dc.readyState === 'open') dc.send(JSON.stringify(msg));
+        },
+        sendRaw: (serialized) => {
+          if (dc.readyState === 'open') dc.send(serialized);
         },
         close: () => {
           try {
@@ -2120,7 +2135,7 @@ export class MultiplayerManager {
   }
 
   private snapshotBacklogged(link: TransportLink): boolean {
-    return link.getBufferedAmount() > 24 * 1024;
+    return link.getBufferedAmount() > 12 * 1024;
   }
 
   public shouldSendState(): boolean {
@@ -2166,8 +2181,16 @@ export class MultiplayerManager {
       kartsCompact: compactList,
       items,
     };
+    let serialized: string | undefined;
     for (const rec of this.guests.values()) {
-      if (force || !this.snapshotBacklogged(rec.link)) rec.link.send(msg);
+      if (force || !this.snapshotBacklogged(rec.link)) {
+        if (rec.link.sendRaw) {
+          serialized ??= JSON.stringify(msg);
+          rec.link.sendRaw(serialized);
+        } else {
+          rec.link.send(msg);
+        }
+      }
     }
   }
 
@@ -2183,8 +2206,14 @@ export class MultiplayerManager {
   public broadcastItemEffect(effect: NetItemEffectEvent): void {
     if (!this.isHost || !this.isConnected) return;
     const msg: NetMessage = { type: 'item_effect', effect };
+    let serialized: string | undefined;
     for (const rec of this.guests.values()) {
-      rec.link.send(msg);
+      if (rec.link.sendRaw) {
+        serialized ??= JSON.stringify(msg);
+        rec.link.sendRaw(serialized);
+      } else {
+        rec.link.send(msg);
+      }
     }
   }
 

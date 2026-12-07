@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { NetItemEffectEvent } from '../types';
 import type { KartEntity } from './KartPhysics';
 import type { RaceGraph } from './RaceGraph';
-import type { TrackCollision } from './TrackCollision';
+import type { GroundHit, TrackCollision } from './TrackCollision';
 import type { VfxSystem } from './VfxSystem';
 
 type EruptionEvent = Extract<NetItemEffectEvent, { kind: 'volcano_launch' | 'volcano_impact' }>;
@@ -67,6 +67,13 @@ export class VolcanoEruption {
   private readonly contact = new THREE.Vector3();
   private readonly center = new THREE.Vector3();
   private readonly segment = new THREE.Line3();
+  private readonly scratchAim = new THREE.Vector3();
+  private readonly scratchGroundHit: GroundHit = {
+    hit: false,
+    y: -999,
+    surface: 'air',
+    normal: new THREE.Vector3(0, 1, 0),
+  };
   private launch?: Launch;
   private nextLaunch = ERUPTION_INTERVAL;
   private trailAt = 0;
@@ -176,7 +183,7 @@ export class VolcanoEruption {
   private createLaunch(kart: KartEntity, clock: number): Launch | undefined {
     const p = this.graph.projectPosition(kart.pos.x, kart.pos.z, kart.pos.y);
     const lead = Math.min(35, Math.max(0, kart.forwardSpeed) * 0.92);
-    const aim = kart.pos.clone();
+    const aim = this.scratchAim.copy(kart.pos);
     const leadTime = lead / Math.max(1, kart.forwardSpeed);
     aim.x += kart.vel.x * leadTime;
     aim.z += kart.vel.z * leadTime;
@@ -191,7 +198,7 @@ export class VolcanoEruption {
           aim.copy(road.pos);
           aim.x += road.tangentZ * lane;
           aim.z -= road.tangentX * lane;
-          ground = this.collision.raycastRoadColumn(aim.x, aim.z, kart.pos.y);
+          ground = this.collision.raycastRoadColumn(aim.x, aim.z, kart.pos.y, this.scratchGroundHit);
           if (ground.hit && ground.normal.y >= 0.55) break;
         }
         if (ground.hit && ground.normal.y >= 0.55) break;

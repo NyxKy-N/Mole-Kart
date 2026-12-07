@@ -468,6 +468,16 @@ export class GameEngine {
   private chapterCollisionCount = 0;
   private finishCountdown = -1;
   private firstFinisherName = '';
+  private minimapRacers: MinimapUpdateData['racers'] = [];
+  private minimapBoxes: MinimapUpdateData['itemBoxes'] = [];
+  private minimapShells: MinimapUpdateData['blueShells'] = [];
+  private readonly minimapUpdate: MinimapUpdateData = {
+    racers: this.minimapRacers,
+    itemBoxes: this.minimapBoxes,
+    blueShells: this.minimapShells,
+  };
+  private turnHintCacheKey = '';
+  private turnHintCacheValue: ReturnType<RaceGraph['getUpcomingTurnHint']> = null;
   private lastFinishWarnSec = 16;
   private localFinishNotified = false;
 
@@ -800,6 +810,26 @@ export class GameEngine {
     const right = this.tmpListenerRight.setFromMatrixColumn(this.camera.matrixWorld, 0).normalize();
     void this.audio.playSpatialSfx(effect.kind === 'volcano_launch' ? 52301 : 51602,
       this.tmpWorldPos.set(...point), observer.pos, right, 0.82, 105);
+  }
+
+  private freezeStaticTrackMatrices(visualScene: THREE.Group): void {
+    visualScene.updateMatrixWorld(true);
+    const dynamicRoots = new Set<THREE.Object3D>();
+    if (this.trackActors) {
+      for (const n of this.trackActors.getDynamicNodes()) dynamicRoots.add(n);
+    }
+    if (this.iceCrushers) {
+      for (const n of this.iceCrushers.getDynamicNodes()) dynamicRoots.add(n);
+    }
+    for (const trap of this.volcanoTraps) dynamicRoots.add(trap.obj);
+    for (const ball of this.skyBalls) dynamicRoots.add(ball.obj);
+
+    const walk = (obj: THREE.Object3D, underDynamic: boolean) => {
+      const isDyn = underDynamic || dynamicRoots.has(obj) || obj instanceof THREE.SkinnedMesh || obj instanceof THREE.Bone;
+      obj.matrixAutoUpdate = obj === visualScene || isDyn;
+      for (const child of obj.children) walk(child, isDyn);
+    };
+    walk(visualScene, false);
   }
 
   private initVolcanoTraps(visualScene: THREE.Group): void {
@@ -1190,6 +1220,7 @@ export class GameEngine {
       this.trackActors = new TrackActors(loaded.visualScene, loaded.meta, this.collision, this.graph);
       this.initIceCrushers(loaded);
       if (!trial) this.initVolcanoTraps(loaded.visualScene);
+      this.freezeStaticTrackMatrices(loaded.visualScene);
       this.pirateCannons = !trial && loaded.meta.id === 'pirate_ship'
         ? new PirateCannons(this.scene, this.loader, this.collision, this.graph)
         : null;
@@ -1406,6 +1437,7 @@ export class GameEngine {
       this.trackActors = new TrackActors(loaded.visualScene, loaded.meta, this.collision, this.graph);
       this.initIceCrushers(loaded);
       this.initVolcanoTraps(loaded.visualScene);
+      this.freezeStaticTrackMatrices(loaded.visualScene);
       this.pirateCannons = loaded.meta.id === 'pirate_ship'
         ? new PirateCannons(this.scene, this.loader, this.collision, this.graph)
         : null;
@@ -1625,6 +1657,7 @@ export class GameEngine {
       this.trackActors = new TrackActors(loaded.visualScene, loaded.meta, this.collision, this.graph);
       this.initIceCrushers(loaded);
       this.initVolcanoTraps(loaded.visualScene);
+      this.freezeStaticTrackMatrices(loaded.visualScene);
       this.pirateCannons = loaded.meta.id === 'pirate_ship'
         ? new PirateCannons(this.scene, this.loader, this.collision, this.graph)
         : null;
@@ -1807,6 +1840,7 @@ export class GameEngine {
       this.trackActors = new TrackActors(loaded.visualScene, loaded.meta, this.collision, this.graph);
       this.initIceCrushers(loaded);
       this.initVolcanoTraps(loaded.visualScene);
+      this.freezeStaticTrackMatrices(loaded.visualScene);
       this.pirateCannons = loaded.meta.id === 'pirate_ship'
         ? new PirateCannons(this.scene, this.loader, this.collision, this.graph)
         : null;
@@ -1923,6 +1957,8 @@ export class GameEngine {
     this.prevKartBoosts.clear();
     this.shellFlybyCooldowns.clear();
     this.battleFeedCooldown = 0;
+    this.turnHintCacheKey = '';
+    this.turnHintCacheValue = null;
   }
 
   public getMinimapSetupData(): MinimapSetupData | null {
@@ -2918,6 +2954,7 @@ export class GameEngine {
   private startLoop(): void {
     this.lastFrameMs = performance.now();
     let firstPersonKart: KartEntity | undefined;
+    let prevFirstPersonKart: KartEntity | undefined;
     const tick = (nowMs: number) => {
       this.rafId = requestAnimationFrame(tick);
       if (this.contextLost) return;
@@ -2953,6 +2990,7 @@ export class GameEngine {
 
       if (!this.isRacing || !this.activeTrack || !this.collision || !this.graph) {
         firstPersonKart = undefined;
+        prevFirstPersonKart = undefined;
         this.renderer.render(this.scene, this.camera);
         return;
       }
@@ -3428,7 +3466,9 @@ export class GameEngine {
 
         const alpha = canMove ? Math.min(1, this.physicsAccum / fixedDt) : 1;
         for (const k of this.karts) {
-          k.syncVisual(rawDt, alpha);
+          const skipDriver = k === prevFirstPersonKart;
+          const throttleDriver = !k.isPlayer && k.renderPos.distanceToSquared(this.camera.position) > 55 * 55;
+          k.syncVisual(rawDt, alpha, skipDriver, throttleDriver);
           if (!canMove || this.isPaused) continue;
           this.drivingFeedback.sample(k, this.totalElapsed, effect => {
             this.vfx?.emitDrivingFeedback(k, effect);
@@ -3565,6 +3605,7 @@ export class GameEngine {
             );
             if (firstPerson) firstPersonKart = viewKart;
           }
+          prevFirstPersonKart = firstPersonKart;
 
           if (!this.isSpectating && !viewKart.finished) {
             const speedRatio = Math.abs(viewKart.forwardSpeed) / Math.max(1, viewKart.car.stats.maxSpeed);
@@ -3574,25 +3615,59 @@ export class GameEngine {
           }
 
           const speedKmh = Math.round(Math.abs(viewKart.forwardSpeed) * 4.2);
-          const minimapUpdate: MinimapUpdateData = {
-            racers: this.karts.map((k) => ({
-              id: k.id,
-              charId: k.character.id,
-              isHero: k.id === viewKart.id,
-              x: k.renderPos.x,
-              z: k.renderPos.z,
-              yaw: k.renderYaw,
-              edgeIndex: this.graph!.hasElevation && k.controlType === 'remote'
-                ? this.graph!.projectPosition(k.renderPos.x, k.renderPos.z, k.renderPos.y).edgeIndex : k.currentEdge,
-            })),
-            itemBoxes: this.itemSystem?.getActiveItemBoxPositions() ?? [],
-            blueShells: this.itemSystem?.getActiveBlueShellPositions() ?? [],
-          };
+          const minimapRacers = this.minimapRacers;
+          const karts = this.karts;
+          const graph = this.graph!;
+          const hasElev = graph.hasElevation;
+          for (let i = 0; i < karts.length; i++) {
+            const k = karts[i];
+            const edgeIndex = hasElev && k.controlType === 'remote'
+              ? graph.projectPosition(k.renderPos.x, k.renderPos.z, k.renderPos.y).edgeIndex
+              : k.currentEdge;
+            let entry = minimapRacers[i];
+            if (!entry) {
+              entry = {
+                id: k.id,
+                charId: k.character.id,
+                isHero: k.id === viewKart.id,
+                x: k.renderPos.x,
+                z: k.renderPos.z,
+                yaw: k.renderYaw,
+                edgeIndex,
+              };
+              minimapRacers.push(entry);
+            } else {
+              entry.id = k.id;
+              entry.charId = k.character.id;
+              entry.isHero = k.id === viewKart.id;
+              entry.x = k.renderPos.x;
+              entry.z = k.renderPos.z;
+              entry.yaw = k.renderYaw;
+              entry.edgeIndex = edgeIndex;
+            }
+          }
+          minimapRacers.length = karts.length;
+          if (this.itemSystem) {
+            this.itemSystem.fillActiveItemBoxPositions(this.minimapBoxes);
+            this.itemSystem.fillActiveBlueShellPositions(this.minimapShells);
+          } else {
+            this.minimapBoxes.length = 0;
+            this.minimapShells.length = 0;
+          }
+          const minimapUpdate = this.minimapUpdate;
 
-          const turnHint =
-            this.turnHintEnabled && !this.isSpectating && canMove
-              ? this.graph.getUpcomingTurnHint(viewKart.currentEdge, viewKart.pos.x, viewKart.pos.z)
-              : null;
+          let turnHint: ReturnType<RaceGraph['getUpcomingTurnHint']> = null;
+          if (this.turnHintEnabled && !this.isSpectating && canMove) {
+            const hintKey = `${viewKart.currentEdge}:${Math.floor(viewKart.pos.x / 3)}:${Math.floor(viewKart.pos.z / 3)}`;
+            if (hintKey !== this.turnHintCacheKey) {
+              this.turnHintCacheKey = hintKey;
+              this.turnHintCacheValue = this.graph.getUpcomingTurnHint(viewKart.currentEdge, viewKart.pos.x, viewKart.pos.z);
+            }
+            turnHint = this.turnHintCacheValue;
+          } else if (this.turnHintCacheKey) {
+            this.turnHintCacheKey = '';
+            this.turnHintCacheValue = null;
+          }
           this.landingGuide ??= new LandingGuide(this.scene, this.activeTrack.meta, this.graph, this.collision);
           const landingCue = this.landingGuide.update(viewKart,
             this.turnHintEnabled && !this.isSpectating && !this.isPaused && !this.isFinished && canMove, this.totalElapsed);
@@ -3850,6 +3925,7 @@ export class GameEngine {
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h, false);
     this.ultraRenderer.resize(w, h);
+    this.raceWeather?.resize(h);
   };
 
   private handleCanvasPointerDown = (e: PointerEvent) => {

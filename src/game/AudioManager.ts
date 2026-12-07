@@ -90,6 +90,12 @@ export class AudioManager {
   private cueMix: DynamicsCompressorNode | null = null;
   private drivingMix: GainNode | null = null;
   private nitro?: { source: AudioBufferSourceNode; gain: GainNode };
+  private lastEngineUpdateMs = -Infinity;
+  private lastEngineSpeed = -1;
+  private lastEngineBoost = false;
+  private lastEnginePaused = false;
+  private readonly engineVols: [number, number, number] = [0, 0, 0];
+  private readonly engineRates: [number, number, number] = [0, 0, 0];
 
   public settings: AudioSettings = {
     masterVolume: 0.8,
@@ -768,6 +774,8 @@ export class AudioManager {
   }
 
   setEngineVehicle(car: CarInfo, edition: GameEdition): void {
+    this.lastEngineUpdateMs = -Infinity;
+    this.lastEngineSpeed = -1;
     const editionChanged = this.engineEdition !== edition;
     this.engineEdition = edition;
     this.timbre = engineTimbre(car);
@@ -835,6 +843,10 @@ export class AudioManager {
     if (!this.ctx || !this.engineGain) return;
     const now = this.ctx.currentTime;
     if (paused || this.settings.muted) {
+      if (this.lastEnginePaused) return;
+      this.lastEnginePaused = true;
+      this.lastEngineSpeed = -1;
+      this.lastEngineUpdateMs = -Infinity;
       this.nitro?.gain.gain.setTargetAtTime(0, now, .045);
       this.engineGain.gain.setTargetAtTime(0, now, 0.05);
       for (const band of this.engineBands) {
@@ -843,6 +855,20 @@ export class AudioManager {
       return;
     }
     const clamped = Math.min(1.45, Math.max(0, speedRatio));
+    const nowMs = performance.now();
+    if (
+      !this.lastEnginePaused &&
+      this.lastEngineBoost === isBoosting &&
+      nowMs - this.lastEngineUpdateMs < 32 &&
+      Math.abs(clamped - this.lastEngineSpeed) < 0.006
+    ) {
+      return;
+    }
+    this.lastEnginePaused = false;
+    this.lastEngineBoost = isBoosting;
+    this.lastEngineSpeed = clamped;
+    this.lastEngineUpdateMs = nowMs;
+
     if (isBoosting && !this.nitro && this.drivingMix) {
       const source = this.ctx.createBufferSource();
       source.buffer = this.treadBuffer(this.ctx, 'nitro');
@@ -860,11 +886,14 @@ export class AudioManager {
     if (sampled) {
       // Crossfade Engine_D (idle/low), Engine_E (mid), Engine_F (high RPM/boost)
       const t = Math.min(1, clamped / 1.15);
-      const dVol = Math.max(0.02, (1 - t * 1.35)) * (0.14 - timbre.color * 0.08);
-      const eVol = Math.max(0, 1 - Math.abs(t - 0.52) * 2.1) * 0.18;
-      const fVol = (Math.max(0, (t - 0.35) * 1.4) + (isBoosting ? 0.35 : 0)) * (0.16 + timbre.color * 0.10);
-      const vols = [dVol, eVol, fVol];
-      const rates = [0.72 + t * 0.65, 0.78 + t * 0.85, 0.82 + t * 1.05 + (isBoosting ? 0.25 : 0)];
+      const vols = this.engineVols;
+      const rates = this.engineRates;
+      vols[0] = Math.max(0.02, (1 - t * 1.35)) * (0.14 - timbre.color * 0.08);
+      vols[1] = Math.max(0, 1 - Math.abs(t - 0.52) * 2.1) * 0.18;
+      vols[2] = (Math.max(0, (t - 0.35) * 1.4) + (isBoosting ? 0.35 : 0)) * (0.16 + timbre.color * 0.10);
+      rates[0] = 0.72 + t * 0.65;
+      rates[1] = 0.78 + t * 0.85;
+      rates[2] = 0.82 + t * 1.05 + (isBoosting ? 0.25 : 0);
       for (let i = 0; i < 3; i++) {
         this.engineBands[i].gain.gain.setTargetAtTime(vols[i], now, 0.06);
         this.engineBands[i].source.playbackRate.setTargetAtTime(rates[i] * timbre.pitch, now, 0.07);
@@ -886,6 +915,9 @@ export class AudioManager {
   }
 
   stopEngine(): void {
+    this.lastEngineUpdateMs = -Infinity;
+    this.lastEngineSpeed = -1;
+    this.lastEnginePaused = false;
     this.stopDrift();
     this.setDrillVolume(0);
     this.stopSampledEngine();

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { TrackMeta } from '../types';
 import type { KartEntity } from './KartPhysics';
 import type { RaceGraph } from './RaceGraph';
-import type { TrackCollision } from './TrackCollision';
+import type { GroundHit, TrackCollision } from './TrackCollision';
 
 export type LandingCue = { kind: 'landing' | 'crest'; distance: number };
 const CREST_STEPS = [6, 12, 18, 24, 30, 36];
@@ -18,6 +18,8 @@ export class LandingGuide {
   private readonly routePoint = { pos: new THREE.Vector3(), tangentX: 0, tangentZ: 0 };
   private readonly sweepStart = new THREE.Vector3();
   private readonly sweepEnd = new THREE.Vector3();
+  private readonly crestGroundHit: GroundHit = { hit: false, y: -999, surface: 'air', normal: new THREE.Vector3(0, 1, 0) };
+  private readonly showGroundHit: GroundHit = { hit: false, y: -999, surface: 'air', normal: new THREE.Vector3(0, 1, 0) };
   private nextSample = -Infinity;
   private cue: LandingCue | null = null;
 
@@ -72,12 +74,13 @@ export class LandingGuide {
     let lastY = kart.pos.y;
     for (const step of CREST_STEPS) {
       const { pos } = this.graph.getMainLoopPointAtS(kart.trackS + step, this.routePoint);
-      const road = this.collision.raycastRoadColumn(pos.x, pos.z, lastY);
+      const road = this.collision.raycastRoadColumn(pos.x, pos.z, lastY, this.crestGroundHit);
       if (!road.hit || Math.abs(road.y - lastY) > 4) break;
-      if (step > 6 && road.y - lastY < 0.25 && this.show(pos.setY(road.y), 0xffcb70, false)) {
+      const roadY = road.y;
+      if (step > 6 && roadY - lastY < 0.25 && this.show(pos.setY(roadY), 0xffcb70, false)) {
         return { kind: 'crest', distance: step };
       }
-      lastY = road.y;
+      lastY = roadY;
     }
     return null;
   }
@@ -86,7 +89,7 @@ export class LandingGuide {
     const cap = allowMushroom && this.collision.sweepMushroomLanding(
       this.sweepStart.copy(target).setY(target.y + 0.9), this.sweepEnd.copy(target).setY(target.y - 0.9),
     );
-    const floor = cap || this.collision.raycastRoadColumn(target.x, target.z, target.y);
+    const floor = cap || this.collision.raycastRoadColumn(target.x, target.z, target.y, this.showGroundHit);
     if (!floor.hit || Math.abs(floor.y - target.y) > 1 || floor.normal.y < 0.55 ||
       (floor.surface !== 'road' && floor.surface !== 'boost')) return false;
     this.marker.position.set(target.x, floor.y + 0.075, target.z);

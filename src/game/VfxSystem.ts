@@ -259,6 +259,7 @@ export class VfxSystem {
     for (let i = 0; i < MAX_POOL_SIZE; i++) {
       const m = new THREE.Mesh(this.sparkGeo, this.boostMat);
       m.visible = false;
+      m.matrixAutoUpdate = false;
       this.group.add(m);
       this.particles.push({
         mesh: m,
@@ -415,6 +416,7 @@ export class VfxSystem {
     slot.mesh.position.set(x, y, z);
     slot.mesh.rotation.set(0, 0, 0);
     slot.mesh.scale.setScalar(scale);
+    slot.mesh.updateMatrix();
     slot.mesh.visible = true;
   }
 
@@ -1012,6 +1014,7 @@ export class VfxSystem {
             p.mesh.rotateZ(i * 0.43 + p.life * 0.9);
           }
         }
+        p.mesh.updateMatrix();
       }
     }
   }

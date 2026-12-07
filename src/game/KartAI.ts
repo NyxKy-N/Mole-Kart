@@ -122,6 +122,7 @@ export class KartAI {
   private cachedGraph: RaceGraph | null = null;
   private boxSampleCache = new WeakMap<ItemBoxTarget, ProgressSample>();
   private padSampleCache = new WeakMap<object, ProgressSample>();
+  private readonly scratchLookahead = { x: 0, z: 0, tangentX: 0, tangentZ: 0, maxSpeed: null as number | null };
 
   constructor(private slotIndex: number, difficulty: AiDifficulty = 'normal', mirrored = false) {
     const lanes = [-3.2, 2.8, -1.6, 1.8, 0.2];
@@ -328,8 +329,15 @@ export class KartAI {
     }
 
     const aimDistance = this.boxTarget ? Math.min(lookDist, Math.max(3, this.boxTarget.distance)) : lookDist;
-    const target = graph.getLookaheadTarget(kart.currentEdge, kart.pos.x, kart.pos.z,
-      launch ? Math.min(aimDistance, launchAhead) : aimDistance, launch ? 0 : targetLane, !ctx?.courseLaunches);
+    const target = graph.getLookaheadTarget(
+      kart.currentEdge,
+      kart.pos.x,
+      kart.pos.z,
+      launch ? Math.min(aimDistance, launchAhead) : aimDistance,
+      launch ? 0 : targetLane,
+      !ctx?.courseLaunches,
+      this.scratchLookahead,
+    );
     if (launch && kart.grounded) {
       const weight = Math.max(0.36, Math.min(1, (37 - launchAhead) / 22));
       target.x += (launch.pos[0] - target.x) * weight;
@@ -353,7 +361,7 @@ export class KartAI {
       const brake = braking && !this.drivingDebug?.braking
         ? { x: kart.pos.x, y: kart.pos.y, z: kart.pos.z } : this.drivingDebug?.brake;
       this.drivingDebug = {
-        target,
+        target: { x: target.x, z: target.z },
         action: launch ? 'jump' : this.boxTarget ? 'box' : this.mergeTime > 0 ? 'merge' : 'racing',
         brake,
         braking,

@@ -84,7 +84,12 @@ export class RaceWeather {
     this.points = new THREE.Points(geo, material);
     this.points.name = 'race-weather';
     this.points.frustumCulled = false;
+    this.resize(typeof window !== 'undefined' ? window.innerHeight : 760);
     scene.add(this.points);
+  }
+
+  public resize(height: number): void {
+    this.points.material.uniforms.uScale.value = Math.max(1, height) * 0.55;
   }
 
   static create(scene: THREE.Scene, track: string, loader?: AssetLoader): RaceWeather | undefined {
@@ -117,7 +122,6 @@ export class RaceWeather {
     const uniforms = this.points.material.uniforms;
     uniforms.uWindOffset.value = this.windOffset;
     uniforms.uElapsed.value = elapsed;
-    uniforms.uScale.value = (typeof window !== 'undefined' ? window.innerHeight * 0.55 : 420);
     this.points.position.copy(center);
   }
 

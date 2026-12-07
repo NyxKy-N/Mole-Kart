@@ -203,6 +203,8 @@ export class KartEntity {
   public totalProgress = 0;
   public passedHalf = false;
   public passedLate = false;
+  private driverAnimAccum = 0;
+  private driverAnimParity = false;
   public wrongWay = false;
   public rank = 1;
   public finished = false;
@@ -268,6 +270,13 @@ export class KartEntity {
     surface: 'air',
     normal: new THREE.Vector3(0, 1, 0),
   };
+  private readonly scratchEdgeGroundHit: { hit: boolean; y: number; surface: SurfaceType; normal: THREE.Vector3 } = {
+    hit: false,
+    y: -999,
+    surface: 'air',
+    normal: new THREE.Vector3(0, 1, 0),
+  };
+  private readonly scratchLookahead = { x: 0, z: 0, tangentX: 0, tangentZ: 0, maxSpeed: null as number | null };
   private driftSwitchTimer = 0;
   private driftHopBuffer = 0;
   private driftSlideAngle = 0;
@@ -719,7 +728,7 @@ export class KartEntity {
         this.triggerSpinout(0.65);
       } else if (progress === 1) {
         this.guidedJump = undefined;
-        const road = collision.raycastRoadColumn(this.pos.x, this.pos.z, this.pos.y);
+        const road = collision.raycastRoadColumn(this.pos.x, this.pos.z, this.pos.y, this.scratchGroundHit);
         if (road.hit && Math.abs(road.y - this.pos.y) < 1.8) {
           this.pos.y = road.y;
           this.grounded = true;
@@ -786,7 +795,7 @@ export class KartEntity {
     if (this.autopilotTimer > 0) {
       const sample = graph.projectPosition(this.pos.x, this.pos.z, this.pos.y, false, this.currentEdge);
       this.currentEdge = sample.edgeIndex;
-      const target = graph.getLookaheadTarget(this.currentEdge, this.pos.x, this.pos.z, 18, 0, true);
+      const target = graph.getLookaheadTarget(this.currentEdge, this.pos.x, this.pos.z, 18, 0, true, this.scratchLookahead);
       const desiredYaw = Math.atan2(target.x - this.pos.x, target.z - this.pos.z);
       const diff = wrapAngleRad(desiredYaw - this.yaw);
       this.yaw += Math.max(-5 * dt, Math.min(5 * dt, diff * 6 * dt));
@@ -1279,13 +1288,13 @@ export class KartEntity {
   }
 
   private recoveryGround(pos: THREE.Vector3, collision: TrackCollision, avoid?: RecoveryHazard) {
-    const hit = collision.raycastRoadColumn(pos.x, pos.z, pos.y);
+    const hit = collision.raycastRoadColumn(pos.x, pos.z, pos.y, this.scratchGroundHit);
     if (!hit.hit || hit.normal.y < 0.55 || Math.abs(hit.y - pos.y) > 0.85) return;
     const target = pos.clone().setY(hit.y + 0.14);
     if (avoid?.(target) || !collision.isClearOfPlacedModels(target) ||
       collision.resolveWalls(target.clone(), new THREE.Vector3(), 1.05)) return;
     for (const [dx, dz] of [[0.75, 0], [-0.75, 0], [0, 0.75], [0, -0.75]]) {
-      const edge = collision.raycastRoadColumn(pos.x + dx, pos.z + dz, hit.y);
+      const edge = collision.raycastRoadColumn(pos.x + dx, pos.z + dz, hit.y, this.scratchEdgeGroundHit);
       if (!edge.hit || Math.abs(edge.y - hit.y) > 1.3) return;
     }
     return { target, hit };
@@ -1325,7 +1334,7 @@ export class KartEntity {
       return;
     }
     const fallback = graph.getNearestRecoverPoint(this.pos, this.trackS);
-    const roadHit = collision.raycastRoadColumn(fallback.pos.x, fallback.pos.z, fallback.pos.y);
+    const roadHit = collision.raycastRoadColumn(fallback.pos.x, fallback.pos.z, fallback.pos.y, this.scratchEdgeGroundHit);
     const fallbackY = roadHit.hit ? roadHit.y : (graph.hasElevation ? fallback.pos.y : this.lastRecoverPos.y);
     const fallbackTarget = new THREE.Vector3(fallback.pos.x, fallbackY + 0.18, fallback.pos.z);
     const fallbackRoute = graph.projectPosition(fallbackTarget.x, fallbackTarget.z, fallbackTarget.y);
@@ -1448,7 +1457,7 @@ export class KartEntity {
     }
   }
 
-  public syncVisual(dt: number, alpha = 1): void {
+  public syncVisual(dt: number, alpha = 1, skipDriverAnim = false, throttleDriver = false): void {
     const { root, chassisGroup, driverAnimator, frontWheels, rearWheels, steeringWheel } = this.visual;
     const t = Math.max(0, Math.min(1, alpha));
     this.renderPos.lerpVectors(this.prevPos, this.pos, t);
@@ -1518,16 +1527,39 @@ export class KartEntity {
       );
     }
 
-    driverAnimator.updateDriving(dt, {
-      steer: this.steerVisual,
-      drift: this.controlType === 'remote' ? this.driftDir : this.driftBlend,
-      speed: this.forwardSpeed,
-      boosting: this.boostTimer > 0,
-      grounded: this.grounded,
-      hit: this.spinoutTimer > 0 || this.launchTimer > 0 || this.scaleFlatTimer > 0,
-      finished: this.finished,
-      rank: this.rank,
-    });
+    if (skipDriverAnim) {
+      this.driverAnimAccum = 0;
+    } else if (throttleDriver) {
+      this.driverAnimAccum = Math.min(0.2, this.driverAnimAccum + dt);
+      this.driverAnimParity = !this.driverAnimParity;
+      if (this.driverAnimParity) {
+        const animDt = this.driverAnimAccum;
+        this.driverAnimAccum = 0;
+        driverAnimator.updateDriving(animDt, {
+          steer: this.steerVisual,
+          drift: this.controlType === 'remote' ? this.driftDir : this.driftBlend,
+          speed: this.forwardSpeed,
+          boosting: this.boostTimer > 0,
+          grounded: this.grounded,
+          hit: this.spinoutTimer > 0 || this.launchTimer > 0 || this.scaleFlatTimer > 0,
+          finished: this.finished,
+          rank: this.rank,
+        });
+      }
+    } else {
+      const animDt = dt + this.driverAnimAccum;
+      this.driverAnimAccum = 0;
+      driverAnimator.updateDriving(animDt, {
+        steer: this.steerVisual,
+        drift: this.controlType === 'remote' ? this.driftDir : this.driftBlend,
+        speed: this.forwardSpeed,
+        boosting: this.boostTimer > 0,
+        grounded: this.grounded,
+        hit: this.spinoutTimer > 0 || this.launchTimer > 0 || this.scaleFlatTimer > 0,
+        finished: this.finished,
+        rank: this.rank,
+      });
+    }
 
     // Wheels (inside car/root with -90 deg X rotation: Z = chassis UP yaw steer, X = wheel spin)
     // ZYX Euler applies Z yaw first around chassis UP, then X spin around steered axle.

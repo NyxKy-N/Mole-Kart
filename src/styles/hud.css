@@ -27,16 +27,14 @@
   padding: 0.34rem 0.62rem;
   border-radius: 14px;
   border: 1.5px solid rgba(255, 255, 255, 0.22);
-  background: rgba(12, 22, 42, 0.72);
-  backdrop-filter: blur(4px);
+  background: rgba(12, 22, 42, 0.82);
 }
 
 .hud-timer-box {
   padding: 0.34rem 0.78rem;
   border-radius: 12px;
   border: 1.5px solid rgba(255, 255, 255, 0.2);
-  background: rgba(12, 22, 42, 0.72);
-  backdrop-filter: blur(4px);
+  background: rgba(12, 22, 42, 0.82);
 }
 
 .hud-minimap-box {

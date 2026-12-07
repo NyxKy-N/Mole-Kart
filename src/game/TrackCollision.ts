@@ -527,7 +527,7 @@ export class TrackCollision {
     return { hit: true, y: bestY, normal: bestNormal.normalize(), surface: bestSurface };
   }
 
-  public raycastRoadColumn(x: number, z: number, preferredY?: number): GroundHit {
+  public raycastRoadColumn(x: number, z: number, preferredY?: number, output?: GroundHit): GroundHit {
     const startY = this.worldBounds.max.y + 30;
     const totalSpan = this.worldBounds.max.y - this.worldBounds.min.y + 60;
     this.tmpOrigin.set(x, startY, z);
@@ -540,7 +540,7 @@ export class TrackCollision {
     let bestHit = false;
     let bestY = -Infinity;
     let bestScore = Infinity;
-    const bestNormal = new THREE.Vector3(0, 1, 0);
+    const bestNormal = output ? output.normal.set(0, 1, 0) : new THREE.Vector3(0, 1, 0);
     let bestSurface: SurfaceType = 'air';
 
     const testMesh = (mesh: THREE.Mesh | null, surface: SurfaceType) => {
@@ -572,7 +572,21 @@ export class TrackCollision {
     }
 
     if (!bestHit) {
-      return { hit: false, y: -999, normal: new THREE.Vector3(0, 1, 0), surface: 'air' };
+      if (output) {
+        output.hit = false;
+        output.y = -999;
+        output.normal.set(0, 1, 0);
+        output.surface = 'air';
+        return output;
+      }
+      return { hit: false, y: -999, normal: bestNormal.set(0, 1, 0), surface: 'air' };
+    }
+    if (output) {
+      output.hit = true;
+      output.y = bestY;
+      output.normal.normalize();
+      output.surface = bestSurface;
+      return output;
     }
     return { hit: true, y: bestY, normal: bestNormal.normalize(), surface: bestSurface };
   }

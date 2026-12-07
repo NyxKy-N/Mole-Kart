@@ -11,6 +11,18 @@ interface RacerMarkerNodes {
   height: HTMLElement;
   charId: number;
   isHero: boolean;
+  hidden?: boolean;
+  left?: string;
+  top?: string;
+  layer?: number;
+  arrowTransform?: string;
+}
+
+interface PooledMarkerSlot {
+  el: HTMLElement;
+  visible: boolean;
+  left: string;
+  top: string;
 }
 
 type MapEdge = MinimapSetupData['route'][number];
@@ -67,8 +79,8 @@ export class MinimapHUD {
   private readonly layerKey: HTMLElement;
   private layers: Layer[] = [];
   private readonly racerNodes = new Map<number, RacerMarkerNodes>();
-  private readonly itemBoxPool: HTMLElement[] = [];
-  private readonly blueShellPool: HTMLElement[] = [];
+  private readonly itemBoxPool: PooledMarkerSlot[] = [];
+  private readonly blueShellPool: PooledMarkerSlot[] = [];
   private startLineEl: HTMLElement | null = null;
   private bounds: { minX: number; minZ: number; spanX: number; spanZ: number } | null = null;
   private headSrc(charId: number, isHero: boolean): string {
@@ -211,36 +223,51 @@ export class MinimapHUD {
     const activeBoxes = data.itemBoxes;
     for (let i = 0; i < activeBoxes.length; i++) {
       const box = activeBoxes[i];
-      let el = this.itemBoxPool[i];
-      if (!el) {
-        el = document.createElement('div');
+      let slot = this.itemBoxPool[i];
+      if (!slot) {
+        const el = document.createElement('div');
         el.className = 'minimap-itembox';
         this.markersLayer.insertBefore(el, this.startLineEl ? this.startLineEl.nextSibling : null);
-        this.itemBoxPool.push(el);
+        slot = { el, visible: true, left: '', top: '' };
+        this.itemBoxPool.push(slot);
       }
-      if (!box.active) {
-        el.style.display = 'none';
-        continue;
-      }
-      const pos = this.project(box.x, box.z);
+      const pos = box.active ? this.project(box.x, box.z) : null;
       if (!pos) {
-        el.style.display = 'none';
+        if (slot.visible) {
+          slot.visible = false;
+          slot.el.style.display = 'none';
+        }
         continue;
       }
-      el.style.display = '';
-      el.style.left = `${pos[0].toFixed(2)}%`;
-      el.style.top = `${pos[1].toFixed(2)}%`;
+      if (!slot.visible) {
+        slot.visible = true;
+        slot.el.style.display = '';
+      }
+      const left = `${pos[0].toFixed(2)}%`;
+      const top = `${pos[1].toFixed(2)}%`;
+      if (slot.left !== left) {
+        slot.left = left;
+        slot.el.style.left = left;
+      }
+      if (slot.top !== top) {
+        slot.top = top;
+        slot.el.style.top = top;
+      }
     }
     for (let i = activeBoxes.length; i < this.itemBoxPool.length; i++) {
-      this.itemBoxPool[i].style.display = 'none';
+      const slot = this.itemBoxPool[i];
+      if (slot.visible) {
+        slot.visible = false;
+        slot.el.style.display = 'none';
+      }
     }
 
     // Live blue shell markers
     const shells = data.blueShells;
     for (let i = 0; i < shells.length; i++) {
-      let el = this.blueShellPool[i];
-      if (!el) {
-        el = document.createElement('div');
+      let slot = this.blueShellPool[i];
+      if (!slot) {
+        const el = document.createElement('div');
         el.className = 'minimap-blueshell';
         const img = document.createElement('img');
         img.src = getPropIconPath('TORTOISE_BLUE');
@@ -249,19 +276,38 @@ export class MinimapHUD {
         img.draggable = false;
         el.appendChild(img);
         this.markersLayer.appendChild(el);
-        this.blueShellPool.push(el);
+        slot = { el, visible: true, left: '', top: '' };
+        this.blueShellPool.push(slot);
       }
       const pos = this.project(shells[i].x, shells[i].z);
       if (!pos) {
-        el.style.display = 'none';
+        if (slot.visible) {
+          slot.visible = false;
+          slot.el.style.display = 'none';
+        }
         continue;
       }
-      el.style.display = '';
-      el.style.left = `${pos[0].toFixed(2)}%`;
-      el.style.top = `${pos[1].toFixed(2)}%`;
+      if (!slot.visible) {
+        slot.visible = true;
+        slot.el.style.display = '';
+      }
+      const left = `${pos[0].toFixed(2)}%`;
+      const top = `${pos[1].toFixed(2)}%`;
+      if (slot.left !== left) {
+        slot.left = left;
+        slot.el.style.left = left;
+      }
+      if (slot.top !== top) {
+        slot.top = top;
+        slot.el.style.top = top;
+      }
     }
     for (let i = shells.length; i < this.blueShellPool.length; i++) {
-      this.blueShellPool[i].style.display = 'none';
+      const slot = this.blueShellPool[i];
+      if (slot.visible) {
+        slot.visible = false;
+        slot.el.style.display = 'none';
+      }
     }
 
     // Racer head markers
@@ -280,28 +326,49 @@ export class MinimapHUD {
           node.arrow = document.createElement('div');
           node.arrow.className = 'minimap-hero-arrow';
           node.arrow.style.transform = 'translate(-50%, -50%) translateY(var(--minimap-arrow-r, -13px))';
+          node.arrowTransform = undefined;
           node.root.appendChild(node.arrow);
         } else if (!r.isHero && node.arrow) {
           node.arrow.remove();
           node.arrow = null;
+          node.arrowTransform = undefined;
         }
       }
 
       const pos = this.project(r.x, r.z);
-      node.root.hidden = !pos;
+      const hidden = !pos;
+      if (node.hidden !== hidden) {
+        node.hidden = hidden;
+        node.root.hidden = hidden;
+      }
       if (!pos) continue;
-      node.root.style.left = `${pos[0].toFixed(2)}%`;
-      node.root.style.top = `${pos[1].toFixed(2)}%`;
+      const left = `${pos[0].toFixed(2)}%`;
+      const top = `${pos[1].toFixed(2)}%`;
+      if (node.left !== left) {
+        node.left = left;
+        node.root.style.left = left;
+      }
+      if (node.top !== top) {
+        node.top = top;
+        node.root.style.top = top;
+      }
       const layer = this.layers[r.edgeIndex ?? -1] ?? 0;
-      node.height.hidden = layer === 0;
-      if (layer && node.height.textContent !== layerStyles[layer].label) {
-        node.height.textContent = layerStyles[layer].label;
-        node.height.style.color = layerStyles[layer].color;
+      if (node.layer !== layer) {
+        node.layer = layer;
+        node.height.hidden = layer === 0;
+        if (layer) {
+          node.height.textContent = layerStyles[layer].label;
+          node.height.style.color = layerStyles[layer].color;
+        }
       }
 
       if (r.isHero && node.arrow) {
         const deg = (Math.atan2(Math.sin(r.yaw), -Math.cos(r.yaw)) * 180) / Math.PI;
-        node.arrow.style.transform = `translate(-50%, -50%) rotate(${deg.toFixed(1)}deg) translateY(var(--minimap-arrow-r, -13px))`;
+        const transform = `translate(-50%, -50%) rotate(${deg.toFixed(1)}deg) translateY(var(--minimap-arrow-r, -13px))`;
+        if (node.arrowTransform !== transform) {
+          node.arrowTransform = transform;
+          node.arrow.style.transform = transform;
+        }
       }
     }
   }

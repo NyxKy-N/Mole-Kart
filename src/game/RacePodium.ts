@@ -17,6 +17,28 @@ export class RacePodium {
   private readonly pendingEntries: { winner: KartEntity; height: number; x: number; index: number }[] = [];
   private elapsed = 0;
   private lastAspect = 0;
+  private cachedLeft = 0;
+  private cachedBottom = 0;
+  private cachedW = 0;
+  private cachedH = 0;
+  private cachedWinW = 0;
+  private cachedWinH = 0;
+  private resizeObserver: ResizeObserver | null = null;
+  private readonly onWindowResize = (): void => {
+    this.syncViewportSize();
+  };
+
+  private syncViewportSize(): void {
+    const rect = this.viewport.getBoundingClientRect();
+    this.cachedLeft = rect.left;
+    this.cachedBottom = rect.bottom;
+    this.cachedW = rect.width;
+    this.cachedH = rect.height;
+    if (typeof window !== 'undefined') {
+      this.cachedWinW = window.innerWidth;
+      this.cachedWinH = window.innerHeight;
+    }
+  }
 
   constructor(private readonly viewport: HTMLElement, winners: KartEntity[]) {
     this.scene.background = new THREE.Color(0x132242);
@@ -92,6 +114,14 @@ export class RacePodium {
       }
     });
     this.viewport.classList.remove('hidden');
+    this.syncViewportSize();
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(() => this.syncViewportSize());
+      this.resizeObserver.observe(this.viewport);
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('resize', this.onWindowResize);
+    }
   }
 
   private cloneWinner(winner: KartEntity, x: number, height: number): void {
@@ -107,8 +137,14 @@ export class RacePodium {
   }
 
   render(renderer: THREE.WebGLRenderer, dt: number): void {
-    const rect = this.viewport.getBoundingClientRect();
-    if (rect.width < 1 || rect.height < 1) return;
+    if (this.cachedW < 1 || this.cachedH < 1 || this.cachedWinW < 1 || this.cachedWinH < 1) {
+      this.syncViewportSize();
+    }
+    if (this.cachedW < 1 || this.cachedH < 1) return;
+    const rectLeft = this.cachedLeft;
+    const rectBottom = this.cachedBottom;
+    const rectW = this.cachedW;
+    const rectH = this.cachedH;
     if (this.pendingEntries.length > 0) {
       const next = this.pendingEntries.shift()!;
       this.cloneWinner(next.winner, next.x, next.height);
@@ -127,9 +163,9 @@ export class RacePodium {
         grounded: true, finished: p === 1, rank: i + 1,
       });
     }
-    const width = window.innerWidth;
-    const height = window.innerHeight;
-    const aspect = rect.width / rect.height;
+    const width = this.cachedWinW || window.innerWidth;
+    const height = this.cachedWinH || window.innerHeight;
+    const aspect = rectW / rectH;
     if (Math.abs(aspect - this.lastAspect) > 1e-4) {
       this.lastAspect = aspect;
       this.camera.aspect = aspect;
@@ -142,8 +178,8 @@ export class RacePodium {
     renderer.setClearColor(0x101a34);
     renderer.setViewport(0, 0, width, height);
     renderer.clear();
-    renderer.setViewport(rect.left, height - rect.bottom, rect.width, rect.height);
-    renderer.setScissor(rect.left, height - rect.bottom, rect.width, rect.height);
+    renderer.setViewport(rectLeft, height - rectBottom, rectW, rectH);
+    renderer.setScissor(rectLeft, height - rectBottom, rectW, rectH);
     renderer.setScissorTest(true);
     renderer.render(this.scene, this.camera);
     renderer.setScissorTest(false);
@@ -151,6 +187,11 @@ export class RacePodium {
   }
 
   dispose(): void {
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('resize', this.onWindowResize);
+    }
     this.pendingEntries.length = 0;
     this.viewport.classList.add('hidden');
     for (const { kart, driver } of this.entries) {

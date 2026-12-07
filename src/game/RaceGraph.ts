@@ -377,13 +377,20 @@ export class RaceGraph {
     lookAheadDist: number,
     laneOffset: number,
     allowShortcuts = true,
+    output?: { x: number; z: number; tangentX: number; tangentZ: number; maxSpeed: number | null },
   ): { x: number; z: number; tangentX: number; tangentZ: number; maxSpeed: number | null } {
+    const out = output ?? { x: 0, z: 0, tangentX: 0, tangentZ: 0, maxSpeed: null };
     const edgeIndex = allowShortcuts || this.mainEdges.has(currentEdgeIdx)
       ? currentEdgeIdx
       : this.projectPosition(x, z, undefined, true).edgeIndex;
     const startEdge = this.edges[edgeIndex];
     if (!startEdge) {
-      return { x, z, tangentX: 0, tangentZ: -1, maxSpeed: null };
+      out.x = x;
+      out.z = z;
+      out.tangentX = 0;
+      out.tangentZ = -1;
+      out.maxSpeed = null;
+      return out;
     }
 
     // Find current t on startEdge
@@ -414,13 +421,12 @@ export class RaceGraph {
     const clampedLane = Math.max(-edge.width * 0.4, Math.min(edge.width * 0.4, laneOffset));
     const destNode = this.nodes.get(edge.to);
 
-    return {
-      x: cx + rightX * clampedLane,
-      z: cz + rightZ * clampedLane,
-      tangentX: edge.dirX,
-      tangentZ: edge.dirZ,
-      maxSpeed: destNode?.maxSpeed ?? null,
-    };
+    out.x = cx + rightX * clampedLane;
+    out.z = cz + rightZ * clampedLane;
+    out.tangentX = edge.dirX;
+    out.tangentZ = edge.dirZ;
+    out.maxSpeed = destNode?.maxSpeed ?? null;
+    return out;
   }
 
   public getUpcomingTurnHint(

@@ -181,6 +181,66 @@ export class UIManager {
   private selectedEvoTier = 1;
   private theme = new ThemeManager();
   private hudControls = new HudControlsView(this.theme);
+  private coarsePointerQuery: MediaQueryList | null = null;
+  private isCoarsePointer = false;
+  private showFps = false;
+  private hudEls!: {
+    skipRaceIntro: HTMLElement | null;
+    clawFade: HTMLElement | null;
+    ghostGap: HTMLElement | null;
+    practicePanel: HTMLElement | null;
+    practiceMetrics: HTMLElement | null;
+    aiDebug: HTMLElement | null;
+    aiReadout: HTMLElement | null;
+    aiTarget: HTMLElement | null;
+    aiBrake: HTMLElement | null;
+    rankImg: HTMLImageElement;
+    rankNumber: HTMLElement;
+    lapText: HTMLElement;
+    timeText: HTMLElement;
+    chapterBar: HTMLElement | null;
+    speedNum: HTMLElement;
+    speedo: HTMLElement | null;
+    fps: HTMLElement | null;
+    ping: HTMLElement | null;
+    pingMs: HTMLElement | null;
+    spectator: HTMLElement | null;
+    specBadge: HTMLElement | null;
+    finishCountdown: HTMLElement | null;
+    finishLabel: HTMLElement | null;
+    finishSec: HTMLElement | null;
+    touchControls: HTMLElement | null;
+    tcReset: HTMLButtonElement | null;
+    tcLookback: HTMLButtonElement;
+    driftFill: HTMLElement;
+    driftBar: HTMLElement | null;
+    itemSlot: HTMLElement;
+    itemImg: HTMLImageElement;
+    itemCount: HTMLElement;
+    itemName: HTMLElement;
+    tcItem: HTMLElement | null;
+    tcItemSvg: HTMLElement | null;
+    tcItemEmpty: HTMLImageElement | null;
+    tcItemImg: HTMLImageElement | null;
+    tcItemCount: HTMLElement;
+    countdownImg: HTMLImageElement;
+    wrongWay: HTMLElement;
+    inkOverlay: HTMLElement;
+    speedLines: HTMLElement | null;
+    buffBar: HTMLElement | null;
+    buffLabel: HTMLElement | null;
+    buffFill: HTMLElement | null;
+    turnHint: HTMLElement | null;
+    turnArrow: HTMLElement | null;
+    shellWarning: HTMLElement | null;
+    shellWarnImg: HTMLImageElement | null;
+    shellWarnText: HTMLElement | null;
+    gapBar: HTMLElement | null;
+    nameplates: HTMLElement | null;
+    courseGuide: HTMLElement;
+    rearAssist: HTMLElement;
+    landingGuide: HTMLElement;
+  };
 
   constructor(private engine: GameEngine) {
     this.touchLayout = this.storage.getTouchLayout(DEFAULT_TOUCH_LAYOUT);
@@ -249,6 +309,15 @@ export class UIManager {
     this.engine.introMode = prefs.raceIntro;
     this.engine.setTurnHintEnabled(prefs.turnHint);
     this.engine.aiDebugEnabled = prefs.showAiDebug;
+    this.showFps = prefs.showFps;
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      this.coarsePointerQuery = window.matchMedia('(pointer: coarse)');
+      this.isCoarsePointer = this.coarsePointerQuery.matches;
+      this.coarsePointerQuery.addEventListener?.('change', (e) => {
+        this.isCoarsePointer = e.matches;
+      });
+    }
+    this.cacheHudElements();
 
     for (const art of document.querySelectorAll<HTMLImageElement>('.top-bar-title-img')) {
       const caption = document.createElement('span');
@@ -2441,8 +2510,8 @@ export class UIManager {
     </svg><span class="track-title-en">${escapeHtml(track.name)}</span>`;
   }
 
-  private setHudDigits(id: string, value: string): void {
-    const element = document.getElementById(id)!;
+  private setHudDigits(target: string | HTMLElement, value: string): void {
+    const element = typeof target === 'string' ? document.getElementById(target)! : target;
     if (element.getAttribute('aria-label') === value) return;
     element.setAttribute('aria-label', value);
     for (const node of [...element.childNodes]) {
@@ -3615,6 +3684,7 @@ export class UIManager {
     }
     document.getElementById('skip-race-intro')?.addEventListener('click', () => this.engine.skipIntro());
     fpsChk?.addEventListener('change', () => {
+      this.showFps = fpsChk.checked;
       this.storage.updatePreferences({ showFps: fpsChk.checked });
     });
     turnChk?.addEventListener('change', () => {
@@ -3656,7 +3726,7 @@ export class UIManager {
 
   private isMobileDevice(): boolean {
     return (
-      window.matchMedia('(pointer: coarse)').matches ||
+      this.isCoarsePointer ||
       navigator.maxTouchPoints > 0 ||
       /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
     );
@@ -3690,8 +3760,8 @@ export class UIManager {
   }
 
   private updateTouchVisibility(): void {
-    const isCoarse = window.matchMedia('(pointer: coarse)').matches;
-    const showTouch = this.touchForceShow || isCoarse;
+    this.lastTouchShown = null;
+    const showTouch = this.touchForceShow || this.isCoarsePointer;
     if (!showTouch || this.engine.isSpectating) this.releaseRearView();
     this.engine.autoDrive = showTouch;
     const tc = document.getElementById('touch-controls')!;
@@ -3957,40 +4027,122 @@ export class UIManager {
   private lastFpsText = '';
   private lastBuffKey = '';
   private lastWarnKey = '';
+  private lastPingText = '';
+  private lastPingTier = '';
+  private lastSpecText = '';
+  private lastFinishSec = '';
+  private lastFinishLabel = '';
+  private lastDriftPct = -1;
+  private lastDriftFirstPct = -1;
+  private lastItemImgSrc = '';
+  private lastTcItemImgSrc = '';
+  private lastItemCount = '';
+  private lastItemName = '';
+  private lastTcCount = '';
+  private lastCdTarget = '';
+  private lastTouchShown: boolean | null = null;
+  private lastResetLocked: boolean | null = null;
+  private lastLookbackDisabled: boolean | null = null;
+
+  private cacheHudElements(): void {
+    const driftFill = document.getElementById('hud-drift-fill')!;
+    this.hudEls = {
+      skipRaceIntro: document.getElementById('skip-race-intro'),
+      clawFade: document.getElementById('hud-claw-fade'),
+      ghostGap: document.getElementById('hud-ghost-sector'),
+      practicePanel: document.getElementById('practice-panel'),
+      practiceMetrics: document.getElementById('practice-metrics'),
+      aiDebug: document.getElementById('hud-ai-debug'),
+      aiReadout: document.getElementById('hud-ai-readout'),
+      aiTarget: document.getElementById('hud-ai-target'),
+      aiBrake: document.getElementById('hud-ai-brake'),
+      rankImg: document.getElementById('hud-rank-img') as HTMLImageElement,
+      rankNumber: document.getElementById('hud-rank-number')!,
+      lapText: document.getElementById('hud-lap-text')!,
+      timeText: document.getElementById('hud-time-text')!,
+      chapterBar: document.getElementById('hud-chapter-bar'),
+      speedNum: document.getElementById('hud-speed-num')!,
+      speedo: document.getElementById('hud-speedo'),
+      fps: document.getElementById('hud-fps'),
+      ping: document.getElementById('hud-ping'),
+      pingMs: document.getElementById('hud-ping-ms'),
+      spectator: document.getElementById('hud-spectator'),
+      specBadge: document.getElementById('spec-target-badge'),
+      finishCountdown: document.getElementById('hud-finish-countdown'),
+      finishLabel: document.getElementById('hud-finish-label'),
+      finishSec: document.getElementById('hud-finish-sec'),
+      touchControls: document.getElementById('touch-controls'),
+      tcReset: document.getElementById('tc-reset') as HTMLButtonElement | null,
+      tcLookback: document.getElementById('tc-lookback') as HTMLButtonElement,
+      driftFill,
+      driftBar: driftFill.parentElement,
+      itemSlot: document.getElementById('hud-item-slot')!,
+      itemImg: document.getElementById('hud-item-img') as HTMLImageElement,
+      itemCount: document.getElementById('hud-item-count')!,
+      itemName: document.getElementById('hud-item-name')!,
+      tcItem: document.getElementById('tc-item'),
+      tcItemSvg: document.getElementById('tc-item-svg'),
+      tcItemEmpty: document.getElementById('tc-item-empty-img') as HTMLImageElement | null,
+      tcItemImg: document.getElementById('tc-item-img') as HTMLImageElement | null,
+      tcItemCount: document.getElementById('tc-item-count')!,
+      countdownImg: document.getElementById('hud-countdown-img') as HTMLImageElement,
+      wrongWay: document.getElementById('hud-wrong-way')!,
+      inkOverlay: document.getElementById('hud-ink-overlay')!,
+      speedLines: document.getElementById('hud-speed-lines'),
+      buffBar: document.getElementById('hud-buff-bar'),
+      buffLabel: document.getElementById('hud-buff-label'),
+      buffFill: document.getElementById('hud-buff-fill'),
+      turnHint: document.getElementById('hud-turn-hint'),
+      turnArrow: document.getElementById('hud-turn-arrow'),
+      shellWarning: document.getElementById('hud-shell-warning'),
+      shellWarnImg: document.getElementById('hud-shell-warn-img') as HTMLImageElement | null,
+      shellWarnText: document.getElementById('hud-shell-warn-text'),
+      gapBar: document.getElementById('hud-gap-bar'),
+      nameplates: document.getElementById('hud-nameplates'),
+      courseGuide: document.getElementById('hud-course-guide')!,
+      rearAssist: document.getElementById('hud-rear-assist')!,
+      landingGuide: document.getElementById('hud-landing-guide')!,
+    };
+  }
 
   private updateHud(snap: HudSnapshot): void {
-    document.getElementById('skip-race-intro')?.classList.toggle('hidden', !this.engine.canSkipIntro);
+    const hud = this.hudEls;
+    hud.skipRaceIntro?.classList.toggle('hidden', !this.engine.canSkipIntro);
     const nextClawOpacity = String(this.engine.getLocalKart()?.clawFade ?? 0);
-    if (nextClawOpacity !== this.lastClawOpacity) {
+    if (nextClawOpacity !== this.lastClawOpacity && hud.clawFade) {
       this.lastClawOpacity = nextClawOpacity;
-      document.getElementById('hud-claw-fade')!.style.opacity = nextClawOpacity;
+      hud.clawFade.style.opacity = nextClawOpacity;
     }
-    const ghostGap = document.getElementById('hud-ghost-sector')!;
-    ghostGap.classList.toggle('hidden', !snap.ghostSector);
-    if (snap.ghostSector) {
-      const { index, delta } = snap.ghostSector;
-      ghostGap.classList.toggle('leading', delta <= 0);
-      ghostGap.textContent = `影子车 · 第 ${Math.ceil(index / 3)} 圈第 ${(index - 1) % 3 + 1} 段 · ${delta <= 0 ? '领先' : '落后'} ${Math.abs(delta).toFixed(2)}s`;
+    const ghostGap = hud.ghostGap;
+    if (ghostGap) {
+      ghostGap.classList.toggle('hidden', !snap.ghostSector);
+      if (snap.ghostSector) {
+        const { index, delta } = snap.ghostSector;
+        ghostGap.classList.toggle('leading', delta <= 0);
+        const text = `影子车 · 第 ${Math.ceil(index / 3)} 圈第 ${(index - 1) % 3 + 1} 段 · ${delta <= 0 ? '领先' : '落后'} ${Math.abs(delta).toFixed(2)}s`;
+        if (ghostGap.textContent !== text) ghostGap.textContent = text;
+      }
     }
-    document.getElementById('practice-panel')!.classList.toggle('hidden', !snap.practice);
-    if (snap.practice) {
+    hud.practicePanel?.classList.toggle('hidden', !snap.practice);
+    if (snap.practice && hud.practiceMetrics) {
       const { angle, boosts, distance, combo, score, hits, blocks } = snap.practice;
-      document.getElementById('practice-metrics')!.textContent =
-        `漂移角 ${angle.toFixed(1)}° · 小喷 ${boosts} 次 · 滑行 ${distance.toFixed(0)} 米 · 连段 ${combo} · ${score} 分 · 靶车命中 ${hits} · 防守 ${blocks}`;
+      const text = `漂移角 ${angle.toFixed(1)}° · 小喷 ${boosts} 次 · 滑行 ${distance.toFixed(0)} 米 · 连段 ${combo} · ${score} 分 · 靶车命中 ${hits} · 防守 ${blocks}`;
+      if (hud.practiceMetrics.textContent !== text) hud.practiceMetrics.textContent = text;
     }
-    document.getElementById('hud-ai-debug')!.classList.toggle('hidden', !snap.aiDebug);
+    hud.aiDebug?.classList.toggle('hidden', !snap.aiDebug);
     if (snap.aiDebug) {
       const debug = snap.aiDebug;
       const actions = { racing: '走线', box: '抢道具箱', merge: '并线', jump: '起跳' };
-      const readout = document.getElementById('hud-ai-readout')!;
-      const label = `${debug.name} · ${actions[debug.action]} · 复位 ${debug.recoveries}`;
-      if (readout.dataset.text !== label) {
-        readout.dataset.text = label;
-        readout.textContent = label;
+      const readout = hud.aiReadout;
+      if (readout) {
+        const label = `${debug.name} · ${actions[debug.action]} · 复位 ${debug.recoveries}`;
+        if (readout.dataset.text !== label) {
+          readout.dataset.text = label;
+          readout.textContent = label;
+        }
       }
-      for (const kind of ['target', 'brake'] as const) {
-        const el = document.getElementById(`hud-ai-${kind}`)!;
-        const point = debug[kind];
+      for (const [el, point] of [[hud.aiTarget, debug.target], [hud.aiBrake, debug.brake]] as const) {
+        if (!el) continue;
         el.hidden = !point;
         if (point) {
           el.style.left = `${point.x}%`;
@@ -4019,7 +4171,7 @@ export class UIManager {
         window.setTimeout(dismiss, 3000);
       }
     }
-    const rankImg = document.getElementById('hud-rank-img') as HTMLImageElement;
+    const rankImg = hud.rankImg;
     const showRankIcon = snap.rank >= 1 && snap.rank <= (this.engine.isOnline ? 10 : 6);
     rankImg.classList.toggle('hidden', !showRankIcon);
     if (showRankIcon) {
@@ -4029,17 +4181,20 @@ export class UIManager {
         rankImg.alt = `#${snap.rank}`;
       }
     }
-    const rankNumber = document.getElementById('hud-rank-number')!;
+    const rankNumber = hud.rankNumber;
     rankNumber.classList.toggle('hidden', showRankIcon);
-    if (!showRankIcon) rankNumber.textContent = `${snap.rank}/${snap.totalRacers}`;
+    if (!showRankIcon) {
+      const rankLabel = `${snap.rank}/${snap.totalRacers}`;
+      if (rankNumber.textContent !== rankLabel) rankNumber.textContent = rankLabel;
+    }
 
     const lapText = snap.practice ? '练习' : `${snap.lap} / ${snap.totalLaps}`;
     if (lapText !== this.lastLapText) {
       this.lastLapText = lapText;
-      document.getElementById('hud-lap-text')!.textContent = lapText;
+      hud.lapText.textContent = lapText;
     }
-    this.setHudDigits('hud-time-text', this.formatTime(snap.timeSec));
-    const chapterBar = document.getElementById('hud-chapter-bar');
+    this.setHudDigits(hud.timeText, this.formatTime(snap.timeSec));
+    const chapterBar = hud.chapterBar;
     if (chapterBar) {
       const obj = snap.chapterObjective;
       chapterBar.classList.toggle('hidden', !obj);
@@ -4070,14 +4225,13 @@ export class UIManager {
         }
       }
     }
-    this.setHudDigits('hud-speed-num', String(snap.speedKmh));
-    document.getElementById('hud-speedo')?.classList.toggle('boosting', snap.speedKmh >= 135 || snap.speedLinesActive);
+    this.setHudDigits(hud.speedNum, String(snap.speedKmh));
+    hud.speedo?.classList.toggle('boosting', snap.speedKmh >= 135 || snap.speedLinesActive);
 
-    const fpsEl = document.getElementById('hud-fps');
+    const fpsEl = hud.fps;
     if (fpsEl) {
-      const showFps = this.storage.getPreferences().showFps;
-      fpsEl.classList.toggle('hidden', !showFps);
-      if (showFps) {
+      fpsEl.classList.toggle('hidden', !this.showFps);
+      if (this.showFps) {
         const fpsText = `${snap.fps} FPS`;
         if (fpsText !== this.lastFpsText) {
           this.lastFpsText = fpsText;
@@ -4086,79 +4240,116 @@ export class UIManager {
       }
     }
 
-    const pingEl = document.getElementById('hud-ping');
-    const pingText = document.getElementById('hud-ping-ms');
+    const pingEl = hud.ping;
+    const pingText = hud.pingMs;
     if (pingEl && pingText) {
       pingEl.classList.toggle('hidden', !snap.isOnline);
       if (snap.isOnline) {
         const ms = snap.netPingMs ?? 0;
-        pingText.textContent = this.mp.isHost ? '主机' : `${ms > 0 ? ms : '--'} ms`;
-        pingEl.classList.remove('good', 'warn', 'bad');
-        pingEl.classList.add(ms <= 80 ? 'good' : ms <= 160 ? 'warn' : 'bad');
+        const nextText = this.mp.isHost ? '主机' : `${ms > 0 ? ms : '--'} ms`;
+        if (this.lastPingText !== nextText) {
+          this.lastPingText = nextText;
+          pingText.textContent = nextText;
+        }
+        const nextTier = ms <= 80 ? 'good' : ms <= 160 ? 'warn' : 'bad';
+        if (this.lastPingTier !== nextTier) {
+          this.lastPingTier = nextTier;
+          pingEl.classList.remove('good', 'warn', 'bad');
+          pingEl.classList.add(nextTier);
+        }
       }
     }
 
-    const specBar = document.getElementById('hud-spectator');
-    const specBadge = document.getElementById('spec-target-badge');
+    const specBar = hud.spectator;
+    const specBadge = hud.specBadge;
     if (specBar && specBadge) {
       specBar.classList.toggle('hidden', !snap.isSpectating);
       if (snap.isSpectating) {
-        specBadge.textContent = `观战中 · #${snap.spectateRank ?? 1} ${snap.spectateName ?? '--'} (${snap.spectateSpeedKmh ?? 0} km/h)`;
+        const specText = `观战中 · #${snap.spectateRank ?? 1} ${snap.spectateName ?? '--'} (${snap.spectateSpeedKmh ?? 0} km/h)`;
+        if (this.lastSpecText !== specText) {
+          this.lastSpecText = specText;
+          specBadge.textContent = specText;
+        }
       }
     }
 
-    const finEl = document.getElementById('hud-finish-countdown');
-    const finLabel = document.getElementById('hud-finish-label');
-    const finSec = document.getElementById('hud-finish-sec');
+    const finEl = hud.finishCountdown;
+    const finLabel = hud.finishLabel;
+    const finSec = hud.finishSec;
     if (finEl && finLabel && finSec) {
       const active = snap.finishCountdownSec >= 0 && !this.engine.isFinished;
       finEl.classList.toggle('hidden', !active);
       finEl.classList.toggle('with-spec', active && snap.isSpectating);
       if (active) {
         const sec = Math.max(0, Math.ceil(snap.finishCountdownSec));
-        finSec.textContent = String(sec);
+        const secStr = String(sec);
+        if (this.lastFinishSec !== secStr) {
+          this.lastFinishSec = secStr;
+          finSec.textContent = secStr;
+        }
         finEl.classList.toggle('urgent', sec <= 5);
-        finLabel.textContent = snap.localFinishedWaiting
+        const label = snap.localFinishedWaiting
           ? '已冲线，等待其他车手'
           : `${snap.firstFinisherName || '领先车手'} 已冲线 · 结束倒计时`;
+        if (this.lastFinishLabel !== label) {
+          this.lastFinishLabel = label;
+          finLabel.textContent = label;
+        }
       }
     }
 
-    const tcEl = document.getElementById('touch-controls');
+    const tcEl = hud.touchControls;
     if (tcEl) {
-      const isCoarse = window.matchMedia('(pointer: coarse)').matches;
-      const showTouch = (this.touchForceShow || isCoarse) && !snap.isSpectating && !snap.localFinishedWaiting;
-      if (!showTouch) this.releaseRearView();
-      tcEl.classList.toggle('hidden', !showTouch);
-      this.screens.race.classList.toggle('touch-active', showTouch);
+      const showTouch = (this.touchForceShow || this.isCoarsePointer) && !snap.isSpectating && !snap.localFinishedWaiting;
+      if (this.lastTouchShown !== showTouch) {
+        this.lastTouchShown = showTouch;
+        if (!showTouch) this.releaseRearView();
+        tcEl.classList.toggle('hidden', !showTouch);
+        this.screens.race.classList.toggle('touch-active', showTouch);
+      }
     }
 
-    const tcReset = document.getElementById('tc-reset') as HTMLButtonElement | null;
-    if (tcReset) {
-      const locked = snap.countdownPhase >= 1 || snap.isIntro;
+    const locked = snap.countdownPhase >= 1 || snap.isIntro;
+    const tcReset = hud.tcReset;
+    if (tcReset && this.lastResetLocked !== locked) {
+      this.lastResetLocked = locked;
       tcReset.disabled = locked;
       tcReset.classList.toggle('is-disabled', locked);
     }
-    const rearViewButton = document.getElementById('tc-lookback') as HTMLButtonElement;
-    rearViewButton.disabled = snap.countdownPhase >= 1 || snap.isIntro;
-    if (rearViewButton.disabled) this.releaseRearView();
+    const rearViewButton = hud.tcLookback;
+    if (this.lastLookbackDisabled !== locked) {
+      this.lastLookbackDisabled = locked;
+      rearViewButton.disabled = locked;
+      if (locked) this.releaseRearView();
+    }
 
-    const driftFill = document.getElementById('hud-drift-fill') as HTMLElement;
-    driftFill.style.width = `${Math.round(snap.driftCharge * 100)}%`;
+    const driftFill = hud.driftFill;
+    const driftPct = Math.round(snap.driftCharge * 100);
+    if (this.lastDriftPct !== driftPct) {
+      this.lastDriftPct = driftPct;
+      driftFill.style.width = `${driftPct}%`;
+    }
     driftFill.classList.toggle('stage1', snap.driftLevel === 1);
     driftFill.classList.toggle('stage2', snap.driftLevel >= 2);
-    driftFill.parentElement?.style.setProperty('--first-charge', `${Math.round(snap.driftFirstThreshold * 100)}%`);
+    const firstPct = Math.round(snap.driftFirstThreshold * 100);
+    if (this.lastDriftFirstPct !== firstPct) {
+      this.lastDriftFirstPct = firstPct;
+      hud.driftBar?.style.setProperty('--first-charge', `${firstPct}%`);
+    }
 
     // Item slot & touch item button icon sync
-    const slot = document.getElementById('hud-item-slot')!;
-    const tcItem = document.getElementById('tc-item');
-    const tcItemSvg = document.getElementById('tc-item-svg');
-    const tcItemEmpty = document.getElementById('tc-item-empty-img') as HTMLImageElement | null;
-    const tcItemImg = document.getElementById('tc-item-img') as HTMLImageElement | null;
-    const tcCount = document.getElementById('tc-item-count')!;
+    const slot = hud.itemSlot;
+    const tcItem = hud.tcItem;
+    const tcItemSvg = hud.tcItemSvg;
+    const tcItemEmpty = hud.tcItemEmpty;
+    const tcItemImg = hud.tcItemImg;
+    const tcCount = hud.tcItemCount;
     const touchHud = this.screens.race.classList.contains('touch-active');
     const count = snap.heldCount > 1 && !snap.isRoulette ? `×${snap.heldCount}` : '';
-    tcCount.textContent = count;
+    if (this.lastTcCount !== count) {
+      this.lastTcCount = count;
+      tcCount.textContent = count;
+    }
     tcCount.classList.toggle('hidden', !count);
     tcItem?.classList.toggle('roulette', snap.isRoulette);
     if (snap.heldProp === 'NONE' && !snap.isRoulette) {
@@ -4172,35 +4363,51 @@ export class UIManager {
       slot.classList.toggle('roulette', snap.isRoulette);
       const showProp = snap.displayProp === 'NONE' ? 'MUSHROOM_ONE' : snap.displayProp;
       const iconPath = getPropIconPath(showProp);
-      (document.getElementById('hud-item-img') as HTMLImageElement).src = iconPath;
-      document.getElementById('hud-item-count')!.textContent = !snap.isRoulette && snap.heldCount > 1 ? `×${snap.heldCount}` : '';
-      document.getElementById('hud-item-name')!.textContent = snap.isRoulette ? '抽取中...' : PROP_LABELS[snap.heldProp];
+      if (this.lastItemImgSrc !== iconPath) {
+        this.lastItemImgSrc = iconPath;
+        hud.itemImg.src = iconPath;
+      }
+      if (this.lastItemCount !== count) {
+        this.lastItemCount = count;
+        hud.itemCount.textContent = count;
+      }
+      const itemName = snap.isRoulette ? '抽取中...' : PROP_LABELS[snap.heldProp];
+      if (this.lastItemName !== itemName) {
+        this.lastItemName = itemName;
+        hud.itemName.textContent = itemName;
+      }
       tcItem?.classList.add('has-item');
       tcItemSvg?.classList.add('hidden');
       tcItemEmpty?.classList.add('hidden');
       if (tcItemImg) {
-        tcItemImg.src = iconPath;
+        if (this.lastTcItemImgSrc !== iconPath) {
+          this.lastTcItemImgSrc = iconPath;
+          tcItemImg.src = iconPath;
+        }
         tcItemImg.classList.remove('hidden');
       }
     }
 
     // Countdown
-    const cdImg = document.getElementById('hud-countdown-img') as HTMLImageElement;
+    const cdImg = hud.countdownImg;
     if (snap.countdownPhase >= 0) {
       cdImg.classList.remove('hidden');
       const target = this.countdownIconPath(snap.countdownPhase, this.activeRaceEdition);
-      if (!cdImg.src.endsWith(target)) cdImg.src = target;
+      if (this.lastCdTarget !== target) {
+        this.lastCdTarget = target;
+        cdImg.src = target;
+      }
     } else {
       cdImg.classList.add('hidden');
     }
 
-    document.getElementById('hud-wrong-way')!.classList.toggle('hidden', !snap.wrongWay);
-    document.getElementById('hud-ink-overlay')!.classList.toggle('hidden', !snap.inked);
-    document.getElementById('hud-speed-lines')?.classList.toggle('hidden', !snap.speedLinesActive);
+    hud.wrongWay.classList.toggle('hidden', !snap.wrongWay);
+    hud.inkOverlay.classList.toggle('hidden', !snap.inked);
+    hud.speedLines?.classList.toggle('hidden', !snap.speedLinesActive);
 
-    const buffEl = document.getElementById('hud-buff-bar');
-    const buffLabel = document.getElementById('hud-buff-label');
-    const buffFill = document.getElementById('hud-buff-fill') as HTMLElement | null;
+    const buffEl = hud.buffBar;
+    const buffLabel = hud.buffLabel;
+    const buffFill = hud.buffFill;
     const buff = snap.thunderTime > 0 ? {
       label: `雷云 ${snap.thunderTime.toFixed(1)}s · 碰撞转移`,
       ratio: Math.min(1, snap.thunderTime / 8),
@@ -4221,8 +4428,8 @@ export class UIManager {
     }
 
     // Turn hint
-    const turnEl = document.getElementById('hud-turn-hint');
-    const turnArrow = document.getElementById('hud-turn-arrow');
+    const turnEl = hud.turnHint;
+    const turnArrow = hud.turnArrow;
     if (turnEl && turnArrow) {
       turnEl.classList.toggle('hidden', !snap.turnHint);
       if (snap.turnHint) {
@@ -4232,9 +4439,9 @@ export class UIManager {
     }
 
     // Incoming red/blue shell warning
-    const warnEl = document.getElementById('hud-shell-warning');
-    const warnImg = document.getElementById('hud-shell-warn-img') as HTMLImageElement | null;
-    const warnTxt = document.getElementById('hud-shell-warn-text');
+    const warnEl = hud.shellWarning;
+    const warnImg = hud.shellWarnImg;
+    const warnTxt = hud.shellWarnText;
     if (warnEl && warnImg && warnTxt) {
       warnEl.classList.toggle('hidden', !snap.shellWarning);
       if (snap.shellWarning) {
@@ -4253,7 +4460,7 @@ export class UIManager {
     }
 
     // Split-time gap bar
-    const gapEl = document.getElementById('hud-gap-bar');
+    const gapEl = hud.gapBar;
     if (gapEl) {
       const hasGap = !!snap.gapBar && (!!snap.gapBar.ahead || !!snap.gapBar.behind);
       gapEl.classList.toggle('hidden', !hasGap);
@@ -4285,7 +4492,7 @@ export class UIManager {
     }
 
     // 3D overhead nameplates
-    const npContainer = document.getElementById('hud-nameplates');
+    const npContainer = hud.nameplates;
     if (npContainer) {
       const seen = this.seenNameplates;
       seen.clear();
@@ -4320,9 +4527,9 @@ export class UIManager {
     if (snap.minimapUpdate) {
       this.minimapHud.update(snap.minimapUpdate);
     }
-    const courseGuide = document.getElementById('hud-course-guide')!;
-    const rear = document.getElementById('hud-rear-assist')!;
-    const landing = document.getElementById('hud-landing-guide')!;
+    const courseGuide = hud.courseGuide;
+    const rear = hud.rearAssist;
+    const landing = hud.landingGuide;
     rear.hidden = !snap.rearStartAssist;
     landing.hidden = !snap.landingCue;
     if (snap.landingCue) {

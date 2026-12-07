@@ -645,17 +645,27 @@ export class AssetLoader {
     const file = this.config.tracks.find(track => track.id === trackId)?.placementLayouts?.[reversed ? 'reverse' : 'forward'];
     const request = (async () => {
       if (file && !/^[\w-]+\.json$/.test(file)) throw new Error('Invalid approved layout file');
-      const [meta, layout] = await Promise.all([
-        fetchAsset<TrackMeta>(this.asset(`assets/tracks/${trackId}/meta.json${query}`), res => res.json(), 'no-cache'),
-        file ? fetchAsset(this.asset(`assets/tracks/${trackId}/${file}?layout=3`),
-          async res => parseTrackPlacementLayout(await res.json()), 'no-cache') : undefined,
+      const [metaText, layoutText] = await Promise.all([
+        fetchAsset<string>(this.asset(`assets/tracks/${trackId}/meta.json${query}`), res => res.text(), 'no-cache'),
+        file ? fetchAsset<string>(this.asset(`assets/tracks/${trackId}/${file}?layout=3`), res => res.text(), 'no-cache') : undefined,
       ]);
+      const meta = JSON.parse(metaText) as TrackMeta;
+      const layout = layoutText !== undefined ? parseTrackPlacementLayout(JSON.parse(layoutText)) : undefined;
       if (layout && (layout.trackId !== trackId || layout.reversed !== reversed)) {
         throw new Error('Approved layout direction mismatch');
       }
-      const data = JSON.stringify(['race-rules-2', query, meta, layout]);
       let hash = 2166136261;
-      for (let i = 0; i < data.length; i++) hash = Math.imul(hash ^ data.charCodeAt(i), 16777619);
+      const mix = (chunk: string) => {
+        for (let i = 0; i < chunk.length; i++) hash = Math.imul(hash ^ chunk.charCodeAt(i), 16777619);
+      };
+      mix('race-rules-2\0');
+      mix(query);
+      mix('\0');
+      mix(metaText);
+      if (layoutText !== undefined) {
+        mix('\0');
+        mix(layoutText);
+      }
       return { meta, layout, digest: (hash >>> 0).toString(16).padStart(8, '0') };
     })().catch(error => {
       this.raceTrackSources.delete(key);

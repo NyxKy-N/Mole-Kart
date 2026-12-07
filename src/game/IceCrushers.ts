@@ -109,6 +109,10 @@ export class IceCrushers {
     }
   }
 
+  public getDynamicNodes(): THREE.Object3D[] {
+    return this.obstacles.map(o => o.mesh);
+  }
+
   dispose(): void {
     for (const { mesh, start, shadow } of this.obstacles) {
       mesh.position.copy(start);

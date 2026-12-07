@@ -4,7 +4,7 @@ import type { GameConfig, NetItemEffectEvent, NetItemSnapshot, PropType } from '
 import type { AudioManager } from './AudioManager';
 import type { KartEntity } from './KartPhysics';
 import type { RaceGraph } from './RaceGraph';
-import type { TrackCollision } from './TrackCollision';
+import type { GroundHit, TrackCollision } from './TrackCollision';
 import type { VfxSystem } from './VfxSystem';
 
 export interface ItemBox {
@@ -93,6 +93,13 @@ export class ItemSystem {
   private questionTex: THREE.CanvasTexture | null = null;
   private qMat: THREE.SpriteMaterial | null = null;
   private resetEpoch = 0;
+  private readonly scratchLookahead = { x: 0, z: 0, tangentX: 0, tangentZ: 0, maxSpeed: null as number | null };
+  private readonly scratchGroundHit: GroundHit = {
+    hit: false,
+    y: -999,
+    surface: 'air',
+    normal: new THREE.Vector3(0, 1, 0),
+  };
   private disposed = false;
 
   constructor(
@@ -182,6 +189,8 @@ export class ItemSystem {
       mesh.scale.setScalar(0.96);
       mesh.rotation.set(0.28, 0, 0.22);
       mesh.position.copy(position);
+      mesh.updateMatrix();
+      mesh.matrixAutoUpdate = false;
       this.group.add(mesh);
       this.boxes.push({
         pos: position,
@@ -417,7 +426,7 @@ export class ItemSystem {
 
     const route = graph.projectPosition(pr.pos.x, pr.pos.z, pr.pos.y);
     pr.edgeIndex = route.edgeIndex;
-    const look = graph.getLookaheadTarget(pr.edgeIndex, pr.pos.x, pr.pos.z, blue ? 16 : 11, 0, false);
+    const look = graph.getLookaheadTarget(pr.edgeIndex, pr.pos.x, pr.pos.z, blue ? 16 : 11, 0, false, this.scratchLookahead);
     const heading = new THREE.Vector3(look.x - pr.pos.x, 0, look.z - pr.pos.z);
     if (target) {
       const aim = target.pos.clone().addScaledVector(target.vel, blue ? 0.1 : 0.16).sub(pr.pos);
@@ -777,13 +786,19 @@ export class ItemSystem {
     });
   }
 
-  private animateBox(box: ItemBox, elapsed: number, dt: number): void {
+  private animateBox(box: ItemBox, elapsed: number, dt: number, camX?: number, camZ?: number): void {
+    if (camX !== undefined && camZ !== undefined && !box.appear) {
+      const dx = box.pos.x - camX;
+      const dz = box.pos.z - camZ;
+      if (dx * dx + dz * dz > 95 * 95) return;
+    }
     box.mesh.rotation.y = elapsed * 2.1 + box.pos.x * 0.15;
     box.mesh.position.y = box.pos.y + Math.sin(elapsed * 3.0 + box.pos.x) * 0.13;
     if (box.appear) {
       box.appear = Math.max(0, box.appear - dt);
       box.mesh.scale.setScalar(0.96 * (1 - 0.19 * (box.appear / .22) ** 2));
     }
+    box.mesh.updateMatrix();
   }
 
   private showWarning(projectile: Projectile, karts: readonly KartEntity[], collision: TrackCollision, elapsed: number): void {
@@ -828,11 +843,14 @@ export class ItemSystem {
         });
       }
     }
+    const focusKart = karts.find((k) => k.isPlayer) ?? karts[0];
+    const camX = focusKart?.pos.x;
+    const camZ = focusKart?.pos.z;
     const emitTrail = Math.floor(elapsed * 20) !== Math.floor((elapsed - dt) * 20);
     if (this.isGuestMode) {
       for (const box of this.boxes) {
         if (!box.active) continue;
-        this.animateBox(box, elapsed, dt);
+        this.animateBox(box, elapsed, dt, camX, camZ);
       }
       for (const k of karts) {
         this.syncDragVisual(k);
@@ -894,7 +912,7 @@ export class ItemSystem {
         }
         continue;
       }
-      this.animateBox(box, elapsed, dt);
+      this.animateBox(box, elapsed, dt, camX, camZ);
 
       for (const k of karts) {
         if (k.finished || k.heldProp !== 'NONE' || k.rouletteTimer > 0) continue;
@@ -972,8 +990,8 @@ export class ItemSystem {
           collision.resolveWalls(h.pos, h.vel, 0.65);
         }
         const gh = h.vel
-          ? collision.raycastGround(h.pos.x, h.pos.y + 0.55, h.pos.z, 12)
-          : collision.raycastRoadColumn(h.pos.x, h.pos.z, h.pos.y);
+          ? collision.raycastGround(h.pos.x, h.pos.y + 0.55, h.pos.z, 12, 1.65, this.scratchGroundHit)
+          : collision.raycastRoadColumn(h.pos.x, h.pos.z, h.pos.y, this.scratchGroundHit);
         if (gh.hit && (!h.vel || (h.vel.y <= 0 && h.pos.y <= gh.y + h.groundClearance))) {
           if (gh.surface === 'death' || gh.surface === 'water_deep') h.ttl = 0;
           else {
@@ -1337,15 +1355,42 @@ export class ItemSystem {
     }
   }
 
+  public fillActiveItemBoxPositions(out: Array<{ x: number; z: number; active: boolean }>): void {
+    const count = this.boxes.length;
+    while (out.length < count) out.push({ x: 0, z: 0, active: false });
+    out.length = count;
+    for (let i = 0; i < count; i++) {
+      const box = this.boxes[i];
+      const entry = out[i];
+      entry.x = box.pos.x;
+      entry.z = box.pos.z;
+      entry.active = box.active;
+    }
+  }
+
   public getActiveItemBoxPositions(): Array<{ x: number; z: number; active: boolean }> {
     return this.boxes.map((b) => ({ x: b.pos.x, z: b.pos.z, active: b.active }));
   }
 
+  public fillActiveBlueShellPositions(out: Array<{ x: number; z: number }>): void {
+    let writeIdx = 0;
+    for (let i = 0; i < this.projectiles.length; i++) {
+      const p = this.projectiles[i];
+      if (p.kind !== 'blue') continue;
+      if (writeIdx < out.length) {
+        out[writeIdx].x = p.pos.x;
+        out[writeIdx].z = p.pos.z;
+      } else {
+        out.push({ x: p.pos.x, z: p.pos.z });
+      }
+      writeIdx++;
+    }
+    out.length = writeIdx;
+  }
+
   public getActiveBlueShellPositions(): Array<{ x: number; z: number }> {
     const out: Array<{ x: number; z: number }> = [];
-    for (const p of this.projectiles) {
-      if (p.kind === 'blue') out.push({ x: p.pos.x, z: p.pos.z });
-    }
+    this.fillActiveBlueShellPositions(out);
     return out;
   }
 

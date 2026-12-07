@@ -120,6 +120,7 @@ export class KartEntity {
   public yaw = 0; // 0 => +Z forward = (sin(yaw), 0, cos(yaw))
   public groundNormal = new THREE.Vector3(0, 1, 0);
   public surface: SurfaceType = 'road';
+  public iceGrip = 0;
   public grounded = true;
 
   public forwardSpeed = 0;
@@ -296,6 +297,7 @@ export class KartEntity {
     this.yaw = Math.atan2(forward.x, forward.z);
     this.groundNormal.set(0, 1, 0);
     this.surface = 'road';
+    this.iceGrip = 0;
     this.grounded = true;
     this.forwardSpeed = 0;
     this.hopOffset = 0;
@@ -717,6 +719,9 @@ export class KartEntity {
     if (this.scaleSmallTimer > 0) maxSpd *= 0.72;
     if (this.scaleFlatTimer > 0) maxSpd *= 0.45;
 
+    const onIce = collision.icyRoad && this.grounded && (this.surface === 'road' || this.surface === 'boost');
+    this.iceGrip += ((onIce ? 1 : 0) - this.iceGrip) * Math.min(1, dt * 10);
+    const slip = this.iceGrip * (this.isPlayer ? 1 : 0.72);
     const slowGrass = this.grounded && this.surface === 'offroad' && this.boostTimer <= 0 && this.invincibleTimer <= 0 && this.scaleBigTimer <= 0;
     // Surface speed modifiers
     if (this.grounded) {
@@ -873,11 +878,11 @@ export class KartEntity {
         }
       } else if (input.throttle < -0.05) {
         // Progressive braking inertia down to 0 without reversing backwards
-        this.forwardSpeed = Math.max(0, this.forwardSpeed - 34 * dt);
+        this.forwardSpeed = Math.max(0, this.forwardSpeed - 34 * (1 - 0.32 * slip) * dt);
       } else if (!mushroomGlide) {
         // Gentle rolling momentum coasting when releasing throttle
         const coastScale = this.handlingPreset === 'grip' ? 1.18 : this.handlingPreset === 'slide' ? 0.82 : 1;
-        const coastDrag = (0.92 - 0.14 * massRatio) * coastScale;
+        const coastDrag = (0.92 - 0.14 * massRatio) * coastScale * (1 - 0.43 * slip);
         this.forwardSpeed = Math.max(0, this.forwardSpeed * Math.max(0, 1 - coastDrag * dt));
         if (this.forwardSpeed < 0.08) this.forwardSpeed = 0;
       }
@@ -923,7 +928,7 @@ export class KartEntity {
           : this.driftExitTimer > 0
             ? 7.6
             : 11.2 - 1.2 * massRatio;
-      this.smoothedTurnRate += (targetTurnRate - this.smoothedTurnRate) * Math.min(1, turnSmooth * dt);
+      this.smoothedTurnRate += (targetTurnRate - this.smoothedTurnRate) * Math.min(1, turnSmooth * (1 - 0.24 * slip) * dt);
       this.yaw += this.smoothedTurnRate * dt;
     }
     if (this.spinoutTimer > 0 || this.scaleFlatTimer > 0) {
@@ -976,6 +981,7 @@ export class KartEntity {
         grip = normalGrip;
       }
     }
+    if (this.grounded) grip *= 1 - (this.drifting ? 0.23 : 0.42) * slip;
     this.vel.x += (targetVx - this.vel.x) * Math.min(1, grip * dt);
     this.vel.z += (targetVz - this.vel.z) * Math.min(1, grip * dt);
 
@@ -1336,11 +1342,7 @@ export class KartEntity {
     this.npcStunTimer = 0;
     this.launchTimer = 0;
     this.outOfBoundsTimer = 0;
-    this.airTrickTimer = 0;
-    this.airTrickBuffer = 0;
-    this.airTrickPendingBoost = false;
-    this.autoDriftSteerTimer = 0;
-    this.visual.chassisGroup.rotation.x = 0;
+    this.iceGrip = 0;
     this.respawnBlinkTimer = 2.0;
   }
 

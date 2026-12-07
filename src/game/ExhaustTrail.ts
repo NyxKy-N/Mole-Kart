@@ -2,14 +2,14 @@ import * as THREE from 'three';
 import type { KartEntity } from './KartPhysics';
 
 interface TrailPoint {
-  x: number;
-  y: number;
-  z: number;
+  left: THREE.Vector3;
+  right: THREE.Vector3;
+  center: THREE.Vector3;
   yaw: number;
   time: number;
 }
 const MAX_POINTS = 24;
-const DURATION = 0.26;
+const DURATION = 0.32;
 
 export class ExhaustTrail {
   private readonly positions = new THREE.BufferAttribute(new Float32Array(MAX_POINTS * 36), 3).setUsage(THREE.DynamicDrawUsage);
@@ -34,19 +34,29 @@ export class ExhaustTrail {
     while (this.points.length && this.points[0].time < elapsed - DURATION) this.points.shift();
     const pos = kart.renderPos;
     const previous = this.points.at(-1);
-    if (previous && Math.hypot(pos.x - previous.x, pos.z - previous.z) > 5) this.points.length = 0;
-    if (active && (!previous || Math.hypot(pos.x - previous.x, pos.z - previous.z) >= 0.25)) {
-      if (this.points.length >= MAX_POINTS) this.points.shift();
-      this.points.push({ x: pos.x, y: pos.y, z: pos.z, yaw: kart.renderYaw, time: elapsed });
+    if (previous && pos.distanceToSquared(previous.center) > 64) this.reset();
+    if (active && (!this.points.length || !previous || pos.distanceToSquared(previous.center) >= 0.075)) {
+      const { flameL, flameR } = kart.visual;
+      const point = this.points.length >= MAX_POINTS ? this.points.shift()! : {
+        center: new THREE.Vector3(), left: new THREE.Vector3(), right: new THREE.Vector3(), yaw: 0, time: 0,
+      };
+      point.center.copy(pos);
+      if (flameL) flameL.getWorldPosition(point.left); else point.left.copy(pos);
+      if (flameR) flameR.getWorldPosition(point.right); else point.right.copy(pos);
+      point.yaw = kart.renderYaw;
+      point.time = elapsed;
+      this.points.push(point);
     }
+    if (this.points.length < 2) { this.geometry.setDrawRange(0, 0); return; }
     const color = kart.invincibleTimer > 0 ? 0xffdb71 : kart.autopilotTimer > 0 ? 0xff9b54 : kart.visual.flameColor ?? 0x48c7ff;
     this.tint.setHex(color);
     let vertex = 0;
     const write = (point: TrailPoint, tail: number, edge: number) => {
       const life = THREE.MathUtils.clamp(1 - (elapsed - point.time) / DURATION, 0, 1);
-      const side = tail * 0.43 + edge * (0.075 + (1 - life) * 0.14);
-      this.positions.setXYZ(vertex, point.x + Math.cos(point.yaw) * side - Math.sin(point.yaw) * 1.15,
-        point.y + 0.43 + (1 - life) * 0.18, point.z - Math.sin(point.yaw) * side - Math.cos(point.yaw) * 1.15);
+      const origin = tail < 0 ? point.left : point.right;
+      const side = edge * (0.08 + (1 - life) * 0.12);
+      this.positions.setXYZ(vertex, origin.x + Math.cos(point.yaw) * side,
+        origin.y + (1 - life) * 0.14, origin.z - Math.sin(point.yaw) * side);
       this.colors.setXYZW(vertex, this.tint.r, this.tint.g, this.tint.b, life * life);
       this.uvs.setXY(vertex, (edge + 1) * 0.5, 0.5);
       vertex++;
@@ -59,6 +69,10 @@ export class ExhaustTrail {
       }
     }
     this.positions.needsUpdate = this.colors.needsUpdate = this.uvs.needsUpdate = true;
+    for (const attr of [this.positions, this.colors, this.uvs]) {
+      attr.clearUpdateRanges();
+      attr.addUpdateRange(0, vertex * attr.itemSize);
+    }
     this.geometry.setDrawRange(0, vertex);
   }
 

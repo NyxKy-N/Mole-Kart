@@ -727,6 +727,7 @@ export class ItemSystem {
   }
 
   update(dt: number, elapsed: number, karts: KartEntity[], collision: TrackCollision, graph: RaceGraph): void {
+    const emitTrail = Math.floor(elapsed * 20) !== Math.floor((elapsed - dt) * 20);
     if (this.isGuestMode) {
       for (const box of this.boxes) {
         if (!box.active) continue;
@@ -759,11 +760,13 @@ export class ItemSystem {
         pr.pos.addScaledVector(pr.vel, dt);
         pr.mesh.position.lerp(pr.pos, Math.min(1, 20 * dt));
         pr.mesh.rotation.y += 9 * dt;
+        if (emitTrail) this.vfx.emitProjectileTrail(pr.mesh.position, pr.vel, pr.kind);
       }
       return;
     }
 
     // 1. Update Item Boxes & pickups
+    const pickupRadius = 2.55;
     for (const box of this.boxes) {
       if (!box.active) {
         box.respawnTimer -= dt;
@@ -784,13 +787,15 @@ export class ItemSystem {
         const dx = k.pos.x - k.prevPos.x;
         const dy = k.pos.y - k.prevPos.y;
         const dz = k.pos.z - k.prevPos.z;
+        if (Math.abs(x + dx * 0.5) >= pickupRadius + Math.abs(dx) * 0.5 ||
+          Math.abs(z + dz * 0.5) >= pickupRadius + Math.abs(dz) * 0.5) continue;
         const halfHeight = 2.6;
         if (Math.min(y, y + dy) >= halfHeight || Math.max(y, y + dy) <= -halfHeight) continue;
         const closer = -(x * dx + z * dz) / (dx * dx + dz * dz || 1);
         const low = dy === 0 ? 0 : (Math.sign(dy) * -halfHeight - y) / dy;
         const high = dy === 0 ? 1 : (Math.sign(dy) * halfHeight - y) / dy;
         const t = THREE.MathUtils.clamp(closer, Math.max(0, low), Math.min(1, high));
-        if ((x + t * dx) ** 2 + (z + t * dz) ** 2 < 2.55 ** 2) {
+        if ((x + t * dx) ** 2 + (z + t * dz) ** 2 < pickupRadius ** 2) {
           box.active = false;
           box.mesh.visible = false;
           box.respawnTimer = this.crazyItems ? 2.0 : 4.0;
@@ -956,7 +961,7 @@ export class ItemSystem {
       const pr = this.projectiles[i];
       pr.ttl -= dt;
       if (pr.graceTimer > 0) pr.graceTimer -= dt;
-      const projPrev = pr.pos.clone();
+      const { x: previousX, z: previousZ } = pr.pos;
 
       if (pr.kind === 'bomb') {
         pr.vel.y -= 22 * dt;
@@ -1005,19 +1010,20 @@ export class ItemSystem {
 
       pr.mesh.position.copy(pr.pos);
       pr.mesh.rotation.y += 9 * dt;
+      if (emitTrail) this.vfx.emitProjectileTrail(pr.pos, pr.vel, pr.kind);
 
       let explode = pr.ttl <= 0;
-      const segX = pr.pos.x - projPrev.x;
-      const segZ = pr.pos.z - projPrev.z;
+      const segX = pr.pos.x - previousX;
+      const segZ = pr.pos.z - previousZ;
       const segLenSq = segX * segX + segZ * segZ;
       for (const k of karts) {
         if (pr.graceTimer > 0 && k.id === pr.ownerId) continue;
         if (Math.abs(k.pos.y - pr.pos.y) > 2.3) continue;
         const projT = segLenSq > 1e-6
-          ? THREE.MathUtils.clamp(((k.pos.x - projPrev.x) * segX + (k.pos.z - projPrev.z) * segZ) / segLenSq, 0, 1)
+          ? THREE.MathUtils.clamp(((k.pos.x - previousX) * segX + (k.pos.z - previousZ) * segZ) / segLenSq, 0, 1)
           : 1;
-        const closestX = projPrev.x + segX * projT;
-        const closestZ = projPrev.z + segZ * projT;
+        const closestX = previousX + segX * projT;
+        const closestZ = previousZ + segZ * projT;
         const hitDistSq = (k.pos.x - closestX) ** 2 + (k.pos.z - closestZ) ** 2;
         if (hitDistSq < 4.5) {
           if ((pr.kind === 'green' || pr.kind === 'red') && k.draggingProp !== null) {

@@ -7,6 +7,7 @@ import type { TrackPlacementLayout } from '../assets/TrackPlacementLayout';
 import type { MultiplayerManager } from '../net/MultiplayerManager';
 import {
   baseTrackKey,
+  isGlacierTrack,
   trackRecordId,
   DEFAULT_KEY_BINDINGS,
   type AiDifficulty,
@@ -38,6 +39,9 @@ import {
 } from '../types';
 import { Haptics, TiltSteerController, WakeLockManager } from '../ui/MobileSensors';
 import { AudioManager } from './AudioManager';
+import { TrackSurfaceAudio } from './TrackSurfaceAudio';
+import { IceCrushers } from './IceCrushers';
+import { ColdFountains } from './ColdFountains';
 import { CameraController } from './CameraController';
 import { FunMaker } from './FunMaker';
 import { RacePodium } from './RacePodium';
@@ -438,6 +442,9 @@ export class GameEngine {
   private npcStunCooldowns = new Map<string, number>();
   private volcanoClock = 0;
   private volcanoEruption: VolcanoEruption | null = null;
+  private trackSurfaceAudio: TrackSurfaceAudio | null = null;
+  private iceCrushers: IceCrushers | null = null;
+  private coldFountains: ColdFountains | null = null;
   private pirateCannons: PirateCannons | null = null;
   private activeChapter: ChapterLevelConfig | null = null;
   private chapterLeadSec = 0;
@@ -774,10 +781,9 @@ export class GameEngine {
         });
       });
     }
-    if (trackKey !== 'volcano' && trackKey !== 'ice') return;
-    if (trackKey === 'volcano') {
-      this.volcanoEruption = new VolcanoEruption(this.scene, visualScene, this.collision, this.graph);
-    }
+    const volcanic = trackKey === 'volcano' || trackKey === 'apk_volcano';
+    if (!volcanic) return;
+    this.volcanoEruption = new VolcanoEruption(this.scene, visualScene, this.collision, this.graph);
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 64;
     const ctx = canvas.getContext('2d')!;
@@ -868,7 +874,16 @@ export class GameEngine {
     });
   }
 
+  private initIceCrushers(loaded: LoadedTrack): void {
+    if (this.collision && isGlacierTrack(loaded.meta.id) && loaded.meta.id !== 'apk_ice')
+      this.iceCrushers = new IceCrushers(loaded.visualScene, this.scene, this.collision);
+  }
+
   private applyTrackEnvironment(loaded: LoadedTrack): void {
+    this.trackSurfaceAudio = new TrackSurfaceAudio(loaded.visualScene, loaded.meta.id);
+    if (/^(?:(?:mk1|apk)_)?(?:manor|port)$/.test(loaded.meta.id)) {
+      this.coldFountains = new ColdFountains(loaded.visualScene, this.scene);
+    }
     const rs = loaded.meta.renderSettings;
     this.scene.background = loaded.skyboxTex ??
       (rs.backgroundColor ? new THREE.Color(...rs.backgroundColor) : new THREE.Color(0x6ec3f8));
@@ -970,7 +985,7 @@ export class GameEngine {
     const basePlayerCar = this.resolveCarInfo(playerChar, options?.playerCar);
     const playerCar = applyCarAccessories(basePlayerCar, options?.accessories, options?.carLevel);
     const trackEd: GameEdition = track.edition === 'mk1' ? 'mk1' : 'mk2';
-    this.audio.setEngineEdition(playerCar.edition ?? trackEd);
+    this.audio.setEngineVehicle(playerCar, playerCar.edition ?? trackEd);
     this.currentTrackInfo = track;
     this.currentCharInfo = playerChar;
     this.currentCarInfo = playerCar;
@@ -986,6 +1001,7 @@ export class GameEngine {
     this.setupAiCourseLaunches();
     this.collision = new TrackCollision(loaded.collisionScene, loaded.meta, this.graph);
     this.trackActors = new TrackActors(loaded.visualScene, loaded.meta, this.collision, this.graph);
+    this.initIceCrushers(loaded);
     if (!trial) this.initVolcanoTraps(loaded.visualScene);
     this.pirateCannons = !trial && loaded.meta.id === 'pirate_ship'
       ? new PirateCannons(this.scene, this.loader, this.collision, this.graph)
@@ -1170,7 +1186,7 @@ export class GameEngine {
     this.isCrazyItems = false;
     const basePlayerCar = this.resolveCarInfo(playerChar, options?.playerCar);
     const playerCar = applyCarAccessories(basePlayerCar, options?.accessories, options?.carLevel);
-    this.audio.setEngineEdition(playerCar.edition ?? 'mk2');
+    this.audio.setEngineVehicle(playerCar, playerCar.edition ?? 'mk2');
     this.currentTrackInfo = track;
     this.currentCharInfo = playerChar;
     this.currentCarInfo = playerCar;
@@ -1186,6 +1202,7 @@ export class GameEngine {
     this.setupAiCourseLaunches();
     this.collision = new TrackCollision(loaded.collisionScene, loaded.meta, this.graph);
     this.trackActors = new TrackActors(loaded.visualScene, loaded.meta, this.collision, this.graph);
+    this.initIceCrushers(loaded);
     this.initVolcanoTraps(loaded.visualScene);
     this.pirateCannons = loaded.meta.id === 'pirate_ship'
       ? new PirateCannons(this.scene, this.loader, this.collision, this.graph)
@@ -1385,6 +1402,7 @@ export class GameEngine {
     this.setupAiCourseLaunches();
     this.collision = new TrackCollision(loaded.collisionScene, loaded.meta, this.graph);
     this.trackActors = new TrackActors(loaded.visualScene, loaded.meta, this.collision, this.graph);
+    this.initIceCrushers(loaded);
     this.initVolcanoTraps(loaded.visualScene);
     this.pirateCannons = loaded.meta.id === 'pirate_ship'
       ? new PirateCannons(this.scene, this.loader, this.collision, this.graph)
@@ -1428,7 +1446,7 @@ export class GameEngine {
         this.localKartIndex = i;
         this.currentCharInfo = charInfo;
         this.currentCarInfo = carInfo;
-        this.audio.setEngineEdition(carInfo.edition ?? (track.edition === 'mk1' ? 'mk1' : 'mk2'));
+        this.audio.setEngineVehicle(carInfo, carInfo.edition ?? (track.edition === 'mk1' ? 'mk1' : 'mk2'));
       }
 
       const kart = new KartEntity(i, isLocal, charInfo, assembled, ctrlType, s.nickname, s.peerId, carInfo);
@@ -1548,6 +1566,7 @@ export class GameEngine {
     this.setupAiCourseLaunches();
     this.collision = new TrackCollision(loaded.collisionScene, loaded.meta, this.graph);
     this.trackActors = new TrackActors(loaded.visualScene, loaded.meta, this.collision, this.graph);
+    this.initIceCrushers(loaded);
     this.initVolcanoTraps(loaded.visualScene);
     this.pirateCannons = loaded.meta.id === 'pirate_ship'
       ? new PirateCannons(this.scene, this.loader, this.collision, this.graph)
@@ -2223,6 +2242,7 @@ export class GameEngine {
     this.itemSystem?.reset();
     this.vfx?.reset(this.karts);
     this.volcanoEruption?.reset();
+    this.iceCrushers?.reset();
     this.pirateCannons?.reset();
     this.chapterLeadSec = 0;
     this.chapterCollisionCount = 0;
@@ -2351,6 +2371,10 @@ export class GameEngine {
     this.vfx?.dispose();
     this.vfx = null;
 
+    this.iceCrushers?.dispose();
+    this.iceCrushers = null;
+    this.coldFountains?.dispose();
+    this.coldFountains = null;
     // AssetLoader owns the 2-track LRU cache and disposes tracks only on eviction!
     if (this.activeTrack) {
       this.scene.remove(this.activeTrack.visualScene);
@@ -2360,6 +2384,7 @@ export class GameEngine {
 
     this.collision?.dispose();
     this.collision = null;
+    this.trackSurfaceAudio = null;
     this.graph = null;
     this.animatedMats = [];
     this.disposeVolcanoShadows();
@@ -2673,7 +2698,6 @@ export class GameEngine {
           }
         }
 
-        const trapTrackKey = baseTrackKey(this.activeTrack?.meta.id ?? '');
         const trapCameraTarget = this.getCameraTargetKart();
         for (const trap of this.volcanoTraps) {
           trap.prevLift = trap.lift;
@@ -2696,11 +2720,7 @@ export class GameEngine {
           trap.obj.position.y = trap.baseY + lift;
           trap.lift = lift;
           if (trap.prevLift > 0.2 && lift <= 0.2) {
-            if (trapTrackKey === 'ice') {
-              this.vfx?.spawnIceSlamPuff(trap.center);
-            } else {
-              this.vfx?.spawnVolcanoImpactSmoke(trap.center);
-            }
+            this.vfx?.spawnVolcanoImpactSmoke(trap.center);
             if (trapCameraTarget && trapCameraTarget.pos.distanceToSquared(trap.center) < 36 * 36) {
               this.cameraCtrl.triggerShake(0.22, 0.18);
             }
@@ -2759,14 +2779,19 @@ export class GameEngine {
         this.physicsAccum += rawDt;
         const authoritative = !this.isOnline || this.isOnlineHost;
         this.volcanoEruption?.update(this.volcanoClock, this.raceElapsed, canMove && !this.isFinished,
-          authoritative, this.karts, this.getCameraTargetKart(), this.vfx,
+          authoritative, this.karts, trapCameraTarget, this.vfx,
           effect => this.mp?.broadcastItemEffect(effect),
           kart => this.applyTrackStun(kart, 1.25, 51002));
         this.pirateCannons?.update(this.volcanoClock, this.raceElapsed, canMove && !this.isFinished,
-          authoritative, this.karts, this.getCameraTargetKart(), this.vfx, this.audio,
+          authoritative, this.karts, trapCameraTarget, this.vfx, this.audio,
           kart => this.applyTrackStun(kart, 1.0, 52301));
         while (this.physicsAccum >= fixedDt) {
           this.physicsAccum -= fixedDt;
+          this.iceCrushers?.update(this.volcanoClock - this.physicsAccum, canMove ? this.karts : [], authoritative,
+            point => {
+              this.vfx?.spawnIceSlamPuff(point);
+              if (trapCameraTarget && trapCameraTarget.pos.distanceToSquared(point) < 30 ** 2) this.cameraCtrl.triggerShake(0.2, 0.26);
+            }, kart => this.applyTrackStun(kart, 1.15, 51202));
           if (canMove && (!this.isFinished || (this.isOnlineHost && this.karts.some((k) => !k.finished)))) {
             this.raceElapsed += fixedDt;
           }
@@ -2902,7 +2927,7 @@ export class GameEngine {
             }
             this.hitReplay.record(this.totalElapsed, this.karts);
             if (localKart && !this.practice && !localKart.finished) this.hitReplay.recordDriving(this.totalElapsed, localKart);
-            this.itemSystem?.update(fixedDt, this.totalElapsed, this.karts, this.collision, this.graph);
+            this.itemSystem?.update(fixedDt, this.totalElapsed - this.physicsAccum, this.karts, this.collision, this.graph);
 
             for (const trap of this.volcanoTraps) {
               if (trap.lift >= 2.6) continue;
@@ -3115,6 +3140,7 @@ export class GameEngine {
           k.syncVisual(rawDt, alpha);
         }
         this.vfx?.update(this.karts, rawDt, this.totalElapsed, this.camera, this.currentTrackInfo?.id);
+        this.coldFountains?.update(this.totalElapsed, this.camera.position, this.qualityLevel === 'low');
         const weatherKart = this.getCameraTargetKart();
         if (weatherKart) this.raceWeather?.update(weatherKart.renderPos, rawDt, this.totalElapsed);
         if (canMove && this.raceMode === 'timing') {
@@ -3251,8 +3277,10 @@ export class GameEngine {
           if (!this.isSpectating && !viewKart.finished) {
             const speedRatio = Math.abs(viewKart.forwardSpeed) / Math.max(1, viewKart.car.stats.maxSpeed);
             this.audio.updateEngine(speedRatio, viewKart.boostTimer > 0, this.isPaused);
-            if (!this.isPaused) this.audio.updateTires(speedRatio, viewKart.grounded ? viewKart.surface : 'air',
-              this.currentTrackInfo?.id ?? '', viewKart.drifting);
+            if (!this.isPaused) {
+              const profile = this.trackSurfaceAudio?.sample(viewKart.pos, viewKart.grounded ? viewKart.surface : 'air', performance.now());
+              this.audio.updateTires(speedRatio, profile ?? null, viewKart.drifting);
+            }
           } else {
             this.audio.updateEngine(0, false, true);
           }

@@ -1,19 +1,30 @@
 import type * as THREE from 'three';
-import type { CharacterInfo, GameEdition, RoleVoiceMap, SoundMetaEntry, SurfaceType } from '../types';
-
-export function tireSurfaceProfile(surface: SurfaceType, trackId: string): 'grass' | 'ice' | 'stone' | 'water' | null {
-  if (surface === 'water_shallow') return 'water';
-  if (surface !== 'road' && surface !== 'boost' && surface !== 'offroad') return null;
-  if (/(?:^|_)ice$/.test(trackId)) return 'ice';
-  return surface === 'offroad' ? 'grass' : 'stone';
-}
+import type { CarInfo, CharacterInfo, GameEdition, RoleVoiceMap, SoundMetaEntry } from '../types';
+import type { TireSurface } from './TrackSurfaceAudio';
 
 const TIRE_TONES = {
-  stone: { frequency: 385, q: .62, rate: .86, volume: .073 },
+  stone: { frequency: 675, q: .7, rate: .98, volume: .073 },
   grass: { frequency: 205, q: .86, rate: .56, volume: .09 },
+  sand: { frequency: 1030, q: .38, rate: .68, volume: .075 },
+  dirt: { frequency: 350, q: 1.15, rate: .79, volume: .092 },
   ice: { frequency: 1240, q: 1.55, rate: 1.25, volume: .049 },
   water: { frequency: 640, q: .48, rate: .78, volume: .083 },
+  wood: { frequency: 290, q: 1.5, rate: .93, volume: .074 },
+  metal: { frequency: 910, q: 1.6, rate: 1.12, volume: .058 },
 };
+
+export function engineTimbre(car: Pick<CarInfo, 'id' | 'key'>) {
+  let hash = car.id >>> 0;
+  for (const char of car.key) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0;
+  const tone = (hash & 255) / 255;
+  const body = ((hash >>> 8) & 255) / 255;
+  return {
+    pitch: 0.94 + tone * 0.12,
+    formant: 710 + body * 1130,
+    color: body * 0.50 - 0.25,
+    harmonic: 0.16 + tone * 0.11,
+  };
+}
 
 export interface AudioSettings {
   masterVolume: number;
@@ -76,6 +87,9 @@ export class AudioManager {
   private engineFilter: BiquadFilterNode | null = null;
   private engineGain: GainNode | null = null;
   private engineBands: { source: AudioBufferSourceNode; gain: GainNode }[] = [];
+  private sampledTone: BiquadFilterNode | null = null;
+  private engineGeneration = 0;
+  private timbre = { pitch: 1, formant: 1300, color: 0, harmonic: 0.22 };
   private engineActive = false;
   private engineEdition: GameEdition = 'mk2';
   private tireLoop?: { source: AudioBufferSourceNode; filter: BiquadFilterNode; gain: GainNode };
@@ -654,12 +668,14 @@ export class AudioManager {
     void this.startSampledEngine();
   }
 
-  setEngineEdition(edition: GameEdition): void {
+  setEngineVehicle(car: CarInfo, edition: GameEdition): void {
     this.engineEdition = edition;
+    this.timbre = engineTimbre(car);
   }
 
   private async startSampledEngine(): Promise<void> {
     if (!this.ctx || !this.sfxGain) return;
+    const generation = ++this.engineGeneration;
     const mk1Ids = ['CanEngine_D_upper-register', 'CanEngine_E_midlow-register', 'CanEngine_F_midhigh-register'];
     const mk2Ids = ['mk2_Engine_D', 'mk2_Engine_E', 'mk2_Engine_F'];
     const fallbackIds = ['engine_d', 'engine_e', 'engine_f'];
@@ -669,8 +685,13 @@ export class AudioManager {
       : fallbackIds;
     if (!ids.every((id) => Boolean(this.manifest[id]))) return;
     const bufs = await Promise.all(ids.map((id) => this.loadBuffer(id)));
-    if (!this.engineActive || !this.ctx || !this.sfxGain || bufs.some((b) => !b)) return;
+    if (generation !== this.engineGeneration || !this.engineActive || !this.ctx || !this.sfxGain || bufs.some((b) => !b)) return;
     this.stopSampledEngine();
+    this.sampledTone = this.ctx.createBiquadFilter();
+    this.sampledTone.type = 'highshelf';
+    this.sampledTone.frequency.value = this.timbre.formant;
+    this.sampledTone.gain.value = this.timbre.color * 12;
+    this.sampledTone.connect(this.sfxGain);
     for (const buf of bufs) {
       if (!buf) continue;
       const src = this.ctx.createBufferSource();
@@ -678,7 +699,7 @@ export class AudioManager {
       src.loop = true;
       const gain = this.ctx.createGain();
       gain.gain.value = 0;
-      src.connect(gain).connect(this.sfxGain);
+      src.connect(gain).connect(this.sampledTone);
       src.start(0);
       this.engineBands.push({ source: src, gain });
     }
@@ -695,12 +716,13 @@ export class AudioManager {
       }
     }
     this.engineBands.length = 0;
+    this.sampledTone?.disconnect();
+    this.sampledTone = null;
   }
 
-  updateTires(speedRatio: number, surface: SurfaceType, trackId: string, drifting: boolean): void {
+  updateTires(speedRatio: number, profile: TireSurface | null, drifting: boolean): void {
     if (!this.ctx || !this.sfxGain || this.ctx.state !== 'running') return;
     const now = this.ctx.currentTime;
-    const profile = tireSurfaceProfile(surface, trackId);
     if (!profile || speedRatio < 0.045 || this.settings.muted) {
       this.tireLoop?.gain.gain.setTargetAtTime(0, now, .045);
       return;
@@ -741,30 +763,32 @@ export class AudioManager {
       return;
     }
     const clamped = Math.min(1.45, Math.max(0, speedRatio));
+    const timbre = this.timbre;
     if (this.engineBands.length === 3) {
       // Crossfade Engine_D (idle/low), Engine_E (mid), Engine_F (high RPM/boost)
       this.engineGain.gain.setTargetAtTime(0, now, 0.05);
       const t = Math.min(1, clamped / 1.15);
-      const dVol = Math.max(0.02, (1 - t * 1.35)) * 0.14;
+      const dVol = Math.max(0.02, (1 - t * 1.35)) * (0.14 - timbre.color * 0.08);
       const eVol = Math.max(0, 1 - Math.abs(t - 0.52) * 2.1) * 0.18;
-      const fVol = (Math.max(0, (t - 0.35) * 1.4) + (isBoosting ? 0.35 : 0)) * 0.16;
+      const fVol = (Math.max(0, (t - 0.35) * 1.4) + (isBoosting ? 0.35 : 0)) * (0.16 + timbre.color * 0.10);
       const vols = [dVol, eVol, fVol];
       const rates = [0.72 + t * 0.65, 0.78 + t * 0.85, 0.82 + t * 1.05 + (isBoosting ? 0.25 : 0)];
       for (let i = 0; i < 3; i++) {
         this.engineBands[i].gain.gain.setTargetAtTime(vols[i], now, 0.06);
-        this.engineBands[i].source.playbackRate.setTargetAtTime(rates[i], now, 0.07);
+        this.engineBands[i].source.playbackRate.setTargetAtTime(rates[i] * timbre.pitch, now, 0.07);
       }
       return;
     }
     if (!this.engineOsc) return;
-    const baseFreq = 50 + clamped * 82 + (isBoosting ? 24 : 0);
+    const baseFreq = (50 + clamped * 82 + (isBoosting ? 24 : 0)) * timbre.pitch;
+    this.engineHarmGain?.gain.setTargetAtTime(timbre.harmonic, now, 0.07);
     this.engineOsc.frequency.setTargetAtTime(baseFreq, now, 0.06);
     if (this.engineOsc2) {
       this.engineOsc2.frequency.setTargetAtTime(baseFreq * 2.0, now, 0.06);
     }
     if (this.engineFilter) {
       const cutoff = 210 + Math.min(1.2, clamped) * 320 + (isBoosting ? 180 : 0);
-      this.engineFilter.frequency.setTargetAtTime(cutoff, now, 0.07);
+      this.engineFilter.frequency.setTargetAtTime(cutoff * timbre.formant / 1300, now, 0.07);
     }
     const targetVol = 0.028 + Math.min(1, clamped) * 0.028 + (isBoosting ? 0.01 : 0);
     this.engineGain.gain.setTargetAtTime(targetVol, now, 0.06);
@@ -773,6 +797,7 @@ export class AudioManager {
   stopEngine(): void {
     this.stopDrift();
     this.setDrillVolume(0);
+    this.engineGeneration++;
     this.stopSampledEngine();
     if (this.tireLoop) {
       const { source, filter, gain } = this.tireLoop;

@@ -83,7 +83,7 @@ export class AssetLoader {
   private trackCache = new Map<string, LoadedTrack>();
   private raceTrackSources = new Map<string, Promise<{ meta: TrackMeta; layout?: TrackPlacementLayout; digest: string }>>();
   private sharedItemBoxMaterials = new Map<string, THREE.MeshStandardMaterial>();
-  private flameGeo: THREE.ConeGeometry | null = null;
+  private flameGeo: THREE.LatheGeometry | null = null;
   private maxAnisotropy = 4;
 
   public setMaxAnisotropy(n: number): void {
@@ -196,12 +196,18 @@ export class AssetLoader {
     return this.loadPropClone('prop_box');
   }
 
-  private getFlameGeometry(): THREE.ConeGeometry {
+  private getFlameGeometry(): THREE.LatheGeometry {
     if (!this.flameGeo) {
-      this.flameGeo = new THREE.ConeGeometry(0.18, 0.9, 8);
-      // Point tip toward -Z (exhaust rear) with wide base at local origin (tailL/tailR)
+      const profile = [[0.10, 0], [0.18, .16], [.13, .52], [.06, .82], [0, 1.12]];
+      this.flameGeo = new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), 10);
       this.flameGeo.rotateX(-Math.PI / 2);
-      this.flameGeo.translate(0, 0, -0.35);
+      const positions = this.flameGeo.attributes.position;
+      const colors = new THREE.BufferAttribute(new Float32Array(positions.count * 4), 4);
+      for (let i = 0; i < positions.count; i++) {
+        const z = THREE.MathUtils.clamp(-positions.getZ(i) / 1.12, 0, 1);
+        colors.setXYZW(i, 1, 1, 1, (1 - z) ** 1.45);
+      }
+      this.flameGeo.setAttribute('color', colors);
     }
     return this.flameGeo;
   }
@@ -431,6 +437,7 @@ export class AssetLoader {
     const flameGeo = this.getFlameGeometry();
     const flameMatL = new THREE.MeshBasicMaterial({
       color: 0x33b5ff,
+      vertexColors: true,
       transparent: true,
       opacity: 0.86,
       blending: THREE.AdditiveBlending,
@@ -814,51 +821,9 @@ export class AssetLoader {
         }
         const nodeName = (mesh.userData.name || mesh.name).toLowerCase();
         const baseKey = baseTrackKey(meta.id);
-        const fountainJet = baseKey === 'manor'
-          ? (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).some((m) =>
-              /water_05/i.test(m?.name || ''))
-          : false;
         const portJet = baseKey === 'port' && /^waterup(?:_\d+)?$/.test(nodeName);
         const portMist = baseKey === 'port' && /^waterwr(?:_\d+)?$/.test(nodeName);
-        if (fountainJet) {
-          const canvas = document.createElement('canvas');
-          canvas.width = 128;
-          canvas.height = 256;
-          const ctx = canvas.getContext('2d')!;
-          ctx.clearRect(0, 0, 128, 256);
-          const vFade = ctx.createLinearGradient(0, 0, 0, 256);
-          vFade.addColorStop(0.0, 'rgba(215, 244, 255, 0.25)');
-          vFade.addColorStop(0.25, 'rgba(130, 212, 255, 0.82)');
-          vFade.addColorStop(0.65, 'rgba(180, 232, 255, 0.72)');
-          vFade.addColorStop(1.0, 'rgba(240, 252, 255, 0.35)');
-          ctx.fillStyle = vFade;
-          ctx.fillRect(0, 0, 128, 256);
-          for (let sx = 6; sx < 128; sx += 16) {
-            const g = ctx.createLinearGradient(sx, 0, sx + 10, 0);
-            g.addColorStop(0, 'rgba(255,255,255,0)');
-            g.addColorStop(0.5, 'rgba(255,255,255,0.65)');
-            g.addColorStop(1, 'rgba(255,255,255,0)');
-            ctx.fillStyle = g;
-            ctx.fillRect(sx, 0, 10, 256);
-          }
-          const sprayMap = new THREE.CanvasTexture(canvas);
-          sprayMap.colorSpace = THREE.SRGBColorSpace;
-          sprayMap.wrapS = THREE.RepeatWrapping;
-          sprayMap.wrapT = THREE.RepeatWrapping;
-          sprayMap.repeat.set(5, 1.25);
-          sprayMap.needsUpdate = true;
-          mesh.material = new THREE.MeshBasicMaterial({
-            map: sprayMap,
-            color: 0xe6f7ff,
-            transparent: true,
-            opacity: 0.78,
-            side: THREE.DoubleSide,
-            depthWrite: false,
-          });
-          mesh.renderOrder = 2;
-          seenMaps.add(sprayMap);
-          animatedMats.push({ map: sprayMap, speedX: 0, speedY: -1.1 });
-        } else if (portJet || portMist) {
+        if (portJet || portMist) {
           const original = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
           const source = original as THREE.MeshStandardMaterial;
           const map = source.map?.clone();
@@ -884,7 +849,6 @@ export class AssetLoader {
           }
         }
         for (const m of mats) {
-          if (fountainJet) continue;
           const mat = m as THREE.MeshStandardMaterial | THREE.MeshBasicMaterial;
           if (mat.map) {
             mat.map.colorSpace = THREE.SRGBColorSpace;

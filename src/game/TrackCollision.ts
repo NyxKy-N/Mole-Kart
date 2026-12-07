@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { MeshBVH, acceleratedRaycast } from 'three-mesh-bvh';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { baseTrackKey, type SurfaceType, type TrackMeta, type TrackTriggerBox } from '../types';
+import { baseTrackKey, isGlacierTrack, type SurfaceType, type TrackMeta, type TrackTriggerBox } from '../types';
 import type { RaceGraph } from './RaceGraph';
 import { blockedRampApproach, inspectPlacedFlight, MAX_PLACED_JUMP_ARC, placedSolidGeometry, placedSolidTopFaces, PLACEMENT_GRAVITY } from './PlacedModelCollision';
 
@@ -60,6 +60,7 @@ interface TriggerSphere {
 }
 
 export class TrackCollision {
+  readonly icyRoad: boolean;
   private roadMesh: THREE.Mesh | null = null;
   private offroadMesh: THREE.Mesh | null = null;
   private shallowWaterMesh: THREE.Mesh | null = null;
@@ -95,6 +96,7 @@ export class TrackCollision {
   );
 
   constructor(collisionScene: THREE.Group, meta: TrackMeta, graph?: RaceGraph) {
+    this.icyRoad = isGlacierTrack(meta.id);
     this.placedSolids = meta.placedSolids ?? [];
     collisionScene.updateMatrixWorld(true);
 

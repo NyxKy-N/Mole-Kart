@@ -320,7 +320,8 @@ export class KartAI {
     while (err < -Math.PI) err += Math.PI * 2;
 
     const steer = Math.max(-1, Math.min(1, err * prof.steerGain));
-    const throttle = launch && kart.grounded && Math.abs(err) > 0.62 && kart.forwardSpeed > 20
+    const iceBrake = kart.iceGrip > 0.65 && !launch && Math.abs(err) > 0.62 && kart.forwardSpeed > 23;
+    const throttle = iceBrake ? -0.22 : launch && kart.grounded && Math.abs(err) > 0.62 && kart.forwardSpeed > 20
       ? 0.12 : Math.abs(err) > 1.15 && kart.forwardSpeed > 18 ? prof.cornerSlowFactor : 1.0;
     if (ctx?.debug) {
       const braking = throttle < 0.95;

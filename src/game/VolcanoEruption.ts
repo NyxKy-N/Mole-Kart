@@ -50,6 +50,9 @@ interface Crater {
 export class VolcanoEruption {
   private readonly craters: Crater[] = [];
   private readonly originalRocks: THREE.Mesh[] = [];
+  private readonly lavaSurfaces: THREE.Mesh[] = [];
+  private readonly lavaRay = new THREE.Raycaster();
+  private readonly down = new THREE.Vector3(0, -1, 0);
   private readonly rock: THREE.Mesh;
   private readonly warning: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
   private readonly geometry = new THREE.IcosahedronGeometry(1.95, 2);
@@ -78,17 +81,23 @@ export class VolcanoEruption {
     let map: THREE.Texture | null = null;
     const position = new THREE.Vector3();
     const height = new THREE.Box3();
+    visual.updateMatrixWorld(true);
     visual.traverse(obj => {
       if (!(obj instanceof THREE.Mesh)) return;
-      if (/^sphere_02(?:_\d+)?$/i.test(obj.name) && obj.parent?.name.startsWith('pterosaur_rock')) {
+      const name = String(obj.userData.name || obj.name);
+      const materials = [obj.material].flat();
+      if (/^sphere_02(?:_\d+)?$/i.test(name) && obj.parent?.name.startsWith('pterosaur_rock')) {
         const material = Array.isArray(obj.material) ? obj.material[0] : obj.material;
         if (material instanceof THREE.MeshStandardMaterial) map ??= material.map;
         this.originalRocks.push(obj);
         obj.visible = false;
         return;
       }
-      const crater = /^volcano_sta(0\d|1[0-4]|19)$/i.exec(obj.name);
-      const isPeakMesh = crater || /^ice_?vl?cano$/i.test(obj.name) || /^ice20/i.test(obj.name);
+      if (materials.some(material => /(?:^|[-_])magma(?:$|[_|])/i.test(material.name)) || /^magma$/i.test(name)) {
+        this.lavaSurfaces.push(obj);
+      }
+      const crater = /^volcano_sta(0\d|1[0-4]|19)(?:_world)?$/i.exec(name);
+      const isPeakMesh = crater || materials.some(material => /ice[-_]volcano|ice[-_]vlcano/i.test(material.name) && !/gate/i.test(material.name)) || /^ice20/i.test(name);
       if (!isPeakMesh) return;
       height.setFromObject(obj, true);
       const positions = obj.geometry.getAttribute('position');
@@ -167,36 +176,51 @@ export class VolcanoEruption {
   private createLaunch(kart: KartEntity, clock: number): Launch | undefined {
     const p = this.graph.projectPosition(kart.pos.x, kart.pos.z, kart.pos.y);
     const lead = Math.min(35, Math.max(0, kart.forwardSpeed) * 0.92);
-    const aim = kart.pos.clone().addScaledVector(kart.vel, lead / Math.max(1, kart.forwardSpeed));
+    const aim = kart.pos.clone();
+    const leadTime = lead / Math.max(1, kart.forwardSpeed);
+    aim.x += kart.vel.x * leadTime;
+    aim.z += kart.vel.z * leadTime;
     const side = this.shots % 3 === 1 ? 2.8 : this.shots % 3 === 2 ? -2.8 : 0;
     aim.x += p.tangentZ * side;
     aim.z -= p.tangentX * side;
     let ground = this.collision.raycastRoadOnly(aim.x, kart.pos.y + 1, aim.z, 7);
     if (!ground.hit) {
-      for (const distance of [lead, lead + 6, Math.max(0, lead - 6), 0]) {
-        aim.copy(this.graph.getMainLoopPointAtS(p.s + distance).pos);
-        ground = this.collision.raycastRoadOnly(aim.x, aim.y + 2, aim.z, 9);
-        if (ground.hit) break;
+      for (const distance of [lead, lead + 6, Math.max(0, lead - 6), 0, lead + 14, -8, lead + 24, -18]) {
+        const road = this.graph.getMainLoopPointAtS(p.s + distance);
+        for (const lane of [0, -3.5, 3.5]) {
+          aim.copy(road.pos);
+          aim.x += road.tangentZ * lane;
+          aim.z -= road.tangentX * lane;
+          ground = this.collision.raycastRoadColumn(aim.x, aim.z, kart.pos.y);
+          if (ground.hit && ground.normal.y >= 0.55) break;
+        }
+        if (ground.hit && ground.normal.y >= 0.55) break;
       }
     }
-    if (!ground.hit) return;
+    if (!ground.hit || ground.normal.y < 0.55) return;
     aim.y = ground.y;
 
     let vent: THREE.Vector3 | undefined;
+    const origin = new THREE.Vector3();
     for (const radius of [18, 30, 45, 70]) {
       if (vent) break;
       for (let i = 0; i < 10; i++) {
         const a = i * (2 * Math.PI / 10) + this.shots * 1.07;
         const x = aim.x + Math.cos(a) * radius, z = aim.z + Math.sin(a) * radius;
         const surface = this.collision.raycastGround(x, aim.y + 1, z, 15);
-        if (surface.surface === 'death' || surface.surface === 'water_deep') {
-          vent = new THREE.Vector3(x, surface.y + 0.1, z);
+        if (surface.hit && surface.surface !== 'death' && surface.surface !== 'water_deep') continue;
+        this.lavaRay.set(origin.set(x, aim.y + 3, z), this.down);
+        this.lavaRay.far = 35;
+        const lava = this.lavaRay.intersectObjects(this.lavaSurfaces, false)[0];
+        if (lava) {
+          vent = lava.point;
+          vent.y += 0.1;
           break;
         }
       }
     }
     vent ??= this.craters.reduce<THREE.Vector3 | undefined>((near, crater) =>
-      !near || crater.position.distanceToSquared(aim) < near.distanceToSquared(aim) ? crater.position : near, undefined);
+      crater.activity > 0 && (!near || crater.position.distanceToSquared(aim) < near.distanceToSquared(aim)) ? crater.position : near, undefined);
     if (!vent) return;
     return { kind: 'volcano_launch', clock, from: vent.toArray(), to: aim.toArray(),
       duration: vent.distanceToSquared(aim) > 85 * 85 ? 2.35 : 1.65 };

@@ -103,6 +103,10 @@ export function baseTrackKey(trackId: string): string {
   return trackId.replace(/^mk1_/, '');
 }
 
+export function isGlacierTrack(trackId: string): boolean {
+  return /^(?:(?:mk1|apk)_)?ice$/.test(trackId);
+}
+
 export interface CarAccessoriesConfig {
   body: number;
   engine: number;

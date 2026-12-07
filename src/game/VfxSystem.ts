@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { baseTrackKey } from '../types';
+import { baseTrackKey, isGlacierTrack } from '../types';
 import type { AssembledKart, QualityLevel } from '../types';
 import { ExhaustTrail, createExhaustMaterial } from './ExhaustTrail';
 import type { AssetLoader } from '../assets/AssetLoader';
@@ -51,11 +51,15 @@ export class VfxSystem {
   private readonly effectMaps = new Map<string, THREE.Texture>();
   private readonly sprites = new Set<THREE.Material>();
   private readonly driftSmoke = this.sprite('drift', 0xdbcabd, 0.25);
+  private readonly driftIce = this.tintSprite(this.driftSmoke, 0xc3ebff);
+  private readonly driftDirt = this.tintSprite(this.driftSmoke, 0xca9964);
   private readonly volcanoSmoke = this.makeVolcanoSmoke();
   private readonly exhaustMaterial = createExhaustMaterial();
   private readonly exhaust: ExhaustTrail[] = [];
   private readonly speedStreak = this.sprite('speedy', 0xdff6ff, 0.62, true);
   private readonly waves: { root: THREE.Object3D; material: THREE.MeshBasicMaterial; life: number }[] = [];
+  private readonly impactGeometry = new THREE.RingGeometry(0.82, 1, 32).rotateX(-Math.PI / 2);
+  private readonly impacts: { mesh: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>; life: number }[] = [];
   private waveSource?: THREE.Group;
   private disposed = false;
 
@@ -91,6 +95,9 @@ export class VfxSystem {
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
+  private greenShellGlow = new THREE.MeshBasicMaterial({
+    color: 0x6fff83, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false,
+  });
   private volcanoAshMat = new THREE.MeshBasicMaterial({
     color: 0x3b383d,
     transparent: true,
@@ -104,6 +111,10 @@ export class VfxSystem {
     depthWrite: false,
   });
   private volcanoAshTimer = 0;
+  private climateTimer = 0;
+  private readonly cameraForward = new THREE.Vector3();
+  private readonly cameraPosition = new THREE.Vector3();
+  private readonly atmosphere = new THREE.Vector3();
   private windMat = new THREE.MeshBasicMaterial({
     color: 0xdff6ff,
     transparent: true,
@@ -248,6 +259,13 @@ export class VfxSystem {
     return material;
   }
 
+  private tintSprite(source: THREE.MeshBasicMaterial, color: number): THREE.MeshBasicMaterial {
+    const material = source.clone();
+    material.color.setHex(color);
+    this.sprites.add(material);
+    return material;
+  }
+
   private makeVolcanoSmoke(): THREE.MeshBasicMaterial[] {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 96;
@@ -374,9 +392,11 @@ export class VfxSystem {
     if (trail.active && distanceSq < 0.16) return;
     if (trail.active && distanceSq < 100) {
       let vertex = this.skidCursor * 6;
+      const uploadStart = vertex * this.skidPositions.itemSize;
       for (const p of [trail.left, trail.right, this.trailLeft, trail.right, this.trailRight, this.trailLeft]) {
         this.skidPositions.setXYZ(vertex++, p.x, p.y, p.z);
       }
+      this.skidPositions.addUpdateRange(uploadStart, 6 * this.skidPositions.itemSize);
       this.skidPositions.needsUpdate = true;
       this.skidGeo.setDrawRange(0, Math.max(vertex, this.skidGeo.drawRange.count));
       this.skidCursor = (this.skidCursor + 1) % MAX_SKIDMARKS;
@@ -388,7 +408,26 @@ export class VfxSystem {
 
   spawnExplosion(pos: THREE.Vector3, color = 0xff5a1f): void {
     const mat = color === 0x2a8cff ? this.blueMat : this.boomMat;
-    for (let i = 0; i < 18; i++) {
+    let impact = this.impacts.find(entry => entry.life <= 0);
+    if (!impact && this.impacts.length < 6) {
+      const mesh = new THREE.Mesh(this.impactGeometry, new THREE.MeshBasicMaterial({
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      }));
+      this.group.add(mesh);
+      impact = { mesh, life: 0 };
+      this.impacts.push(impact);
+    }
+    if (impact) {
+      impact.life = 0.42;
+      impact.mesh.position.copy(pos);
+      impact.mesh.position.y += 0.16;
+      impact.mesh.scale.setScalar(1.4);
+      impact.mesh.material.color.setHex(color);
+      impact.mesh.material.opacity = 0.72;
+      impact.mesh.visible = true;
+    }
+    const sparks = this.activePoolLimit >= 96 ? 14 : 8;
+    for (let i = 0; i < sparks; i++) {
       const a = Math.random() * Math.PI * 2;
       const sp = 5 + Math.random() * 11;
       this.emitParticle(
@@ -399,11 +438,22 @@ export class VfxSystem {
         3 + Math.random() * 8,
         Math.sin(a) * sp,
         0.45 + Math.random() * 0.25,
-        2.2,
+        0.9 + Math.random() * 1.35,
         mat,
         -6.0,
       );
     }
+    for (let i = 0; this.terrainParticlesEnabled && i < 3; i++) {
+      this.emitParticle(pos.x + (Math.random() - 0.5) * 2, pos.y + 0.9, pos.z + (Math.random() - 0.5) * 2,
+        (Math.random() - 0.5) * 2, 1.4, (Math.random() - 0.5) * 2, 0.64, 2.3, this.driftSmoke);
+    }
+  }
+
+  emitProjectileTrail(pos: THREE.Vector3, velocity: THREE.Vector3, kind: 'red' | 'green' | 'blue' | 'bomb'): void {
+    if (!this.terrainParticlesEnabled || this.cameraPosition.distanceToSquared(pos) > 85 ** 2) return;
+    const material = kind === 'blue' ? this.blueMat : kind === 'green' ? this.greenShellGlow : kind === 'bomb' ? this.orangeMat : this.boomMat;
+    this.emitParticle(pos.x, pos.y + 0.12, pos.z, velocity.x * -0.07, 0.55, velocity.z * -0.07,
+      kind === 'blue' ? 0.32 : 0.22, kind === 'blue' ? 1.15 : 0.67, material);
   }
 
   spawnVolcanoImpactSmoke(pos: THREE.Vector3): void {
@@ -537,12 +587,23 @@ export class VfxSystem {
 
   private getOffroadTerrainMaterial(trackId?: string): THREE.Material {
     const key = trackId ? baseTrackKey(trackId) : '';
-    if (key === 'ice') return this.snowMat;
+    if (trackId && isGlacierTrack(trackId)) return this.snowMat;
     if (key === 'port' || key === 'volcano') return this.sandMat;
     return Math.random() < 0.55 ? this.grassMat : this.mudMat;
   }
 
   update(karts: KartEntity[], dt: number, elapsed: number, camera: THREE.Camera, trackId?: string): void {
+    this.cameraPosition.copy(camera.position);
+    const ice = trackId !== undefined && isGlacierTrack(trackId);
+    for (const impact of this.impacts) {
+      if (impact.life <= 0) continue;
+      impact.life = Math.max(0, impact.life - dt);
+      const { mesh } = impact;
+      const progress = 1 - impact.life / 0.42;
+      mesh.scale.setScalar(1.4 + (1 - (1 - progress) ** 2) * 7);
+      mesh.material.opacity = (1 - progress) ** 2 * 0.72;
+      mesh.visible = impact.life > 0;
+    }
     for (const wave of this.waves) {
       if (wave.life <= 0) continue;
       wave.life = Math.max(0, wave.life - dt);
@@ -555,6 +616,7 @@ export class VfxSystem {
     for (let i = 0; i < karts.length; i++) {
       const k = karts[i];
       const v = k.visual;
+      const near = camera.position.distanceToSquared(k.renderPos) < 70 ** 2;
 
       // Ground shadow
       const sh = this.shadows[i];
@@ -640,10 +702,11 @@ export class VfxSystem {
         v.flameL.visible = showFlames;
         v.flameR.visible = showFlames;
         if (showFlames) {
-          const flickZ = 0.78 + Math.random() * 0.62;
-          const flickXY = 0.9 + Math.random() * 0.25;
-          v.flameL.scale.set(flickXY, flickXY, flickZ);
-          v.flameR.scale.set(flickXY, flickXY, flickZ);
+          const power = k.boostTimer > 0 || k.autopilotTimer > 0 ? 1 : 0.72;
+          const pulse = elapsed * 39 + i;
+          const flickXY = 0.94 + Math.sin(pulse * 0.59) * 0.09;
+          v.flameL.scale.set(flickXY, flickXY, power * (1.07 + Math.sin(pulse) * 0.16));
+          v.flameR.scale.set(flickXY, flickXY, power * (1.07 + Math.sin(pulse + 0.8) * 0.16));
 
           const flameHex = k.invincibleTimer > 0
             ? 0xffe44d
@@ -694,14 +757,16 @@ export class VfxSystem {
         this.tireTrails[i * 2 + 1].active = false;
       }
 
-      if (this.terrainParticlesEnabled && k.drifting && k.grounded && Math.random() < 1 - Math.exp(-14 * dt)) {
-        this.emitParticle(
-          k.renderPos.x + backX * 0.95, k.renderPos.y + 0.27, k.renderPos.z + backZ * 0.95,
-          backX * 2.2, 0.62, backZ * 2.2, 0.38, 0.85, this.driftSmoke,
-        );
+      if (near && this.terrainParticlesEnabled && k.drifting && k.grounded && k.respawnBlinkTimer <= 0 && Math.random() < 1 - Math.exp(-12 * dt)) {
+        const smoke = ice ? this.driftIce : k.surface === 'offroad' ? this.driftDirt : this.driftSmoke;
+        for (const side of [-0.57, 0.57]) {
+          this.emitParticle(k.renderPos.x + backX * 0.85 + rightX * side, k.renderPos.y + 0.23,
+            k.renderPos.z + backZ * 0.85 + rightZ * side, backX * 2.4 + rightX * side * 0.75,
+            0.78, backZ * 2.4 + rightZ * side * 0.75, 0.54, 0.87, smoke);
+        }
       }
 
-      if (k.drifting && k.driftLevel > 0 && Math.random() < 0.7) {
+      if (near && k.drifting && k.grounded && k.driftLevel > 0 && Math.random() < 1 - Math.exp(-23 * dt)) {
         const mat = k.driftLevel >= 2 ? this.orangeMat : this.blueMat;
         this.emitParticle(
           k.renderPos.x + backX * 0.85 + (Math.random() - 0.5) * 0.9,
@@ -718,7 +783,7 @@ export class VfxSystem {
 
       // 8) Boost / Slipstream Particles
       if (this.terrainParticlesEnabled) {
-        this.exhaust[i]?.update(k, elapsed, showFlames && Math.abs(k.forwardSpeed) > 7 && k.respawnBlinkTimer <= 0);
+        this.exhaust[i]?.update(k, elapsed, near && showFlames && Math.abs(k.forwardSpeed) > 7 && k.respawnBlinkTimer <= 0);
       }
       if (slipstreamActive && k.boostTimer <= 0 && k.autopilotTimer <= 0 && Math.random() < 1 - Math.exp(-14 * dt)) {
         const side = (Math.random() < 0.5 ? -1 : 1) * (0.55 + Math.random() * 0.35);
@@ -736,7 +801,7 @@ export class VfxSystem {
       }
 
       // 9) Grounded Terrain Particles (Offroad Grass/Mud/Sand/Snow & Shallow Water Splashes)
-      if (this.terrainParticlesEnabled && k.grounded && Math.abs(k.forwardSpeed) > 6 && Math.random() < 0.55) {
+      if (near && this.terrainParticlesEnabled && k.grounded && Math.abs(k.forwardSpeed) > 6 && Math.random() < 1 - Math.exp(-19 * dt)) {
         if (k.surface === 'water_shallow') {
           for (let w = 0; w < 2; w++) {
             const side = w === 0 ? -0.58 : 0.58;
@@ -773,7 +838,7 @@ export class VfxSystem {
     }
 
     // Ambient drifting dark-gray volcanic ash & ember haze near camera
-    if (trackId && baseTrackKey(trackId) === 'volcano' && this.activePoolLimit > 48) {
+    if (trackId && /(?:^|_)volcano$/.test(trackId) && this.activePoolLimit > 48) {
       this.volcanoAshTimer += dt;
       while (this.volcanoAshTimer >= 0.085) {
         this.volcanoAshTimer -= 0.085;
@@ -794,6 +859,20 @@ export class VfxSystem {
           0,
           !isEmber,
         );
+      }
+    }
+
+    if ((ice || trackId === 'abyss' || trackId === 'cavern') && this.terrainParticlesEnabled) {
+      this.climateTimer += dt;
+      if (this.climateTimer >= 0.13) {
+        this.climateTimer -= 0.13;
+        camera.getWorldDirection(this.cameraForward);
+        const pos = this.atmosphere.copy(camera.position).addScaledVector(this.cameraForward, 14 + Math.random() * 22);
+        pos.x += (Math.random() - 0.5) * 32;
+        pos.y += (Math.random() - 0.35) * 14;
+        pos.z += (Math.random() - 0.5) * 32;
+        this.emitParticle(pos.x, pos.y, pos.z, ice ? 1.8 : 0.35, ice ? -0.75 : 0.5, 0.2,
+          2.8, ice ? 0.58 : 0.4, ice ? this.snowMat : trackId === 'abyss' ? this.waterMat : this.windMat);
       }
     }
 
@@ -830,8 +909,8 @@ export class VfxSystem {
             p.mesh.scale.setScalar(p.baseScale * (0.4 + (1 - ratio) * 1.15));
             p.mesh.scale.y *= 1.13;
             p.mesh.rotateZ(i * 0.73 + p.life * 0.25);
-          } else if (p.mesh.material === this.driftSmoke) {
-            p.mesh.scale.setScalar(p.baseScale * (0.7 + 0.9 * (1 - ratio)));
+          } else if (p.mesh.material === this.driftSmoke || p.mesh.material === this.driftIce || p.mesh.material === this.driftDirt) {
+            p.mesh.scale.setScalar(p.baseScale * (0.68 + 1.18 * (1 - ratio)) * Math.min(1, ratio * 4));
             p.mesh.rotateZ(i * 0.43 + p.life * 0.9);
           }
         }
@@ -840,6 +919,12 @@ export class VfxSystem {
   }
 
   public reset(karts?: KartEntity[]): void {
+    this.climateTimer = 0;
+    this.volcanoAshTimer = 0;
+    for (const impact of this.impacts) {
+      impact.life = 0;
+      impact.mesh.visible = false;
+    }
     for (let i = 0; i < this.particles.length; i++) {
       const p = this.particles[i];
       p.active = false;
@@ -891,6 +976,8 @@ export class VfxSystem {
     this.disposed = true;
     this.group.parent?.remove(this.group);
     this.effectGeo.dispose();
+    this.impactGeometry.dispose();
+    for (const impact of this.impacts) impact.mesh.material.dispose();
     for (const trail of this.exhaust) trail.dispose();
     this.exhaustMaterial.map?.dispose();
     this.exhaustMaterial.dispose();
@@ -914,6 +1001,7 @@ export class VfxSystem {
     this.orangeMat.dispose();
     this.boostMat.dispose();
     this.boomMat.dispose();
+    this.greenShellGlow.dispose();
     this.volcanoAshMat.dispose();
     this.icePuffMat.dispose();
     this.windMat.dispose();

@@ -4125,6 +4125,7 @@ export class UIManager {
     driftFill.style.width = `${Math.round(snap.driftCharge * 100)}%`;
     driftFill.classList.toggle('stage1', snap.driftLevel === 1);
     driftFill.classList.toggle('stage2', snap.driftLevel >= 2);
+    driftFill.parentElement?.style.setProperty('--first-charge', `${Math.round(snap.driftFirstThreshold * 100)}%`);
 
     // Item slot & touch item button icon sync
     const slot = document.getElementById('hud-item-slot')!;

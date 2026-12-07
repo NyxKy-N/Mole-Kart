@@ -93,6 +93,7 @@ export interface HudSnapshot {
   speedKmh: number;
   driftLevel: number;
   driftCharge: number;
+  driftFirstThreshold: number;
   heldProp: PropType;
   displayProp: PropType;
   heldCount: number;
@@ -1931,6 +1932,7 @@ export class GameEngine {
   }
 
   private handleLocalEffectFeedback(effect: NetItemEffectEvent): void {
+    this.showItemFeedback(effect);
     if (effect.kind === 'pickup_sfx' && effect.stage === 'roll') this.creditItemBox(effect.kartId);
     if (effect.kind === 'driver_throw') {
       this.karts.find(kart => kart.id === effect.kartId)?.visual.driverAnimator.throwItem(effect.forward);
@@ -1983,8 +1985,27 @@ export class GameEngine {
     }
   }
 
+  private showItemFeedback(effect: NetItemEffectEvent): void {
+    const vfx = this.vfx;
+    if (!vfx) return;
+    if (effect.kind === 'lightning' || effect.kind === 'cuttlefish') {
+      for (const id of effect.victimIds) {
+        const kart = this.karts.find(candidate => candidate.id === id);
+        if (kart) vfx.emitItemFeedback(kart.pos, effect.kind === 'lightning' ? 'lightning' : 'ink');
+      }
+    } else if (effect.kind === 'pickup_sfx' || effect.kind === 'boost' || effect.kind === 'thunder_start' || effect.kind === 'sfx') {
+      const kart = this.karts.find(candidate => candidate.id === effect.kartId);
+      if (!kart) return;
+      if (effect.kind === 'pickup_sfx' && effect.stage === 'roll') vfx.emitItemFeedback(kart.pos, 'pickup');
+      else if (effect.kind === 'boost') vfx.emitItemFeedback(kart.pos, effect.invincibleSec && !effect.autopilotSec ? 'star' : 'boost');
+      else if (effect.kind === 'thunder_start') vfx.emitItemFeedback(kart.pos, 'lightning');
+      else if (effect.kind === 'sfx' && (effect.sfxId === 51001 || effect.sfxId === 52601)) vfx.emitItemFeedback(kart.pos, 'trap');
+    }
+  }
+
   public applyItemEffect(effect: NetItemEffectEvent): void {
     if (!this.isRacing) return;
+    this.showItemFeedback(effect);
     const localKart = this.getLocalKart();
     const viewKart = this.getCameraTargetKart();
     const camRight = this.tmpListenerRight.setFromMatrixColumn(this.camera.matrixWorld, 0).normalize();
@@ -3331,7 +3352,8 @@ export class GameEngine {
             timeSec: this.raceElapsed,
             speedKmh,
             driftLevel: viewKart.driftLevel,
-            driftCharge: Math.min(1, viewKart.driftTime / Math.max(0.5, viewKart.car.stats.shiftBoostBigTime * 0.72)),
+            driftCharge: viewKart.driftCharge,
+            driftFirstThreshold: Math.min(1, viewKart.car.stats.shiftBoostSmallTime / Math.max(0.01, viewKart.car.stats.shiftBoostBigTime)),
             heldProp: this.isSpectating ? 'NONE' : viewKart.heldProp,
             displayProp: this.isSpectating
               ? 'NONE'

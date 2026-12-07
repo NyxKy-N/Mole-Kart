@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { baseTrackKey, isGlacierTrack } from '../types';
 import type { AssembledKart, QualityLevel } from '../types';
 import { ExhaustTrail, createExhaustMaterial } from './ExhaustTrail';
+import { DriftChargeVfx, makeChargeGlow } from './DriftChargeVfx';
 import type { AssetLoader } from '../assets/AssetLoader';
 import type { KartEntity } from './KartPhysics';
 
@@ -14,6 +15,7 @@ interface Particle {
   gravity: number;
   flutter: boolean;
   plume: boolean;
+  streak: boolean;
   active: boolean;
 }
 
@@ -48,6 +50,8 @@ export class VfxSystem {
   private skidPositions = new THREE.BufferAttribute(new Float32Array(MAX_SKIDMARKS * 18), 3).setUsage(THREE.DynamicDrawUsage);
 
   private readonly effectGeo = new THREE.PlaneGeometry(1, 1);
+  private readonly chargeGlow = makeChargeGlow();
+  private readonly driftCharges: DriftChargeVfx[] = [];
   private readonly effectMaps = new Map<string, THREE.Texture>();
   private readonly sprites = new Set<THREE.Material>();
   private readonly driftSmoke = this.sprite('drift', 0xdbcabd, 0.25);
@@ -104,6 +108,7 @@ export class VfxSystem {
     opacity: 0.56,
     depthWrite: false,
   });
+  private readonly inkBurst = this.tintSprite(this.driftSmoke, 0x271644);
   private icePuffMat = new THREE.MeshBasicMaterial({
     color: 0xbfe9ff,
     transparent: true,
@@ -114,6 +119,8 @@ export class VfxSystem {
   private climateTimer = 0;
   private readonly cameraForward = new THREE.Vector3();
   private readonly cameraPosition = new THREE.Vector3();
+  private readonly streakDirection = new THREE.Vector3();
+  private readonly streakUp = new THREE.Vector3(0, 1, 0);
   private readonly atmosphere = new THREE.Vector3();
   private windMat = new THREE.MeshBasicMaterial({
     color: 0xdff6ff,
@@ -156,6 +163,7 @@ export class VfxSystem {
     }).catch(() => { /* Keep the fallback sphere if the asset cannot load. */ });
     scene.add(this.group);
     for (let i = 0; i < kartCount; i++) this.exhaust.push(new ExhaustTrail(this.group, this.exhaustMaterial));
+    for (let i = 0; i < kartCount; i++) this.driftCharges.push(new DriftChargeVfx(this.group, this.chargeGlow));
 
     // Soft radial dark shadow texture
     const c = document.createElement('canvas');
@@ -242,6 +250,7 @@ export class VfxSystem {
         gravity: 0,
         flutter: false,
         plume: false,
+        streak: false,
         active: false,
       });
     }
@@ -347,6 +356,7 @@ export class VfxSystem {
     mat: THREE.Material,
     gravity = 0,
     flutter = false,
+    streak = false,
   ): void {
     const limit = Math.min(this.activePoolLimit, this.particles.length);
     if (limit <= 0) return;
@@ -371,8 +381,9 @@ export class VfxSystem {
     slot.gravity = gravity;
     slot.flutter = flutter;
     slot.plume = mat === this.volcanoSmoke[3];
+    slot.streak = streak;
     slot.vel.set(vx, vy, vz);
-    slot.mesh.geometry = flutter ? this.confettiGeo : this.sprites.has(mat) ? this.effectGeo : this.sparkGeo;
+    slot.mesh.geometry = flutter ? this.confettiGeo : this.sprites.has(mat) ? this.effectGeo : streak ? this.starGeo : this.sparkGeo;
     slot.mesh.material = mat;
     slot.mesh.position.set(x, y, z);
     slot.mesh.rotation.set(0, 0, 0);
@@ -454,6 +465,23 @@ export class VfxSystem {
     const material = kind === 'blue' ? this.blueMat : kind === 'green' ? this.greenShellGlow : kind === 'bomb' ? this.orangeMat : this.boomMat;
     this.emitParticle(pos.x, pos.y + 0.12, pos.z, velocity.x * -0.07, 0.55, velocity.z * -0.07,
       kind === 'blue' ? 0.32 : 0.22, kind === 'blue' ? 1.15 : 0.67, material);
+  }
+
+  emitItemFeedback(pos: THREE.Vector3, kind: 'pickup' | 'boost' | 'star' | 'lightning' | 'ink' | 'trap'): void {
+    if (this.cameraPosition.distanceToSquared(pos) > 85 ** 2) return;
+    const material = kind === 'ink' ? this.inkBurst : kind === 'lightning' ? this.blueMat :
+      kind === 'boost' ? this.orangeMat : this.boostMat;
+    const count = this.activePoolLimit >= 96 ? 9 : 5;
+    for (let i = 0; i < count; i++) {
+      const a = i / count * Math.PI * 2;
+      const speed = kind === 'boost' || kind === 'lightning' ? 5 : 3.2;
+      const spread = kind === 'ink' ? 0.35 : 0.55;
+      const startY = kind === 'lightning' ? 2.8 + (i % 3) * .34 : kind === 'trap' ? 0.24 : 0.8;
+      this.emitParticle(pos.x + Math.cos(a) * spread, pos.y + startY, pos.z + Math.sin(a) * spread,
+        Math.cos(a) * speed, kind === 'lightning' ? -5 : 2.1 + (i % 3) * .45,
+        Math.sin(a) * speed, kind === 'ink' ? 0.65 : 0.32 + (i % 3) * 0.035,
+        kind === 'ink' ? 1.65 : kind === 'lightning' ? 1.05 : 0.86, material, kind === 'ink' ? 0 : -5, false, kind === 'lightning');
+    }
   }
 
   spawnVolcanoImpactSmoke(pos: THREE.Vector3): void {
@@ -766,19 +794,22 @@ export class VfxSystem {
         }
       }
 
-      if (near && k.drifting && k.grounded && k.driftLevel > 0 && Math.random() < 1 - Math.exp(-23 * dt)) {
-        const mat = k.driftLevel >= 2 ? this.orangeMat : this.blueMat;
-        this.emitParticle(
-          k.renderPos.x + backX * 0.85 + (Math.random() - 0.5) * 0.9,
-          k.renderPos.y + 0.25,
-          k.renderPos.z + backZ * 0.85 + (Math.random() - 0.5) * 0.9,
-          (Math.random() - 0.5) * 3,
-          2.5 + Math.random() * 2,
-          (Math.random() - 0.5) * 3,
-          0.24,
-          1.15,
-          mat,
-        );
+      this.driftCharges[i]?.update(k, dt, elapsed, near, (pos, level, burst) => {
+        const mat = level >= 2 ? this.orangeMat : this.blueMat;
+        const count = burst ? (this.terrainParticlesEnabled ? 5 : 3) : 1;
+        for (let p = 0; p < count; p++) {
+          const outward = (Math.random() - 0.5) * (burst ? 7 : 3);
+          const wake = 4 + Math.random() * (burst ? 9 : 3);
+          this.emitParticle(pos.x, pos.y, pos.z, backX * wake + rightX * outward, 0.6 + Math.random() * 2.7,
+            backZ * wake + rightZ * outward, burst ? 0.36 : 0.20, burst ? 1.13 : 0.78, mat, -6.5, false, true);
+        }
+      });
+      if (near && (k.invincibleTimer > 0 || k.thunderCloudTimer > 0) && Math.random() < 1 - Math.exp(-8 * dt)) {
+        const electrical = k.thunderCloudTimer > 0;
+        const side = Math.sin(elapsed * 8 + i) * 0.6;
+        this.emitParticle(k.renderPos.x + rightX * side, k.renderPos.y + (electrical ? 2.4 : 0.85),
+          k.renderPos.z + rightZ * side, backX * 2, electrical ? -4 : 1.2, backZ * 2,
+          0.27, 0.85, electrical ? this.blueMat : this.boostMat);
       }
 
       // 8) Boost / Slipstream Particles
@@ -897,7 +928,12 @@ export class VfxSystem {
         }
         const ratio = p.life / p.maxLife;
         p.mesh.scale.setScalar(ratio * p.baseScale * 1.25);
-        if (p.mesh.geometry === this.effectGeo) {
+        if (p.streak) {
+          p.mesh.quaternion.setFromUnitVectors(this.streakUp, this.streakDirection.copy(p.vel).normalize());
+          p.mesh.scale.x *= 0.31;
+          p.mesh.scale.z *= 0.31;
+          p.mesh.scale.y *= 1.7 + Math.min(1.3, p.vel.length() * 0.1);
+        } else if (p.mesh.geometry === this.effectGeo) {
           p.mesh.quaternion.copy(camera.quaternion);
           if (p.mesh.material === this.speedStreak) {
             p.mesh.rotateZ(Math.PI / 2);
@@ -909,7 +945,8 @@ export class VfxSystem {
             p.mesh.scale.setScalar(p.baseScale * (0.4 + (1 - ratio) * 1.15));
             p.mesh.scale.y *= 1.13;
             p.mesh.rotateZ(i * 0.73 + p.life * 0.25);
-          } else if (p.mesh.material === this.driftSmoke || p.mesh.material === this.driftIce || p.mesh.material === this.driftDirt) {
+          } else if (p.mesh.material === this.driftSmoke || p.mesh.material === this.driftIce ||
+              p.mesh.material === this.driftDirt || p.mesh.material === this.inkBurst) {
             p.mesh.scale.setScalar(p.baseScale * (0.68 + 1.18 * (1 - ratio)) * Math.min(1, ratio * 4));
             p.mesh.rotateZ(i * 0.43 + p.life * 0.9);
           }
@@ -919,6 +956,7 @@ export class VfxSystem {
   }
 
   public reset(karts?: KartEntity[]): void {
+    for (const charge of this.driftCharges) charge.reset();
     this.climateTimer = 0;
     this.volcanoAshTimer = 0;
     for (const impact of this.impacts) {
@@ -976,6 +1014,8 @@ export class VfxSystem {
     this.disposed = true;
     this.group.parent?.remove(this.group);
     this.effectGeo.dispose();
+    this.chargeGlow.dispose();
+    for (const charge of this.driftCharges) charge.dispose();
     this.impactGeometry.dispose();
     for (const impact of this.impacts) impact.mesh.material.dispose();
     for (const trail of this.exhaust) trail.dispose();

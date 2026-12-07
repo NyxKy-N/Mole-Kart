@@ -481,7 +481,7 @@ export class ItemSystem {
         if (kart.isPlayer) void this.audio.playSfx(51701, 0.9);
         const victimIds: number[] = [];
         for (const other of allKarts) {
-          if (other.id !== kart.id && other.invincibleTimer <= 0) {
+          if (other.id !== kart.id && !other.finished && other.invincibleTimer <= 0) {
             other.scaleSmallTimer = 5.5;
             this.creditHit(kart.id, other, 'LIGHTNING');
             other.triggerSpinout(0.95);
@@ -497,7 +497,7 @@ export class ItemSystem {
         if (kart.isPlayer) void this.audio.playSfx(52401, 0.85);
         const victimIds: number[] = [];
         for (const other of allKarts) {
-          if (other.id !== kart.id && other.rank < kart.rank + 2 && other.invincibleTimer <= 0) {
+          if (other.id !== kart.id && !other.finished && other.rank < kart.rank + 2 && other.invincibleTimer <= 0) {
             other.inkedTimer = 5.5;
             this.creditHit(kart.id, other, 'CUTTLE_FISH');
             victimIds.push(other.id);
@@ -512,7 +512,7 @@ export class ItemSystem {
         if (kart.isPlayer) void this.audio.playSfx(52801, 0.9);
         const victimIds: number[] = [];
         for (const other of allKarts) {
-          if (other.id !== kart.id && other.pos.distanceTo(kart.pos) < 42) {
+          if (other.id !== kart.id && !other.finished && other.invincibleTimer <= 0 && other.pos.distanceToSquared(kart.pos) < 42 ** 2) {
             this.creditHit(kart.id, other, 'QUAKE');
             other.triggerLaunch(1.2, 9.5);
             victimIds.push(other.id);
@@ -1017,6 +1017,7 @@ export class ItemSystem {
       const segZ = pr.pos.z - previousZ;
       const segLenSq = segX * segX + segZ * segZ;
       for (const k of karts) {
+        if (k.finished || k.invincibleTimer > 0) continue;
         if (pr.graceTimer > 0 && k.id === pr.ownerId) continue;
         if (Math.abs(k.pos.y - pr.pos.y) > 2.3) continue;
         const projT = segLenSq > 1e-6
@@ -1078,7 +1079,8 @@ export class ItemSystem {
         if (pr.kind === 'blue' || pr.kind === 'bomb') {
           const rad = pr.kind === 'blue' ? 9.5 : 8.0;
           for (const k of karts) {
-            if (Math.hypot(k.pos.x - pr.pos.x, k.pos.z - pr.pos.z) <= rad && Math.abs(k.pos.y - pr.pos.y) <= 4.0) {
+            if (k.finished || k.invincibleTimer > 0) continue;
+            if ((k.pos.x - pr.pos.x) ** 2 + (k.pos.z - pr.pos.z) ** 2 <= rad ** 2 && Math.abs(k.pos.y - pr.pos.y) <= 4.0) {
               this.creditHit(pr.ownerId, k, pr.kind === 'blue' ? 'TORTOISE_BLUE' : 'BOMB');
               k.triggerLaunch(1.4, 12.0);
               this.onEffect?.({

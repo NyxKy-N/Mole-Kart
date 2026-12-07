@@ -1,17 +1,18 @@
 import * as THREE from 'three';
-import type { SurfaceType } from '../types';
+import { isGlacierTrack, type SurfaceType } from '../types';
 
 export type TireSurface = 'sand' | 'grass' | 'dirt' | 'stone' | 'ice' | 'water' | 'wood' | 'metal';
 
 export function tireSurfaceForMaterial(material: string, trackId: string): TireSurface | null {
   const name = material.toLowerCase();
-  if (/^(?:mk1_|apk_)?ice$/.test(trackId) && /sandv2|ground_i|ice_ground/.test(name)) return 'ice';
+  if (isGlacierTrack(trackId) && /sandv2|ground_i|ice_ground/.test(name)) return 'ice';
   if (/sand|^manor-manor_ground\d|^sky-skyroad/.test(name)) return 'sand';
   if (/grass|gress|^farm-(?:fgras?|gra)$|^sky-skygras/.test(name)) return 'grass';
   if (/dirt|mud|^farm-land$|^mogu-road_sta$/.test(name)) return 'dirt';
   if (/brickfloor|cobble|tiles|^port-ground$|^maple-road_|^ice-ice_ground$|^abyss-road$/.test(name)) return 'stone';
-  if (/^mogu-(?:wood[ry]|bridge)_sta$|deck|plank/.test(name)) return 'wood';
-  if (/^factory-ground_fac$|diamond.?plate|catwalk/.test(name)) return 'metal';
+  if (/^mogu-(?:wood[ry]|bridge)_sta$|^abyss-wood$|deck|plank/.test(name)) return 'wood';
+  if (/^factory-ground_fac$|^(?:abyss|cavern)-metal$|diamond.?plate|catwalk/.test(name)) return 'metal';
+  if (/^cavern-road$/.test(name)) return 'stone';
   return null;
 }
 
@@ -80,7 +81,7 @@ export class TrackSurfaceAudio {
   }
 
   private fallback(surface: SurfaceType): TireSurface {
-    if (/^(?:mk1_|apk_)?ice$/.test(this.trackId)) return 'ice';
+    if (isGlacierTrack(this.trackId) && surface !== 'offroad') return 'ice';
     if (surface === 'offroad') return 'grass';
     if (/^(?:mk1_)?farm$|^mogu$/.test(this.trackId)) return 'dirt';
     if (/^(?:mk1_|apk_)?manor$/.test(this.trackId)) return 'sand';

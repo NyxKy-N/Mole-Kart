@@ -48,16 +48,27 @@
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
 }
 
+.drift-meter {
+  position: relative;
+}
+.drift-meter::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 var(--first-charge, 55%);
+  width: 2px;
+  background: #e7f5ff;
+  opacity: 0.8;
+}
 .drift-fill {
-  background: #4e9ae6;
+  background: linear-gradient(180deg, #a5d5ff, #4a96df 48%, #17488a 50%, #56a4ee);
 }
 .drift-fill.stage1 {
-  background: #6ab2f0;
-  box-shadow: none;
+  background: linear-gradient(180deg, #d6ffff, #51e4ff 48%, #159cda 50%, #52daff);
+  box-shadow: 0 0 8px #2fbdff;
 }
 .drift-fill.stage2 {
-  background: #dca034;
-  box-shadow: none;
+  background: linear-gradient(180deg, #fff5b7, #ffbd51 48%, #ea7c1d 50%, #ffbf47);
+  box-shadow: 0 0 9px #ffa539;
 }
 
 .hud-ch-tag {

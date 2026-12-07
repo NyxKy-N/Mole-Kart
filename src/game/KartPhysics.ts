@@ -147,6 +147,12 @@ export class KartEntity {
     return Math.abs(this.driftSlideAngle) * 180 / Math.PI;
   }
   public driftLevel = 0; // 0, 1 (blue), 2 (orange)
+  get driftCharge(): number {
+    if (!this.drifting) return 0;
+    const required = Math.max(0.01, this.car.stats.shiftBoostBigTime * 0.72);
+    if (this.controlType === 'remote') return this.driftLevel === 2 ? 1 : this.driftLevel === 1 ? 0.55 : 0.12;
+    return Math.min(1, this.driftTime / required);
+  }
   public boostTimer = 0;
   public boostTargetSpeed = 0;
   private padAcceleration?: number;

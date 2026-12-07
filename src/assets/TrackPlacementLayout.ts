@@ -174,15 +174,15 @@ export function createPlacementGroundSampler(collision: THREE.Group) {
   collision.traverse(obj => {
     if (obj instanceof THREE.Mesh && /^(road|offroad)__/.test(obj.name)) surfaces.push(obj);
   });
+  let allSurfaces: THREE.Mesh[] = [...surfaces];
   const ray = new THREE.Raycaster(), point = new THREE.Vector3(), normal = new THREE.Vector3();
   const down = new THREE.Vector3(0, -1, 0);
-  let extraSurfaces: THREE.Mesh[] = [];
-  const hits = (source: THREE.Raycaster) => source.intersectObjects([...surfaces, ...extraSurfaces], false).filter(hit => {
+  const hits = (source: THREE.Raycaster) => source.intersectObjects(allSurfaces, false).filter(hit => {
     const slope = hit.object.name.startsWith('road__mushroom') ? 0.54 : 0.6;
     return hit.face && Math.abs(normal.copy(hit.face.normal).transformDirection(hit.object.matrixWorld).y) >= slope;
   });
   return {
-    setExtraSurfaces(meshes: THREE.Mesh[]): void { extraSurfaces = meshes; },
+    setExtraSurfaces(meshes: THREE.Mesh[]): void { allSurfaces = meshes.length ? [...surfaces, ...meshes] : [...surfaces]; },
     pick(source: THREE.Raycaster, roadOnly = false): THREE.Vector3 | undefined {
       const hit = hits(source)[0];
       return !roadOnly || hit?.object.name.startsWith('road__') ? hit?.point : undefined;
@@ -331,15 +331,38 @@ export function buildTrackPlacement(
   const vertices: number[] = [], uv: number[] = [];
   const widthSteps = Math.max(2, Math.ceil(part.width / 2));
   const lengthSteps = part.kind === 'ramp' ? 1 : Math.max(2, Math.ceil(part.length / 2));
+  const cols = widthSteps + 1;
+  const rows = lengthSteps + 1;
+  const grid: (THREE.Vector3 | undefined)[] = new Array(cols * rows);
+  for (let a = 0; a <= widthSteps; a++) {
+    for (let b = 0; b <= lengthSteps; b++) {
+      grid[a * rows + b] = deckPoint(a / widthSteps, b / lengthSteps);
+    }
+  }
+  const emitCorner = (p: THREE.Vector3, u: number, v: number) => {
+    vertices.push(p.x, p.y, p.z);
+    uv.push(u, v);
+  };
   for (let a = 0; a < widthSteps; a++) {
+    const u0 = a / widthSteps, u1 = (a + 1) / widthSteps;
     for (let b = 0; b < lengthSteps; b++) {
-      const coords = [[a, b], [a + 1, b], [a, b + 1], [a + 1, b + 1]];
-      const corners = coords.map(([u, v]) => deckPoint(u / widthSteps, v / lengthSteps));
-      if (corners.some(p => !p) || (part.kind === 'boost' && Math.max(...corners.map(p => p!.y)) - Math.min(...corners.map(p => p!.y)) > 2.5)) continue;
-      for (const index of [0, 2, 1, 1, 2, 3]) {
-        vertices.push(...corners[index]!.toArray());
-        uv.push(coords[index][0] / widthSteps, coords[index][1] / lengthSteps);
+      const p00 = grid[a * rows + b];
+      const p10 = grid[(a + 1) * rows + b];
+      const p01 = grid[a * rows + b + 1];
+      const p11 = grid[(a + 1) * rows + b + 1];
+      if (!p00 || !p10 || !p01 || !p11) continue;
+      if (part.kind === 'boost') {
+        const maxY = Math.max(p00.y, p10.y, p01.y, p11.y);
+        const minY = Math.min(p00.y, p10.y, p01.y, p11.y);
+        if (maxY - minY > 2.5) continue;
       }
+      const v0 = b / lengthSteps, v1 = (b + 1) / lengthSteps;
+      emitCorner(p00, u0, v0);
+      emitCorner(p01, u0, v1);
+      emitCorner(p10, u1, v0);
+      emitCorner(p10, u1, v0);
+      emitCorner(p01, u0, v1);
+      emitCorner(p11, u1, v1);
     }
   }
   if (!vertices.length) return null;
@@ -502,6 +525,9 @@ export async function applyTrackPlacementLayout(
       meta.centeredPlacementStart = true;
     }
   }
+  let usedRamp = false;
+  let usedBoost = false;
+  let usedVisibleDeck = false;
   for (const part of layout.parts) {
     if (part.kind === 'model') continue;
     if (part.kind === 'item') {
@@ -518,17 +544,25 @@ export async function applyTrackPlacementLayout(
     const surface = new THREE.Mesh(placed.deck.clone().applyMatrix4(worldToCollision), mats[part.kind]);
     surface.name = part.kind === 'ramp' ? 'road__placed_ramp' : 'boost__placed_pad';
     if (part.kind === 'boost') {
+      usedBoost = true;
       surface.userData.placedBoost = { acceleration: part.boostAcceleration ?? BOOST_DEFAULTS.boostAcceleration, lift: part.boostJump };
+    } else {
+      usedRamp = true;
     }
     collision.add(surface);
     if (part.kind === 'ramp' && !placed.landingIssue) meta.jumpPlatforms.push(placed.trigger);
     if (part.hidden) placed.deck.dispose();
     else {
+      usedVisibleDeck = true;
       placed.group.traverse(obj => { if (obj instanceof THREE.Mesh) obj.geometry.applyMatrix4(worldToVisual); });
       visual.add(placed.group);
     }
   }
-  visual.userData.placementDeckTexture = mats.deckTexture;
+  mats.hiddenDeck.dispose();
+  if (!usedBoost) mats.boost.dispose();
+  if (!usedRamp) mats.ramp.dispose();
+  if (usedVisibleDeck) visual.userData.placementDeckTexture = mats.deckTexture;
+  else mats.deckTexture.dispose();
   collision.updateMatrixWorld(true);
   visual.updateMatrixWorld(true);
 }

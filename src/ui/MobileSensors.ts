@@ -92,6 +92,7 @@ export class TiltSteerController {
     this.enabled = false;
     this.smoothedSteer = 0;
     this.baselineAngle = null;
+    this.lastRawAngle = null;
     if (this.listening) {
       window.removeEventListener('deviceorientation', this.handleOrientation);
       window.removeEventListener('orientationchange', this.handleOrientationChange);
@@ -205,6 +206,7 @@ export class WakeLockManager {
   private sentinel: WakeLockSentinel | null = null;
   private wanted = false;
   private listenerAttached = false;
+  private pendingRequest: Promise<boolean> | null = null;
 
   public isActive(): boolean {
     return this.sentinel !== null && !this.sentinel.released;
@@ -248,30 +250,38 @@ export class WakeLockManager {
     }
   };
 
-  private async requestLock(): Promise<boolean> {
+  private requestLock(): Promise<boolean> {
     if (typeof navigator === 'undefined' || !navigator.wakeLock || typeof navigator.wakeLock.request !== 'function') {
-      return false;
+      return Promise.resolve(false);
     }
-    if (this.isActive()) return true;
-    try {
-      const sentinel = await navigator.wakeLock.request('screen');
-      if (!this.wanted) {
-        try {
-          await sentinel.release();
-        } catch {
-          // ignore
+    if (this.isActive()) return Promise.resolve(true);
+    if (this.pendingRequest) return this.pendingRequest;
+    let req: Promise<boolean> | null = null;
+    req = (async () => {
+      try {
+        const sentinel = await navigator.wakeLock.request('screen');
+        if (!this.wanted) {
+          try {
+            await sentinel.release();
+          } catch {
+            // ignore
+          }
+          return false;
         }
+        this.sentinel = sentinel;
+        sentinel.addEventListener('release', () => {
+          if (this.sentinel === sentinel) {
+            this.sentinel = null;
+          }
+        });
+        return true;
+      } catch {
         return false;
+      } finally {
+        if (req && this.pendingRequest === req) this.pendingRequest = null;
       }
-      this.sentinel = sentinel;
-      sentinel.addEventListener('release', () => {
-        if (this.sentinel === sentinel) {
-          this.sentinel = null;
-        }
-      });
-      return true;
-    } catch {
-      return false;
-    }
+    })();
+    this.pendingRequest = req;
+    return req;
   }
 }

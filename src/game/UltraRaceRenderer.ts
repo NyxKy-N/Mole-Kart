@@ -136,8 +136,7 @@ export class UltraRaceRenderer {
   private readonly beforeShadowRender: THREE.Scene['onBeforeRender'] = (renderer, scene, drawnCamera, target, material, group) => {
     const { camera, karts, collision, now, before } = this.shadowFrame;
     before?.call(this.scene, renderer, scene, drawnCamera, target, material, group);
-    if (camera === drawnCamera && karts && collision &&
-        this.kartShadows.update(karts, collision, camera.position, this.nearCenter, now)) {
+    if (camera === drawnCamera && karts && collision && this.kartShadows.update(karts, collision, camera.position, this.nearCenter, now)) {
       this.sun.shadow.needsUpdate = true;
     }
   };
@@ -150,13 +149,17 @@ export class UltraRaceRenderer {
     const gl = renderer.getContext() as WebGL2RenderingContext;
     const debug = gl.getExtension('WEBGL_debug_renderer_info');
     this.softwareRenderer = Boolean(debug && /swiftshader|llvmpipe|software|warp/i.test(
-      gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)));
+      String(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) ?? '')));
     this.nativeAA = gl.getContextAttributes()?.antialias ?? false;
     this.halfFloat = renderer.extensions.has('EXT_color_buffer_float');
-    const colorSamples = gl.getInternalformatParameter(gl.RENDERBUFFER, this.halfFloat ? gl.RGBA16F : gl.RGBA8, gl.SAMPLES) as Int32Array;
-    const depthSamples = gl.getInternalformatParameter(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, gl.SAMPLES) as Int32Array;
-    this.multisamples = Array.from(colorSamples ?? []).find(samples => samples <= (this.softwareRenderer ? 2 : 4) &&
-      samples > 1 && (depthSamples?.includes(samples) ?? false)) ?? 0;
+    if (renderer.capabilities.isWebGL2 && typeof gl.getInternalformatParameter === 'function') {
+      const colorSamples = gl.getInternalformatParameter(gl.RENDERBUFFER, this.halfFloat ? gl.RGBA16F : gl.RGBA8, gl.SAMPLES) as Int32Array | null;
+      const depthSamples = gl.getInternalformatParameter(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, gl.SAMPLES) as Int32Array | null;
+      this.multisamples = Array.from(colorSamples ?? []).find(samples => samples <= (this.softwareRenderer ? 2 : 4) &&
+        samples > 1 && (depthSamples?.includes(samples) ?? false)) ?? 0;
+    } else {
+      this.multisamples = 0;
+    }
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 32;
     const ctx = canvas.getContext('2d')!;
@@ -178,7 +181,7 @@ export class UltraRaceRenderer {
     const next = enabled ? track ?? undefined : undefined;
     if (this.track !== next) {
       this.detach();
-      if (!next) return;
+      if (!next || !RACE_PRESENTATION[next.meta.id]) return;
       this.track = next;
       this.attach(next);
     }
@@ -267,10 +270,10 @@ export class UltraRaceRenderer {
           (material.transparent && !ice) || material.blending === THREE.AdditiveBlending || PRESERVE.test(name)) return material;
         const kind = ice ? 'ice' : surfaceDetail(label, profile.details === 'ice' ? 'stone' : profile.details);
         const emitter = EMITTER.test(name);
-        const key = ice ?? kind;
+        const key = `${ice ?? kind}:${Number(emitter)}`;
         const byKind = conversions.get(material) ?? new Map<string, THREE.Material>();
         conversions.set(material, byKind);
-        const shared = !emitter && byKind.get(key);
+        const shared = byKind.get(key);
         if (shared) return shared;
         const [roughness, metalness, bumpScale] = DETAIL[kind];
         const lit = new THREE.MeshStandardMaterial({ color: material.color, map: material.map, side: material.side,
@@ -290,7 +293,8 @@ export class UltraRaceRenderer {
           lit.emissive.setHex(tint);
           lit.emissiveMap = material.map;
           lit.emissiveIntensity = .20;
-        } else byKind.set(key, lit);
+        }
+        byKind.set(key, lit);
         this.materials.add(lit);
         return lit;
       });
@@ -436,6 +440,7 @@ export class UltraRaceRenderer {
     }
     // The composer alternates read/write targets on passes that swap.
     // RenderPass always writes into readBuffer.
+    if (this.renderPass) this.renderPass.camera = camera;
     if (this.aaMode === 'msaa' && this.composer.readBuffer.samples === 0) this.composer.swapBuffers();
     this.renderFrame(camera, karts, collision, now, true);
   }
@@ -489,5 +494,14 @@ export class UltraRaceRenderer {
     this.lightAnchors.length = 0;
     for (const material of this.materials) material.dispose();
     this.materials.clear();
+  }
+
+  dispose(): void {
+    this.detach();
+    for (const texture of this.textures.values()) texture.dispose();
+    this.textures.clear();
+    this.contactGeometry.dispose();
+    this.contactMaterial.map?.dispose();
+    this.contactMaterial.dispose();
   }
 }

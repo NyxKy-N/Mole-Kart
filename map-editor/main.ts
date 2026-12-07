@@ -131,11 +131,12 @@ new ResizeObserver(() => {
   camera.updateProjectionMatrix();
 }).observe(viewport);
 let frameTime = 0;
+let hasAnimatedDeck = false;
 renderer.setAnimationLoop(time => {
   const delta = Math.min(0.05, (time - frameTime) / 1000);
   frameTime = time;
   if (!trialOverlay.hidden) return;
-  if (previews.children.some(object => object.name === 'placed-track-part')) {
+  if (hasAnimatedDeck) {
     animateSolidRampTexture(mats.deckTexture, time / 1000);
   }
   if (movement.size) {
@@ -355,6 +356,7 @@ function refresh(save = false, record = true) {
   boxes.visible = true;
   collisionBoxes.visible = true;
   clearGeometry(previews);
+  hasAnimatedDeck = false;
   clearGeometry(mushroomPreviews);
   ground?.setExtraSurfaces([]);
   clearGeometry(boxes);
@@ -405,6 +407,7 @@ function refresh(save = false, record = true) {
       if (placed.landingIssue) unavailable.set(part.id, placed.landingIssue);
       placed.group.userData.partId = part.id;
       previews.add(placed.group);
+      if (placed.group.name === 'placed-track-part') hasAnimatedDeck = true;
       if (part.id !== selectedId) continue;
       selectedBlocker = placed.blockerId;
       boxes.add(new THREE.BoxHelper(placed.group, unavailable.has(part.id) ? 0xffad6b : 0xaafee6));
@@ -1107,11 +1110,11 @@ async function resumeModelLibrary(saved: NonNullable<ReturnType<typeof takeModel
     controls.enableDamping = true;
     message(editor.message, editor.error);
   }
-  const canPlace = saved.selection && PLACEMENT_MODEL_LABELS.has(saved.selection) && layout && ground;
+  const canPlace = saved.selection && PLACEMENT_MODEL_LABELS.has(saved.selection) && layout && ground && !layout.mirrored;
   if (canPlace) {
     placementAsset = saved.selection;
     setTool('model');
-    message(`点击地面放置模型「${placementModelName(saved.selection!, loader.config)}」。${layout?.mirrored ? '位置会同步到原布局。' : ''}`);
+    message(`点击地面放置模型「${placementModelName(saved.selection!, loader.config)}」。`);
   }
   refresh();
   if (editor) {

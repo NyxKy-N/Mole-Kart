@@ -44,6 +44,10 @@ export class RaceGraph {
   private readonly timedEdgeLengths = new Map<number, number>();
   private readonly mainEdges = new Set<number>();
   private readonly mainSegments: { edge: GraphEdge; start: number; end: number }[] = [];
+  private static readonly GRID_CELL = 24;
+  private readonly edgeGrid = new Map<number, number[]>();
+  private readonly edgeStamp: Uint32Array;
+  private stampCounter = 0;
 
   public crossOver: { p1: [number, number]; p2: [number, number] } | null = null;
   public recoverPoints: { pos: THREE.Vector3; forward: THREE.Vector3; s: number }[] = [];
@@ -104,6 +108,25 @@ export class RaceGraph {
 
     this.crossOver = meta.raceGraph.crossOver;
     if (this.hasElevation) this.alignShortcutProgress();
+    this.edgeStamp = new Uint32Array(this.edges.length);
+    for (let i = 0; i < this.edges.length; i++) {
+      const e = this.edges[i];
+      const minCx = Math.floor(Math.min(e.ax, e.bx) / RaceGraph.GRID_CELL);
+      const maxCx = Math.floor(Math.max(e.ax, e.bx) / RaceGraph.GRID_CELL);
+      const minCz = Math.floor(Math.min(e.az, e.bz) / RaceGraph.GRID_CELL);
+      const maxCz = Math.floor(Math.max(e.az, e.bz) / RaceGraph.GRID_CELL);
+      for (let cx = minCx; cx <= maxCx; cx++) {
+        for (let cz = minCz; cz <= maxCz; cz++) {
+          const key = (cx + 2048) * 4096 + (cz + 2048);
+          let bucket = this.edgeGrid.get(key);
+          if (!bucket) {
+            bucket = [];
+            this.edgeGrid.set(key, bucket);
+          }
+          bucket.push(i);
+        }
+      }
+    }
     for (const node of this.mainLoop) {
       const index = this.adjacency.get(node)?.[0];
       if (index === undefined) continue;
@@ -226,14 +249,22 @@ export class RaceGraph {
     }
   }
 
-  projectPosition(x: number, z: number, y?: number, mainOnly = false): ProgressSample {
+  projectPosition(
+    x: number,
+    z: number,
+    y?: number,
+    mainOnly = false,
+    hintEdgeIndex?: number,
+    output?: ProgressSample,
+  ): ProgressSample {
     let bestDistSq = Infinity;
     let bestEdgeIdx = 0;
     let bestT = 0;
 
-    for (let i = 0; i < this.edges.length; i++) {
-      if (mainOnly && !this.mainEdges.has(i)) continue;
+    const testEdge = (i: number) => {
+      if (mainOnly && !this.mainEdges.has(i)) return;
       const e = this.edges[i];
+      if (!e) return;
       const vx = x - e.ax;
       const vz = z - e.az;
       const dx = e.bx - e.ax;
@@ -248,24 +279,76 @@ export class RaceGraph {
       const px = e.ax + t * dx;
       const pz = e.az + t * dz;
       const dSq = (x - px) * (x - px) + (z - pz) * (z - pz) + (vy - t * dy) ** 2;
-      if (dSq < bestDistSq) {
+      if (dSq < bestDistSq || (dSq === bestDistSq && i < bestEdgeIdx)) {
         bestDistSq = dSq;
         bestEdgeIdx = i;
         bestT = t;
       }
+    };
+
+    if (hintEdgeIndex !== undefined && hintEdgeIndex >= 0 && hintEdgeIndex < this.edges.length) {
+      testEdge(hintEdgeIndex);
     }
 
+    let solvedByGrid = false;
+    if (this.edges.length > 24 && this.edgeGrid.size > 0) {
+      this.stampCounter++;
+      if (this.stampCounter === 0xffffffff) {
+        this.edgeStamp.fill(0);
+        this.stampCounter = 1;
+      }
+      const stamp = this.stampCounter;
+      const cell = RaceGraph.GRID_CELL;
+      const qcx = Math.floor(x / cell);
+      const qcz = Math.floor(z / cell);
+      for (let dcx = -1; dcx <= 1; dcx++) {
+        for (let dcz = -1; dcz <= 1; dcz++) {
+          const bucket = this.edgeGrid.get((qcx + dcx + 2048) * 4096 + (qcz + dcz + 2048));
+          if (!bucket) continue;
+          for (let k = 0; k < bucket.length; k++) {
+            const idx = bucket[k];
+            if (this.edgeStamp[idx] === stamp) continue;
+            this.edgeStamp[idx] = stamp;
+            testEdge(idx);
+          }
+        }
+      }
+      const minBoxDist = Math.min(
+        x - (qcx - 1) * cell,
+        (qcx + 2) * cell - x,
+        z - (qcz - 1) * cell,
+        (qcz + 2) * cell - z,
+      );
+      if (bestDistSq < minBoxDist * minBoxDist) {
+        solvedByGrid = true;
+      }
+    }
+
+    if (!solvedByGrid) {
+      for (let i = 0; i < this.edges.length; i++) {
+        testEdge(i);
+      }
+    }
+
+    const out = output ?? {
+      edgeIndex: 0,
+      s: 0,
+      lateralOffset: 0,
+      tangentX: 0,
+      tangentZ: -1,
+      roadWidth: 12,
+      maxSpeed: null,
+    };
     const edge = this.edges[bestEdgeIdx];
     if (!edge) {
-      return {
-        edgeIndex: 0,
-        s: 0,
-        lateralOffset: 0,
-        tangentX: 0,
-        tangentZ: -1,
-        roadWidth: 12,
-        maxSpeed: null,
-      };
+      out.edgeIndex = 0;
+      out.s = 0;
+      out.lateralOffset = 0;
+      out.tangentX = 0;
+      out.tangentZ = -1;
+      out.roadWidth = 12;
+      out.maxSpeed = null;
+      return out;
     }
     const baseS = this.nodeS.get(edge.from) ?? 0;
     const s = (baseS + bestT * (this.timedEdgeLengths.get(bestEdgeIdx) ?? edge.length)) % this.lapLength;
@@ -277,15 +360,14 @@ export class RaceGraph {
     const lateralOffset = (x - px) * rightX + (z - pz) * rightZ;
     const destNode = this.nodes.get(edge.to);
 
-    return {
-      edgeIndex: bestEdgeIdx,
-      s,
-      lateralOffset,
-      tangentX: edge.dirX,
-      tangentZ: edge.dirZ,
-      roadWidth: edge.width,
-      maxSpeed: destNode?.maxSpeed ?? null,
-    };
+    out.edgeIndex = bestEdgeIdx;
+    out.s = s;
+    out.lateralOffset = lateralOffset;
+    out.tangentX = edge.dirX;
+    out.tangentZ = edge.dirZ;
+    out.roadWidth = edge.width;
+    out.maxSpeed = destNode?.maxSpeed ?? null;
+    return out;
   }
 
   getLookaheadTarget(
@@ -314,7 +396,7 @@ export class RaceGraph {
     let edge = startEdge;
     let edgeDistLeft = (1 - t) * edge.length;
 
-    while (rem > edgeDistLeft) {
+    for (let step = 0; rem > edgeDistLeft && step < this.edges.length + 2; step++) {
       rem -= edgeDistLeft;
       const nextList = this.adjacency.get(edge.to);
       if (!nextList || nextList.length === 0) break;

@@ -78,7 +78,7 @@ export class FunMaker {
   }
 
   private distanceInLapFromGoal(kart: KartEntity): number {
-    if (!kart.passedHalf && kart.trackS > this.lapLength * 0.8) {
+    if (!kart.passedHalf && kart.trackS > this.lapLength * 0.5) {
       return this.lapLength + (this.lapLength - kart.trackS);
     }
     return Math.max(0, this.lapLength - kart.trackS);
@@ -181,6 +181,7 @@ export class FunMaker {
     }
 
     for (const npc of npcs) {
+      if (npc.finished) continue;
       const offset = npc.totalProgress - hero.totalProgress;
       const isVis = offset >= visMin && offset <= visMax;
       const [bMin, bMax] = this.getBand(isVis);

@@ -1,5 +1,6 @@
 const CACHE_VERSION = 'mole-kart-dual-build';
 const BUILD_ASSETS = [];
+const MAX_CACHE_ENTRIES = 480;
 
 const CORE_ASSETS = [
   './',
@@ -36,6 +37,85 @@ function resolveScoped(relPath) {
   return new URL(relPath, self.registration.scope).toString();
 }
 
+/**
+ * Startup-critical entries protected from runtime eviction:
+ * CORE_ASSETS (shell HTML, manifest, release/track/audio configs, home UI & SFX)
+ * and BUILD_ASSETS (current-build game entry JS, transitive chunks, and CSS).
+ */
+function getProtectedUrls() {
+  return new Set([...CORE_ASSETS, ...BUILD_ASSETS].map(resolveScoped));
+}
+
+/**
+ * Keep runtime cache bounded at MAX_CACHE_ENTRIES.
+ * Evictable entries are dynamically cached runtime resources (tracks, models,
+ * props, audio, non-core UI, and visited editor/library assets) in FIFO order;
+ * protected startup assets are never deleted.
+ */
+async function pruneRuntimeCache(cache) {
+  const keys = await cache.keys();
+  if (keys.length <= MAX_CACHE_ENTRIES) return;
+  const protectedUrls = getProtectedUrls();
+  let excess = keys.length - MAX_CACHE_ENTRIES;
+  for (const k of keys) {
+    if (excess <= 0) break;
+    const bareUrl = k.url.split('#')[0];
+    if (!protectedUrls.has(bareUrl)) {
+      await cache.delete(k);
+      excess--;
+    }
+  }
+}
+
+async function matchCachedPage(req, fallbackRelPaths) {
+  const cache = await caches.open(CACHE_VERSION);
+  const direct = (await cache.match(req)) || (await cache.match(req, { ignoreSearch: true }));
+  if (direct) return direct;
+  for (const relPath of fallbackRelPaths) {
+    const targetUrl = resolveScoped(relPath);
+    const hit = (await cache.match(targetUrl)) || (await cache.match(targetUrl, { ignoreSearch: true }));
+    if (hit) return hit;
+  }
+  return null;
+}
+
+function offlinePageResponse(kind, label) {
+  const homeUrl = resolveScoped('./');
+  const html = `<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${label} - 离线未缓存</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0e1a36; color: #eef4ff; font-family: system-ui, -apple-system, sans-serif; padding: 24px; }
+    main { max-width: 440px; background: rgba(20, 36, 72, 0.92); border: 1px solid rgba(140, 180, 255, 0.28); border-radius: 14px; padding: 24px; box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45); }
+    h1 { margin: 0 0 10px; font-size: 20px; }
+    p { margin: 0 0 18px; line-height: 1.6; color: #c7d6f5; font-size: 14px; }
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    a, button { padding: 9px 16px; border-radius: 8px; border: 0; font-size: 14px; font-weight: 600; cursor: pointer; text-decoration: none; }
+    a { background: #2d7ff9; color: #fff; }
+    button { background: rgba(255, 255, 255, 0.12); color: #eef4ff; }
+  </style>
+</head>
+<body data-offline-fallback="${kind}">
+  <main>
+    <h1>${label}当前不可离线使用</h1>
+    <p>当前网络已断开，且该页面的离线资源尚未缓存到本地。请在联网后先打开一次${label}以写入本地缓存，或返回主游戏继续游玩。</p>
+    <div class="actions">
+      <a href="${homeUrl}">返回主游戏</a>
+      <button type="button" onclick="location.reload()">重试</button>
+    </div>
+  </main>
+</body>
+</html>`;
+  return new Response(html, {
+    status: 503,
+    statusText: 'Offline Uncached',
+    headers: { 'Content-Type': 'text/html; charset=utf-8' },
+  });
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
@@ -64,18 +144,39 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  const isNavigation = req.mode === 'navigate' || url.pathname.endsWith('/index.html') || url.pathname === '/';
+  const isNavigation =
+    req.mode === 'navigate' ||
+    url.pathname.endsWith('/index.html') ||
+    url.pathname === '/' ||
+    /\/map-editor(?:\/models)?\/?$/.test(url.pathname);
   if (isNavigation) {
     event.respondWith(
       fetch(req)
-        .then((res) => {
+        .then(async (res) => {
           if (res && res.ok) {
             const copy = res.clone();
-            caches.open(CACHE_VERSION).then((c) => c.put(req, copy)).catch(() => undefined);
+            try {
+              const c = await caches.open(CACHE_VERSION);
+              await c.put(req, copy);
+              await pruneRuntimeCache(c);
+            } catch {
+              // Ignore storage quota errors cleanly
+            }
           }
           return res;
         })
-        .catch(() => caches.match(req).then((cached) => cached || caches.match(resolveScoped('./index.html')))),
+        .catch(async () => {
+          if (url.pathname.includes('/map-editor/models')) {
+            return (await matchCachedPage(req, ['./map-editor/models/index.html', './map-editor/models/'])) ||
+              offlinePageResponse('model-library', '模型库');
+          }
+          if (url.pathname.includes('/map-editor')) {
+            return (await matchCachedPage(req, ['./map-editor/index.html', './map-editor/'])) ||
+              offlinePageResponse('map-editor', '地图编辑器');
+          }
+          return (await matchCachedPage(req, ['./index.html', './'])) ||
+            offlinePageResponse('game', '摩尔卡丁车');
+        }),
     );
     return;
   }
@@ -87,7 +188,16 @@ self.addEventListener('fetch', (event) => {
     relPath.startsWith('icons/') ||
     relPath === 'manifest.webmanifest';
   if (relPath === 'release-info.json') {
-    event.respondWith(caches.open(CACHE_VERSION).then(async cache => await cache.match(req) ?? fetch(req)));
+    event.respondWith(
+      caches.open(CACHE_VERSION).then((cache) =>
+        fetch(req)
+          .then((res) => {
+            if (res && res.ok) cache.put(req, res.clone()).catch(() => undefined);
+            return res;
+          })
+          .catch(() => cache.match(req)),
+      ),
+    );
     return;
   }
 
@@ -101,7 +211,12 @@ self.addEventListener('fetch', (event) => {
       return fetch(req).then((res) => {
         if (res && res.ok) {
           const copy = res.clone();
-          caches.open(CACHE_VERSION).then((c) => c.put(req, copy)).catch(() => undefined);
+          event.waitUntil(
+            caches.open(CACHE_VERSION).then(async (c) => {
+              await c.put(req, copy);
+              await pruneRuntimeCache(c);
+            }).catch(() => undefined),
+          );
         }
         return res;
       });

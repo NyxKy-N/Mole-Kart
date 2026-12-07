@@ -291,12 +291,13 @@ export class VolcanoEruption {
         if (victim) stun(victim);
       } else if (!authoritative && progress >= 1) {
         // The host's impact packet supplies the actual burst location.
+        this.launch = undefined;
         this.rock.visible = this.warning.visible = false;
       }
       this.prior.copy(this.rock.position);
     }
-    if (!running || !authoritative || elapsed < this.nextLaunch) return;
-    this.nextLaunch += ERUPTION_INTERVAL;
+    if (this.launch || !running || !authoritative || elapsed < this.nextLaunch) return;
+    this.nextLaunch = elapsed + ERUPTION_INTERVAL;
     const humans = karts.filter(kart => kart.controlType !== 'ai' && !kart.finished && kart.respawnBlinkTimer <= 0);
     if (!humans.length) return;
     const target = humans[this.shots % humans.length];

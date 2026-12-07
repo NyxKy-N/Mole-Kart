@@ -91,12 +91,13 @@ const KEYBIND_ACTIONS: { key: keyof KeyBindings; label: string }[] = [
 const CUP_POINTS = [10, 8, 6, 4, 2, 1];
 const LOCK_MARK = '<img class="lock-mark" src="assets/ui/lock-mark.svg" alt="" />';
 
-function escapeHtml(raw: string): string {
-  return raw
+function escapeHtml(raw: unknown): string {
+  return String(raw ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 export class UIManager {
@@ -1301,6 +1302,7 @@ export class UIManager {
     };
   }
 
+  private lastLobbyListKey = '';
   private renderLobbyState(state: LobbyState): void {
     document.getElementById('lobby-code-display')!.textContent = state.roomCode;
     const badge = document.getElementById('lobby-status-badge')!;
@@ -1313,72 +1315,73 @@ export class UIManager {
     badge.textContent = this.mp.isHost ? `房主 · ${racers}/${capacity} 人` : `${racers}/${capacity} 人 · 延迟 ${this.mp.localPingMs || '--'} ms`;
 
     const list = document.getElementById('lobby-player-list')!;
-    list.innerHTML = '';
+    if (!list.dataset.delegated) {
+      list.dataset.delegated = '1';
+      list.addEventListener('click', (e) => {
+        const btn = (e.target as HTMLElement | null)?.closest<HTMLElement>('.lp-act-btn');
+        if (!btn) return;
+        if (btn.dataset.kick) this.mp.kickPlayer(btn.dataset.kick);
+        else if (btn.dataset.transfer) void this.mp.transferHost(btn.dataset.transfer);
+      });
+    }
     const chars = this.engine.loader.config.characters;
     const cars = this.engine.loader.getCars();
+    const listKey = `${capacity}:${state.fillWithAi ? 1 : 0}:${state.inRace ? 1 : 0}:${this.mp.isHost ? 1 : 0}:${this.mp.localPeerId}|` +
+      state.players.map(p => `${p.peerId}:${p.nickname}:${p.charId}:${p.carId}:${p.isHost}:${p.spectating}:${p.ready}:${p.pingMs}:${p.quickEmote?.text ?? ''}`).join(';');
+    if (listKey !== this.lastLobbyListKey) {
+      this.lastLobbyListKey = listKey;
+      list.innerHTML = '';
 
-    for (let slot = 0; slot < Math.max(capacity, state.players.length); slot++) {
-      const p = state.players[slot];
-      const row = document.createElement('div');
-      if (p) {
-        const c = chars.find((ch) => ch.id === p.charId) ?? chars[0];
-        const car = cars.find((x) => x.id === p.carId) ?? cars.find((x) => x.id === c.carId) ?? cars[0];
-        const isMe = p.peerId === this.mp.localPeerId;
-        row.className = `lobby-player-row${isMe ? ' is-me' : ''}`;
-        const roleTag = p.isHost ? '<span class="lp-tag host">房主</span>' : '<span class="lp-tag">玩家</span>';
-        const emoteHtml = p.quickEmote
-          ? `<span class="lp-emote-bubble">${escapeHtml(p.quickEmote.text)}</span>`
-          : '';
-        const stateTag = p.isHost
-          ? '<span class="lp-ready ok">房主就绪</span>'
-          : p.spectating
-            ? '<span class="lp-ready spec">观战中</span>'
-            : p.ready
-              ? '<span class="lp-ready ok">已准备</span>'
-              : '<span class="lp-ready">未准备</span>';
-        const pingText = p.isHost ? '主机' : `${p.pingMs > 0 ? p.pingMs : '--'} ms`;
-        const hostActions =
-          this.mp.isHost && !p.isHost
-            ? `${!state.inRace ? `<button type="button" class="lp-act-btn transfer" data-transfer="${escapeHtml(p.peerId)}">移交</button>` : ''}<button type="button" class="lp-act-btn kick" data-kick="${escapeHtml(p.peerId)}">踢出</button>`
+      for (let slot = 0; slot < Math.max(capacity, state.players.length); slot++) {
+        const p = state.players[slot];
+        const row = document.createElement('div');
+        if (p) {
+          const c = chars.find((ch) => ch.id === p.charId) ?? chars[0];
+          const car = cars.find((x) => x.id === p.carId) ?? cars.find((x) => x.id === c.carId) ?? cars[0];
+          const isMe = p.peerId === this.mp.localPeerId;
+          row.className = `lobby-player-row${isMe ? ' is-me' : ''}`;
+          const roleTag = p.isHost ? '<span class="lp-tag host">房主</span>' : '<span class="lp-tag">玩家</span>';
+          const emoteHtml = p.quickEmote
+            ? `<span class="lp-emote-bubble">${escapeHtml(p.quickEmote.text)}</span>`
             : '';
+          const stateTag = p.isHost
+            ? '<span class="lp-ready ok">房主就绪</span>'
+            : p.spectating
+              ? '<span class="lp-ready spec">观战中</span>'
+              : p.ready
+                ? '<span class="lp-ready ok">已准备</span>'
+                : '<span class="lp-ready">未准备</span>';
+          const pingText = p.isHost ? '主机' : `${p.pingMs > 0 ? p.pingMs : '--'} ms`;
+          const hostActions =
+            this.mp.isHost && !p.isHost
+              ? `${!state.inRace ? `<button type="button" class="lp-act-btn transfer" data-transfer="${escapeHtml(p.peerId)}">移交</button>` : ''}<button type="button" class="lp-act-btn kick" data-kick="${escapeHtml(p.peerId)}">踢出</button>`
+              : '';
 
-        row.innerHTML = `
-          <img class="lp-portrait" src="${this.charIconPath(c)}" alt="${escapeHtml(c.name)}" />
-          <div class="lp-info">
-            <div class="lp-name">${escapeHtml(p.nickname)}${isMe ? ' (你)' : ''} ${roleTag}${emoteHtml}</div>
-            <div class="lp-sub">${escapeHtml(c.name)} · ${escapeHtml(car.name)}</div>
-          </div>
-          <div class="lp-meta">
-            ${hostActions}
-            <span class="lp-ping">${pingText}</span>
-            ${stateTag}
-          </div>
-        `;
-      } else {
-        row.className = 'lobby-player-row empty';
-        row.innerHTML = `
-          <div class="lp-empty-dot">${state.fillWithAi ? 'AI' : '--'}</div>
-          <div class="lp-info">
-            <div class="lp-name">${state.fillWithAi ? 'AI 车手补位' : '空余车位'}</div>
-            <div class="lp-sub">等待其他好友加入房间...</div>
-          </div>
-        `;
+          row.innerHTML = `
+            <img class="lp-portrait" src="${this.charIconPath(c)}" alt="${escapeHtml(c.name)}" />
+            <div class="lp-info">
+              <div class="lp-name">${escapeHtml(p.nickname)}${isMe ? ' (你)' : ''} ${roleTag}${emoteHtml}</div>
+              <div class="lp-sub">${escapeHtml(c.name)} · ${escapeHtml(car.name)}</div>
+            </div>
+            <div class="lp-meta">
+              ${hostActions}
+              <span class="lp-ping">${pingText}</span>
+              ${stateTag}
+            </div>
+          `;
+        } else {
+          row.className = 'lobby-player-row empty';
+          row.innerHTML = `
+            <div class="lp-empty-dot">${state.fillWithAi ? 'AI' : '--'}</div>
+            <div class="lp-info">
+              <div class="lp-name">${state.fillWithAi ? 'AI 车手补位' : '空余车位'}</div>
+              <div class="lp-sub">等待其他好友加入房间...</div>
+            </div>
+          `;
+        }
+        list.appendChild(row);
       }
-      list.appendChild(row);
     }
-
-    list.querySelectorAll('.lp-act-btn.kick').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const pid = (btn as HTMLElement).dataset.kick;
-        if (pid) this.mp.kickPlayer(pid);
-      });
-    });
-    list.querySelectorAll('.lp-act-btn.transfer').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const pid = (btn as HTMLElement).dataset.transfer;
-        if (pid) void this.mp.transferHost(pid);
-      });
-    });
 
     const me = state.players.find((p) => p.peerId === this.mp.localPeerId);
     document.querySelectorAll('.lobby-char-chip').forEach((el) => {
@@ -2084,10 +2087,6 @@ export class UIManager {
       this.selectedEvoTier = item.tier ?? this.selectedEvoTier;
       this.selectCar(item);
     });
-    this.renderExternalTierBar(document.getElementById('lobby-evo-tiers'), car, (item) => {
-      this.selectedEvoTier = item.tier ?? this.selectedEvoTier;
-      this.selectCar(item);
-    });
     this.renderKartAccessories();
     const xp = this.kartProgress.xp(gKey);
     const level = this.kartLevel(car);
@@ -2107,7 +2106,9 @@ export class UIManager {
     (document.getElementById('stat-mass') as HTMLElement).style.width = `${massPct}%`;
     this.renderKartComparison();
 
-    void this.engine.showShowcaseCharacter(c, car, this.storage.getPreferences().livery, this.characterShowcaseViewport());
+    if (this.screens.character.classList.contains('active')) {
+      void this.engine.showShowcaseCharacter(c, car, this.storage.getPreferences().livery, this.characterShowcaseViewport());
+    }
   }
 
   private renderKartComparison(): void {
@@ -2618,6 +2619,7 @@ export class UIManager {
       void this.launchRace(this.engine.currentTrackInfo, true);
       return;
     }
+    this.growthAwarded = false;
     this.showScreen('race');
     this.engine.restartRace();
     this.setupMinimapFromEngine();
@@ -3175,15 +3177,20 @@ export class UIManager {
     const pill = document.querySelector('.controls-pill');
     if (!pill) return;
     const kb = this.keyBindings;
-    pill.innerHTML = `
-      <span>${this.formatKeyCode(kb.gas)}/${this.formatKeyCode(kb.left)}/${this.formatKeyCode(kb.right)} 或 方向键：加速转向</span>
-      <span>${this.formatKeyCode(kb.brake)} / ↓：减速刹车</span>
-      <span>${this.formatKeyCode(kb.drift)}：漂移喷火</span>
-      <span>${this.formatKeyCode(kb.item)}：道具（长按拖尾）</span>
-      <span>${this.formatKeyCode(kb.lookBack)}：后视镜</span>
-      <span>${this.formatKeyCode(kb.reset)}：复位</span>
-      <span>Esc：暂停</span>
-    `;
+    const lines = [
+      `${this.formatKeyCode(kb.gas)}/${this.formatKeyCode(kb.left)}/${this.formatKeyCode(kb.right)} 或 方向键：加速转向`,
+      `${this.formatKeyCode(kb.brake)} / ↓：减速刹车`,
+      `${this.formatKeyCode(kb.drift)}：漂移喷火`,
+      `${this.formatKeyCode(kb.item)}：道具（长按拖尾）`,
+      `${this.formatKeyCode(kb.lookBack)}：后视镜`,
+      `${this.formatKeyCode(kb.reset)}：复位`,
+      'Esc：暂停',
+    ];
+    pill.replaceChildren(...lines.map(text => {
+      const span = document.createElement('span');
+      span.textContent = text;
+      return span;
+    }));
   }
 
   private renderKeybindGrid(): void {
@@ -3684,24 +3691,46 @@ export class UIManager {
   }
 
   private bindTouchControls(): void {
-    const bindHold = (id: string, onDown: () => void, onUp: () => void) => {
+    const steerHeld = { left: false, right: false };
+    const syncTouchSteer = () => {
+      this.engine.touchInput.steer = Number(steerHeld.left) - Number(steerHeld.right);
+    };
+    const bindSteer = (id: string, side: 'left' | 'right') => {
       const el = document.getElementById(id)!;
-      const release = () => {
+      let activePtr: number | null = null;
+      const release = (e: PointerEvent) => {
+        if (activePtr !== e.pointerId) return;
+        activePtr = null;
+        if (el.hasPointerCapture(e.pointerId)) {
+          try {
+            el.releasePointerCapture(e.pointerId);
+          } catch {
+            // ignore
+          }
+        }
         el.classList.remove('pressed');
-        onUp();
+        steerHeld[side] = false;
+        syncTouchSteer();
       };
       el.addEventListener('pointerdown', (e) => {
-        if (this.portraitLocked) return;
+        if (this.portraitLocked || activePtr !== null) return;
         e.preventDefault();
+        activePtr = e.pointerId;
+        try {
+          el.setPointerCapture(e.pointerId);
+        } catch {
+          // ignore
+        }
         el.classList.add('pressed');
-        onDown();
+        steerHeld[side] = true;
+        syncTouchSteer();
       });
       el.addEventListener('pointerup', release);
       el.addEventListener('pointercancel', release);
-      el.addEventListener('pointerleave', release);
+      el.addEventListener('lostpointercapture', release);
     };
-    bindHold('tc-left', () => (this.engine.touchInput.steer = 1), () => (this.engine.touchInput.steer = 0));
-    bindHold('tc-right', () => (this.engine.touchInput.steer = -1), () => (this.engine.touchInput.steer = 0));
+    bindSteer('tc-left', 'left');
+    bindSteer('tc-right', 'right');
     const rearViewButton = document.getElementById('tc-lookback')!;
     rearViewButton.addEventListener('pointerdown', event => {
       if (event.button !== 0 || this.rearViewPointer !== null || this.portraitLocked ||
@@ -3835,6 +3864,7 @@ export class UIManager {
     };
     itemBtn.addEventListener('pointerup', releaseItem);
     itemBtn.addEventListener('pointercancel', releaseItem);
+    itemBtn.addEventListener('lostpointercapture', releaseItem);
 
     document.getElementById('tc-reset')!.addEventListener('click', (e) => {
       e.preventDefault();
@@ -3906,9 +3936,20 @@ export class UIManager {
     }, 3000);
   }
 
+  private readonly seenNameplates = new Set<number>();
+  private lastClawOpacity = '';
+  private lastLapText = '';
+  private lastFpsText = '';
+  private lastBuffKey = '';
+  private lastWarnKey = '';
+
   private updateHud(snap: HudSnapshot): void {
     document.getElementById('skip-race-intro')?.classList.toggle('hidden', !this.engine.canSkipIntro);
-    document.getElementById('hud-claw-fade')!.style.opacity = String(this.engine.getLocalKart()?.clawFade ?? 0);
+    const nextClawOpacity = String(this.engine.getLocalKart()?.clawFade ?? 0);
+    if (nextClawOpacity !== this.lastClawOpacity) {
+      this.lastClawOpacity = nextClawOpacity;
+      document.getElementById('hud-claw-fade')!.style.opacity = nextClawOpacity;
+    }
     const ghostGap = document.getElementById('hud-ghost-sector')!;
     ghostGap.classList.toggle('hidden', !snap.ghostSector);
     if (snap.ghostSector) {
@@ -3977,7 +4018,11 @@ export class UIManager {
     rankNumber.classList.toggle('hidden', showRankIcon);
     if (!showRankIcon) rankNumber.textContent = `${snap.rank}/${snap.totalRacers}`;
 
-    document.getElementById('hud-lap-text')!.textContent = snap.practice ? '练习' : `${snap.lap} / ${snap.totalLaps}`;
+    const lapText = snap.practice ? '练习' : `${snap.lap} / ${snap.totalLaps}`;
+    if (lapText !== this.lastLapText) {
+      this.lastLapText = lapText;
+      document.getElementById('hud-lap-text')!.textContent = lapText;
+    }
     this.setHudDigits('hud-time-text', this.formatTime(snap.timeSec));
     const chapterBar = document.getElementById('hud-chapter-bar');
     if (chapterBar) {
@@ -3985,7 +4030,29 @@ export class UIManager {
       chapterBar.classList.toggle('hidden', !obj);
       if (obj) {
         const starIcons = `${obj.stars}/3星`;
-        chapterBar.innerHTML = `<span class="hud-ch-tag">${escapeHtml(obj.modeTag)}</span><span>${escapeHtml(obj.progressLabel)}</span><span class="hud-ch-stars mono">${starIcons}</span><span class="mono">剩余 ${Math.ceil(obj.timeRemainingSec)}s</span>`;
+        const remSec = Math.ceil(obj.timeRemainingSec);
+        const chapterKey = `${obj.modeTag}|${obj.progressLabel}|${starIcons}|${remSec}`;
+        if (chapterBar.dataset.lastKey !== chapterKey) {
+          chapterBar.dataset.lastKey = chapterKey;
+          let tag = chapterBar.children[0] as HTMLSpanElement | undefined;
+          let prog = chapterBar.children[1] as HTMLSpanElement | undefined;
+          let stars = chapterBar.children[2] as HTMLSpanElement | undefined;
+          let timeEl = chapterBar.children[3] as HTMLSpanElement | undefined;
+          if (!tag || !prog || !stars || !timeEl) {
+            tag = document.createElement('span');
+            tag.className = 'hud-ch-tag';
+            prog = document.createElement('span');
+            stars = document.createElement('span');
+            stars.className = 'hud-ch-stars mono';
+            timeEl = document.createElement('span');
+            timeEl.className = 'mono';
+            chapterBar.replaceChildren(tag, prog, stars, timeEl);
+          }
+          tag.textContent = obj.modeTag;
+          prog.textContent = obj.progressLabel;
+          stars.textContent = starIcons;
+          timeEl.textContent = `剩余 ${remSec}s`;
+        }
       }
     }
     this.setHudDigits('hud-speed-num', String(snap.speedKmh));
@@ -3995,7 +4062,13 @@ export class UIManager {
     if (fpsEl) {
       const showFps = this.storage.getPreferences().showFps;
       fpsEl.classList.toggle('hidden', !showFps);
-      if (showFps) fpsEl.textContent = `${snap.fps} FPS`;
+      if (showFps) {
+        const fpsText = `${snap.fps} FPS`;
+        if (fpsText !== this.lastFpsText) {
+          this.lastFpsText = fpsText;
+          fpsEl.textContent = fpsText;
+        }
+      }
     }
 
     const pingEl = document.getElementById('hud-ping');
@@ -4121,9 +4194,14 @@ export class UIManager {
     if (buffEl && buffLabel && buffFill) {
       buffEl.classList.toggle('hidden', !buff);
       if (buff) {
-        buffLabel.textContent = buff.label;
-        buffFill.style.width = `${Math.round(buff.ratio * 100)}%`;
-        buffFill.style.background = buff.color;
+        const pct = `${Math.round(buff.ratio * 100)}%`;
+        const buffKey = `${buff.label}|${pct}|${buff.color}`;
+        if (buffKey !== this.lastBuffKey) {
+          this.lastBuffKey = buffKey;
+          if (buffLabel.textContent !== buff.label) buffLabel.textContent = buff.label;
+          if (buffFill.style.width !== pct) buffFill.style.width = pct;
+          if (buffFill.style.background !== buff.color) buffFill.style.background = buff.color;
+        }
       }
     }
 
@@ -4133,7 +4211,8 @@ export class UIManager {
     if (turnEl && turnArrow) {
       turnEl.classList.toggle('hidden', !snap.turnHint);
       if (snap.turnHint) {
-        turnArrow.textContent = snap.turnHint.dir === 'left' ? '↰' : '↱';
+        const arrow = snap.turnHint.dir === 'left' ? '↰' : '↱';
+        if (turnArrow.textContent !== arrow) turnArrow.textContent = arrow;
       }
     }
 
@@ -4144,11 +4223,17 @@ export class UIManager {
     if (warnEl && warnImg && warnTxt) {
       warnEl.classList.toggle('hidden', !snap.shellWarning);
       if (snap.shellWarning) {
-        warnImg.src = getPropIconPath(snap.shellWarning.kind === 'blue' ? 'TORTOISE_BLUE' : 'TORTOISE_RED');
-        warnTxt.textContent =
-          snap.shellWarning.kind === 'blue'
-            ? `飞翼蓝球逼近 (${Math.round(snap.shellWarning.distance)}m)`
-            : `追踪红萝卜逼近 (${Math.round(snap.shellWarning.distance)}m)`;
+        const dist = Math.round(snap.shellWarning.distance);
+        const warnKey = `${snap.shellWarning.kind}:${dist}`;
+        if (warnKey !== this.lastWarnKey) {
+          this.lastWarnKey = warnKey;
+          const icon = getPropIconPath(snap.shellWarning.kind === 'blue' ? 'TORTOISE_BLUE' : 'TORTOISE_RED');
+          if (warnImg.getAttribute('src') !== icon) warnImg.src = icon;
+          warnTxt.textContent =
+            snap.shellWarning.kind === 'blue'
+              ? `飞翼蓝球逼近 (${dist}m)`
+              : `追踪红萝卜逼近 (${dist}m)`;
+        }
       }
     }
 
@@ -4158,21 +4243,37 @@ export class UIManager {
       const hasGap = !!snap.gapBar && (!!snap.gapBar.ahead || !!snap.gapBar.behind);
       gapEl.classList.toggle('hidden', !hasGap);
       if (hasGap && snap.gapBar) {
-        const parts: string[] = [];
-        if (snap.gapBar.ahead) {
-          parts.push(`<span class="hud-gap-ahead">▲ ${escapeHtml(snap.gapBar.ahead.name)} -${snap.gapBar.ahead.sec.toFixed(1)}s</span>`);
+        const aText = snap.gapBar.ahead ? `▲ ${snap.gapBar.ahead.name} -${snap.gapBar.ahead.sec.toFixed(1)}s` : '';
+        const bText = snap.gapBar.behind ? `▼ ${snap.gapBar.behind.name} +${snap.gapBar.behind.sec.toFixed(1)}s` : '';
+        const gapKey = `${aText}|${bText}`;
+        if (gapEl.dataset.lastKey !== gapKey) {
+          gapEl.dataset.lastKey = gapKey;
+          let aheadSpan = gapEl.children[0] as HTMLSpanElement | undefined;
+          let sepSpan = gapEl.children[1] as HTMLSpanElement | undefined;
+          let behindSpan = gapEl.children[2] as HTMLSpanElement | undefined;
+          if (!aheadSpan || !sepSpan || !behindSpan) {
+            aheadSpan = document.createElement('span');
+            aheadSpan.className = 'hud-gap-ahead';
+            sepSpan = document.createElement('span');
+            sepSpan.textContent = '|';
+            behindSpan = document.createElement('span');
+            behindSpan.className = 'hud-gap-behind';
+            gapEl.replaceChildren(aheadSpan, sepSpan, behindSpan);
+          }
+          aheadSpan.hidden = !aText;
+          if (aText) aheadSpan.textContent = aText;
+          sepSpan.hidden = !(aText && bText);
+          behindSpan.hidden = !bText;
+          if (bText) behindSpan.textContent = bText;
         }
-        if (snap.gapBar.behind) {
-          parts.push(`<span class="hud-gap-behind">▼ ${escapeHtml(snap.gapBar.behind.name)} +${snap.gapBar.behind.sec.toFixed(1)}s</span>`);
-        }
-        gapEl.innerHTML = parts.join('<span>|</span>');
       }
     }
 
     // 3D overhead nameplates
     const npContainer = document.getElementById('hud-nameplates');
     if (npContainer) {
-      const seen = new Set<number>();
+      const seen = this.seenNameplates;
+      seen.clear();
       for (const np of snap.nameplates) {
         seen.add(np.id);
         let el = this.nameplateEls.get(np.id);
@@ -4182,12 +4283,20 @@ export class UIManager {
           npContainer.appendChild(el);
           this.nameplateEls.set(np.id, el);
         }
-        el.style.display = '';
-        el.textContent = `#${np.rank} ${np.name}`;
-        el.style.transform = `translate3d(${np.x}px, ${np.y}px, 0) translate(-50%, -100%)`;
+        if (el.style.display === 'none') el.style.display = '';
+        const text = `#${np.rank} ${np.name}`;
+        if (el.dataset.label !== text) {
+          el.dataset.label = text;
+          el.textContent = text;
+        }
+        const tx = `translate3d(${np.x}px, ${np.y}px, 0) translate(-50%, -100%)`;
+        if (el.dataset.tx !== tx) {
+          el.dataset.tx = tx;
+          el.style.transform = tx;
+        }
       }
       for (const [id, el] of this.nameplateEls) {
-        if (!seen.has(id)) {
+        if (!seen.has(id) && el.style.display !== 'none') {
           el.style.display = 'none';
         }
       }
@@ -4215,8 +4324,9 @@ export class UIManager {
 
   private renderResultsRows(results: RacerResult[]): void {
     const list = document.getElementById('results-list')!;
-    list.innerHTML = '';
-    const myCharKey = this.engine.currentCharInfo?.key;
+    list.replaceChildren();
+    const validCharKeys = new Set(this.engine.loader.config.characters.map(c => c.key));
+    const fallbackKey = validCharKeys.has(this.engine.currentCharInfo?.key ?? '') ? this.engine.currentCharInfo!.key : 'molele';
     for (const r of results) {
       const isMe = this.engine.isOnline
         ? r.id === this.engine.getLocalKart()?.id
@@ -4224,24 +4334,58 @@ export class UIManager {
       const row = document.createElement('div');
       row.className = `result-row${isMe ? ' player' : ''}`;
       const aiTag = r.isAi ? ' [AI]' : '';
-      const charKey = r.charKey || myCharKey || 'molele';
-      const rankNum = Math.max(1, Math.min(6, r.rank));
+      const charKey = validCharKeys.has(r.charKey) ? r.charKey : fallbackKey;
+      const safeRank = Math.max(1, Math.trunc(Number(r.rank) || 1));
+      const rankNum = Math.min(6, safeRank);
       const rankSrc = this.activeRaceEdition === 'mk2'
         ? `assets/ui/mk2/hud/rank_${rankNum}.png`
         : `assets/ui/ui_rank_ipad_${rankNum}th.png`;
-      const timeCell = r.finished
-        ? `<span class="result-time mono">${this.formatTime(r.finishTime)}</span>`
-        : `<span class="result-time result-dnf"><img class="result-unfinished-img" src="assets/ui/ui_rank_zh-hans_unfinished_bar.png" alt="未完成" /></span>`;
-      row.innerHTML = `
-        ${r.rank <= 6 ? `<img class="result-rank-img" src="${rankSrc}" alt="#${r.rank}" />`
-          : `<span class="result-rank-img rank-number">#${r.rank}</span>`}
-        <img class="result-avatar" src="${this.charIconPath(charKey)}" alt="${escapeHtml(r.name)}" />
-        <div class="result-driver">
-          <div class="result-name">${escapeHtml(r.name)}${isMe ? ' (你)' : aiTag}</div>
-          <small class="result-car">${escapeHtml(r.carName)}</small>
-        </div>
-        ${timeCell}
-      `;
+
+      if (safeRank <= 6) {
+        const rankImg = document.createElement('img');
+        rankImg.className = 'result-rank-img';
+        rankImg.src = rankSrc;
+        rankImg.alt = `#${safeRank}`;
+        row.appendChild(rankImg);
+      } else {
+        const rankSpan = document.createElement('span');
+        rankSpan.className = 'result-rank-img rank-number';
+        rankSpan.textContent = `#${safeRank}`;
+        row.appendChild(rankSpan);
+      }
+
+      const avatar = document.createElement('img');
+      avatar.className = 'result-avatar';
+      avatar.src = this.charIconPath(charKey);
+      avatar.alt = String(r.name ?? '');
+      row.appendChild(avatar);
+
+      const driver = document.createElement('div');
+      driver.className = 'result-driver';
+      const nameDiv = document.createElement('div');
+      nameDiv.className = 'result-name';
+      nameDiv.textContent = `${String(r.name ?? '')}${isMe ? ' (你)' : aiTag}`;
+      const carSmall = document.createElement('small');
+      carSmall.className = 'result-car';
+      carSmall.textContent = String(r.carName ?? '');
+      driver.append(nameDiv, carSmall);
+      row.appendChild(driver);
+
+      if (r.finished) {
+        const timeSpan = document.createElement('span');
+        timeSpan.className = 'result-time mono';
+        timeSpan.textContent = this.formatTime(r.finishTime);
+        row.appendChild(timeSpan);
+      } else {
+        const dnfSpan = document.createElement('span');
+        dnfSpan.className = 'result-time result-dnf';
+        const dnfImg = document.createElement('img');
+        dnfImg.className = 'result-unfinished-img';
+        dnfImg.src = 'assets/ui/ui_rank_zh-hans_unfinished_bar.png';
+        dnfImg.alt = '未完成';
+        dnfSpan.appendChild(dnfImg);
+        row.appendChild(dnfSpan);
+      }
       list.appendChild(row);
     }
   }
@@ -4437,7 +4581,9 @@ export class UIManager {
         driftBoosts: kart.driftBoostCount,
         airTricks: kart.completedAirTricks,
         bananaBlocks: this.engine.bananaBlockCount,
-        allGold: this.engine.loader.config.tracks.every(track => this.storage.getBestMedalForTrack(track.id, track.medalTimes) === 'gold'),
+        allGold: this.engine.loader.config.tracks
+          .filter(track => !track.custom && Boolean(track.medalTimes))
+          .every(track => this.storage.getBestMedalForTrack(track.id, track.medalTimes) === 'gold'),
       });
       if (unlocked.length) {
         unlock.querySelector('span')!.textContent = `已解锁 ${unlocked.join('、')}`;

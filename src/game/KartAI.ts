@@ -1,7 +1,7 @@
 import type { AiDifficulty, PropType } from '../types';
 import type { FunMaker } from './FunMaker';
 import type { KartEntity, KartInput } from './KartPhysics';
-import type { RaceGraph } from './RaceGraph';
+import type { ProgressSample, RaceGraph } from './RaceGraph';
 import type { TrackCollision } from './TrackCollision';
 
 export interface KartAiContext {
@@ -119,6 +119,9 @@ export class KartAI {
   private boxRefresh = 0;
   private mergeTime = 0;
   private mergeLane = 0;
+  private cachedGraph: RaceGraph | null = null;
+  private boxSampleCache = new WeakMap<ItemBoxTarget, ProgressSample>();
+  private padSampleCache = new WeakMap<object, ProgressSample>();
 
   constructor(private slotIndex: number, difficulty: AiDifficulty = 'normal', mirrored = false) {
     const lanes = [-3.2, 2.8, -1.6, 1.8, 0.2];
@@ -160,7 +163,17 @@ export class KartAI {
     }
 
     const prof = this.profile;
-    const isAdvanced = this.difficulty === 'hard' || this.difficulty === 'master';
+    const isAdvanced =
+      this.difficulty === 'hard' ||
+      this.difficulty === 'expert' ||
+      this.difficulty === 'master' ||
+      this.difficulty === 'legend';
+    const isMasterTier = this.difficulty === 'master' || this.difficulty === 'legend';
+    if (this.cachedGraph !== graph) {
+      this.cachedGraph = graph;
+      this.boxSampleCache = new WeakMap();
+      this.padSampleCache = new WeakMap();
+    }
 
     if (ctx?.funMaker) {
       kart.aiSpeedMul = ctx.funMaker.getSpeedMultiplier(kart);
@@ -240,32 +253,40 @@ export class KartAI {
       targetLane += (this.mergeLane - targetLane) * blend;
     }
 
-    // Hard/Master: steer toward boost pads & jump platforms within 26m ahead when aligned
+    // Hard/Expert/Master/Legend: steer toward boost pads & jump platforms within 26m ahead when aligned
     if (!this.boxTarget && this.mergeTime <= 0 && isAdvanced && (ctx?.speedUps?.length || ctx?.jumpPlatforms?.length)) {
       let bestPadDist = 26;
       let bestPadLat: number | null = null;
-      const checkPad = (px: number, pz: number) => {
+      const checkPad = (pad: { pos: [number, number, number] }) => {
+        const [px, py, pz] = pad.pos;
+        if (Math.abs(py - kart.pos.y) >= 5.0) return;
         const dx = px - kart.pos.x;
         const dz = pz - kart.pos.z;
         const dist = Math.hypot(dx, dz);
         if (dist > 2 && dist < bestPadDist && (dx * fwdX + dz * fwdZ) / dist > 0.78) {
           bestPadDist = dist;
-          bestPadLat = dx * rightX + dz * rightZ;
+          let padRoute = this.padSampleCache.get(pad);
+          if (!padRoute) {
+            padRoute = graph.projectPosition(px, pz, py);
+            this.padSampleCache.set(pad, padRoute);
+          }
+          const maxLat = Math.min(5.5, padRoute.roadWidth * 0.45);
+          bestPadLat = Math.max(-maxLat, Math.min(maxLat, padRoute.lateralOffset));
         }
       };
       if (ctx.speedUps) {
-        for (const pad of ctx.speedUps) checkPad(pad.pos[0], pad.pos[2]);
+        for (const pad of ctx.speedUps) checkPad(pad);
       }
       if (ctx.jumpPlatforms) {
-        for (const pad of ctx.jumpPlatforms) checkPad(pad.pos[0], pad.pos[2]);
+        for (const pad of ctx.jumpPlatforms) checkPad(pad);
       }
       if (bestPadLat !== null) {
-        const blend = this.difficulty === 'master' ? 0.85 : 0.68;
+        const blend = isMasterTier ? 0.85 : 0.68;
         targetLane = targetLane * (1 - blend) + bestPadLat * blend;
       }
     }
 
-    // Hard/Master: lateral repulsion around hazards & live stunNpcs within 22m ahead
+    // Hard/Expert/Master/Legend: lateral repulsion around hazards & live stunNpcs within 22m ahead
     if (isAdvanced) {
       let avoidDelta = 0;
       if (ctx?.hazards) {
@@ -278,7 +299,7 @@ export class KartAI {
             const clearance = h.kind === 'bomb' ? 2.6 : 2.1;
             if (Math.abs(lat) < clearance) {
               const pushDir = lat >= 0 ? -1 : 1;
-              const strength = (1 - fwdDist / 22) * (this.difficulty === 'master' ? 5.2 : 4.0);
+              const strength = (1 - fwdDist / 22) * (isMasterTier ? 5.2 : 4.0);
               avoidDelta += pushDir * strength;
             }
           }
@@ -295,7 +316,7 @@ export class KartAI {
             const clearance = (npc.radius || 1.2) + 1.85;
             if (Math.abs(lat) < clearance) {
               const pushDir = lat >= 0 ? -1 : 1;
-              const strength = (1 - fwdDist / 22) * (this.difficulty === 'master' ? 5.4 : 4.2);
+              const strength = (1 - fwdDist / 22) * (isMasterTier ? 5.4 : 4.2);
               avoidDelta += pushDir * strength;
             }
           }
@@ -400,7 +421,11 @@ export class KartAI {
       const dx = box.pos.x - kart.pos.x, dz = box.pos.z - kart.pos.z;
       const distance = Math.hypot(dx, dz);
       if (distance > 29 || dx * fwdX + dz * fwdZ < distance * 0.62) continue;
-      const route = graph.projectPosition(box.pos.x, box.pos.z, box.pos.y - 1.3);
+      let route = this.boxSampleCache.get(box);
+      if (!route) {
+        route = graph.projectPosition(box.pos.x, box.pos.z, box.pos.y - 1.3);
+        this.boxSampleCache.set(box, route);
+      }
       const ahead = (route.s - kart.trackS + graph.lapLength) % graph.lapLength;
       if (ahead > 34 || Math.abs(route.lateralOffset) > route.roadWidth * 0.5 + 2.45) continue;
       const contested = rivals.some(rival => {

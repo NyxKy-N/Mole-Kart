@@ -44,7 +44,7 @@ import { DrivingFeedback } from './DrivingFeedback';
 import { IceCrushers } from './IceCrushers';
 import { ColdFountains } from './ColdFountains';
 import { CameraController } from './CameraController';
-import { ONLINE_COUNTDOWN_SECONDS, RaceIntro, type RaceIntroMode } from './RaceIntro';
+import { ONLINE_COUNTDOWN_SECONDS, ONLINE_INTRO_SECONDS, RaceIntro, type RaceIntroMode } from './RaceIntro';
 import { DEFAULT_ULTRA_OPTIONS, UltraRaceRenderer } from './UltraRaceRenderer';
 import { FunMaker } from './FunMaker';
 import { RacePodium } from './RacePodium';
@@ -106,7 +106,6 @@ export interface HudSnapshot {
   thunderTime: number;
   countdownPhase: number; // 3, 2, 1, 0(GO!), -1(hidden)
   isIntro: boolean;
-  minimapRacers: { x: number; z: number; color: string; isPlayer: boolean }[];
   minimapUpdate: MinimapUpdateData | null;
   isOnline: boolean;
   netPingMs: number | null;
@@ -181,11 +180,13 @@ export class GameEngine {
   }
 
   private aiCourseLaunches?: { pos: [number, number, number]; distance: number }[];
+  private aiJumpPlatforms: TrackInfo extends never ? never : import('../types').TrackTriggerBox[] = [];
 
   private setupAiCourseLaunches(): void {
     const graph = this.graph;
     const meta = this.activeTrack?.meta;
     this.aiCourseLaunches = undefined;
+    this.aiJumpPlatforms = meta ? meta.jumpPlatforms.filter(pad => !pad.approachOnly) : [];
     if (!graph || !meta) return;
     if (!this.isReversedTrack && meta.id !== 'pirate_ship' && meta.id !== 'volcano') return;
     const pads = !this.isReversedTrack && meta.id === 'volcano'
@@ -404,9 +405,11 @@ export class GameEngine {
     throwDir: -1 | 0 | 1;
   } = { throttle: 0, steer: 0, drift: false, useItem: false, lookBack: false, throwDir: 0 };
   public keyBindings: KeyBindings = { ...DEFAULT_KEY_BINDINGS };
+  private boundKeys = new Set<string>(Object.values(DEFAULT_KEY_BINDINGS));
 
   public setKeyBindings(kb: KeyBindings): void {
     this.keyBindings = { ...kb };
+    this.boundKeys = new Set<string>(Object.values(kb));
   }
 
   public isShowcase = false;
@@ -447,7 +450,11 @@ export class GameEngine {
   private syncedCountdownPhase = 4;
   private itemReqCooldown = 0;
   private announcedFinishedKarts = new Set<number>();
-  private npcStunCooldowns = new Map<string, number>();
+  private npcStunCooldowns = new Map<number, number>();
+  private raceLoadToken = 0;
+  private activeRaceLoadAborts = new Set<() => void>();
+  private sortedKarts: KartEntity[] = [];
+  private lastSavedNewRecord = false;
   private volcanoClock = 0;
   private volcanoEruption: VolcanoEruption | null = null;
   private trackSurfaceAudio: TrackSurfaceAudio | null = null;
@@ -541,6 +548,7 @@ export class GameEngine {
     window.addEventListener('resize', this.handleResize);
     window.addEventListener('keydown', this.handleKeyDown);
     window.addEventListener('keyup', this.handleKeyUp);
+    window.addEventListener('blur', this.handleWindowBlur);
 
     this.canvas.addEventListener('pointerdown', this.handleCanvasPointerDown);
     window.addEventListener('pointermove', this.handleCanvasPointerMove);
@@ -639,21 +647,44 @@ export class GameEngine {
   }
 
   private disposeAssembledKart(visual: AssembledKart): void {
+    visual.root.removeFromParent();
     visual.driverAnimator.dispose();
+    const skeletons = new Set<THREE.Skeleton>();
+    visual.root.traverse((obj) => {
+      const skinned = obj as THREE.SkinnedMesh;
+      if (skinned.isSkinnedMesh && skinned.skeleton) {
+        skeletons.add(skinned.skeleton);
+      }
+    });
+    for (const skeleton of skeletons) {
+      skeleton.dispose();
+    }
     for (const mc of visual.matColors) {
       mc.mat.dispose();
     }
+    const disposedMats = new Set<THREE.Material>();
     for (const flame of [visual.flameL, visual.flameR]) {
       if (!flame) continue;
       const mats = Array.isArray(flame.material) ? flame.material : [flame.material];
-      for (const m of mats) m?.dispose();
+      for (const m of mats) {
+        if (m && !disposedMats.has(m)) {
+          disposedMats.add(m);
+          m.dispose();
+        }
+      }
     }
     if (visual.missileMesh) {
       visual.missileMesh.traverse((obj) => {
         if ((obj as THREE.Mesh).isMesh) {
           const mesh = obj as THREE.Mesh;
+          if (mesh.userData.ownedGeometry) mesh.geometry.dispose();
           const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-          for (const m of mats) m?.dispose();
+          for (const m of mats) {
+            if (m && !disposedMats.has(m)) {
+              disposedMats.add(m);
+              m.dispose();
+            }
+          }
         }
       });
     }
@@ -936,12 +967,28 @@ export class GameEngine {
     return this.raceIntro?.seconds ?? 0;
   }
 
+  private resolveFunMakerConfig(track: TrackInfo) {
+    return (track.edition === 'mk1' ? this.loader.config.funmakerMk1 : this.loader.config.funmakerMk2)
+      ?? this.loader.config.funmaker;
+  }
+
+  private snapGridPosition(pos: THREE.Vector3): void {
+    if (!this.collision) return;
+    const gh = this.collision.raycastRoadColumn(pos.x, pos.z, pos.y);
+    if (gh.hit) {
+      pos.y = gh.y + 0.08;
+    } else {
+      const ghAny = this.collision.raycastGround(pos.x, pos.y + 3, pos.z, 20);
+      if (ghAny.hit) pos.y = ghAny.y + 0.08;
+    }
+  }
+
   private wireKartItemCallback(kart: KartEntity): void {
     kart.onCannonLaunch = (pos) => {
       this.vfx?.spawnExplosion(pos, 0xff7722);
       const obs = this.getCameraTargetKart();
       if (obs) {
-        const right = new THREE.Vector3(Math.cos(obs.yaw), 0, -Math.sin(obs.yaw));
+        const right = this.tmpListenerRight.set(-Math.cos(obs.yaw), 0, Math.sin(obs.yaw));
         void this.audio.playSpatialSfx(52301, pos, obs.pos, right, 0.95, 95);
       }
       if (kart === obs) {
@@ -982,6 +1029,98 @@ export class GameEngine {
     };
   }
 
+  private assembleKartsForLoad(
+    specs: ReadonlyArray<{ charKey: string; carKey: string }>,
+    loadToken: number,
+  ): Promise<AssembledKart[] | null> {
+    if (specs.length === 0) {
+      return Promise.resolve(loadToken === this.raceLoadToken ? [] : null);
+    }
+    return new Promise((resolve, reject) => {
+      const assembledList: Array<AssembledKart | undefined> = new Array(specs.length);
+      let remaining = specs.length;
+      let aborted = false;
+      let settled = false;
+
+      const disposeCollected = () => {
+        for (let i = 0; i < assembledList.length; i++) {
+          const item = assembledList[i];
+          if (item) {
+            assembledList[i] = undefined;
+            this.disposeAssembledKart(item);
+          }
+        }
+      };
+
+      const abortLoad = () => {
+        this.activeRaceLoadAborts.delete(abortLoad);
+        aborted = true;
+        disposeCollected();
+        if (!settled) {
+          settled = true;
+          resolve(null);
+        }
+      };
+      this.activeRaceLoadAborts.add(abortLoad);
+
+      specs.forEach(({ charKey, carKey }, index) => {
+        let task: Promise<AssembledKart>;
+        try {
+          task = this.loader.createAssembledKart(charKey, carKey);
+        } catch (syncErr) {
+          task = Promise.reject(syncErr);
+        }
+        task.then(
+          (assembled) => {
+            if (aborted || loadToken !== this.raceLoadToken) {
+              this.disposeAssembledKart(assembled);
+              if (loadToken !== this.raceLoadToken) {
+                abortLoad();
+              }
+              return;
+            }
+            assembledList[index] = assembled;
+            remaining--;
+            if (remaining === 0 && !settled) {
+              this.activeRaceLoadAborts.delete(abortLoad);
+              settled = true;
+              resolve(assembledList as AssembledKart[]);
+            }
+          },
+          (err) => {
+            this.activeRaceLoadAborts.delete(abortLoad);
+            aborted = true;
+            disposeCollected();
+            if (!settled) {
+              settled = true;
+              if (loadToken !== this.raceLoadToken) {
+                resolve(null);
+              } else {
+                reject(err);
+              }
+            }
+          },
+        );
+      });
+    });
+  }
+
+  private attachAssembledKarts(
+    assembledList: AssembledKart[],
+    attachOne: (assembled: AssembledKart, index: number) => void,
+  ): void {
+    for (let i = 0; i < assembledList.length; i++) {
+      try {
+        attachOne(assembledList[i], i);
+      } catch (err) {
+        for (let j = i; j < assembledList.length; j++) {
+          this.disposeAssembledKart(assembledList[j]);
+        }
+        throw err;
+      }
+    }
+  }
+
   async startRace(
     track: TrackInfo,
     playerChar: CharacterInfo,
@@ -1005,15 +1144,12 @@ export class GameEngine {
     },
   ): Promise<void> {
     this.cleanupRace();
+    const loadToken = this.raceLoadToken;
     this.hideShowcase();
     this.raceMode = mode;
     this.challengeGhost = options?.challengeGhost;
     const trial = options?.draftTrial;
     this.practice = Boolean(options?.practice || trial);
-    if (options?.weather) {
-      this.raceWeather = RaceWeather.create(this.scene, track.id);
-      this.raceWeather?.setQuality(this.qualityLevel);
-    }
     this.raceTotalLaps = raceLaps(track.id, customLaps);
     this.aiDifficulty = aiDifficulty;
     this.isReversedTrack = !!options?.reverseTrack;
@@ -1027,149 +1163,165 @@ export class GameEngine {
     this.currentCharInfo = playerChar;
     this.currentCarInfo = playerCar;
 
-    this.setupDefaultLights();
-    const loaded = await this.loader.loadTrack(track.id, onProgress, this.isMirroredTrack, this.isReversedTrack, trial?.layout);
-    this.activeTrack = loaded;
-    this.animatedMats = loaded.animatedMats;
-    this.applyTrackEnvironment(loaded);
-
-    this.scene.add(loaded.visualScene);
-    this.graph = new RaceGraph(loaded.meta);
-    this.setupAiCourseLaunches();
-    this.collision = new TrackCollision(loaded.collisionScene, loaded.meta, this.graph);
-    this.trackActors = new TrackActors(loaded.visualScene, loaded.meta, this.collision, this.graph);
-    this.initIceCrushers(loaded);
-    if (!trial) this.initVolcanoTraps(loaded.visualScene);
-    this.pirateCannons = !trial && loaded.meta.id === 'pirate_ship'
-      ? new PirateCannons(this.scene, this.loader, this.collision, this.graph)
-      : null;
-
-    // Choose racers: 1 player + 5 AI (prop mode), or 1 player (timing mode)
-    const cars = this.loader.getCars();
-    const roster: Array<{ char: CharacterInfo; car: CarInfo; name: string }> = [{ char: playerChar, car: playerCar, name: playerChar.name }];
-    if (!trial && mode !== 'timing') {
-      const opponents = drawAiRoster(this.loader.config.characters, cars, 5, aiDifficulty,
-        new Set([playerChar.id]), this.previousOfflineAi);
-      this.previousOfflineAi = new Set(opponents.map(entry => entry.character.id));
-      roster.push(...opponents.map(({ character, car, level, accessories }, i) => ({
-        char: character, car: applyCarAccessories(car, accessories, level),
-        name: options?.cupEntrants ? `AI ${i + 1}` : character.name,
-      })));
-    }
-
-    this.vfx = new VfxSystem(this.scene, this.loader, roster.length + (this.practice ? 1 : 0));
-    this.vfx.setQuality(this.qualityLevel);
-    this.itemSystem = new ItemSystem(this.scene, this.loader, this.loader.config, this.audio, this.vfx);
-    this.itemSystem.setCrazyItems(this.isCrazyItems);
-    this.itemSystem.onEffect = (eff) => this.handleLocalEffectFeedback(eff);
-
-    if (mode === 'prop') {
-      await this.itemSystem.spawnBoxes(loaded.meta.propBoxes, this.collision, this.graph, loaded.meta.propBoxHeightOffsets);
-    }
-
-    this.karts = [];
-    this.aiControllers.clear();
-    const grid = expandStartingGrid(loaded.meta, roster.length, this.graph, this.collision);
-    const slots = roster.length > 1 ? shuffled(roster.map((_, index) => index)) : [0];
-    let trialStart: PracticeStop | undefined;
-    if (trial?.rampId) {
-      const pad = loaded.meta.jumpPlatforms.find(candidate => candidate.placementId === trial.rampId);
-      const source = trial.layout.parts.find(part => part.id === trial.rampId);
-      if (pad && source?.kind === 'ramp') {
-        const [x, y, z] = source.anchor;
-        const anchor: [number, number, number] = [trial.layout.mirrored === this.isMirroredTrack ? x : -x, y, z];
-        trialStart = stagedApproach(pad, this.graph, this.collision, { anchor });
+    try {
+      this.setupDefaultLights();
+      const loaded = await this.loader.loadTrack(track.id, onProgress, this.isMirroredTrack, this.isReversedTrack, trial?.layout);
+      if (loadToken !== this.raceLoadToken) {
+        if (loaded.transient) this.loader.disposeTrackData(loaded);
+        return;
       }
-      if (!trialStart) throw new Error('跳台前没有连续且无障碍的助跑路面。可调整跳台，或从起点出发。');
-    }
-
-    for (let i = 0; i < roster.length; i++) {
-      const { char: c, car, name } = roster[i];
-      const assembled = await this.loader.createAssembledKart(c.key, car.key);
-      if (i === 0) this.loader.applyKartLivery(assembled, options?.livery);
-      this.scene.add(assembled.root);
-      const kart = new KartEntity(i, i === 0, c, assembled, i === 0 ? 'local' : 'ai', name, null, car);
-      if (i === 0) {
-        kart.controlMode = this.controlMode;
-        kart.handlingPreset = this.handlingPreset;
+      this.activeTrack = loaded;
+      this.animatedMats = loaded.animatedMats;
+      this.applyTrackEnvironment(loaded);
+      if (options?.weather) {
+        this.raceWeather = RaceWeather.create(this.scene, track.id, this.loader);
+        this.raceWeather?.setQuality(this.qualityLevel);
       }
 
-      const slotIndex = slots[i];
-      const slot = grid[slotIndex] ?? grid[0];
-      const startPos = slot
-        ? new THREE.Vector3(slot.pos[0], slot.pos[1], slot.pos[2])
-        : new THREE.Vector3(0, 2, 0);
-      const startFwd = slot
-        ? new THREE.Vector3(slot.forward[0], slot.forward[1], slot.forward[2]).normalize()
-        : new THREE.Vector3(0, 0, -1);
+      this.scene.add(loaded.visualScene);
+      this.graph = new RaceGraph(loaded.meta);
+      this.setupAiCourseLaunches();
+      this.collision = new TrackCollision(loaded.collisionScene, loaded.meta, this.graph);
+      this.trackActors = new TrackActors(loaded.visualScene, loaded.meta, this.collision, this.graph);
+      this.initIceCrushers(loaded);
+      if (!trial) this.initVolcanoTraps(loaded.visualScene);
+      this.pirateCannons = !trial && loaded.meta.id === 'pirate_ship'
+        ? new PirateCannons(this.scene, this.loader, this.collision, this.graph)
+        : null;
 
-      const gh = this.collision.raycastRoadColumn(startPos.x, startPos.z, startPos.y);
-      if (gh.hit) {
-        startPos.y = gh.y + 0.08;
-      } else {
-        const ghAny = this.collision.raycastGround(startPos.x, startPos.y + 3, startPos.z, 20);
-        if (ghAny.hit) startPos.y = ghAny.y + 0.08;
+      // Choose racers: 1 player + 5 AI (prop mode), or 1 player (timing mode)
+      const cars = this.loader.getCars();
+      const roster: Array<{ char: CharacterInfo; car: CarInfo; name: string }> = [{ char: playerChar, car: playerCar, name: playerChar.name }];
+      if (!trial && mode !== 'timing') {
+        const opponents = drawAiRoster(this.loader.config.characters, cars, 5, aiDifficulty,
+          new Set([playerChar.id]), this.previousOfflineAi);
+        this.previousOfflineAi = new Set(opponents.map(entry => entry.character.id));
+        roster.push(...opponents.map(({ character, car, level, accessories }, i) => ({
+          char: character, car: applyCarAccessories(car, accessories, level),
+          name: options?.cupEntrants ? `AI ${i + 1}` : character.name,
+        })));
       }
 
-      kart.reset(trialStart?.pos ?? startPos, trialStart?.forward ?? startFwd);
-      kart.rank = slotIndex + 1;
-      if (slot?.row) kart.armRearGridStart();
-      this.wireKartItemCallback(kart);
-      this.karts.push(kart);
-      if (i > 0) {
-        this.aiControllers.set(kart.id, new KartAI(i - 1, this.aiDifficulty, this.isMirroredTrack));
-      }
-    }
+      this.vfx = new VfxSystem(this.scene, this.loader, roster.length + (this.practice ? 1 : 0));
+      this.vfx.setQuality(this.qualityLevel);
+      this.itemSystem = new ItemSystem(this.scene, this.loader, this.loader.config, this.audio, this.vfx);
+      this.itemSystem.setCrazyItems(this.isCrazyItems);
+      this.itemSystem.onEffect = (eff) => this.handleLocalEffectFeedback(eff);
 
-    if (this.aiControllers.size > 0) {
-      const fmCfg = (track.edition === 'mk1' ? this.loader.config.funmakerMk1 : this.loader.config.funmakerMk2)
-        ?? this.loader.config.funmaker;
-      this.funMaker = new FunMaker(
-        fmCfg,
-        this.aiDifficulty,
-        this.raceTotalLaps,
-        this.graph.lapLength,
+      if (mode === 'prop') {
+        await this.itemSystem.spawnBoxes(loaded.meta.propBoxes, this.collision, this.graph, loaded.meta.propBoxHeightOffsets);
+        if (loadToken !== this.raceLoadToken) return;
+      }
+
+      this.karts = [];
+      this.aiControllers.clear();
+      const grid = expandStartingGrid(loaded.meta, roster.length, this.graph, this.collision);
+      const slots = roster.length > 1 ? shuffled(roster.map((_, index) => index)) : [0];
+      let trialStart: PracticeStop | undefined;
+      if (trial?.rampId) {
+        const pad = loaded.meta.jumpPlatforms.find(candidate => candidate.placementId === trial.rampId);
+        const source = trial.layout.parts.find(part => part.id === trial.rampId);
+        if (pad && source?.kind === 'ramp') {
+          const [x, y, z] = source.anchor;
+          const anchor: [number, number, number] = [trial.layout.mirrored === this.isMirroredTrack ? x : -x, y, z];
+          trialStart = stagedApproach(pad, this.graph, this.collision, { anchor });
+        }
+        if (!trialStart) throw new Error('跳台前没有连续且无障碍的助跑路面。可调整跳台，或从起点出发。');
+      }
+
+      const assembledList = await this.assembleKartsForLoad(
+        roster.map(({ char: c, car }) => ({ charKey: c.key, carKey: car.key })),
+        loadToken,
       );
-      this.funMaker.initRacers(this.karts);
+      if (!assembledList || loadToken !== this.raceLoadToken) {
+        if (assembledList) {
+          for (const assembled of assembledList) this.disposeAssembledKart(assembled);
+        }
+        return;
+      }
+
+      this.attachAssembledKarts(assembledList, (assembled, i) => {
+        const { char: c, car, name } = roster[i];
+        if (i === 0) this.loader.applyKartLivery(assembled, options?.livery);
+        this.scene.add(assembled.root);
+        const kart = new KartEntity(i, i === 0, c, assembled, i === 0 ? 'local' : 'ai', name, null, car);
+        if (i === 0) {
+          kart.controlMode = this.controlMode;
+          kart.handlingPreset = this.handlingPreset;
+        }
+
+        const slotIndex = slots[i];
+        const slot = grid[slotIndex] ?? grid[0];
+        const startPos = slot
+          ? new THREE.Vector3(slot.pos[0], slot.pos[1], slot.pos[2])
+          : new THREE.Vector3(0, 2, 0);
+        const startFwd = slot
+          ? new THREE.Vector3(slot.forward[0], slot.forward[1], slot.forward[2]).normalize()
+          : new THREE.Vector3(0, 0, -1);
+
+        this.snapGridPosition(startPos);
+
+        kart.reset(trialStart?.pos ?? startPos, trialStart?.forward ?? startFwd);
+        kart.rank = slotIndex + 1;
+        if (slot?.row) kart.armRearGridStart();
+        this.wireKartItemCallback(kart);
+        this.karts.push(kart);
+        if (i > 0) {
+          this.aiControllers.set(kart.id, new KartAI(i - 1, this.aiDifficulty, this.isMirroredTrack));
+        }
+      });
+
+      if (this.aiControllers.size > 0) {
+        this.funMaker = new FunMaker(
+          this.resolveFunMakerConfig(track),
+          this.aiDifficulty,
+          this.raceTotalLaps,
+          this.graph.lapLength,
+        );
+        this.funMaker.initRacers(this.karts);
+      }
+
+      if (this.practice && !trial) this.practiceGuide = this.buildPracticeGuide(this.graph, this.collision);
+      if (mode === 'timing' && !this.practice) {
+        this.ghostSystem = new GhostSystem(this.scene, this.loader);
+        this.ghostSystem.startRecording(trackRecordId(track.id, this.isReversedTrack), this.isMirroredTrack, this.raceTotalLaps, playerChar.key, playerCar.key);
+        void this.ghostSystem.spawnPlayback(trackRecordId(track.id, this.isReversedTrack), this.isMirroredTrack, this.raceTotalLaps, this.challengeGhost);
+      }
+
+      this.localKartIndex = 0;
+      this.isOnline = false;
+      this.isOnlineHost = false;
+      this.isSpectating = false;
+      this.spectateIndex = 0;
+      this.mp = null;
+      this.waitingForRaceGo = false;
+      this.pendingRejoinSnapshot = false;
+      this.isRejoiningRace = false;
+      this.localDragHoldGuardUntil = 0;
+      this.volcanoClock = 0;
+      this.finishCountdown = -1;
+      this.firstFinisherName = '';
+      this.lastFinishWarnSec = 16;
+      this.localFinishNotified = false;
+      this.resetRaceTrackers();
+      this.handleResize();
+      this.cameraCtrl.reset(this.karts[0], this.camera);
+      this.introTimer = this.prepareRaceIntro(this.karts[0],
+        trial ? 'off' : mode === 'timing' && this.introMode === 'full' ? 'short' : this.introMode);
+      this.countdownTimer = trial ? 0 : 3.4;
+      this.prevCountdownNum = 4;
+      this.syncedCountdownPhase = -1;
+      this.raceElapsed = 0;
+      this.physicsAccum = 0;
+      this.isPaused = false;
+      this.isFinished = false;
+      this.isRacing = true;
+
+      this.audio.startEngine();
+    } catch (err) {
+      if (loadToken === this.raceLoadToken) this.cleanupRace();
+      throw err;
     }
-
-    if (this.practice && !trial) this.practiceGuide = this.buildPracticeGuide(this.graph, this.collision);
-    if (mode === 'timing' && !this.practice) {
-      this.ghostSystem = new GhostSystem(this.scene, this.loader);
-      this.ghostSystem.startRecording(trackRecordId(track.id, this.isReversedTrack), this.isMirroredTrack, this.raceTotalLaps, playerChar.key, playerCar.key);
-      void this.ghostSystem.spawnPlayback(trackRecordId(track.id, this.isReversedTrack), this.isMirroredTrack, this.raceTotalLaps, this.challengeGhost);
-    }
-
-    this.localKartIndex = 0;
-    this.isOnline = false;
-    this.isOnlineHost = false;
-    this.isSpectating = false;
-    this.spectateIndex = 0;
-    this.mp = null;
-    this.waitingForRaceGo = false;
-    this.pendingRejoinSnapshot = false;
-    this.isRejoiningRace = false;
-    this.localDragHoldGuardUntil = 0;
-    this.volcanoClock = 0;
-    this.finishCountdown = -1;
-    this.firstFinisherName = '';
-    this.lastFinishWarnSec = 16;
-    this.localFinishNotified = false;
-    this.resetRaceTrackers();
-    this.handleResize();
-    this.cameraCtrl.reset(this.karts[0], this.camera);
-    this.introTimer = this.prepareRaceIntro(this.karts[0],
-      trial ? 'off' : mode === 'timing' && this.introMode === 'full' ? 'short' : this.introMode);
-    this.countdownTimer = trial ? 0 : 3.4;
-    this.prevCountdownNum = 4;
-    this.syncedCountdownPhase = -1;
-    this.raceElapsed = 0;
-    this.physicsAccum = 0;
-    this.isPaused = false;
-    this.isFinished = false;
-    this.isRacing = true;
-
-    this.audio.startEngine();
   }
 
   private resolveChapterNpcChar(role: string): CharacterInfo {
@@ -1212,6 +1364,7 @@ export class GameEngine {
   ): Promise<void> {
     const track = this.loader.config.tracks.find((t) => t.id === chapter.trackId) ?? this.loader.config.tracks[0];
     this.cleanupRace();
+    const loadToken = this.raceLoadToken;
     this.hideShowcase();
     this.activeChapter = chapter;
     this.chapterLeadSec = 0;
@@ -1229,103 +1382,120 @@ export class GameEngine {
     this.currentCharInfo = playerChar;
     this.currentCarInfo = playerCar;
 
-    this.setupDefaultLights();
-    const loaded = await this.loader.loadTrack(track.id, onProgress, false, false);
-    this.activeTrack = loaded;
-    this.animatedMats = loaded.animatedMats;
-    this.applyTrackEnvironment(loaded);
-
-    this.scene.add(loaded.visualScene);
-    this.graph = new RaceGraph(loaded.meta);
-    this.setupAiCourseLaunches();
-    this.collision = new TrackCollision(loaded.collisionScene, loaded.meta, this.graph);
-    this.trackActors = new TrackActors(loaded.visualScene, loaded.meta, this.collision, this.graph);
-    this.initIceCrushers(loaded);
-    this.initVolcanoTraps(loaded.visualScene);
-    this.pirateCannons = loaded.meta.id === 'pirate_ship'
-      ? new PirateCannons(this.scene, this.loader, this.collision, this.graph)
-      : null;
-
-    const npcSpecs = [...chapter.hostileNpcs, ...chapter.neutralNpcs].slice(0, 5);
-    const roster: Array<{ char: CharacterInfo; car: CarInfo }> = [{ char: playerChar, car: playerCar }];
-    for (const spec of npcSpecs) {
-      const nc = this.resolveChapterNpcChar(spec.role);
-      const ncar = this.resolveCarInfo(nc, this.resolveChapterNpcCar(spec.role, spec.kartTier));
-      roster.push({ char: nc, car: ncar });
-    }
-
-    this.vfx = new VfxSystem(this.scene, this.loader, roster.length);
-    this.vfx.setQuality(this.qualityLevel);
-    this.itemSystem = new ItemSystem(this.scene, this.loader, this.loader.config, this.audio, this.vfx);
-    this.itemSystem.onEffect = (eff) => this.handleLocalEffectFeedback(eff);
-    if (chapter.allowItems) {
-      await this.itemSystem.spawnBoxes(loaded.meta.propBoxes, this.collision, this.graph, loaded.meta.propBoxHeightOffsets);
-    }
-
-    this.karts = [];
-    this.aiControllers.clear();
-    const grid = expandStartingGrid(loaded.meta, roster.length, this.graph, this.collision);
-    const slots = shuffled(roster.map((_, index) => index));
-
-    for (let i = 0; i < roster.length; i++) {
-      const { char: c, car } = roster[i];
-      const assembled = await this.loader.createAssembledKart(c.key, car.key);
-      if (i === 0) this.loader.applyKartLivery(assembled, options?.livery);
-      this.scene.add(assembled.root);
-      const kart = new KartEntity(i, i === 0, c, assembled, i === 0 ? 'local' : 'ai', c.name, null, car);
-      if (i === 0) {
-        kart.controlMode = this.controlMode;
-        kart.handlingPreset = this.handlingPreset;
+    try {
+      this.setupDefaultLights();
+      const loaded = await this.loader.loadTrack(track.id, onProgress, false, false);
+      if (loadToken !== this.raceLoadToken) {
+        if (loaded.transient) this.loader.disposeTrackData(loaded);
+        return;
       }
-      const slotIndex = slots[i];
-      const slot = grid[slotIndex] ?? grid[0];
-      const startPos = slot ? new THREE.Vector3(...slot.pos) : new THREE.Vector3(0, 2, 0);
-      const startFwd = slot ? new THREE.Vector3(...slot.forward).normalize() : new THREE.Vector3(0, 0, -1);
-      const gh = this.collision.raycastRoadColumn(startPos.x, startPos.z, startPos.y);
-      if (gh.hit) startPos.y = gh.y + 0.08;
-      kart.reset(startPos, startFwd);
-      kart.rank = slotIndex + 1;
-      if (slot?.row) kart.armRearGridStart();
-      this.wireKartItemCallback(kart);
-      this.karts.push(kart);
-      if (i > 0) {
-        const spec = npcSpecs[i - 1];
-        const diff: AiDifficulty = spec && spec.aiLevel >= 3 ? 'hard' : 'normal';
-        this.aiControllers.set(kart.id, new KartAI(i - 1, diff, this.isMirroredTrack));
+      this.activeTrack = loaded;
+      this.animatedMats = loaded.animatedMats;
+      this.applyTrackEnvironment(loaded);
+
+      this.scene.add(loaded.visualScene);
+      this.graph = new RaceGraph(loaded.meta);
+      this.setupAiCourseLaunches();
+      this.collision = new TrackCollision(loaded.collisionScene, loaded.meta, this.graph);
+      this.trackActors = new TrackActors(loaded.visualScene, loaded.meta, this.collision, this.graph);
+      this.initIceCrushers(loaded);
+      this.initVolcanoTraps(loaded.visualScene);
+      this.pirateCannons = loaded.meta.id === 'pirate_ship'
+        ? new PirateCannons(this.scene, this.loader, this.collision, this.graph)
+        : null;
+
+      const npcSpecs = [...chapter.hostileNpcs, ...chapter.neutralNpcs].slice(0, 5);
+      const roster: Array<{ char: CharacterInfo; car: CarInfo }> = [{ char: playerChar, car: playerCar }];
+      for (const spec of npcSpecs) {
+        const nc = this.resolveChapterNpcChar(spec.role);
+        const ncar = this.resolveCarInfo(nc, this.resolveChapterNpcCar(spec.role, spec.kartTier));
+        roster.push({ char: nc, car: ncar });
       }
-    }
 
-    if (this.aiControllers.size > 0) {
-      const fmCfg = (track.edition === 'mk1' ? this.loader.config.funmakerMk1 : this.loader.config.funmakerMk2)
-        ?? this.loader.config.funmaker;
-      this.funMaker = new FunMaker(fmCfg, this.aiDifficulty, this.raceTotalLaps, this.graph.lapLength);
-      this.funMaker.initRacers(this.karts);
-    }
+      this.vfx = new VfxSystem(this.scene, this.loader, roster.length);
+      this.vfx.setQuality(this.qualityLevel);
+      this.itemSystem = new ItemSystem(this.scene, this.loader, this.loader.config, this.audio, this.vfx);
+      this.itemSystem.onEffect = (eff) => this.handleLocalEffectFeedback(eff);
+      if (chapter.allowItems) {
+        await this.itemSystem.spawnBoxes(loaded.meta.propBoxes, this.collision, this.graph, loaded.meta.propBoxHeightOffsets);
+        if (loadToken !== this.raceLoadToken) return;
+      }
 
-    this.localKartIndex = 0;
-    this.isOnline = false;
-    this.isOnlineHost = false;
-    this.isSpectating = false;
-    this.mp = null;
-    this.waitingForRaceGo = false;
-    this.volcanoClock = 0;
-    this.finishCountdown = -1;
-    this.firstFinisherName = '';
-    this.lastFinishWarnSec = 16;
-    this.localFinishNotified = false;
-    this.resetRaceTrackers();
-    this.handleResize();
-    this.cameraCtrl.reset(this.karts[0], this.camera);
-    this.introTimer = this.prepareRaceIntro(this.karts[0], this.introMode);
-    this.countdownTimer = 3.4;
-    this.prevCountdownNum = 4;
-    this.syncedCountdownPhase = -1;
-    this.raceElapsed = 0;
-    this.physicsAccum = 0;
-    this.isPaused = false;
-    this.isFinished = false;
-    this.isRacing = true;
-    this.audio.startEngine();
+      this.karts = [];
+      this.aiControllers.clear();
+      const grid = expandStartingGrid(loaded.meta, roster.length, this.graph, this.collision);
+      const slots = shuffled(roster.map((_, index) => index));
+
+      const assembledList = await this.assembleKartsForLoad(
+        roster.map(({ char: c, car }) => ({ charKey: c.key, carKey: car.key })),
+        loadToken,
+      );
+      if (!assembledList || loadToken !== this.raceLoadToken) {
+        if (assembledList) {
+          for (const assembled of assembledList) this.disposeAssembledKart(assembled);
+        }
+        return;
+      }
+
+      this.attachAssembledKarts(assembledList, (assembled, i) => {
+        const { char: c, car } = roster[i];
+        if (i === 0) this.loader.applyKartLivery(assembled, options?.livery);
+        this.scene.add(assembled.root);
+        const kart = new KartEntity(i, i === 0, c, assembled, i === 0 ? 'local' : 'ai', c.name, null, car);
+        if (i === 0) {
+          kart.controlMode = this.controlMode;
+          kart.handlingPreset = this.handlingPreset;
+        }
+        const slotIndex = slots[i];
+        const slot = grid[slotIndex] ?? grid[0];
+        const startPos = slot ? new THREE.Vector3(...slot.pos) : new THREE.Vector3(0, 2, 0);
+        const startFwd = slot ? new THREE.Vector3(...slot.forward).normalize() : new THREE.Vector3(0, 0, -1);
+        this.snapGridPosition(startPos);
+        kart.reset(startPos, startFwd);
+        kart.rank = slotIndex + 1;
+        if (slot?.row) kart.armRearGridStart();
+        this.wireKartItemCallback(kart);
+        this.karts.push(kart);
+        if (i > 0) {
+          const spec = npcSpecs[i - 1];
+          const diff: AiDifficulty = spec && spec.aiLevel >= 3 ? 'hard' : 'normal';
+          this.aiControllers.set(kart.id, new KartAI(i - 1, diff, this.isMirroredTrack));
+        }
+      });
+
+      if (this.aiControllers.size > 0) {
+        this.funMaker = new FunMaker(this.resolveFunMakerConfig(track), this.aiDifficulty, this.raceTotalLaps, this.graph.lapLength);
+        this.funMaker.initRacers(this.karts);
+      }
+
+      this.localKartIndex = 0;
+      this.isOnline = false;
+      this.isOnlineHost = false;
+      this.isSpectating = false;
+      this.mp = null;
+      this.waitingForRaceGo = false;
+      this.volcanoClock = 0;
+      this.finishCountdown = -1;
+      this.firstFinisherName = '';
+      this.lastFinishWarnSec = 16;
+      this.localFinishNotified = false;
+      this.resetRaceTrackers();
+      this.handleResize();
+      this.cameraCtrl.reset(this.karts[0], this.camera);
+      this.introTimer = this.prepareRaceIntro(this.karts[0], this.introMode);
+      this.countdownTimer = 3.4;
+      this.prevCountdownNum = 4;
+      this.syncedCountdownPhase = -1;
+      this.raceElapsed = 0;
+      this.physicsAccum = 0;
+      this.isPaused = false;
+      this.isFinished = false;
+      this.isRacing = true;
+      this.audio.startEngine();
+    } catch (err) {
+      if (loadToken === this.raceLoadToken) this.cleanupRace();
+      throw err;
+    }
   }
 
   private getChapterMetric(chapter: ChapterLevelConfig, kart: KartEntity): { current: number; label: string } {
@@ -1415,6 +1585,7 @@ export class GameEngine {
   ): Promise<void> {
     const track = this.loader.config.tracks.find((t) => t.id === payload.trackId) ?? this.loader.config.tracks[0];
     this.cleanupRace();
+    const loadToken = this.raceLoadToken;
     this.hideShowcase();
     this.isOnline = true;
     this.isOnlineHost = mp.isHost;
@@ -1429,139 +1600,154 @@ export class GameEngine {
     this.isCrazyItems = !!payload.crazyItems;
     this.currentTrackInfo = track;
 
-    this.setupDefaultLights();
-    const loaded = await this.loader.loadTrack(track.id, onProgress, this.isMirroredTrack, this.isReversedTrack);
-    this.activeTrack = loaded;
-    this.animatedMats = loaded.animatedMats;
-    this.applyTrackEnvironment(loaded);
+    try {
+      this.setupDefaultLights();
+      const loaded = await this.loader.loadTrack(track.id, onProgress, this.isMirroredTrack, this.isReversedTrack);
+      if (loadToken !== this.raceLoadToken) {
+        if (loaded.transient) this.loader.disposeTrackData(loaded);
+        return;
+      }
+      this.activeTrack = loaded;
+      this.animatedMats = loaded.animatedMats;
+      this.applyTrackEnvironment(loaded);
 
-    this.scene.add(loaded.visualScene);
-    this.graph = new RaceGraph(loaded.meta);
-    this.setupAiCourseLaunches();
-    this.collision = new TrackCollision(loaded.collisionScene, loaded.meta, this.graph);
-    this.trackActors = new TrackActors(loaded.visualScene, loaded.meta, this.collision, this.graph);
-    this.initIceCrushers(loaded);
-    this.initVolcanoTraps(loaded.visualScene);
-    this.pirateCannons = loaded.meta.id === 'pirate_ship'
-      ? new PirateCannons(this.scene, this.loader, this.collision, this.graph)
-      : null;
+      this.scene.add(loaded.visualScene);
+      this.graph = new RaceGraph(loaded.meta);
+      this.setupAiCourseLaunches();
+      this.collision = new TrackCollision(loaded.collisionScene, loaded.meta, this.graph);
+      this.trackActors = new TrackActors(loaded.visualScene, loaded.meta, this.collision, this.graph);
+      this.initIceCrushers(loaded);
+      this.initVolcanoTraps(loaded.visualScene);
+      this.pirateCannons = loaded.meta.id === 'pirate_ship'
+        ? new PirateCannons(this.scene, this.loader, this.collision, this.graph)
+        : null;
 
-    this.vfx = new VfxSystem(this.scene, this.loader, payload.slots.length);
-    this.vfx.setQuality(this.qualityLevel);
-    this.itemSystem = new ItemSystem(this.scene, this.loader, this.loader.config, this.audio, this.vfx);
-    this.itemSystem.isGuestMode = !mp.isHost;
-    this.itemSystem.setCrazyItems(this.isCrazyItems);
-    this.itemSystem.onEffect = (eff) => {
-      if (mp.isHost) mp.broadcastItemEffect(eff);
-      this.handleLocalEffectFeedback(eff);
-    };
+      this.vfx = new VfxSystem(this.scene, this.loader, payload.slots.length);
+      this.vfx.setQuality(this.qualityLevel);
+      this.itemSystem = new ItemSystem(this.scene, this.loader, this.loader.config, this.audio, this.vfx);
+      this.itemSystem.isGuestMode = !mp.isHost;
+      this.itemSystem.setCrazyItems(this.isCrazyItems);
+      this.itemSystem.onEffect = (eff) => {
+        if (mp.isHost) mp.broadcastItemEffect(eff);
+        this.handleLocalEffectFeedback(eff);
+      };
 
-    if (payload.mode === 'prop') {
-      await this.itemSystem.spawnBoxes(loaded.meta.propBoxes, this.collision, this.graph, loaded.meta.propBoxHeightOffsets);
-    }
-
-    this.karts = [];
-    this.aiControllers.clear();
-    this.localKartIndex = 0;
-    const grid = expandStartingGrid(loaded.meta, payload.slots.length, this.graph, this.collision);
-    const cars = this.loader.getCars();
-    const isRejoin = typeof payload.rejoinSlotIndex === 'number' && payload.rejoinSlotIndex >= 0;
-
-    for (let i = 0; i < payload.slots.length; i++) {
-      const s = payload.slots[i];
-      const charInfo = this.loader.config.characters.find((c) => c.id === s.charId) ?? this.loader.config.characters[0];
-      const baseCarInfo = this.resolveCarInfo(charInfo, cars.find((c) => c.id === s.carId));
-      const carInfo = applyCarAccessories(baseCarInfo, s.accessories, s.carLevel);
-      const assembled = await this.loader.createAssembledKart(charInfo.key, carInfo.key);
-      this.loader.applyKartLivery(assembled, s.livery);
-      this.scene.add(assembled.root);
-
-      const isLocal = isRejoin
-        ? i === payload.rejoinSlotIndex
-        : s.controlType === 'human' && s.peerId === mp.localPeerId;
-      const ctrlType = isLocal ? 'local' : s.controlType === 'human' ? 'remote' : 'ai';
-      if (isLocal) {
-        this.localKartIndex = i;
-        this.currentCharInfo = charInfo;
-        this.currentCarInfo = carInfo;
-        this.audio.setEngineVehicle(carInfo, carInfo.edition ?? (track.edition === 'mk1' ? 'mk1' : 'mk2'));
+      if (payload.mode === 'prop') {
+        await this.itemSystem.spawnBoxes(loaded.meta.propBoxes, this.collision, this.graph, loaded.meta.propBoxHeightOffsets);
+        if (loadToken !== this.raceLoadToken) return;
       }
 
-      const kart = new KartEntity(i, isLocal, charInfo, assembled, ctrlType, s.nickname, s.peerId, carInfo);
-      if (isLocal) {
-        kart.controlMode = this.controlMode;
-        kart.handlingPreset = this.handlingPreset;
-      }
-      const gridSlot = grid[i] ?? grid[0];
-      const startPos = gridSlot
-        ? new THREE.Vector3(gridSlot.pos[0], gridSlot.pos[1], gridSlot.pos[2])
-        : new THREE.Vector3(0, 2, 0);
-      const startFwd = gridSlot
-        ? new THREE.Vector3(gridSlot.forward[0], gridSlot.forward[1], gridSlot.forward[2]).normalize()
-        : new THREE.Vector3(0, 0, -1);
+      this.karts = [];
+      this.aiControllers.clear();
+      this.localKartIndex = 0;
+      const grid = expandStartingGrid(loaded.meta, payload.slots.length, this.graph, this.collision);
+      const cars = this.loader.getCars();
+      const isRejoin = typeof payload.rejoinSlotIndex === 'number' && payload.rejoinSlotIndex >= 0;
 
-      const gh = this.collision.raycastRoadColumn(startPos.x, startPos.z, startPos.y);
-      if (gh.hit) {
-        startPos.y = gh.y + 0.08;
-      } else {
-        const ghAny = this.collision.raycastGround(startPos.x, startPos.y + 3, startPos.z, 20);
-        if (ghAny.hit) startPos.y = ghAny.y + 0.08;
-      }
-
-      kart.reset(startPos, startFwd);
-      if (!isRejoin && ctrlType !== 'remote' && gridSlot?.row) {
-        kart.armRearGridStart();
-      }
-      kart.rank = i + 1;
-      this.wireKartItemCallback(kart);
-
-      this.karts.push(kart);
-      if (ctrlType === 'ai') {
-        this.aiControllers.set(kart.id, new KartAI(i, this.aiDifficulty, this.isMirroredTrack));
-      }
-    }
-
-    if (mp.isHost && this.aiControllers.size > 0) {
-      const fmCfg = (track.edition === 'mk1' ? this.loader.config.funmakerMk1 : this.loader.config.funmakerMk2)
-        ?? this.loader.config.funmaker;
-      this.funMaker = new FunMaker(
-        fmCfg,
-        this.aiDifficulty,
-        this.raceTotalLaps,
-        this.graph.lapLength,
+      const resolvedSlots = payload.slots.map((s) => {
+        const charInfo = this.loader.config.characters.find((c) => c.id === s.charId) ?? this.loader.config.characters[0];
+        const baseCarInfo = this.resolveCarInfo(charInfo, cars.find((c) => c.id === s.carId));
+        const carInfo = applyCarAccessories(baseCarInfo, s.accessories, s.carLevel);
+        return { s, charInfo, carInfo };
+      });
+      const assembledList = await this.assembleKartsForLoad(
+        resolvedSlots.map(({ charInfo, carInfo }) => ({ charKey: charInfo.key, carKey: carInfo.key })),
+        loadToken,
       );
-      this.funMaker.initRacers(this.karts);
-    }
+      if (!assembledList || loadToken !== this.raceLoadToken) {
+        if (assembledList) {
+          for (const assembled of assembledList) this.disposeAssembledKart(assembled);
+        }
+        return;
+      }
 
-    const localKart = this.getLocalKart() ?? this.karts[0];
-    this.handleResize();
-    this.cameraCtrl.reset(localKart, this.camera);
-    this.introTimer = 0;
-    this.onlineStartAtLocalMs = 0;
-    this.prepareRaceIntro(localKart, isRejoin ? 'off' : this.introMode);
-    this.waitingForRaceGo = !isRejoin;
-    this.pendingRejoinSnapshot = isRejoin;
-    this.isRejoiningRace = isRejoin;
-    this.localDragHoldGuardUntil = 0;
-    this.countdownTimer = isRejoin ? 0 : 3.4;
-    this.prevCountdownNum = isRejoin ? -1 : 4;
-    this.syncedCountdownPhase = isRejoin ? -1 : 4;
-    this.raceElapsed = 0;
-    this.volcanoClock = 0;
-    this.finishCountdown = -1;
-    this.firstFinisherName = '';
-    this.lastFinishWarnSec = 16;
-    this.localFinishNotified = false;
-    this.resetRaceTrackers();
-    this.physicsAccum = 0;
-    this.itemReqCooldown = 0;
-    this.announcedFinishedKarts.clear();
-    this.isPaused = false;
-    this.isFinished = false;
-    this.isRacing = true;
-    this.audio.startEngine();
-    if (isRejoin) {
-      void this.audio.playBgm(track.bgmId);
+      this.attachAssembledKarts(assembledList, (assembled, i) => {
+        const { s, charInfo, carInfo } = resolvedSlots[i];
+        this.loader.applyKartLivery(assembled, s.livery);
+        this.scene.add(assembled.root);
+
+        const isLocal = isRejoin
+          ? i === payload.rejoinSlotIndex
+          : s.controlType === 'human' && s.peerId === mp.localPeerId;
+        const ctrlType = isLocal ? 'local' : s.controlType === 'human' ? 'remote' : 'ai';
+        if (isLocal) {
+          this.localKartIndex = i;
+          this.currentCharInfo = charInfo;
+          this.currentCarInfo = carInfo;
+          this.audio.setEngineVehicle(carInfo, carInfo.edition ?? (track.edition === 'mk1' ? 'mk1' : 'mk2'));
+        }
+
+        const kart = new KartEntity(i, isLocal, charInfo, assembled, ctrlType, s.nickname, s.peerId, carInfo);
+        if (isLocal) {
+          kart.controlMode = this.controlMode;
+          kart.handlingPreset = this.handlingPreset;
+        }
+        const gridSlot = grid[i] ?? grid[0];
+        const startPos = gridSlot
+          ? new THREE.Vector3(gridSlot.pos[0], gridSlot.pos[1], gridSlot.pos[2])
+          : new THREE.Vector3(0, 2, 0);
+        const startFwd = gridSlot
+          ? new THREE.Vector3(gridSlot.forward[0], gridSlot.forward[1], gridSlot.forward[2]).normalize()
+          : new THREE.Vector3(0, 0, -1);
+
+        this.snapGridPosition(startPos);
+
+        kart.reset(startPos, startFwd);
+        if (!isRejoin && ctrlType !== 'remote' && gridSlot?.row) {
+          kart.armRearGridStart();
+        }
+        kart.rank = i + 1;
+        this.wireKartItemCallback(kart);
+
+        this.karts.push(kart);
+        if (ctrlType === 'ai') {
+          this.aiControllers.set(kart.id, new KartAI(i, this.aiDifficulty, this.isMirroredTrack));
+        }
+      });
+
+      if (mp.isHost && this.aiControllers.size > 0) {
+        this.funMaker = new FunMaker(
+          this.resolveFunMakerConfig(track),
+          this.aiDifficulty,
+          this.raceTotalLaps,
+          this.graph.lapLength,
+        );
+        this.funMaker.initRacers(this.karts);
+      }
+
+      const localKart = this.getLocalKart() ?? this.karts[0];
+      this.handleResize();
+      this.cameraCtrl.reset(localKart, this.camera);
+      this.introTimer = 0;
+      this.onlineStartAtLocalMs = 0;
+      this.prepareRaceIntro(localKart, isRejoin ? 'off' : this.introMode);
+      this.waitingForRaceGo = !isRejoin;
+      this.pendingRejoinSnapshot = isRejoin;
+      this.isRejoiningRace = isRejoin;
+      this.localDragHoldGuardUntil = 0;
+      this.countdownTimer = isRejoin ? 0 : 3.4;
+      this.prevCountdownNum = isRejoin ? -1 : 4;
+      this.syncedCountdownPhase = isRejoin ? -1 : 4;
+      this.raceElapsed = 0;
+      this.volcanoClock = 0;
+      this.finishCountdown = -1;
+      this.firstFinisherName = '';
+      this.lastFinishWarnSec = 16;
+      this.localFinishNotified = false;
+      this.resetRaceTrackers();
+      this.physicsAccum = 0;
+      this.itemReqCooldown = 0;
+      this.announcedFinishedKarts.clear();
+      this.isPaused = false;
+      this.isFinished = false;
+      this.isRacing = true;
+      this.audio.startEngine();
+      if (isRejoin) {
+        void this.audio.playBgm(track.bgmId);
+      }
+    } catch (err) {
+      if (loadToken === this.raceLoadToken) this.cleanupRace();
+      throw err;
     }
   }
 
@@ -1578,6 +1764,7 @@ export class GameEngine {
   ): Promise<void> {
     const track = this.loader.config.tracks.find((t) => t.id === payload.trackId) ?? this.loader.config.tracks[0];
     this.cleanupRace();
+    const loadToken = this.raceLoadToken;
     this.hideShowcase();
     this.isOnline = true;
     this.isOnlineHost = false;
@@ -1594,86 +1781,110 @@ export class GameEngine {
     this.currentCharInfo = null;
     this.currentCarInfo = null;
 
-    this.setupDefaultLights();
-    const loaded = await this.loader.loadTrack(track.id, onProgress, this.isMirroredTrack, this.isReversedTrack);
-    this.activeTrack = loaded;
-    this.animatedMats = loaded.animatedMats;
-    this.applyTrackEnvironment(loaded);
-
-    this.scene.add(loaded.visualScene);
-    this.graph = new RaceGraph(loaded.meta);
-    this.setupAiCourseLaunches();
-    this.collision = new TrackCollision(loaded.collisionScene, loaded.meta, this.graph);
-    this.trackActors = new TrackActors(loaded.visualScene, loaded.meta, this.collision, this.graph);
-    this.initIceCrushers(loaded);
-    this.initVolcanoTraps(loaded.visualScene);
-    this.pirateCannons = loaded.meta.id === 'pirate_ship'
-      ? new PirateCannons(this.scene, this.loader, this.collision, this.graph)
-      : null;
-
-    this.vfx = new VfxSystem(this.scene, this.loader, payload.slots.length);
-    this.vfx.setQuality(this.qualityLevel);
-    this.itemSystem = new ItemSystem(this.scene, this.loader, this.loader.config, this.audio, this.vfx);
-    this.itemSystem.isGuestMode = true;
-    this.itemSystem.setCrazyItems(this.isCrazyItems);
-    if (payload.mode === 'prop') {
-      await this.itemSystem.spawnBoxes(loaded.meta.propBoxes, this.collision, this.graph, loaded.meta.propBoxHeightOffsets);
-    }
-    this.itemSystem.applyNetSnapshot(initialItems);
-
-    this.karts = [];
-    this.aiControllers.clear();
-    const grid = expandStartingGrid(loaded.meta, payload.slots.length, this.graph, this.collision);
-    const cars = this.loader.getCars();
-
-    for (let i = 0; i < payload.slots.length; i++) {
-      const s = payload.slots[i];
-      const charInfo = this.loader.config.characters.find((c) => c.id === s.charId) ?? this.loader.config.characters[0];
-      const baseCarInfo = this.resolveCarInfo(charInfo, cars.find((c) => c.id === s.carId));
-      const carInfo = applyCarAccessories(baseCarInfo, s.accessories, s.carLevel);
-      const assembled = await this.loader.createAssembledKart(charInfo.key, carInfo.key);
-      this.loader.applyKartLivery(assembled, s.livery);
-      this.scene.add(assembled.root);
-      const kart = new KartEntity(i, false, charInfo, assembled, 'remote', s.nickname, s.peerId, carInfo);
-      const gridSlot = grid[i] ?? grid[0];
-      const startPos = gridSlot
-        ? new THREE.Vector3(gridSlot.pos[0], gridSlot.pos[1], gridSlot.pos[2])
-        : new THREE.Vector3(0, 2, 0);
-      const startFwd = gridSlot
-        ? new THREE.Vector3(gridSlot.forward[0], gridSlot.forward[1], gridSlot.forward[2]).normalize()
-        : new THREE.Vector3(0, 0, -1);
-      kart.reset(startPos, startFwd);
-      const liveSt = initialKarts.find((st) => st.id === i);
-      if (liveSt) {
-        kart.applyRemoteState(liveSt, true);
+    try {
+      this.setupDefaultLights();
+      const loaded = await this.loader.loadTrack(track.id, onProgress, this.isMirroredTrack, this.isReversedTrack);
+      if (loadToken !== this.raceLoadToken) {
+        if (loaded.transient) this.loader.disposeTrackData(loaded);
+        return;
       }
-      kart.syncVisual(0, 1);
-      this.karts.push(kart);
-    }
+      this.activeTrack = loaded;
+      this.animatedMats = loaded.animatedMats;
+      this.applyTrackEnvironment(loaded);
 
-    const firstKart = this.getCameraTargetKart();
-    this.handleResize();
-    if (firstKart) this.cameraCtrl.reset(firstKart, this.camera);
-    this.introTimer = 0;
-    this.waitingForRaceGo = false;
-    this.pendingRejoinSnapshot = false;
-    this.isRejoiningRace = false;
-    this.localDragHoldGuardUntil = 0;
-    this.countdownTimer = 0;
-    this.prevCountdownNum = -1;
-    this.syncedCountdownPhase = -1;
-    this.raceElapsed = raceElapsed;
-    this.volcanoClock = volcanoClock;
-    this.finishCountdown = finishCountdown;
-    this.firstFinisherName = firstFinisherName;
-    this.lastFinishWarnSec = 16;
-    this.localFinishNotified = false;
-    this.resetRaceTrackers();
-    this.physicsAccum = 0;
-    this.isPaused = false;
-    this.isFinished = false;
-    this.isRacing = true;
-    void this.audio.playBgm(track.bgmId);
+      this.scene.add(loaded.visualScene);
+      this.graph = new RaceGraph(loaded.meta);
+      this.setupAiCourseLaunches();
+      this.collision = new TrackCollision(loaded.collisionScene, loaded.meta, this.graph);
+      this.trackActors = new TrackActors(loaded.visualScene, loaded.meta, this.collision, this.graph);
+      this.initIceCrushers(loaded);
+      this.initVolcanoTraps(loaded.visualScene);
+      this.pirateCannons = loaded.meta.id === 'pirate_ship'
+        ? new PirateCannons(this.scene, this.loader, this.collision, this.graph)
+        : null;
+
+      this.vfx = new VfxSystem(this.scene, this.loader, payload.slots.length);
+      this.vfx.setQuality(this.qualityLevel);
+      this.itemSystem = new ItemSystem(this.scene, this.loader, this.loader.config, this.audio, this.vfx);
+      this.itemSystem.isGuestMode = true;
+      this.itemSystem.setCrazyItems(this.isCrazyItems);
+      if (payload.mode === 'prop') {
+        await this.itemSystem.spawnBoxes(loaded.meta.propBoxes, this.collision, this.graph, loaded.meta.propBoxHeightOffsets);
+        if (loadToken !== this.raceLoadToken) return;
+      }
+      this.itemSystem.applyNetSnapshot(initialItems);
+
+      this.karts = [];
+      this.aiControllers.clear();
+      const grid = expandStartingGrid(loaded.meta, payload.slots.length, this.graph, this.collision);
+      const cars = this.loader.getCars();
+
+      const resolvedSlots = payload.slots.map((s) => {
+        const charInfo = this.loader.config.characters.find((c) => c.id === s.charId) ?? this.loader.config.characters[0];
+        const baseCarInfo = this.resolveCarInfo(charInfo, cars.find((c) => c.id === s.carId));
+        const carInfo = applyCarAccessories(baseCarInfo, s.accessories, s.carLevel);
+        return { s, charInfo, carInfo };
+      });
+      const assembledList = await this.assembleKartsForLoad(
+        resolvedSlots.map(({ charInfo, carInfo }) => ({ charKey: charInfo.key, carKey: carInfo.key })),
+        loadToken,
+      );
+      if (!assembledList || loadToken !== this.raceLoadToken) {
+        if (assembledList) {
+          for (const assembled of assembledList) this.disposeAssembledKart(assembled);
+        }
+        return;
+      }
+
+      this.attachAssembledKarts(assembledList, (assembled, i) => {
+        const { s, charInfo, carInfo } = resolvedSlots[i];
+        this.loader.applyKartLivery(assembled, s.livery);
+        this.scene.add(assembled.root);
+        const kart = new KartEntity(i, false, charInfo, assembled, 'remote', s.nickname, s.peerId, carInfo);
+        const gridSlot = grid[i] ?? grid[0];
+        const startPos = gridSlot
+          ? new THREE.Vector3(gridSlot.pos[0], gridSlot.pos[1], gridSlot.pos[2])
+          : new THREE.Vector3(0, 2, 0);
+        const startFwd = gridSlot
+          ? new THREE.Vector3(gridSlot.forward[0], gridSlot.forward[1], gridSlot.forward[2]).normalize()
+          : new THREE.Vector3(0, 0, -1);
+        this.snapGridPosition(startPos);
+        kart.reset(startPos, startFwd);
+        const liveSt = initialKarts.find((st) => st.id === i);
+        if (liveSt) {
+          kart.applyRemoteState(liveSt, true);
+        }
+        kart.syncVisual(0, 1);
+        this.karts.push(kart);
+      });
+
+      const firstKart = this.getCameraTargetKart();
+      this.handleResize();
+      if (firstKart) this.cameraCtrl.reset(firstKart, this.camera);
+      this.introTimer = 0;
+      this.waitingForRaceGo = false;
+      this.pendingRejoinSnapshot = false;
+      this.isRejoiningRace = false;
+      this.localDragHoldGuardUntil = 0;
+      this.countdownTimer = 0;
+      this.prevCountdownNum = -1;
+      this.syncedCountdownPhase = -1;
+      this.raceElapsed = raceElapsed;
+      this.volcanoClock = volcanoClock;
+      this.finishCountdown = finishCountdown;
+      this.firstFinisherName = firstFinisherName;
+      this.lastFinishWarnSec = 16;
+      this.localFinishNotified = false;
+      this.resetRaceTrackers();
+      this.physicsAccum = 0;
+      this.isPaused = false;
+      this.isFinished = false;
+      this.isRacing = true;
+      void this.audio.playBgm(track.bgmId);
+    } catch (err) {
+      if (loadToken === this.raceLoadToken) this.cleanupRace();
+      throw err;
+    }
   }
 
   private resetRaceTrackers(): void {
@@ -2256,9 +2467,9 @@ export class GameEngine {
       k.nickname = `${k.nickname} (AI)`;
     }
     this.aiControllers.set(k.id, new KartAI(k.id, this.aiDifficulty, this.isMirroredTrack));
-    if (!this.funMaker && this.graph) {
+    if (!this.funMaker && this.graph && this.currentTrackInfo) {
       this.funMaker = new FunMaker(
-        this.loader.config.funmaker,
+        this.resolveFunMakerConfig(this.currentTrackInfo),
         this.aiDifficulty,
         this.raceTotalLaps,
         this.graph.lapLength,
@@ -2304,6 +2515,7 @@ export class GameEngine {
     for (const ai of this.aiControllers.values()) {
       ai.reset();
     }
+    this.trackActors?.reset();
     this.funMaker?.reset(this.karts);
     this.itemSystem?.reset();
     this.vfx?.reset(this.karts);
@@ -2312,18 +2524,22 @@ export class GameEngine {
     this.pirateCannons?.reset();
     this.chapterLeadSec = 0;
     this.chapterCollisionCount = 0;
-    for (const trap of this.volcanoTraps) {
-      trap.obj.position.y = trap.baseY;
-      trap.lift = 0;
-      trap.prevLift = 0;
-    }
     this.volcanoClock = 0;
+    for (const trap of this.volcanoTraps) {
+      const lift = this.computeVolcanoTrapLift(0, trap.phase);
+      trap.obj.position.y = trap.baseY + lift;
+      trap.lift = lift;
+      trap.prevLift = lift;
+    }
+    for (const ball of this.skyBalls) {
+      ball.squish = 0;
+      ball.obj.scale.copy(ball.baseScale);
+    }
     this.localDragHoldGuardUntil = 0;
     if (!this.activeChapter && !this.practice && this.raceMode === 'timing' && this.currentTrackInfo && this.currentCharInfo && this.currentCarInfo) {
       if (!this.ghostSystem) {
         this.ghostSystem = new GhostSystem(this.scene, this.loader);
       }
-      this.ghostSystem.resetPlayback();
       this.ghostSystem.startRecording(
         trackRecordId(this.currentTrackInfo.id, this.isReversedTrack),
         this.isMirroredTrack,
@@ -2331,16 +2547,26 @@ export class GameEngine {
         this.currentCharInfo.key,
         this.currentCarInfo.key,
       );
-      void this.ghostSystem.spawnPlayback(trackRecordId(this.currentTrackInfo.id, this.isReversedTrack), this.isMirroredTrack, this.raceTotalLaps, this.challengeGhost);
+      if (this.lastSavedNewRecord || !this.ghostSystem.hasPlayback()) {
+        this.lastSavedNewRecord = false;
+        void this.ghostSystem.spawnPlayback(trackRecordId(this.currentTrackInfo.id, this.isReversedTrack), this.isMirroredTrack, this.raceTotalLaps, this.challengeGhost);
+      } else {
+        this.ghostSystem.resetPlayback();
+      }
     }
+    this.raceIntro = undefined;
+    this.introSkipped = false;
+    this.onlineStartAtLocalMs = 0;
     this.introTimer = 0;
     this.countdownTimer = 3.4;
     this.prevCountdownNum = 4;
     this.raceElapsed = 0;
+    this.physicsAccum = 0;
     this.finishCountdown = -1;
     this.firstFinisherName = '';
     this.lastFinishWarnSec = 16;
     this.localFinishNotified = false;
+    this.announcedFinishedKarts.clear();
     this.npcStunCooldowns.clear();
     this.resetRaceTrackers();
     this.isPaused = false;
@@ -2355,6 +2581,12 @@ export class GameEngine {
   }
 
   public cleanupRace(): void {
+    this.raceLoadToken++;
+    for (const abort of [...this.activeRaceLoadAborts]) abort();
+    this.activeRaceLoadAborts.clear();
+    this.sortedKarts = [];
+    this.aiJumpPlatforms = [];
+    this.lastSavedNewRecord = false;
     this.ultraRenderer.detach();
     this.raceIntro = undefined;
     this.introSkipped = false;
@@ -2497,33 +2729,6 @@ export class GameEngine {
     }
   }
 
-  public getTrackMinimapOutline(): [number, number][] {
-    if (!this.graph) return [];
-    const pts: [number, number][] = [];
-    for (const nid of this.graph.mainLoop) {
-      const n = this.graph.nodes.get(nid);
-      if (n) pts.push([n.x, n.z]);
-    }
-    return pts;
-  }
-
-  public getDebugState() {
-    const k = this.getLocalKart() ?? this.karts[0];
-    return {
-      isRacing: this.isRacing,
-      trackId: this.currentTrackInfo?.id ?? null,
-      mirrored: this.isMirroredTrack,
-      reversed: this.isReversedTrack,
-      crazyItems: this.isCrazyItems,
-      carName: k?.car.name ?? null,
-      kartPos: k ? [k.pos.x, k.pos.y, k.pos.z] : null,
-      kartSpeed: k ? k.forwardSpeed : 0,
-      spinoutTimer: k ? k.spinoutTimer : 0,
-      npcStunTimer: k ? k.npcStunTimer : 0,
-      stunNpcs: this.activeTrack?.meta.stunNpcs ?? [],
-    };
-  }
-
   private readPlayerInput(): KartInput {
     let throttle = this.touchInput.throttle || (this.autoDrive ? 1 : 0);
     let steer = this.touchInput.steer + (this.tiltCtrl.isEnabled() ? this.tiltCtrl.getSteer() : 0);
@@ -2536,7 +2741,7 @@ export class GameEngine {
     }
 
     const kb = this.keyBindings;
-    const bound = new Set<string>(Object.values(kb));
+    const bound = this.boundKeys;
     if (this.keys.has(kb.gas) || (!bound.has('ArrowUp') && this.keys.has('ArrowUp'))) throttle = 1;
     if (this.keys.has(kb.brake) || (!bound.has('ArrowDown') && this.keys.has('ArrowDown'))) throttle = -1;
     if (this.keys.has(kb.left) || (!bound.has('ArrowLeft') && this.keys.has('ArrowLeft'))) steer += 1;
@@ -2594,14 +2799,14 @@ export class GameEngine {
   }
 
   private computeBuffBar(kart: KartEntity): HudBuffInfo | null {
+    if (kart.autopilotTimer > 0) {
+      return { label: '超级导弹导航', ratio: Math.min(1, kart.autopilotTimer / 5.0), color: '#ff5232' };
+    }
     if (kart.invincibleTimer > 0) {
       return { label: '幸运星无敌', ratio: Math.min(1, kart.invincibleTimer / 7.5), color: '#ffe44d' };
     }
     if (kart.scaleBigTimer > 0) {
       return { label: '巨大化冲撞', ratio: Math.min(1, kart.scaleBigTimer / 7.5), color: '#ff8a24' };
-    }
-    if (kart.autopilotTimer > 0) {
-      return { label: '超级导弹导航', ratio: Math.min(1, kart.autopilotTimer / 5.0), color: '#ff5232' };
     }
     if (kart.goldenMushroomTimer > 0) {
       return { label: '黄金无限加速', ratio: Math.min(1, kart.goldenMushroomTimer / 6.5), color: '#ffd428' };
@@ -2614,7 +2819,9 @@ export class GameEngine {
 
   private computeGapBar(viewKart: KartEntity): HudGapInfo | null {
     if (this.karts.length < 2) return null;
-    const sorted = [...this.karts].sort((a, b) => a.rank - b.rank);
+    const sorted = this.sortedKarts.length === this.karts.length
+      ? this.sortedKarts
+      : (this.sortedKarts = [...this.karts].sort((a, b) => a.rank - b.rank));
     const idx = sorted.findIndex((k) => k.id === viewKart.id);
     if (idx < 0) return null;
     const refSpeed = Math.max(20, viewKart.car.stats.maxSpeed);
@@ -2748,57 +2955,6 @@ export class GameEngine {
           am.map.offset.y = (am.map.offset.y + am.speedY * rawDt) % 1;
         }
 
-        // Dynamic creatures & Maple tollgate barriers
-        this.trackActors?.update(this.volcanoClock, this.karts, rawDt);
-
-        for (const ball of this.skyBalls) {
-          for (const k of this.karts) {
-            if (k.vel.y > 8 && k.pos.distanceTo(ball.center) < ball.radius + 3.2) {
-              ball.squish = Math.max(ball.squish, 0.85);
-            }
-          }
-          if (ball.squish > 0.001) {
-            ball.squish = Math.max(0, ball.squish - rawDt * 2.2);
-            const wave = Math.sin((1 - ball.squish) * Math.PI * 3) * ball.squish * 0.14;
-            ball.obj.scale.set(
-              ball.baseScale.x * (1 + wave),
-              ball.baseScale.y * (1 - wave * 1.25),
-              ball.baseScale.z * (1 + wave),
-            );
-          } else {
-            ball.obj.scale.copy(ball.baseScale);
-          }
-        }
-
-        const trapCameraTarget = this.getCameraTargetKart();
-        for (const trap of this.volcanoTraps) {
-          trap.prevLift = trap.lift;
-          const cycle = 4.0;
-          const u = ((this.volcanoClock + trap.phase) % cycle) / cycle;
-          let lift = 7.5;
-          if (u < 0.46) {
-            lift = 7.5 + Math.sin(u * 16) * 0.12;
-            if (u >= 0.38) {
-              lift += Math.sin(this.volcanoClock * 42 + trap.phase) * 0.24;
-            }
-          } else if (u < 0.56) {
-            const p = (u - 0.46) / 0.10;
-            lift = 7.5 * (1 - p * p * p);
-          } else if (u < 0.78) {
-            lift = 0;
-          } else {
-            lift = 7.5 * ((u - 0.78) / 0.22);
-          }
-          trap.obj.position.y = trap.baseY + lift;
-          trap.lift = lift;
-          if (trap.prevLift > 0.2 && lift <= 0.2) {
-            this.vfx?.spawnVolcanoImpactSmoke(trap.center);
-            if (trapCameraTarget && trapCameraTarget.pos.distanceToSquared(trap.center) < 36 * 36) {
-              this.cameraCtrl.triggerShake(0.22, 0.18);
-            }
-          }
-        }
-
         // Intro flyover + Countdown progression
         const localKart = this.getLocalKart();
         let canMove = true;
@@ -2851,6 +3007,29 @@ export class GameEngine {
         }
         this.syncedCountdownPhase = cdPhase;
 
+        // Dynamic creatures & Maple tollgate barriers
+        this.trackActors?.update(this.volcanoClock, this.karts, rawDt, canMove);
+
+        for (const ball of this.skyBalls) {
+          for (const k of this.karts) {
+            if (k.vel.y > 8 && k.pos.distanceTo(ball.center) < ball.radius + 3.2) {
+              ball.squish = Math.max(ball.squish, 0.85);
+            }
+          }
+          if (ball.squish > 0.001) {
+            ball.squish = Math.max(0, ball.squish - rawDt * 2.2);
+            const wave = Math.sin((1 - ball.squish) * Math.PI * 3) * ball.squish * 0.14;
+            ball.obj.scale.set(
+              ball.baseScale.x * (1 + wave),
+              ball.baseScale.y * (1 - wave * 1.25),
+              ball.baseScale.z * (1 + wave),
+            );
+          } else {
+            ball.obj.scale.copy(ball.baseScale);
+          }
+        }
+
+        const trapCameraTarget = this.getCameraTargetKart();
         const fixedDt = 1 / 60;
         this.physicsAccum += rawDt;
         const authoritative = !this.isOnline || this.isOnlineHost;
@@ -2863,7 +3042,20 @@ export class GameEngine {
           kart => this.applyTrackStun(kart, 1.0, 52301));
         while (this.physicsAccum >= fixedDt) {
           this.physicsAccum -= fixedDt;
-          this.iceCrushers?.update(this.volcanoClock - this.physicsAccum, canMove ? this.karts : [], authoritative,
+          const stepClock = this.volcanoClock - this.physicsAccum;
+          for (const trap of this.volcanoTraps) {
+            trap.prevLift = trap.lift;
+            const lift = this.computeVolcanoTrapLift(stepClock, trap.phase);
+            trap.obj.position.y = trap.baseY + lift;
+            trap.lift = lift;
+            if (trap.prevLift > 0.2 && lift <= 0.2) {
+              this.vfx?.spawnVolcanoImpactSmoke(trap.center);
+              if (trapCameraTarget && trapCameraTarget.pos.distanceToSquared(trap.center) < 36 * 36) {
+                this.cameraCtrl.triggerShake(0.22, 0.18);
+              }
+            }
+          }
+          this.iceCrushers?.update(stepClock, canMove ? this.karts : [], authoritative,
             point => {
               this.vfx?.spawnIceSlamPuff(point);
               if (trapCameraTarget && trapCameraTarget.pos.distanceToSquared(point) < 30 ** 2) this.cameraCtrl.triggerShake(0.2, 0.26);
@@ -2880,7 +3072,7 @@ export class GameEngine {
           const aiHazards = this.aiControllers.size > 0 ? this.itemSystem?.getActiveHazards() : undefined;
           const aiStunNpcs = this.aiControllers.size > 0 ? this.activeTrack.meta.stunNpcs : undefined;
           const aiSpeedUps = this.aiControllers.size > 0 ? this.activeTrack.meta.speedUps : undefined;
-          const aiJumps = this.aiControllers.size > 0 ? this.activeTrack.meta.jumpPlatforms.filter(pad => !pad.approachOnly) : undefined;
+          const aiJumps = this.aiControllers.size > 0 ? this.aiJumpPlatforms : undefined;
 
           for (let i = 0; i < this.karts.length; i++) {
             const k = this.karts[i];
@@ -3109,7 +3301,7 @@ export class GameEngine {
                   const hr = npc.radius + 1.05;
                   if (dx * dx + dz * dz > hr * hr) continue;
                   if (k.pos.y < npc.pos[1] - 2.2 || k.pos.y > npc.pos[1] + npc.height + 1.5) continue;
-                  const ckey = `${k.id}:${idx}`;
+                  const ckey = (k.id << 10) | idx;
                   if (this.totalElapsed < (this.npcStunCooldowns.get(ckey) ?? 0)) continue;
                   this.npcStunCooldowns.set(ckey, this.totalElapsed + 2.4);
                   this.trackActors?.notifyHit(idx);
@@ -3121,15 +3313,20 @@ export class GameEngine {
           }
 
           // Compute live standings
-          const sorted = [...this.karts].sort((a, b) => {
+          if (this.sortedKarts.length !== this.karts.length) {
+            this.sortedKarts = [...this.karts];
+          } else {
+            for (let i = 0; i < this.karts.length; i++) this.sortedKarts[i] = this.karts[i];
+          }
+          const sorted = this.sortedKarts.sort((a, b) => {
             if (a.finished && b.finished) return a.finishTime - b.finishTime;
             if (a.finished) return -1;
             if (b.finished) return 1;
             return b.totalProgress - a.totalProgress;
           });
-          sorted.forEach((k, idx) => {
-            k.rank = idx + 1;
-          });
+          for (let idx = 0; idx < sorted.length; idx++) {
+            sorted[idx].rank = idx + 1;
+          }
 
           // Announce lead changes in online races
           if (this.isOnlineHost && this.mp && this.raceElapsed > 3 && sorted.length > 1) {
@@ -3197,7 +3394,7 @@ export class GameEngine {
         }
 
         // Compact 20 Hz Network State Sync
-        if (this.isOnline && this.mp) {
+        if (this.isOnline && this.mp && this.mp.shouldSendState()) {
           if (this.isOnlineHost) {
             const compactKarts: NetCompactKartTuple[] = this.karts.map((k) => k.toCompactNetTuple());
             this.mp.broadcastWorldSnapshot(
@@ -3341,8 +3538,7 @@ export class GameEngine {
           const lookBack = !this.isSpectating && (this.keys.has(this.keyBindings.lookBack) || this.touchInput.lookBack);
           const intro = this.raceIntro;
           const cinematic = this.canSkipIntro && !!intro && intro.apply(this.camera, viewKart,
-            this.isOnline ? intro.seconds - (this.countdownTimer - ONLINE_COUNTDOWN_SECONDS - .35)
-              : intro.seconds - this.introTimer, this.isMirroredTrack);
+            this.getIntroElapsed(), this.isMirroredTrack);
           if (!cinematic) {
             const firstPerson = this.cameraCtrl.updateRace(
               viewKart,
@@ -3424,12 +3620,6 @@ export class GameEngine {
             thunderTime: this.isSpectating ? 0 : viewKart.thunderCloudTimer,
             countdownPhase: this.waitingForRaceGo ? -1 : this.syncedCountdownPhase,
             isIntro: isIntroActive,
-            minimapRacers: this.karts.map((k) => ({
-              x: k.pos.x,
-              z: k.pos.z,
-              color: k.character.color,
-              isPlayer: k.id === viewKart.id,
-            })),
             minimapUpdate,
             isOnline: this.isOnline,
             netPingMs: this.isOnline && this.mp ? (this.isOnlineHost ? 0 : this.mp.localPingMs) : null,
@@ -3472,8 +3662,7 @@ export class GameEngine {
         const observer = this.getCameraTargetKart();
         const cinematic = this.canSkipIntro;
         const nextFocus = cinematic && observer && this.raceIntro ? this.raceIntro.upcomingShadowFocus(
-          this.raceIntro.seconds - (this.isOnline ? this.countdownTimer - ONLINE_COUNTDOWN_SECONDS - .35 : this.introTimer),
-          observer.renderPos) : undefined;
+          this.getIntroElapsed(), observer.renderPos) : undefined;
         this.ultraRenderer.render(this.camera, this.karts, observer, this.collision, this.graph, cinematic, nextFocus);
       } finally {
         if (cockpit) {
@@ -3525,7 +3714,7 @@ export class GameEngine {
         }
       }
       if (this.raceMode === 'timing' && player.finished) {
-        this.ghostSystem?.finishRecording(player.finishTime, player, this.raceTelemetry.sectorCheckpoints);
+        this.lastSavedNewRecord = !!this.ghostSystem?.finishRecording(player.finishTime, player, this.raceTelemetry.sectorCheckpoints);
       }
       this.vfx?.spawnFinishConfetti(player.pos);
       if (player.rank <= 3) {
@@ -3572,11 +3761,35 @@ export class GameEngine {
     }
   }
 
+  private computeVolcanoTrapLift(clock: number, phase: number): number {
+    const cycle = 4.0;
+    const u = ((clock + phase) % cycle) / cycle;
+    if (u < 0.46) {
+      let lift = 7.5 + Math.sin(u * 16) * 0.12;
+      if (u >= 0.38) lift += Math.sin(clock * 42 + phase) * 0.24;
+      return lift;
+    }
+    if (u < 0.56) {
+      const p = (u - 0.46) / 0.10;
+      return 7.5 * (1 - p * p * p);
+    }
+    if (u < 0.78) return 0;
+    return 7.5 * ((u - 0.78) / 0.22);
+  }
+
+  private getIntroElapsed(): number {
+    if (!this.raceIntro) return 0;
+    return this.isOnline
+      ? ONLINE_INTRO_SECONDS - (this.countdownTimer - ONLINE_COUNTDOWN_SECONDS - 0.35)
+      : this.raceIntro.seconds - this.introTimer;
+  }
+
   public get canSkipIntro(): boolean {
     if (!this.isRacing || this.introSkipped || !this.raceIntro) return false;
     if (!this.isOnline) return this.introTimer > 0;
-    const time = this.countdownTimer - ONLINE_COUNTDOWN_SECONDS - .35;
-    return !this.waitingForRaceGo && time > 0 && time <= this.raceIntro.seconds;
+    const introRemaining = this.countdownTimer - ONLINE_COUNTDOWN_SECONDS - 0.35;
+    const elapsed = ONLINE_INTRO_SECONDS - introRemaining;
+    return !this.waitingForRaceGo && introRemaining > 0 && elapsed >= 0 && elapsed < this.raceIntro.seconds;
   }
 
   public skipIntro(): void {
@@ -3655,11 +3868,17 @@ export class GameEngine {
     this.keys.delete(e.code);
   };
 
+  private handleWindowBlur = () => {
+    this.keys.clear();
+    this.showcaseDragging = false;
+  };
+
   dispose(): void {
     cancelAnimationFrame(this.rafId);
     window.removeEventListener('resize', this.handleResize);
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);
+    window.removeEventListener('blur', this.handleWindowBlur);
     this.canvas.removeEventListener('pointerdown', this.handleCanvasPointerDown);
     window.removeEventListener('pointermove', this.handleCanvasPointerMove);
     window.removeEventListener('pointerup', this.handleCanvasPointerUp);
@@ -3668,6 +3887,7 @@ export class GameEngine {
     this.tiltCtrl.dispose();
     this.cleanupRace();
     this.hideShowcase();
+    this.ultraRenderer.dispose();
     this.audio.dispose();
     this.renderer.dispose();
   }

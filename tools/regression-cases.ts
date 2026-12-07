@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { MathUtils, Vector3 } from 'three';
+import { Group, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3 } from 'three';
 import { RaceGraph, reverseTrackMeta } from '../src/game/RaceGraph';
+import { TrackCollision } from '../src/game/TrackCollision';
 import type { TrackMeta } from '../src/types';
 import { planMerge } from '../map-editor/drafts';
 import type { PlacedTrackPart, TrackPlacementLayout } from '../src/assets/TrackPlacementLayout';
@@ -254,5 +255,139 @@ if (stage === 'all' || stage === 'garage') {
   } finally {
     if (previous) Object.defineProperty(globalThis, 'localStorage', previous);
     else Reflect.deleteProperty(globalThis, 'localStorage');
+  }
+}
+
+if (stage === 'all' || stage === 'collision') {
+  const scene = new Group();
+  const mat = new MeshBasicMaterial();
+  const planeGeo = new PlaneGeometry(10, 10).rotateX(-Math.PI / 2);
+  const addQuad = (name: string, x: number, y: number, z: number) => {
+    const mesh = new Mesh(planeGeo, mat);
+    mesh.name = name;
+    mesh.position.set(x, y, z);
+    scene.add(mesh);
+  };
+  const platform = (id: string, x: number, topY: number, z: number, yaw = 0) => ({
+    id,
+    center: [x, topY - 0.5, z] as [number, number, number],
+    half: [3, 0.5, 3] as [number, number, number],
+    yaw,
+    pitch: 0,
+    roll: 0,
+  });
+
+  // Zones: (0,0)=shallow tie, (20,0)=deep tie, (40,0)=death tie,
+  // (60,0)=rotated platform tie over deep water, (80,0)=platform +0.05 over death,
+  // (100,0)=platform -0.05 under shallow water, (120,0)=road/boost/offroad/platform ties + raised boost,
+  // (140,0)=multi-level bridge at y=0 and y=10, (160,0)=jump platform y=2 over death y=0 & death y=2
+  addQuad('water_shallow__tie', 0, 2.0, 0);
+  addQuad('water_deep__tie', 20, 2.0, 0);
+  addQuad('death__tie', 40, 2.0, 0);
+  addQuad('water_deep__rot', 60, 2.0, 0);
+  addQuad('death__under', 80, 2.0, 0);
+  addQuad('water_shallow__over', 100, 2.0, 0);
+
+  addQuad('road__tie', 120, 2.0, 0);
+  addQuad('boost__tie', 120, 2.0, 0);
+  addQuad('offroad__tie', 120, 2.0, 0);
+  addQuad('boost__higher', 140, 2.05, 0);
+  addQuad('road__under_boost', 140, 2.0, 0);
+  addQuad('boost__over_offroad', 160, 2.0, 0);
+  addQuad('offroad__under_boost', 160, 2.0, 0);
+  addQuad('offroad__over_platform', 180, 2.0, 0);
+
+  addQuad('road__lower', 200, 0.0, 0);
+  addQuad('road__upper', 200, 10.0, 0);
+
+  addQuad('death__jump_tie', 220, 2.0, 0);
+  addQuad('death__jump_below', 220, 0.0, 0);
+  addQuad('death__cap', 240, 0.0, 0);
+
+  const meta = {
+    ...fixture(),
+    id: 'collision_regression',
+    placedSolids: [
+      platform('p-shallow', 0, 2.0, 0),
+      platform('p-deep', 20, 2.0, 0),
+      platform('p-death', 40, 2.0, 0),
+      platform('p-rot', 60, 2.0, 0, 0.63),
+      platform('p-higher', 80, 2.05, 0),
+      platform('p-lower', 100, 1.95, 0),
+      platform('p-road-tie', 120, 2.0, 0),
+      platform('p-boost-tie', 160, 2.0, 0),
+      platform('p-offroad-tie', 180, 2.0, 0),
+      platform('p-jump', 220, 2.0, 0),
+      platform('p-cap', 240, 2.0, 0),
+    ],
+  } as unknown as TrackMeta;
+
+  const col = new TrackCollision(scene, meta);
+  try {
+    const shallowTie = col.raycastGround(0, 2.05, 0);
+    assert.equal(shallowTie.hit, true);
+    assert.equal(shallowTie.surface, 'offroad');
+    assert(Math.abs(shallowTie.y - 2.0) < 1e-4);
+
+    const deepTie = col.raycastGround(20, 2.05, 0);
+    assert.equal(deepTie.surface, 'offroad');
+    assert(Math.abs(deepTie.y - 2.0) < 1e-4);
+
+    const deathTie = col.raycastGround(40, 2.05, 0);
+    assert.equal(deathTie.surface, 'offroad');
+    assert(Math.abs(deathTie.y - 2.0) < 1e-4);
+
+    const rotTie = col.raycastGround(60, 2.05, 0);
+    assert.equal(rotTie.surface, 'offroad');
+    assert(Math.abs(rotTie.y - 2.0) < 1e-4);
+
+    const slightlyHigher = col.raycastGround(80, 2.05, 0);
+    assert.equal(slightlyHigher.surface, 'offroad');
+    assert(Math.abs(slightlyHigher.y - 2.05) < 1e-4);
+
+    const slightlyLower = col.raycastGround(100, 2.05, 0);
+    assert.equal(slightlyLower.surface, 'water_shallow');
+    assert(Math.abs(slightlyLower.y - 2.0) < 1e-4);
+
+    const roadPriorityTie = col.raycastGround(120, 2.05, 0);
+    assert.equal(roadPriorityTie.surface, 'road');
+    assert(Math.abs(roadPriorityTie.y - 2.0) < 1e-4);
+
+    const boostHigher = col.raycastGround(140, 2.05, 0);
+    assert.equal(boostHigher.surface, 'boost');
+    assert(Math.abs(boostHigher.y - 2.05) < 1e-4);
+
+    const boostTie = col.raycastGround(160, 2.05, 0);
+    assert.equal(boostTie.surface, 'boost');
+    assert(Math.abs(boostTie.y - 2.0) < 1e-4);
+
+    const offroadTie = col.raycastGround(180, 2.05, 0);
+    assert.equal(offroadTie.surface, 'offroad');
+    assert(Math.abs(offroadTie.y - 2.0) < 1e-4);
+
+    const upperDeck = col.raycastGround(200, 10.2, 0);
+    assert.equal(upperDeck.surface, 'road');
+    assert(Math.abs(upperDeck.y - 10.0) < 1e-4);
+
+    const lowerDeck = col.raycastGround(200, 0.3, 0);
+    assert.equal(lowerDeck.surface, 'road');
+    assert(Math.abs(lowerDeck.y - 0.0) < 1e-4);
+
+    // Jump landing onto placed platform over death at same height y=2 and base y=0
+    for (const ky of [4.0, 2.1, 2.0, 1.95]) {
+      const landing = col.raycastGround(220, ky, 0);
+      assert.equal(landing.surface, 'offroad', `expected platform offroad at ky=${ky}, got ${landing.surface}`);
+      assert(Math.abs(landing.y - 2.0) < 1e-4);
+    }
+    // Under the y + 0.18 cap below platform y=2.0, kart at y=1.0 hits the lower plane instead of snapping up
+    const underCap = col.raycastGround(240, 1.0, 0);
+    assert.equal(underCap.surface, 'death');
+    assert(Math.abs(underCap.y - 0.0) < 1e-4);
+
+    console.log('Collision: same-height surface priority, slope/elevation ordering, multi-level bridges, and jump platform landing');
+  } finally {
+    col.dispose();
+    planeGeo.dispose();
+    mat.dispose();
   }
 }

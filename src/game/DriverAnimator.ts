@@ -104,7 +104,7 @@ export class DriverAnimator {
     }
     this.wasHit = pose.hit;
 
-    if (!this.reaction) {
+    if (!this.reaction && !this.wasFinished) {
       let action = 'race-idle';
       if (!pose.finished) {
         if (pose.speed < -1.5) action = 'reverse';

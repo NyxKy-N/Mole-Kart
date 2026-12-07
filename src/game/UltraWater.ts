@@ -43,7 +43,6 @@ const byReflectionScore = (a: ReflectionScenery, b: ReflectionScenery) =>
 const SOLID_REFLECTION = /arch|hous|building|bridge|pier|rock|mountain|wall|rail|tree|pillar|gate|container|ship/i;
 
 export class UltraWater {
-  readonly counts: Record<WaterKind, number> = { sea: 0, river: 0, lake: 0, shallow: 0, pool: 0 };
   private readonly surfaces: WaterSurface[] = [];
   private readonly scenery: ReflectionScenery[] = [];
   private readonly visibleScenery: ReflectionScenery[] = [];
@@ -104,7 +103,6 @@ export class UltraWater {
       (/^(?:river-waterplane|waterblue)$/.test(mesh.name.toLowerCase()) && !/glass|lava|magma/.test(material)
         ? waterKind(this.track.meta.id, mesh.name.toLowerCase().replace('waterblue', 'water-01')) : undefined);
     if (!kind) return;
-    this.counts[kind]++;
     mesh.geometry.computeBoundingBox();
     const bounds = mesh.geometry.boundingBox?.clone().applyMatrix4(mesh.matrixWorld);
     if (bounds) {
@@ -254,7 +252,7 @@ export class UltraWater {
     const blendTime = this.software ? 125 : 70;
     const poseChanged = moved > .45 || turned < .999 || lensChange > .015;
     const significantChange = moved > 2.7 || turned < .988 || lensChange > .05;
-    this.captureMix.value = THREE.MathUtils.smoothstep(age, 0, blendTime);
+    this.captureMix.value = this.previousImage.value ? THREE.MathUtils.smoothstep(age, 0, blendTime) : 1;
     if (this.current >= 0 && !differentPlane && !(age >= cadence &&
       (significantChange || (poseChanged && age >= cadence * 2)))) {
       const freshness = THREE.MathUtils.smoothstep(turned, .76, .985) *

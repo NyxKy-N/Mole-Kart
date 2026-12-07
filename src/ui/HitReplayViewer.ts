@@ -1,16 +1,31 @@
 import type { ReplayClip, ReplayFrame } from '../game/HitReplay';
 
 function frameAt(frames: ReplayFrame[], time: number): number {
-  let index = 0;
-  while (index + 1 < frames.length && frames[index + 1].time <= time) index++;
-  return index;
+  let low = 0;
+  let high = frames.length - 1;
+  while (low < high) {
+    const mid = (low + high + 1) >>> 1;
+    if (frames[mid].time <= time) low = mid;
+    else high = mid - 1;
+  }
+  return low;
+}
+
+interface ClipLayout {
+  subjects: number[];
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
 }
 
 export class HitReplayViewer {
   private readonly dialog = document.getElementById('dialog-item-replay') as HTMLDialogElement;
   private readonly canvas = document.getElementById('item-replay-canvas') as HTMLCanvasElement;
+  private readonly ctx = this.canvas.getContext('2d')!;
   private readonly select = document.getElementById('item-replay-select') as HTMLSelectElement;
   private readonly seek = document.getElementById('item-replay-seek') as HTMLInputElement;
+  private readonly clipLayouts = new WeakMap<ReplayClip, ClipLayout>();
   private clips: readonly ReplayClip[] = [];
   private raf = 0;
   private start = 0;
@@ -61,21 +76,39 @@ export class HitReplayViewer {
     this.raf = requestAnimationFrame(tick);
   }
 
+  private layoutFor(clip: ReplayClip): ClipLayout {
+    const existing = this.clipLayouts.get(clip);
+    if (existing) return existing;
+    const subjects = clip.kind === 'item' ? [clip.attacker, clip.victim] : [clip.victim];
+    let minX = clip.point.x, maxX = clip.point.x;
+    let minZ = clip.point.z, maxZ = clip.point.z;
+    for (let f = 0; f < clip.frames.length; f++) {
+      const karts = clip.frames[f].karts;
+      for (let k = 0; k < karts.length; k++) {
+        const pt = karts[k];
+        if (!subjects.includes(pt.id)) continue;
+        if (pt.x < minX) minX = pt.x;
+        if (pt.x > maxX) maxX = pt.x;
+        if (pt.z < minZ) minZ = pt.z;
+        if (pt.z > maxZ) maxZ = pt.z;
+      }
+    }
+    const layout = { subjects, minX, maxX, minZ, maxZ };
+    this.clipLayouts.set(clip, layout);
+    return layout;
+  }
+
   private draw(time: number): void {
     const clip = this.clip();
     if (!clip?.frames.length) return;
-    const ctx = this.canvas.getContext('2d')!;
+    const ctx = this.ctx;
     const { width, height } = this.canvas;
-    const subjects = clip.kind === 'item' ? [clip.attacker, clip.victim] : [clip.victim];
-    const focus = [clip.point, ...clip.frames.flatMap(frame => frame.karts.filter(point => subjects.includes(point.id)))];
-    if (!focus.length) return;
-    const minX = Math.min(...focus.map(point => point.x));
-    const maxX = Math.max(...focus.map(point => point.x));
-    const minZ = Math.min(...focus.map(point => point.z));
-    const maxZ = Math.max(...focus.map(point => point.z));
+    const { subjects, minX, maxX, minZ, maxZ } = this.layoutFor(clip);
     const scale = Math.min((width - 72) / Math.max(12, maxX - minX), (height - 72) / Math.max(12, maxZ - minZ));
-    const px = (x: number) => width / 2 + (x - (minX + maxX) / 2) * scale;
-    const py = (z: number) => height / 2 + (z - (minZ + maxZ) / 2) * scale;
+    const midX = (minX + maxX) * 0.5;
+    const midZ = (minZ + maxZ) * 0.5;
+    const px = (x: number) => width / 2 + (x - midX) * scale;
+    const py = (z: number) => height / 2 + (z - midZ) * scale;
     ctx.fillStyle = '#12243f';
     ctx.fillRect(0, 0, width, height);
 

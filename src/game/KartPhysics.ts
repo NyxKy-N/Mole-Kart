@@ -36,6 +36,10 @@ const _tmpRotMat = new THREE.Matrix4();
 const _tmpQuat = new THREE.Quaternion();
 const _tmpAxisZ = new THREE.Vector3(0, 0, 1);
 
+const r2 = (n: number) => Math.round(n * 100) / 100;
+const r3 = (n: number) => Math.round(n * 1000) / 1000;
+const wrapRad = (a: number) => THREE.MathUtils.euclideanModulo(a + Math.PI, Math.PI * 2) - Math.PI;
+
 function aimedLaunchLift(heightDelta: number, flightTime: number, maxLift = 37): number {
   // Aim slightly above the contact surface when the front wheels reach the landing point.
   return THREE.MathUtils.clamp((heightDelta + 0.9) / flightTime + 14 * flightTime + 0.23, 1.5, maxLift);
@@ -246,6 +250,18 @@ export class KartEntity {
   }
   private prevDrift = false;
   private prevUseItem = false;
+  public thunderTransferCooldown = 0;
+
+  public get isInTransition(): boolean {
+    return Boolean(this.clawFall || this.guidedJump);
+  }
+  private readonly subPrev = new THREE.Vector3();
+  private readonly scratchGroundHit: { hit: boolean; y: number; surface: SurfaceType; normal: THREE.Vector3 } = {
+    hit: false,
+    y: -999,
+    surface: 'air',
+    normal: new THREE.Vector3(0, 1, 0),
+  };
   private driftSwitchTimer = 0;
   private driftHopBuffer = 0;
   private driftSlideAngle = 0;
@@ -352,9 +368,15 @@ export class KartEntity {
     this.cannonFlight = false;
     this.guidedJump = undefined;
     this.rearStartRemaining = 0;
+    this.prevDrift = false;
+    this.prevUseItem = false;
+    this.thunderTransferCooldown = 0;
+    this.currentEdge = 0;
+    this.rouletteDisplayProp = 'NONE';
+    this.aiSpeedMul = 1.0;
+    this.aiTurnMul = 1.0;
     this.driftSwitchTimer = 0;
     this.driftHopBuffer = 0;
-    this.prevDrift = false;
     this.driftSlideAngle = 0;
     this.smoothedTurnRate = 0;
     this.driftExitTimer = 0;
@@ -371,7 +393,7 @@ export class KartEntity {
     this.airTrickBuffer = 0;
     this.airTrickPendingBoost = false;
     this.autoDriftSteerTimer = 0;
-    this.visual.chassisGroup.rotation.x = 0;
+    this.visual.chassisGroup.rotation.set(0, 0, 0);
     this.hasRemoteTarget = false;
     this.remoteFrames.length = 0;
     this.remoteFrameTime = 0;
@@ -615,6 +637,7 @@ export class KartEntity {
     if (this.jumpPadCooldown > 0) this.jumpPadCooldown -= dt;
     if (this.bouncePadCooldown > 0) this.bouncePadCooldown -= dt;
     if (this.respawnBlinkTimer > 0) this.respawnBlinkTimer -= dt;
+    if (this.thunderTransferCooldown > 0) this.thunderTransferCooldown = Math.max(0, this.thunderTransferCooldown - dt);
 
     // Tick status timers
     if (this.boostTimer > 0) this.boostTimer = Math.max(0, this.boostTimer - dt);
@@ -630,6 +653,7 @@ export class KartEntity {
     if (this.autopilotTimer > 0) this.autopilotTimer = Math.max(0, this.autopilotTimer - dt);
     if (this.airTrickTimer > 0) this.airTrickTimer = Math.max(0, this.airTrickTimer - dt);
     if (this.flightGraceTimer > 0) this.flightGraceTimer = Math.max(0, this.flightGraceTimer - dt);
+    if (this.thunderTransferCooldown > 0) this.thunderTransferCooldown = Math.max(0, this.thunderTransferCooldown - dt);
 
     // ThunderCloud countdown -> shock self!
     if (this.thunderCloudTimer > 0) {
@@ -675,7 +699,9 @@ export class KartEntity {
       this.pos.z += Math.cos(this.yaw) * step;
       this.pos.y = THREE.MathUtils.lerp(jump.start.y, jump.landing.y, progress) +
         4 * jump.arc * progress * (1 - progress);
-      this.vel.copy(this.pos).sub(this.prevPos).divideScalar(dt);
+      const horizSpeed = Math.hypot(dx, dz) / Math.max(1e-4, jump.duration);
+      const velY = (jump.landing.y - jump.start.y + 4 * jump.arc * (1 - 2 * progress)) / Math.max(1e-4, jump.duration);
+      this.vel.set(Math.sin(this.yaw) * horizSpeed, velY, Math.cos(this.yaw) * horizSpeed);
       this.groundNormal.set(0, 1, 0);
       if (!collision.isClearOfPlacedModels(this.prevPos, this.pos)) {
         this.guidedJump = undefined;
@@ -752,7 +778,7 @@ export class KartEntity {
 
     // Autopilot Missile mode
     if (this.autopilotTimer > 0) {
-      const sample = graph.projectPosition(this.pos.x, this.pos.z, this.pos.y);
+      const sample = graph.projectPosition(this.pos.x, this.pos.z, this.pos.y, false, this.currentEdge);
       this.currentEdge = sample.edgeIndex;
       const target = graph.getLookaheadTarget(this.currentEdge, this.pos.x, this.pos.z, 18, 0, true);
       const desiredYaw = Math.atan2(target.x - this.pos.x, target.z - this.pos.z);
@@ -1008,7 +1034,8 @@ export class KartEntity {
     const steps = Math.max(2, Math.min(8, Math.ceil((horzSpeed * dt) / 0.45)));
     const sdt = dt / steps;
     let wallContact = false;
-    const subPrev = this.pos.clone();
+    let wallContactCounted = false;
+    const subPrev = this.subPrev;
     for (let s = 0; s < steps; s++) {
       subPrev.copy(this.pos);
       this.pos.x += this.vel.x * sdt;
@@ -1021,7 +1048,10 @@ export class KartEntity {
       collision.resolveSphereBouncePushout(this.pos, this.vel, 0.7);
       if (sweptWall || hitWall) {
         wallContact = true;
-        if (canMove && !this.finished) this.wallContactCount++;
+        if (!wallContactCounted && canMove && !this.finished) {
+          this.wallContactCount++;
+          wallContactCounted = true;
+        }
         const speedProj = this.vel.x * Math.sin(this.yaw) + this.vel.z * Math.cos(this.yaw);
         this.forwardSpeed = Math.max(0, speedProj);
       }
@@ -1029,7 +1059,7 @@ export class KartEntity {
 
     // Ground detection (including swept descending raycast to stop floor tunneling)
     const wasGrounded = this.grounded;
-    const ground = collision.raycastGround(this.pos.x, this.pos.y, this.pos.z, 25);
+    const ground = collision.raycastGround(this.pos.x, this.pos.y, this.pos.z, 25, 1.65, this.scratchGroundHit);
     const sweptGround = this.vel.y <= 0 ? collision.sweepGroundLanding(this.prevPos, this.pos) : null;
     const cap = this.vel.y <= 0 ? collision.sweepMushroomLanding(this.prevPos, this.pos) : null;
     let gh = sweptGround && (!ground.hit || sweptGround.y >= ground.y) ? sweptGround : ground;
@@ -1052,7 +1082,7 @@ export class KartEntity {
       } else {
         this.grounded = false;
         this.surface = 'air';
-        this.groundNormal.lerp(new THREE.Vector3(0, 1, 0), Math.min(1, 5 * dt)).normalize();
+        this.groundNormal.lerp(_tmpUp.set(0, 1, 0), Math.min(1, 5 * dt)).normalize();
       }
     } else {
       this.grounded = false;
@@ -1209,15 +1239,14 @@ export class KartEntity {
         }
       }
     }
-    const trackSample = !safeGroundedSurface ? graph.projectPosition(this.pos.x, this.pos.z, this.pos.y) : null;
-    const farLateral = !!trackSample && !hasRoadBelow && Math.abs(trackSample.lateralOffset) > Math.max(28, trackSample.roadWidth * 1.45);
-    const dead =
+    const trackSample = !safeGroundedSurface ? graph.projectPosition(this.pos.x, this.pos.z, this.pos.y, false, this.currentEdge) : null;
+    const explicitHazard =
       !safeGroundedSurface &&
       (this.surface === 'death' ||
         this.surface === 'water_deep' ||
         collision.checkDeathVolume(this.pos) ||
-        !collision.worldBounds.containsPoint(this.pos) ||
-        farLateral);
+        !collision.worldBounds.containsPoint(this.pos));
+    const farLateral = !explicitHazard && !safeGroundedSurface && !!trackSample && !hasRoadBelow && Math.abs(trackSample.lateralOffset) > Math.max(28, trackSample.roadWidth * 1.45);
 
     this.recordRecoveryPosition(dt, collision, avoidRecovery);
     if (this.flightGraceTimer > 0 || this.mushroomFlight) {
@@ -1225,7 +1254,7 @@ export class KartEntity {
     } else if (this.pos.y < this.lastRecoverPos.y - (graph.hasElevation ? 48 : 14) && !hasRoadBelow) {
       if (this.surface === 'water_deep') this.waterFallCount++;
       this.respawnOnTrack(graph, collision, avoidRecovery);
-    } else if ((dead && !hasRoadBelow) || (!this.grounded && !hasRoadBelow && this.pos.y < this.lastRecoverPos.y - 24)) {
+    } else if (explicitHazard || farLateral || (!this.grounded && !hasRoadBelow && this.pos.y < this.lastRecoverPos.y - 24)) {
       this.outOfBoundsTimer += dt;
     } else {
       this.outOfBoundsTimer = 0;
@@ -1291,6 +1320,17 @@ export class KartEntity {
       this.restoreRecoveryPosition(route, ground.target, ground.hit.surface, ground.hit.normal);
       return;
     }
+    const fallback = graph.getNearestRecoverPoint(this.pos, this.trackS);
+    const roadHit = collision.raycastRoadColumn(fallback.pos.x, fallback.pos.z, fallback.pos.y);
+    const fallbackY = roadHit.hit ? roadHit.y : (graph.hasElevation ? fallback.pos.y : this.lastRecoverPos.y);
+    const fallbackTarget = new THREE.Vector3(fallback.pos.x, fallbackY + 0.18, fallback.pos.z);
+    const fallbackRoute = graph.projectPosition(fallbackTarget.x, fallbackTarget.z, fallbackTarget.y);
+    this.restoreRecoveryPosition(
+      fallbackRoute,
+      fallbackTarget,
+      roadHit.hit ? roadHit.surface : 'road',
+      roadHit.hit ? roadHit.normal : _tmpUp.set(0, 1, 0),
+    );
   }
 
   private restoreRecoveryPosition(
@@ -1348,7 +1388,7 @@ export class KartEntity {
     this.airTrickBuffer = 0;
     this.airTrickPendingBoost = false;
     this.autoDriftSteerTimer = 0;
-    this.visual.chassisGroup.rotation.x = 0;
+    this.visual.chassisGroup.rotation.set(0, 0, 0);
     this.spinoutTimer = 0;
     this.npcStunTimer = 0;
     this.launchTimer = 0;
@@ -1358,7 +1398,7 @@ export class KartEntity {
   }
 
   private updateProgress(graph: RaceGraph, totalLaps: number, raceElapsed: number, audio: AudioManager): void {
-    const sample = graph.projectPosition(this.pos.x, this.pos.z, this.pos.y);
+    const sample = graph.projectPosition(this.pos.x, this.pos.z, this.pos.y, false, this.currentEdge);
     const prevS = this.trackS;
     const newS = sample.s;
     const L = graph.lapLength;
@@ -1398,8 +1438,8 @@ export class KartEntity {
 
     this.trackS = newS;
     if (!this.finished) {
-      // Handle start grid slightly behind s=0 (e.g., newS > L*0.85 while passedHalf==false)
-      const effectiveS = !this.passedHalf && newS > L * 0.8 ? newS - L : newS;
+      // Handle start grid slightly behind s=0 (e.g., newS > L*0.5 while passedHalf==false)
+      const effectiveS = !this.passedHalf && newS > L * 0.5 ? newS - L : newS;
       this.totalProgress = (this.lap - 1) * L + effectiveS;
     }
   }
@@ -1446,30 +1486,34 @@ export class KartEntity {
     // Weight-transfer lateral slip & longitudinal pitch cues for inertia feel
     const latSpeed = this.vel.x * Math.cos(this.renderYaw) - this.vel.z * Math.sin(this.renderYaw);
     const targetLatSlip = Math.max(-1, Math.min(1, latSpeed / 12));
-    this.lateralSlipVisual += (targetLatSlip - this.lateralSlipVisual) * Math.min(1, 9 * dt);
-    this.pitchVisual += (this.accelPitchTarget - this.pitchVisual) * Math.min(1, 8 * dt);
+    this.lateralSlipVisual += (targetLatSlip - this.lateralSlipVisual) * (1 - Math.exp(-9 * dt));
+    this.pitchVisual += (this.accelPitchTarget - this.pitchVisual) * (1 - Math.exp(-8 * dt));
 
     // Chassis spinout / drift angle / lean
     if (this.spinoutTimer > 0) {
-      chassisGroup.rotation.y += 14.0 * dt;
+      chassisGroup.rotation.y = wrapRad(chassisGroup.rotation.y + 14.0 * dt);
     } else {
       const driftVisualAngle = this.driftBlend * 0.30 - this.lateralSlipVisual * 0.08;
-      chassisGroup.rotation.y += (driftVisualAngle - chassisGroup.rotation.y) * Math.min(1, 11 * dt);
+      chassisGroup.rotation.y = wrapRad(
+        chassisGroup.rotation.y + wrapRad(driftVisualAngle - chassisGroup.rotation.y) * (1 - Math.exp(-11 * dt)),
+      );
     }
     const targetRoll =
       this.npcStunTimer > 0
         ? Math.sin(this.spinoutTimer * 26) * 0.14
         : (-this.steerVisual * 0.085 - this.driftBlend * 0.045 - this.lateralSlipVisual * 0.065) *
           Math.min(1, Math.abs(this.forwardSpeed) / 20);
-    chassisGroup.rotation.z += (targetRoll - chassisGroup.rotation.z) * Math.min(1, 10 * dt);
+    chassisGroup.rotation.z += (targetRoll - chassisGroup.rotation.z) * (1 - Math.exp(-10 * dt));
 
     if (this.clawFall) {
-      chassisGroup.rotation.x = -Math.PI * 2 * Math.min(1, this.clawFall.elapsed / .65);
+      chassisGroup.rotation.x = wrapRad(-Math.PI * 2 * Math.min(1, this.clawFall.elapsed / .65));
     } else if (this.airTrickTimer > 0) {
       const p = 1 - Math.min(1, this.airTrickTimer / 0.55);
-      chassisGroup.rotation.x = -p * Math.PI * 2;
+      chassisGroup.rotation.x = wrapRad(-p * Math.PI * 2);
     } else {
-      chassisGroup.rotation.x += (this.pitchVisual - chassisGroup.rotation.x) * Math.min(1, 12 * dt);
+      chassisGroup.rotation.x = wrapRad(
+        chassisGroup.rotation.x + wrapRad(this.pitchVisual - chassisGroup.rotation.x) * (1 - Math.exp(-12 * dt)),
+      );
     }
 
     driverAnimator.updateDriving(dt, {
@@ -1502,8 +1546,6 @@ export class KartEntity {
   }
 
   public toNetState(): NetKartState {
-    const r2 = (n: number) => Math.round(n * 100) / 100;
-    const r3 = (n: number) => Math.round(n * 1000) / 1000;
     const draggingKind: 0 | 1 | 2 =
       this.draggingProp === 'banana' ? 1 : this.draggingProp === 'green_shell' ? 2 : 0;
     return {
@@ -1549,8 +1591,6 @@ export class KartEntity {
   }
 
   public toCompactNetTuple(): NetCompactKartTuple {
-    const r2 = (n: number) => Math.round(n * 100) / 100;
-    const r3 = (n: number) => Math.round(n * 1000) / 1000;
     const flags =
       (this.grounded ? 1 : 0) |
       (this.finished ? 2 : 0) |
@@ -1594,75 +1634,6 @@ export class KartEntity {
       r2(this.finishTime),
       draggingKind,
     ];
-  }
-
-  public applyCompactNetTuple(t: NetCompactKartTuple, snapAll = false): void {
-    const x = t[1];
-    const y = t[2];
-    const z = t[3];
-    const yaw = t[4];
-    const dx = x - this.pos.x;
-    const dy = y - this.pos.y;
-    const dz = z - this.pos.z;
-    const jumpDistSq = dx * dx + dy * dy + dz * dz;
-
-    this.remoteTargetPos.set(x, y, z);
-    this.remoteTargetYaw = yaw;
-    this.remoteTargetHop = t[12];
-    const snap = snapAll || !this.hasRemoteTarget || this.shouldSnapRemote(jumpDistSq);
-    this.bufferRemoteFrame(snap);
-    if (snap) {
-      this.renderPoseRevision++;
-      this.pos.set(x, y, z);
-      this.prevPos.copy(this.pos);
-      this.yaw = yaw;
-      this.prevYaw = yaw;
-      this.hopOffset = t[12];
-      this.prevHopOffset = t[12];
-      this.hasRemoteTarget = true;
-    }
-
-    this.vel.set(t[5], t[6], t[7]);
-    this.forwardSpeed = t[8];
-    this.steerVisual = t[9];
-    this.driftDir = t[10];
-    this.drifting = t[10] !== 0;
-    this.driftLevel = t[11];
-
-    const flags = t[13];
-    this.grounded = (flags & 1) !== 0;
-    this.finished = (flags & 2) !== 0;
-    this.wrongWay = (flags & 4) !== 0;
-    this.slipstreamActive = (flags & 8) !== 0;
-    if ((flags & 16) !== 0) {
-      if (this.airTrickTimer <= 0) this.airTrickTimer = 0.55;
-    } else {
-      this.airTrickTimer = 0;
-    }
-
-    this.boostTimer = t[14];
-    this.spinoutTimer = t[15];
-    this.launchTimer = t[16];
-    this.invincibleTimer = t[17];
-    this.scaleBigTimer = t[18];
-    this.scaleSmallTimer = t[19];
-    this.scaleFlatTimer = t[20];
-    this.thunderCloudTimer = t[21];
-    this.inkedTimer = t[22];
-    this.autopilotTimer = t[23];
-    this.heldProp = PROP_ORDER[t[24]] ?? 'NONE';
-    this.heldCount = t[25];
-    this.rouletteTimer = t[26];
-    this.lap = t[27];
-    this.trackS = t[28];
-    this.totalProgress = t[29];
-    this.rank = t[30];
-    this.finishTime = t[31];
-    this.draggingProp = t[32] === 1 ? 'banana' : t[32] === 2 ? 'green_shell' : null;
-  }
-
-  public applyNetState(st: NetKartState, snapAll = false): void {
-    this.applyRemoteState(st, snapAll);
   }
 
   public applyRemoteState(st: NetKartState, snapAll = false): void {
@@ -1793,7 +1764,7 @@ export class KartEntity {
       }
     }
 
-    const gh = collision.raycastGround(this.pos.x, this.pos.y + 1.2, this.pos.z, 10);
+    const gh = collision.raycastGround(this.pos.x, this.pos.y + 1.2, this.pos.z, 10, 1.65, this.scratchGroundHit);
     if (gh.hit && Math.abs(this.pos.y - gh.y) < 1.6) {
       this.groundNormal.lerp(gh.normal, Math.min(1, 14 * dt)).normalize();
       this.surface = gh.surface;
@@ -1815,6 +1786,7 @@ export class KartEntity {
     if (this.autopilotTimer > 0) this.autopilotTimer = Math.max(0, this.autopilotTimer - dt);
     if (this.airTrickTimer > 0) this.airTrickTimer = Math.max(0, this.airTrickTimer - dt);
     if (this.flightGraceTimer > 0) this.flightGraceTimer = Math.max(0, this.flightGraceTimer - dt);
+    if (this.thunderTransferCooldown > 0) this.thunderTransferCooldown = Math.max(0, this.thunderTransferCooldown - dt);
     if (this.thunderCloudTimer <= 0) return false;
     this.thunderCloudTimer = Math.max(0, this.thunderCloudTimer - dt);
     return this.thunderCloudTimer === 0;
@@ -1833,10 +1805,12 @@ export function resolveKartCollisions(
   };
   for (let i = 0; i < karts.length; i++) {
     const a = karts[i];
+    if (a.isInTransition) continue;
     const ra = a.scaleBigTimer > 0 ? 1.6 : a.scaleSmallTimer > 0 ? 0.7 : 1.05;
     const ma = a.car.stats.mass || 2000;
     for (let j = i + 1; j < karts.length; j++) {
       const b = karts[j];
+      if (b.isInTransition) continue;
       const rb = b.scaleBigTimer > 0 ? 1.6 : b.scaleSmallTimer > 0 ? 0.7 : 1.05;
       const mb = b.car.stats.mass || 2000;
       const maxDist = 1.25 * (ra + rb);
@@ -1881,22 +1855,32 @@ export function resolveKartCollisions(
 
       // Crush mechanic (Big Mushroom / Lucky Star)
       if ((a.scaleBigTimer > 0 || a.invincibleTimer > 0) && b.invincibleTimer <= 0 && b.scaleBigTimer <= 0) {
+        if (b.scaleFlatTimer <= 0) {
+          b.forwardSpeed *= 0.3;
+          if (a.isPlayer || b.isPlayer) void audio.playSfx(52701, 0.8);
+        }
         b.scaleFlatTimer = 2.5;
-        b.forwardSpeed *= 0.3;
-        if (a.isPlayer || b.isPlayer) void audio.playSfx(52701, 0.8);
       } else if ((b.scaleBigTimer > 0 || b.invincibleTimer > 0) && a.invincibleTimer <= 0 && a.scaleBigTimer <= 0) {
+        if (a.scaleFlatTimer <= 0) {
+          a.forwardSpeed *= 0.3;
+          if (a.isPlayer || b.isPlayer) void audio.playSfx(52701, 0.8);
+        }
         a.scaleFlatTimer = 2.5;
-        a.forwardSpeed *= 0.3;
-        if (a.isPlayer || b.isPlayer) void audio.playSfx(52701, 0.8);
       }
 
       // ThunderCloud transfer on bump!
-      if (a.thunderCloudTimer > 0 && b.thunderCloudTimer <= 0) {
-        b.thunderCloudTimer = a.thunderCloudTimer;
-        a.thunderCloudTimer = 0;
-      } else if (b.thunderCloudTimer > 0 && a.thunderCloudTimer <= 0) {
-        a.thunderCloudTimer = b.thunderCloudTimer;
-        b.thunderCloudTimer = 0;
+      if (a.thunderTransferCooldown <= 0 && b.thunderTransferCooldown <= 0) {
+        if (a.thunderCloudTimer > 0 && b.thunderCloudTimer <= 0) {
+          b.thunderCloudTimer = a.thunderCloudTimer;
+          a.thunderCloudTimer = 0;
+          a.thunderTransferCooldown = 0.45;
+          b.thunderTransferCooldown = 0.45;
+        } else if (b.thunderCloudTimer > 0 && a.thunderCloudTimer <= 0) {
+          a.thunderCloudTimer = b.thunderCloudTimer;
+          b.thunderCloudTimer = 0;
+          a.thunderTransferCooldown = 0.45;
+          b.thunderTransferCooldown = 0.45;
+        }
       }
     }
   }

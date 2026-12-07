@@ -1,3 +1,4 @@
+import { Vector3 } from 'three';
 import type { RaceGraph } from './RaceGraph';
 
 export interface CornerSpeed {
@@ -57,9 +58,11 @@ export class RaceTelemetry {
     this.cornerZones = [];
     if (!graph) return;
     const step = 5;
+    const before = { pos: new Vector3(), tangentX: 0, tangentZ: 0 };
+    const after = { pos: new Vector3(), tangentX: 0, tangentZ: 0 };
     for (let s = step * 2; s < graph.lapLength - step; s += step) {
-      const before = graph.getMainLoopPointAtS(s - 9);
-      const after = graph.getMainLoopPointAtS(s + 9);
+      graph.getMainLoopPointAtS(s - 9, before);
+      graph.getMainLoopPointAtS(s + 9, after);
       const cross = before.tangentZ * after.tangentX - before.tangentX * after.tangentZ;
       const dot = before.tangentX * after.tangentX + before.tangentZ * after.tangentZ;
       if (dot > 0.87 || Math.abs(cross) < 0.06) continue;
@@ -124,10 +127,14 @@ export class RaceTelemetry {
     }
     if (this.activeCorner) {
       const zone = this.cornerZones[this.activeCorner.index - 1];
-      this.activeCorner.minimum = Math.min(this.activeCorner.minimum, speed);
-      if (position >= zone.end) {
-        this.corners.push({ ...this.activeCorner, exit: speed });
+      if (!zone) {
         this.activeCorner = undefined;
+      } else {
+        this.activeCorner.minimum = Math.min(this.activeCorner.minimum, speed);
+        if (position >= zone.end) {
+          this.corners.push({ ...this.activeCorner, exit: speed });
+          this.activeCorner = undefined;
+        }
       }
     }
     if (this.activeCorner) return;

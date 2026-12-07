@@ -94,6 +94,10 @@ export function makeRaceCue(context: BaseAudioContext, id: string, variant = 0):
       samples[first + i] += voice * envelope * gain;
     }
   }
+  for (let i = 0; i < samples.length; i++) {
+    if (samples[i] > 0.98) samples[i] = 0.98;
+    else if (samples[i] < -0.98) samples[i] = -0.98;
+  }
   return buffer;
 }
 
@@ -105,11 +109,12 @@ const continuousEffects = {
 export function makeTreadLoop(context: BaseAudioContext, effect: keyof typeof continuousEffects): AudioBuffer {
   const [cutoff, body, texture, pulseRate, resonance, decay] = continuousEffects[effect];
   const seconds = 1.5;
-  const buffer = context.createBuffer(1, seconds * RATE, RATE);
-  const samples = buffer.getChannelData(0);
+  const total = Math.round(seconds * RATE);
+  const xfade = Math.round(0.06 * RATE);
+  const raw = new Float32Array(total + xfade);
   const random = randomSeed(1013 + resonance);
   let low = 0, level = 0, age = 1 / pulseRate, phase = 0, noise = 0;
-  for (let i = 0; i < samples.length; i++) {
+  for (let i = 0; i < raw.length; i++) {
     if (i % 4 === 0) noise = random();
     low += (noise - low) * cutoff;
     if (age > (1 + noise * .32) / pulseRate) { age = 0; level = 0.30 + noise * .16; phase = 0; }
@@ -117,28 +122,37 @@ export function makeTreadLoop(context: BaseAudioContext, effect: keyof typeof co
     level *= 1 - decay / RATE;
     phase += TAU * resonance * (1.22 - Math.min(age * 5, 0.33)) / RATE;
     const accent = Math.sin(phase) * .75 + low;
-    const fade = Math.min(1, i / 120, (samples.length - i - 1) / 120);
-    samples[i] = (body * low + texture * (noise - low) + accent * level) * fade * .77;
+    raw[i] = (body * low + texture * (noise - low) + accent * level) * .77;
+  }
+  const buffer = context.createBuffer(1, total, RATE);
+  const samples = buffer.getChannelData(0);
+  for (let i = 0; i < total; i++) {
+    samples[i] = i < xfade ? raw[i] * (i / xfade) + raw[total + i] * (1 - i / xfade) : raw[i];
   }
   return buffer;
 }
 
 export function makeEngineBand(context: BaseAudioContext, band: number, edition: 'mk1' | 'mk2'): AudioBuffer {
   const seconds = 1.5;
-  const buffer = context.createBuffer(1, seconds * RATE, RATE);
-  const samples = buffer.getChannelData(0);
+  const total = Math.round(seconds * RATE);
+  const xfade = Math.round(0.06 * RATE);
+  const raw = new Float32Array(total + xfade);
   const base = (edition === 'mk1' ? [52, 76, 110] : [58, 84, 122])[band];
   const random = randomSeed(base);
   let low = 0;
-  for (let i = 0; i < samples.length; i++) {
+  for (let i = 0; i < raw.length; i++) {
     const time = i / RATE;
     const cylinder = TAU * base * time;
     low += (random() - low) * (0.03 + band * .025);
     const pressure = 0.72 + 0.18 * Math.sin(cylinder * 3);
     const harmonics = .29 * Math.sin(cylinder) + .21 * Math.sin(cylinder * 2) +
       (0.10 + band * .06) * Math.sin(cylinder * (edition === 'mk1' ? 3 : 4));
-    const crunch = Math.round((harmonics * pressure + low * .29) * 78) / 78;
-    samples[i] = crunch * Math.min(1, i / 90, (samples.length - i - 1) / 90);
+    raw[i] = Math.round((harmonics * pressure + low * .29) * 78) / 78;
+  }
+  const buffer = context.createBuffer(1, total, RATE);
+  const samples = buffer.getChannelData(0);
+  for (let i = 0; i < total; i++) {
+    samples[i] = i < xfade ? raw[i] * (i / xfade) + raw[total + i] * (1 - i / xfade) : raw[i];
   }
   return buffer;
 }

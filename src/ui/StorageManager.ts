@@ -43,6 +43,7 @@ export type MedalTier = 'gold' | 'silver' | 'bronze' | 'none';
 export interface ModeRecordsMap {
   prop: Record<string, TrackRecordEntry>;
   timing: Record<string, TrackRecordEntry>;
+  race?: Record<string, TrackRecordEntry>;
 }
 
 export interface UserPreferences {
@@ -173,10 +174,6 @@ export class StorageManager {
     return { ...this.evoProgress.chapterStars };
   }
 
-  public getChapterStars(chapterId: number): number {
-    return this.evoProgress.chapterStars[String(chapterId)] ?? 0;
-  }
-
   public getTotalChapterStars(): number {
     let sum = 0;
     for (const v of Object.values(this.evoProgress.chapterStars)) {
@@ -197,7 +194,7 @@ export class StorageManager {
   }
 
   private loadAndMigrateRecords(): ModeRecordsMap {
-    const result: ModeRecordsMap = { prop: {}, timing: {} };
+    const result: ModeRecordsMap = { prop: {}, timing: {}, race: {} };
     const v2 = safeReadJson<Partial<ModeRecordsMap>>(RECORD_V2_KEY);
     if (v2 && typeof v2 === 'object') {
       if (v2.prop && typeof v2.prop === 'object') {
@@ -210,6 +207,12 @@ export class StorageManager {
         for (const [trackId, entry] of Object.entries(v2.timing)) {
           const norm = normalizeRecordEntry(entry);
           if (norm) result.timing[trackId] = norm;
+        }
+      }
+      if (v2.race && typeof v2.race === 'object') {
+        for (const [trackId, entry] of Object.entries(v2.race)) {
+          const norm = normalizeRecordEntry(entry);
+          if (norm) result.race![trackId] = norm;
         }
       }
     }
@@ -233,6 +236,18 @@ export class StorageManager {
     return result;
   }
 
+  private sanitizeNumberRecord(raw: unknown, integer = false): Record<string, number> {
+    const out: Record<string, number> = {};
+    if (!raw || typeof raw !== 'object') return out;
+    for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+      if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+      if (typeof v === 'number' && Number.isFinite(v) && v > 0) {
+        out[k] = integer ? Math.floor(v) : v;
+      }
+    }
+    return out;
+  }
+
   private loadCareerStats(): CareerStats {
     const raw = safeReadJson<Partial<CareerStats>>(CAREER_KEY);
     if (!raw || typeof raw !== 'object') {
@@ -243,19 +258,21 @@ export class StorageManager {
       };
     }
     return {
-      totalRaces: typeof raw.totalRaces === 'number' && raw.totalRaces >= 0 ? Math.floor(raw.totalRaces) : 0,
-      totalWins: typeof raw.totalWins === 'number' && raw.totalWins >= 0 ? Math.floor(raw.totalWins) : 0,
-      totalPodiums: typeof raw.totalPodiums === 'number' && raw.totalPodiums >= 0 ? Math.floor(raw.totalPodiums) : 0,
-      bestLapsByTrack:
-        raw.bestLapsByTrack && typeof raw.bestLapsByTrack === 'object' ? { ...raw.bestLapsByTrack } : {},
-      charUseCounts:
-        raw.charUseCounts && typeof raw.charUseCounts === 'object' ? { ...raw.charUseCounts } : {},
+      totalRaces: typeof raw.totalRaces === 'number' && Number.isFinite(raw.totalRaces) && raw.totalRaces >= 0 ? Math.floor(raw.totalRaces) : 0,
+      totalWins: typeof raw.totalWins === 'number' && Number.isFinite(raw.totalWins) && raw.totalWins >= 0 ? Math.floor(raw.totalWins) : 0,
+      totalPodiums: typeof raw.totalPodiums === 'number' && Number.isFinite(raw.totalPodiums) && raw.totalPodiums >= 0 ? Math.floor(raw.totalPodiums) : 0,
+      bestLapsByTrack: this.sanitizeNumberRecord(raw.bestLapsByTrack, false),
+      charUseCounts: this.sanitizeNumberRecord(raw.charUseCounts, true),
     };
   }
 
   private loadPreferences(): UserPreferences {
     const raw = safeReadJson<Partial<UserPreferences>>(PREFS_KEY);
-    const out: UserPreferences = { ...DEFAULT_PREFERENCES, accessories: { ...DEFAULT_CAR_ACCESSORIES } };
+    const out: UserPreferences = {
+      ...DEFAULT_PREFERENCES,
+      accessories: { ...DEFAULT_CAR_ACCESSORIES },
+      ultra: { ...DEFAULT_ULTRA_OPTIONS },
+    };
     if (!raw || typeof raw !== 'object') return out;
     if (raw.edition === 'mk1' || raw.edition === 'mk2') out.edition = raw.edition;
     if (raw.accessories && typeof raw.accessories === 'object') {
@@ -299,25 +316,35 @@ export class StorageManager {
     return {
       prop: { ...this.records.prop },
       timing: { ...this.records.timing },
+      race: { ...(this.records.race ?? {}) },
     };
   }
 
   public getRecord(trackId: string, mode?: RaceMode): TrackRecordEntry | null {
     if (mode === 'prop') return this.records.prop[trackId] ?? null;
     if (mode === 'timing') return this.records.timing[trackId] ?? null;
-    const p = this.records.prop[trackId];
-    const t = this.records.timing[trackId];
-    if (!p) return t ?? null;
-    if (!t) return p;
-    const paceP = p.time / Math.max(1, p.laps);
-    const paceT = t.time / Math.max(1, t.laps);
-    return paceP <= paceT ? p : t;
+    if (mode === 'race') return this.records.race?.[trackId] ?? null;
+    let best: TrackRecordEntry | null = null;
+    let bestPace = Infinity;
+    for (const candidate of [this.records.prop[trackId], this.records.timing[trackId], this.records.race?.[trackId]]) {
+      if (!candidate) continue;
+      const pace = candidate.time / Math.max(1, candidate.laps);
+      if (pace < bestPace) {
+        bestPace = pace;
+        best = candidate;
+      }
+    }
+    return best;
   }
 
   public saveRecord(trackId: string, mode: RaceMode, time: number, laps: number): boolean {
     if (!trackId || !Number.isFinite(time) || time <= 0) return false;
     const safeLaps = Math.max(1, Math.min(5, Math.round(laps || 3)));
-    const bucket = mode === 'prop' ? this.records.prop : this.records.timing;
+    const bucket = mode === 'prop'
+      ? this.records.prop
+      : mode === 'race'
+        ? (this.records.race ??= {})
+        : this.records.timing;
     const prev = bucket[trackId];
 
     const isBetter =
@@ -356,9 +383,12 @@ export class StorageManager {
   public getBestMedalForTrack(trackId: string, medalTimes?: MedalThresholds): MedalTier {
     if (!medalTimes) return 'none';
     const order: Record<MedalTier, number> = { gold: 3, silver: 2, bronze: 1, none: 0 };
-    const mProp = this.evaluateMedal(this.records.prop[trackId], medalTimes);
-    const mTiming = this.evaluateMedal(this.records.timing[trackId], medalTimes);
-    return order[mProp] >= order[mTiming] ? mProp : mTiming;
+    let best: MedalTier = 'none';
+    for (const rec of [this.records.prop[trackId], this.records.timing[trackId], this.records.race?.[trackId]]) {
+      const tier = this.evaluateMedal(rec, medalTimes);
+      if (order[tier] > order[best]) best = tier;
+    }
+    return best;
   }
 
   public getCareerStats(): CareerStats {
@@ -415,17 +445,12 @@ export class StorageManager {
     return bestKey;
   }
 
-  public resetCareerStats(): void {
-    this.career = {
-      ...DEFAULT_CAREER_STATS,
-      bestLapsByTrack: {},
-      charUseCounts: {},
-    };
-    safeWriteJson(CAREER_KEY, this.career);
-  }
-
   public getPreferences(): UserPreferences {
-    return { ...this.prefs };
+    return {
+      ...this.prefs,
+      accessories: { ...this.prefs.accessories },
+      ultra: { ...this.prefs.ultra },
+    };
   }
 
   public getPracticeCheckpoint(key: string): PracticeCheckpoint | null {
@@ -445,23 +470,31 @@ export class StorageManager {
   public updatePreferences(patch: Partial<UserPreferences>): UserPreferences {
     if (patch.edition === 'mk1' || patch.edition === 'mk2') this.prefs.edition = patch.edition;
     if (patch.accessories !== undefined) this.prefs.accessories = normalizeAccessories(patch.accessories);
-    if (patch.swipeSteer !== undefined) this.prefs.swipeSteer = patch.swipeSteer;
-    if (patch.language !== undefined) this.prefs.language = patch.language;
+    if (typeof patch.swipeSteer === 'boolean') this.prefs.swipeSteer = patch.swipeSteer;
+    if (patch.language === 'zh-CN' || patch.language === 'en') this.prefs.language = patch.language;
     if (patch.livery !== undefined) this.prefs.livery = normalizeLivery(patch.livery);
     if (patch.controlMode === 'manual' || patch.controlMode === 'auto') {
       this.prefs.controlMode = patch.controlMode;
     }
-    if (patch.handlingPreset !== undefined) this.prefs.handlingPreset = patch.handlingPreset;
-    if (patch.cameraMode !== undefined) this.prefs.cameraMode = patch.cameraMode;
-    if (patch.cameraFollowSlope !== undefined) this.prefs.cameraFollowSlope = patch.cameraFollowSlope;
-    if (patch.showAiDebug !== undefined) this.prefs.showAiDebug = patch.showAiDebug;
-    if (Number.isFinite(patch.cameraShake)) this.prefs.cameraShake = Math.max(0, Math.min(1, patch.cameraShake!));
-    if (patch.hudScale !== undefined) this.prefs.hudScale = patch.hudScale;
-    if (patch.hudOpacity !== undefined) this.prefs.hudOpacity = patch.hudOpacity;
+    if (patch.handlingPreset === 'grip' || patch.handlingPreset === 'classic' || patch.handlingPreset === 'slide') {
+      this.prefs.handlingPreset = patch.handlingPreset;
+    }
+    if (patch.cameraMode === 'chase' || patch.cameraMode === 'first-person') this.prefs.cameraMode = patch.cameraMode;
+    if (typeof patch.cameraFollowSlope === 'boolean') this.prefs.cameraFollowSlope = patch.cameraFollowSlope;
+    if (typeof patch.showAiDebug === 'boolean') this.prefs.showAiDebug = patch.showAiDebug;
+    if (typeof patch.cameraShake === 'number' && Number.isFinite(patch.cameraShake)) {
+      this.prefs.cameraShake = Math.max(0, Math.min(1, patch.cameraShake));
+    }
+    if (typeof patch.hudScale === 'number' && Number.isFinite(patch.hudScale)) {
+      this.prefs.hudScale = Math.min(1.25, Math.max(0.65, patch.hudScale));
+    }
+    if (typeof patch.hudOpacity === 'number' && Number.isFinite(patch.hudOpacity)) {
+      this.prefs.hudOpacity = Math.min(1, Math.max(0.3, patch.hudOpacity));
+    }
     if (patch.quality === 'ultra' || patch.quality === 'high' || patch.quality === 'medium' || patch.quality === 'low') {
       this.prefs.quality = patch.quality;
     }
-    if (patch.ultra) this.prefs.ultra = { ...patch.ultra };
+    if (patch.ultra && typeof patch.ultra === 'object') this.prefs.ultra = { ...this.prefs.ultra, ...patch.ultra };
     if (patch.raceIntro === 'full' || patch.raceIntro === 'short' || patch.raceIntro === 'off') this.prefs.raceIntro = patch.raceIntro;
     if (typeof patch.showFps === 'boolean') {
       this.prefs.showFps = patch.showFps;
@@ -526,9 +559,16 @@ export class StorageManager {
   }
 
   public getKeyBindings(): KeyBindings {
-    const raw = safeReadJson<Partial<KeyBindings>>(KEYBIND_KEY);
-    if (!raw || typeof raw !== 'object') return { ...DEFAULT_KEY_BINDINGS };
-    return { ...DEFAULT_KEY_BINDINGS, ...raw };
+    const raw = safeReadJson<Record<string, unknown>>(KEYBIND_KEY);
+    const out = { ...DEFAULT_KEY_BINDINGS };
+    if (!raw || typeof raw !== 'object') return out;
+    for (const k of Object.keys(DEFAULT_KEY_BINDINGS) as Array<keyof KeyBindings>) {
+      const val = raw[k];
+      if (typeof val === 'string' && val.length > 0 && val.length <= 32) {
+        out[k] = val;
+      }
+    }
+    return out;
   }
 
   public saveKeyBindings(bindings: KeyBindings): void {

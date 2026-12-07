@@ -9,7 +9,12 @@ export function bindInterfaceSounds(player: UiSoundPlayer | (() => Promise<UiSou
   let audio: UiSoundPlayer | null = typeof player === 'function' ? null : player;
   const play = (id: string, volume: number) => {
     if (audio) void audio.playSfx(id, volume);
-    else if (load) void load().then(ready => { audio = ready; void audio.playSfx(id, volume); });
+    else if (load) {
+      void load().then(ready => {
+        audio = ready;
+        void audio.playSfx(id, volume);
+      }).catch(() => undefined);
+    }
   };
   const control = (event: Event) => event.target instanceof Element ? event.target.closest<HTMLElement>(CONTROL) : null;
   const quiet = (element: HTMLElement) => element.closest('#screen-hud, #touch-controls') &&
@@ -39,5 +44,10 @@ export function bindInterfaceSounds(player: UiSoundPlayer | (() => Promise<UiSou
 
 export function bindEditorSounds(): void {
   let pending: Promise<UiSoundPlayer> | undefined;
-  bindInterfaceSounds(() => pending ??= import('../game/AudioManager').then(({ AudioManager }) => new AudioManager()));
+  bindInterfaceSounds(() => pending ??= import('../game/AudioManager')
+    .then(({ AudioManager }) => new AudioManager())
+    .catch(err => {
+      pending = undefined;
+      throw err;
+    }));
 }

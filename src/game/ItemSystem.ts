@@ -27,6 +27,7 @@ interface WorldHazard {
   mesh: THREE.Group;
   ttl: number;
   graceTimer: number;
+  ownedMaterials?: THREE.Material[];
 }
 
 interface Projectile {
@@ -163,12 +164,14 @@ export class ItemSystem {
       });
     }
     const qMat = this.qMat;
-    for (const placement of ItemSystem.planBoxPlacements(positions, collision, graph, heightOffsets)) {
+    const placements = ItemSystem.planBoxPlacements(positions, collision, graph, heightOffsets);
+    if (!placements.some((p) => p.position)) return;
+    const proto = await this.loader.loadPropClone('prop_box');
+    if (this.disposed) return;
+    for (const placement of placements) {
       if (!placement.position) continue;
       const position = placement.position;
-
-      const mesh = await this.loader.loadPropClone('prop_box');
-      if (this.disposed) return;
+      const mesh = proto.clone(true);
 
       const qSprite = new THREE.Sprite(qMat);
       qSprite.scale.set(0.95, 0.95, 0.95);
@@ -316,12 +319,15 @@ export class ItemSystem {
     const epoch = this.resetEpoch;
     const file = kind === 'banana' ? 'prop_banana' : 'prop_green_tortoise';
     void this.loader.loadPropClone(file).then((mesh) => {
-      this.pendingDragKarts.delete(kart.id);
       if (this.disposed || epoch !== this.resetEpoch || kart.draggingProp !== kind) return;
       mesh.position.set(0, 0.45, -1.65);
       mesh.scale.setScalar(0.95);
       kart.visual.root.add(mesh);
       this.dragVisuals.set(kart.id, { kind, mesh, ownerRoot: kart.visual.root });
+    }).catch(() => {
+      // Ignore canceled or transient prop load errors; pending state clears in finally.
+    }).finally(() => {
+      if (epoch === this.resetEpoch) this.pendingDragKarts.delete(kart.id);
     });
   }
 
@@ -509,7 +515,7 @@ export class ItemSystem {
         if (kart.isPlayer) void this.audio.playSfx(51701, 0.9);
         const victimIds: number[] = [];
         for (const other of allKarts) {
-          if (other.id !== kart.id && !other.finished && other.invincibleTimer <= 0) {
+          if (other.id !== kart.id && !other.finished && other.invincibleTimer <= 0 && other.respawnBlinkTimer <= 0) {
             other.scaleSmallTimer = 5.5;
             this.creditHit(kart.id, other, 'LIGHTNING');
             other.triggerSpinout(0.95);
@@ -525,7 +531,7 @@ export class ItemSystem {
         if (kart.isPlayer) void this.audio.playSfx(52401, 0.85);
         const victimIds: number[] = [];
         for (const other of allKarts) {
-          if (other.id !== kart.id && !other.finished && other.rank < kart.rank + 2 && other.invincibleTimer <= 0) {
+          if (other.id !== kart.id && !other.finished && other.rank < kart.rank + 2 && other.invincibleTimer <= 0 && other.respawnBlinkTimer <= 0) {
             other.inkedTimer = 5.5;
             this.creditHit(kart.id, other, 'CUTTLE_FISH');
             victimIds.push(other.id);
@@ -540,7 +546,7 @@ export class ItemSystem {
         if (kart.isPlayer) void this.audio.playSfx(52801, 0.9);
         const victimIds: number[] = [];
         for (const other of allKarts) {
-          if (other.id !== kart.id && !other.finished && other.invincibleTimer <= 0 && other.pos.distanceToSquared(kart.pos) < 42 ** 2) {
+          if (other.id !== kart.id && !other.finished && other.invincibleTimer <= 0 && other.respawnBlinkTimer <= 0 && other.pos.distanceToSquared(kart.pos) < 42 ** 2) {
             this.creditHit(kart.id, other, 'QUAKE');
             other.triggerLaunch(1.2, 9.5);
             victimIds.push(other.id);
@@ -616,7 +622,7 @@ export class ItemSystem {
           const dir = fwd.clone().negate();
           const spawn = kart.pos.clone().addScaledVector(dir, 2.0);
           spawn.y += 0.45;
-          void this.spawnProjectile('green', kart.id, null, spawn, dir.multiplyScalar(46), kart.currentEdge);
+          void this.spawnProjectile('red', kart.id, null, spawn, dir.multiplyScalar(46), kart.currentEdge);
         } else {
           const target = this.findRedTarget(kart.id, kart.totalProgress, allKarts);
           const spawn = kart.pos.clone().addScaledVector(fwd, 2.0);
@@ -670,10 +676,16 @@ export class ItemSystem {
     const uid = forcedUid ?? this.nextUid++;
     const epoch = this.resetEpoch;
     const file = kind === 'banana' ? 'prop_banana' : 'prop_cheat_box';
-    const model = await this.loader.loadPropClone(file);
-    if (this.disposed || epoch !== this.resetEpoch) return;
-    if (forcedUid !== undefined && !this.pendingHazardUids.delete(uid)) return;
+    let model: THREE.Group;
+    try {
+      model = await this.loader.loadPropClone(file);
+    } finally {
+      if (forcedUid !== undefined && this.disposed) this.pendingHazardUids.delete(uid);
+    }
+    const stillPending = forcedUid === undefined || this.pendingHazardUids.delete(uid);
+    if (this.disposed || epoch !== this.resetEpoch || !stillPending) return;
     model.scale.setScalar(kind === 'banana' ? 1.1 : 1.05);
+    const ownedMaterials: THREE.Material[] = [];
     if (kind === 'cheat_box') {
       model.traverse((obj) => {
         if ((obj as THREE.Mesh).isMesh) {
@@ -685,6 +697,7 @@ export class ItemSystem {
               c.emissive.setHex(0x8a1122);
               c.emissiveIntensity = 0.28;
             }
+            ownedMaterials.push(c);
             return c;
           });
           m.material = tinted.length === 1 ? tinted[0] : tinted;
@@ -713,6 +726,7 @@ export class ItemSystem {
       mesh,
       ttl: 28,
       graceTimer: 0.45,
+      ownedMaterials: ownedMaterials.length > 0 ? ownedMaterials : undefined,
     });
   }
 
@@ -734,9 +748,14 @@ export class ItemSystem {
       blue: 'prop_blue_tortoise',
       bomb: 'prop_bomb',
     } as const;
-    const mesh = await this.loader.loadPropClone(fileMap[kind]);
-    if (this.disposed || epoch !== this.resetEpoch) return;
-    if (forcedUid !== undefined && !this.pendingProjUids.delete(uid)) return;
+    let mesh: THREE.Group;
+    try {
+      mesh = await this.loader.loadPropClone(fileMap[kind]);
+    } finally {
+      if (forcedUid !== undefined && this.disposed) this.pendingProjUids.delete(uid);
+    }
+    const stillPending = forcedUid === undefined || this.pendingProjUids.delete(uid);
+    if (this.disposed || epoch !== this.resetEpoch || !stillPending) return;
     mesh.position.copy(pos);
     mesh.scale.setScalar(kind === 'blue' ? 1.25 : 1.05);
     this.group.add(mesh);
@@ -781,6 +800,13 @@ export class ItemSystem {
     projectile.warning.position.set(anchor.x, floor.y + 0.10, anchor.z);
     projectile.warning.scale.setScalar((projectile.kind === 'blue' ? 2.45 : 3.4) * (1 + Math.sin(elapsed * 28) * .10));
     projectile.warning.visible = true;
+  }
+
+  private removeHazard(hazard: WorldHazard): void {
+    this.group.remove(hazard.mesh);
+    if (hazard.ownedMaterials) {
+      for (const m of hazard.ownedMaterials) m.dispose();
+    }
   }
 
   private removeProjectile(projectile: Projectile): void {
@@ -828,7 +854,22 @@ export class ItemSystem {
       }
       for (const pr of this.projectiles) {
         pr.ttl -= dt;
-        pr.pos.addScaledVector(pr.vel, dt);
+        if (pr.kind === 'bomb') {
+          pr.vel.y -= 22 * dt;
+          pr.pos.addScaledVector(pr.vel, dt);
+          const gh = collision.raycastGround(pr.pos.x, pr.pos.y + 0.6, pr.pos.z, 12);
+          if (gh.hit && pr.pos.y <= gh.y + 0.42) {
+            pr.pos.y = gh.y + 0.42;
+            pr.vel.y = Math.abs(pr.vel.y) * 0.48;
+            pr.vel.x *= 0.76;
+            pr.vel.z *= 0.76;
+          }
+          if (pr.ttl < 0.65) {
+            pr.mesh.scale.setScalar(1.05 + 0.22 * Math.abs(Math.sin(Math.max(0, pr.ttl) * 26)));
+          }
+        } else {
+          pr.pos.addScaledVector(pr.vel, dt);
+        }
         pr.mesh.position.lerp(pr.pos, Math.min(1, 20 * dt));
         pr.mesh.rotation.y += 9 * dt;
         if (emitTrail) this.vfx.emitProjectileTrail(pr.mesh.position, pr.vel, pr.kind);
@@ -946,6 +987,7 @@ export class ItemSystem {
       let remove = h.ttl <= 0;
       if (!remove) {
         for (const k of karts) {
+          if (k.finished || k.invincibleTimer > 0 || k.respawnBlinkTimer > 0) continue;
           if (h.graceTimer > 0 && k.id === h.ownerId) continue;
 
           // Tail-drag shield blocks rear hazards
@@ -1024,7 +1066,7 @@ export class ItemSystem {
         }
       }
       if (remove) {
-        this.group.remove(h.mesh);
+        this.removeHazard(h);
         this.hazards.splice(i, 1);
       }
     }
@@ -1091,7 +1133,7 @@ export class ItemSystem {
       const segZ = pr.pos.z - previousZ;
       const segLenSq = segX * segX + segZ * segZ;
       for (const k of karts) {
-        if (k.finished || k.invincibleTimer > 0) continue;
+        if (k.finished || k.invincibleTimer > 0 || k.respawnBlinkTimer > 0) continue;
         if (pr.graceTimer > 0 && k.id === pr.ownerId) continue;
         if (Math.abs(k.pos.y - pr.pos.y) > 2.3) continue;
         const projT = segLenSq > 1e-6
@@ -1101,7 +1143,14 @@ export class ItemSystem {
         const closestZ = previousZ + segZ * projT;
         const hitDistSq = (k.pos.x - closestX) ** 2 + (k.pos.z - closestZ) ** 2;
         if (hitDistSq < 4.5) {
-          if ((pr.kind === 'green' || pr.kind === 'red') && k.draggingProp !== null) {
+          const fwdX = Math.sin(k.yaw);
+          const fwdZ = Math.cos(k.yaw);
+          const dragX = k.pos.x - fwdX * 1.65;
+          const dragZ = k.pos.z - fwdZ * 1.65;
+          const isRear =
+            (closestX - k.pos.x) * fwdX + (closestZ - k.pos.z) * fwdZ < 0.35 ||
+            (closestX - dragX) ** 2 + (closestZ - dragZ) ** 2 < 2.9;
+          if ((pr.kind === 'green' || pr.kind === 'red') && k.draggingProp !== null && isRear) {
             if (pr.kind === 'red' && k.draggingProp === 'banana' && !k.finished && pr.ownerId !== k.id) {
               this.onEffect?.({ kind: 'banana_block_credit', kartId: k.id });
             }
@@ -1153,7 +1202,7 @@ export class ItemSystem {
         if (pr.kind === 'blue' || pr.kind === 'bomb') {
           const rad = pr.kind === 'blue' ? 9.5 : 8.0;
           for (const k of karts) {
-            if (k.finished || k.invincibleTimer > 0) continue;
+            if (k.finished || k.invincibleTimer > 0 || k.respawnBlinkTimer > 0) continue;
             if ((k.pos.x - pr.pos.x) ** 2 + (k.pos.z - pr.pos.z) ** 2 <= rad ** 2 && Math.abs(k.pos.y - pr.pos.y) <= 4.0) {
               this.creditHit(pr.ownerId, k, pr.kind === 'blue' ? 'TORTOISE_BLUE' : 'BOMB');
               k.triggerLaunch(1.4, 12.0);
@@ -1235,7 +1284,7 @@ export class ItemSystem {
       const h = this.hazards[i];
       const next = hMap.get(h.uid);
       if (!next) {
-        this.group.remove(h.mesh);
+        this.removeHazard(h);
         this.hazards.splice(i, 1);
       } else {
         h.pos.set(next.x, next.y, next.z);
@@ -1343,7 +1392,7 @@ export class ItemSystem {
     this.nextUid = 1;
 
     for (const h of this.hazards) {
-      this.group.remove(h.mesh);
+      this.removeHazard(h);
     }
     this.hazards = [];
     this.pendingHazardUids.clear();

@@ -14,30 +14,17 @@ export function getPropIconPath(prop: Exclude<PropType, 'NONE'>): string {
 }
 
 export class ThemeManager {
-  private menuTheme: VisualTheme = 'mk2';
-  private raceTheme: VisualTheme = 'mk2';
-
   setEdition(edition: GameEdition): void {
     document.body.dataset.edition = edition;
   }
 
   setMenuTheme(theme: VisualTheme): void {
-    this.menuTheme = theme;
     document.body.dataset.theme = theme;
   }
 
   setRaceTheme(theme: VisualTheme): void {
-    this.raceTheme = theme;
     document.body.dataset.raceTheme = theme;
     document.body.dataset.raceEdition = theme === 'mk1' ? 'mk1' : 'mk2';
-  }
-
-  getMenuTheme(): VisualTheme {
-    return this.menuTheme;
-  }
-
-  getRaceTheme(): VisualTheme {
-    return this.raceTheme;
   }
 
   getControlIconPath(icon: ControlIconKey): string {

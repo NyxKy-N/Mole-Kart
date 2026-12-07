@@ -34,7 +34,7 @@ export const RACE_PRESENTATION: Readonly<Record<string, RacePresentationProfile>
   mk1_farm: track('风车与牧场围栏', /wmil|hous2r/, 'earth', pasture, 58, [25, -10, 12, 17, 57, 2.1], [92, 7, 7, 13, 61, 1.65]),
   mogu: track('巨型蘑菇与木桥', /mogu.*(?:wood|bridge)|mush/, 'wood', pasture, 106, [26, 13, 15, 20, 57, 2.15], [78, 9, 9, 15, 59, 1.7]),
   mk1_sky: track('云海边的遗迹平台', /gate03|stel|guid_8/, 'stone', sky, 39, [31, -15, 16, 24, 59, 2.15], [109, -6, 9, 19, 54, 1.7]),
-  mk1_volcano: track('岩浆岸与石桥缺口', /magma|volcanoC|gate04/, 'stone', lava, 217, [18, 11, 12, 18, 57, 2.0], [97, -8, 9, 20, 58, 1.8]),
+  mk1_volcano: track('岩浆岸与石桥缺口', /magma|volcanoC|gate04/i, 'stone', lava, 217, [18, 11, 12, 18, 57, 2.0], [97, -8, 9, 20, 58, 1.8]),
   mk1_ice: track('冰原护栏与冰川水边', /sideyb|trap_int|volcano.water/, 'ice', glacier, 112, [32, -10, 14, 23, 58, 2.1], [93, 6, 7, 15, 54, 1.7]),
   mk1_manor: track('石板庭院与喷泉', /foun|statue_7/, 'stone', daylight, 124, [17, 8, 10, 13, 55, 2.05], [56, -8, 7, 11, 55, 1.75]),
   mk1_maple: track('林道弯与枫叶坡', /gate08|tree_8|maple.*pier/, 'earth', autumn, 151, [19, -10, 10, 19, 54, 2.0], [77, 7, 8, 14, 59, 1.8]),
@@ -53,7 +53,7 @@ export const RACE_PRESENTATION: Readonly<Record<string, RacePresentationProfile>
   cavern: track('矿灯、钟乳石与矿车栈道', /crystal|cavern.*(?:rail|lamp)/, 'stone', cavern, 208, [18, 5, 6, 13, 54, 2.05], [132, -7, 7, 14, 58, 1.9]),
   abyss: track('透明管道与下层回廊', /abyss.*(?:glass|coral|vent)/, 'metal', abyss, 174, [33, 6, 8, 22, 57, 2.2], [173, -8, 9, 22, 59, 1.9]),
   apk_port: track('海边岸线与老街', /port_sta.ship|port_sta.stat|port_sta.arch/, 'stone', daylight, 93, [27, 9, 11, 19, 56, 2.0], [73, -7, 8, 14, 59, 1.85]),
-  apk_volcano: track('火山石道与喷口', /volcanoC|trap_int|火山/, 'stone', lava, 183, [31, -10, 12, 20, 55, 2.15], [111, 7, 8, 16, 59, 1.8]),
+  apk_volcano: track('火山石道与喷口', /volcanoC|trap_int|火山/i, 'stone', lava, 183, [31, -10, 12, 20, 55, 2.15], [111, 7, 8, 16, 59, 1.8]),
   apk_ice: track('冰崖与雪坡入口', /gate6|seal_mov|ice.*cave/, 'ice', glacier, 141, [19, 8, 13, 16, 56, 2.2], [81, -7, 8, 15, 57, 1.65]),
   apk_manor: track('庄园石桥与庭院花圃', /manor.*(?:bridge|house|statue)/, 'stone', autumn, 73, [26, -9, 11, 20, 55, 2.1], [96, 7, 7, 14, 59, 1.7]),
 };

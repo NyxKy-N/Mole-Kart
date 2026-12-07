@@ -27,10 +27,12 @@ export function createMushroomSurfaces(model: THREE.Object3D) {
       a.fromBufferAttribute(position, index?.getX(i) ?? i).applyMatrix4(object.matrixWorld);
       b.fromBufferAttribute(position, index?.getX(i + 1) ?? i + 1).applyMatrix4(object.matrixWorld);
       c.fromBufferAttribute(position, index?.getX(i + 2) ?? i + 2).applyMatrix4(object.matrixWorld);
-      normal.subVectors(b, a).cross(edge.subVectors(c, a)).normalize();
+      normal.subVectors(b, a).cross(edge.subVectors(c, a));
+      if (normal.lengthSq() < 1e-10) continue;
+      normal.normalize();
       const top = normal.y * handedness >= 0.55 && Math.max(a.y, b.y, c.y) >= capFloor;
       const list = top ? upper : Math.abs(normal.y) < 0.55 ? sides : undefined;
-      if (list) for (const point of [a, b, c]) list.push(...point.toArray());
+      if (list) list.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
     }
   });
   if (!upper.length) return;

@@ -341,22 +341,40 @@ export class GhostSystem {
     }
 
     if (token !== this.playbackToken) {
-      assembled.driverAnimator.dispose();
+      this.disposeAssembledVisual(assembled);
       return false;
     }
 
-    const clonedMaterials: THREE.Material[] = [];
+    const ownedMaterials = new Set<THREE.Material>();
+    for (const mc of assembled.matColors) ownedMaterials.add(mc.mat);
+    for (const flame of [assembled.flameL, assembled.flameR]) {
+      if (!flame) continue;
+      for (const m of Array.isArray(flame.material) ? flame.material : [flame.material]) {
+        if (m) ownedMaterials.add(m);
+      }
+    }
+    if (assembled.missileMesh) {
+      assembled.missileMesh.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh) {
+          const mesh = obj as THREE.Mesh;
+          for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+            if (m) ownedMaterials.add(m);
+          }
+        }
+      });
+    }
+
     const cyanTint = new THREE.Color(0x5ceeff);
     assembled.root.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) {
         const mesh = obj as THREE.Mesh;
         const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
         const ghostMats = mats.map((m) => {
-          const clone = m.clone();
-          clone.transparent = true;
-          clone.opacity = 0.45;
-          clone.depthWrite = false;
-          const std = clone as THREE.MeshStandardMaterial;
+          const targetMat = ownedMaterials.has(m) ? m : m.clone();
+          targetMat.transparent = true;
+          targetMat.opacity = 0.45;
+          targetMat.depthWrite = false;
+          const std = targetMat as THREE.MeshStandardMaterial;
           if (std.color) {
             std.color.lerp(cyanTint, 0.65);
           }
@@ -364,14 +382,15 @@ export class GhostSystem {
             std.emissive.setHex(0x1688aa);
             std.emissiveIntensity = 0.45;
           }
-          clone.needsUpdate = true;
-          clonedMaterials.push(clone);
-          return clone;
+          targetMat.needsUpdate = true;
+          ownedMaterials.add(targetMat);
+          return targetMat;
         });
         mesh.material = Array.isArray(mesh.material) ? ghostMats : ghostMats[0];
         mesh.renderOrder = 2;
       }
     });
+    const clonedMaterials = [...ownedMaterials];
 
     const first = record.samples[0];
     assembled.root.position.set(first[1], first[2], first[3]);
@@ -413,9 +432,16 @@ export class GhostSystem {
       return;
     }
 
-    // Rewind cursor if race restarted
+    // Binary search cursor if race restarted
     if (this.playbackCursor > 0 && samples[this.playbackCursor][0] > raceElapsed) {
-      this.playbackCursor = 0;
+      let lo = 0;
+      let hi = this.playbackCursor;
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >>> 1;
+        if (samples[mid][0] <= raceElapsed) lo = mid;
+        else hi = mid - 1;
+      }
+      this.playbackCursor = lo;
     }
     while (this.playbackCursor < lastIdx - 1 && samples[this.playbackCursor + 1][0] <= raceElapsed) {
       this.playbackCursor += 1;
@@ -446,6 +472,44 @@ export class GhostSystem {
     for (const rw of this.ghostVisual.rearWheels) {
       rw.rotation.x = this.wheelSpin;
     }
+    this.ghostVisual.driverAnimator.updateDriving(dt, {
+      steer: Math.max(-1, Math.min(1, (dyaw / span) * 0.5)),
+      drift: 0,
+      speed,
+      boosting: false,
+      grounded: true,
+      hit: false,
+      finished: false,
+      rank: 1,
+    });
+  }
+
+  public hasPlayback(): boolean {
+    return this.ghostVisual !== null && this.playbackSamples.length >= 2;
+  }
+
+  private disposeAssembledVisual(assembled: Awaited<ReturnType<AssetLoader['createAssembledKart']>>): void {
+    assembled.driverAnimator.dispose();
+    const mats = new Set<THREE.Material>();
+    for (const mc of assembled.matColors) mats.add(mc.mat);
+    for (const flame of [assembled.flameL, assembled.flameR]) {
+      if (!flame) continue;
+      for (const m of Array.isArray(flame.material) ? flame.material : [flame.material]) {
+        if (m) mats.add(m);
+      }
+    }
+    if (assembled.missileMesh) {
+      assembled.missileMesh.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh) {
+          const mesh = obj as THREE.Mesh;
+          if (mesh.userData.ownedGeometry) mesh.geometry.dispose();
+          for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+            if (m) mats.add(m);
+          }
+        }
+      });
+    }
+    for (const m of mats) m.dispose();
   }
 
   public resetPlayback(): void {
@@ -463,6 +527,11 @@ export class GhostSystem {
     if (this.ghostVisual) {
       this.scene.remove(this.ghostVisual.root);
       this.ghostVisual.driverAnimator.dispose();
+      this.ghostVisual.root.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh && obj.userData.ownedGeometry) {
+          (obj as THREE.Mesh).geometry.dispose();
+        }
+      });
       for (const m of this.ghostVisual.clonedMaterials) {
         m.dispose();
       }

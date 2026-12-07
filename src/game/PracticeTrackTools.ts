@@ -104,11 +104,13 @@ export function getPracticeStops(meta: TrackMeta, graph: RaceGraph, collision: T
 }
 
 export function addPracticeJumpMarkers(group: THREE.Group, meta: TrackMeta): void {
-  const box = (pos: [number, number, number], size: [number, number, number], color: number, yaw = 0) => {
+  const takeoffMat = new THREE.LineBasicMaterial({ color: 0xffc442, depthTest: false, transparent: true, opacity: 0.85 });
+  const landingMat = new THREE.LineBasicMaterial({ color: 0x72ff9a, depthTest: false, transparent: true, opacity: 0.85 });
+  const box = (pos: [number, number, number], size: [number, number, number], mat: THREE.LineBasicMaterial, yaw = 0) => {
     const shape = new THREE.BoxGeometry(...size);
     const edges = new THREE.EdgesGeometry(shape);
     shape.dispose();
-    const marker = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color, depthTest: false, transparent: true, opacity: 0.85 }));
+    const marker = new THREE.LineSegments(edges, mat);
     marker.position.set(...pos);
     marker.rotation.y = yaw;
     marker.renderOrder = 20;
@@ -116,7 +118,7 @@ export function addPracticeJumpMarkers(group: THREE.Group, meta: TrackMeta): voi
   };
   for (const pad of [...meta.jumpPlatforms, ...meta.bouncePads.filter(pad => pad.landing)]) {
     const yaw = pad.footprint && pad.forward ? Math.atan2(pad.forward[0], pad.forward[2]) : 0;
-    box(pad.pos, pad.footprint ? [pad.footprint.width, pad.size[1], pad.footprint.length] : pad.size, 0xffc442, yaw);
-    if (pad.landing) box(pad.landing, [4.5, 1, 4.5], 0x72ff9a);
+    box(pad.pos, pad.footprint ? [pad.footprint.width, pad.size[1], pad.footprint.length] : pad.size, takeoffMat, yaw);
+    if (pad.landing) box(pad.landing, [4.5, 1, 4.5], landingMat);
   }
 }

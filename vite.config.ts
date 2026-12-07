@@ -12,7 +12,42 @@ export default defineConfig({
     enforce: 'post',
     generateBundle(_, bundle) {
       const layouts = readLayoutVersions();
-      const assets = Object.keys(bundle).filter(file => /\.(?:[cm]?js|css)$/.test(file)).sort();
+      const startupFiles = new Set<string>();
+      const entry = Object.values(bundle).find(
+        (item): item is Extract<typeof item, { type: 'chunk' }> =>
+          item.type === 'chunk' && item.isEntry && item.name === 'game',
+      );
+      if (entry) {
+        const visited = new Set<string>();
+        const visitChunk = (fileName: string) => {
+          if (visited.has(fileName)) return;
+          visited.add(fileName);
+          const item = bundle[fileName];
+          if (!item || item.type !== 'chunk') return;
+          startupFiles.add(item.fileName);
+          const meta = (item as unknown as {
+            viteMetadata?: { importedCss?: Set<string>; importedAssets?: Set<string> };
+          }).viteMetadata;
+          if (meta?.importedCss) {
+            for (const css of meta.importedCss) startupFiles.add(css);
+          }
+          if (meta?.importedAssets) {
+            for (const asset of meta.importedAssets) {
+              if (/\.(?:[cm]?js|css)$/i.test(asset)) startupFiles.add(asset);
+            }
+          }
+          for (const dep of item.imports) visitChunk(dep);
+          for (const dyn of item.dynamicImports) visitChunk(dyn);
+        };
+        visitChunk(entry.fileName);
+      } else {
+        for (const file of Object.keys(bundle)) {
+          if (/\.(?:[cm]?js|css)$/.test(file) && !/(?:mapEditor|modelLibrary|library-session)-/i.test(file)) {
+            startupFiles.add(file);
+          }
+        }
+      }
+      const assets = [...startupFiles].sort();
       const source = readFileSync(new URL('./public/sw.js', import.meta.url), 'utf8');
       const notes = readFileSync(new URL('./release-notes.json', import.meta.url), 'utf8');
       const version = createHash('sha256').update(source).update(JSON.stringify(assets)).update(JSON.stringify(layouts)).update(notes).digest('hex').slice(0, 12);

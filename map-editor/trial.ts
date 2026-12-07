@@ -87,15 +87,16 @@ export function setupTrial(loader: AssetLoader, getDraft: () => TrialDraft | und
         engine = active;
         active.audio.unlock();
         await active.init();
+        if (request !== runId) { dispose(active); engine = undefined; return; }
       }
       const character = loader.config.characters.find(entry => entry.edition === track.edition) ?? loader.config.characters[0];
       await active.startRace(track, character, items ? 'prop' : 'race', progress => {
         if (request === runId) state.textContent = `正在加载试驾 ${Math.round(progress * 100)}%`;
       }, 1, 'normal', { reverseTrack: layout.reversed, mirrorTrack: mirrored, draftTrial: { layout, rampId } });
-      if (request !== runId) { dispose(active); return; }
+      if (request !== runId) { dispose(active); engine = undefined; return; }
       active.onHudUpdate = hud => {
         const item = hud.isRoulette ? '抽取道具中' : PROP_LABELS[hud.heldProp];
-        state.textContent = `${Math.round(hud.speedKmh)} km/h${items ? ` · ${item === '无' ? '无道具' : item}` : ''} · WASD 驾驶 · Shift 漂移${items ? ' · 空格使用道具' : ''}`;
+        state.textContent = `${Math.round(hud.speedKmh)} km/h${items ? ` · ${!item || item === '无' ? '无道具' : item}` : ''} · WASD 驾驶 · Shift 漂移${items ? ' · 空格使用道具' : ''}`;
       };
     } catch (error) {
       if (active) dispose(active);

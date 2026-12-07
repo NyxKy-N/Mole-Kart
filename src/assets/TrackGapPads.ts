@@ -324,11 +324,13 @@ export function installFactoryContainerDeck(collision: THREE.Group): void {
   collision.add(deckMesh);
 
   // Neutralize stray death__die plane beneath the first container ramp so approaching slowly never triggers OOB
+  const mirrorSign = collision.scale.x < 0 ? -1 : 1;
   const toRemove: THREE.Mesh[] = [];
   collision.traverse((obj) => {
     if (obj instanceof THREE.Mesh && obj.name.toLowerCase() === 'death__die') {
       const box = new THREE.Box3().setFromObject(obj);
-      if (!box.isEmpty() && box.max.x > 210 && box.min.z < -200 && box.max.z > -226) {
+      const xInRange = mirrorSign < 0 ? box.min.x < -210 : box.max.x > 210;
+      if (!box.isEmpty() && xInRange && box.min.z < -200 && box.max.z > -226) {
         toRemove.push(obj);
       }
     }
@@ -665,8 +667,10 @@ export function placeMushroomReverseLaunches(meta: TrackMeta, visual: THREE.Grou
   const entries = [[270, 16, 6.8], [426, 9, 2.3], [843, 5, 1.0], [1153, 11, -2.8]];
   const art = new THREE.MeshBasicMaterial({ color: 0xffe094, side: THREE.DoubleSide });
   for (const [s, id, height] of entries) {
+    const bp = meta.bouncePads[id];
+    if (!bp) continue;
     const start = graph.getMainLoopPointAtS(s).pos.setY(height);
-    const raw = meta.bouncePads[id].pos;
+    const raw = bp.pos;
     const landing = new THREE.Vector3(...raw).add(new THREE.Vector3(0, 3.8, 0));
     start.y = roadY(start) ?? height;
     landing.y = roadY(landing, 5) ?? landing.y;
@@ -676,17 +680,22 @@ export function placeMushroomReverseLaunches(meta: TrackMeta, visual: THREE.Grou
   }
   const capLinks = [[16, 14], [14, 13], [9, 7], [7, 6], [5, 4], [4, 2]];
   for (const [from, to] of capLinks) {
-    const landing = new THREE.Vector3(...meta.bouncePads[to].pos);
+    const fromPad = meta.bouncePads[from];
+    const toPad = meta.bouncePads[to];
+    if (!fromPad || !toPad) continue;
+    const landing = new THREE.Vector3(...toPad.pos);
     landing.y += 3.8;
     landing.y = roadY(landing, 5) ?? landing.y;
-    meta.bouncePads[from].landing = landing.toArray();
+    fromPad.landing = landing.toArray();
   }
   const returns: Array<[number, Point]> = [[13, [-56, 2.8, 110]], [6, [-168, -5, 2]],
     [2, [26, 1.75, -237]], [11, [136, -1.5, -120]]];
   for (const [from, raw] of returns) {
+    const fromPad = meta.bouncePads[from];
+    if (!fromPad) continue;
     const landing = new THREE.Vector3(raw[0] * mirrored, raw[1], raw[2]);
     landing.y = roadY(landing, 4) ?? landing.y;
-    meta.bouncePads[from].landing = landing.toArray();
+    fromPad.landing = landing.toArray();
   }
 }
 
@@ -698,7 +707,7 @@ export function paintVolcanoStrips(meta: TrackMeta, visual: THREE.Group, collisi
     const center = new THREE.Vector3(...pad.pos);
     center.y = roadY(center) ?? center.y;
     // The decks have an east-west lip even where the racing line bends between them.
-    const dir = new THREE.Vector3(0, 0, Math.sign(graph.projectPosition(center.x, center.z).tangentZ));
+    const dir = new THREE.Vector3(0, 0, Math.sign(graph.projectPosition(center.x, center.z, center.y).tangentZ) || 1);
     const originalCenter = center.clone();
     const length = reversed ? 2.55 : 2.3;
     const probe = new THREE.Vector3();
@@ -913,7 +922,7 @@ export function settleReversePads(meta: TrackMeta, visual: THREE.Group, collisio
     return true;
   });
   // Mushroom indices are shared with their collision caps.
-  if (meta.id === 'mogu') return;
+  if (baseTrackKey(meta.id) === 'mogu') return;
   meta.bouncePads = meta.bouncePads.filter((pad, index, list) => {
     if (pad.sphereRadius) return true;
     const duplicates = list.filter(other => other !== pad && near(other.pos, pad.pos, 0.7));

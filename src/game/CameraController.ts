@@ -26,15 +26,17 @@ export class CameraController {
   private initialized = false;
 
   reset(kart: KartEntity, camera: THREE.PerspectiveCamera): void {
-    const rx = kart.renderPos.lengthSq() > 0 ? kart.renderPos.x : kart.pos.x;
-    const ry = kart.renderPos.lengthSq() > 0 ? kart.renderPos.y : kart.pos.y;
-    const rz = kart.renderPos.lengthSq() > 0 ? kart.renderPos.z : kart.pos.z;
-    const yaw = kart.renderYaw || kart.yaw;
+    const useRender = kart.renderPoseRevision > 0;
+    const rx = useRender ? kart.renderPos.x : kart.pos.x;
+    const ry = useRender ? kart.renderPos.y : kart.pos.y;
+    const rz = useRender ? kart.renderPos.z : kart.pos.z;
+    const yaw = useRender ? kart.renderYaw : kart.yaw;
     const fwdX = Math.sin(yaw);
     const fwdZ = Math.cos(yaw);
     this.currentPos.set(rx - fwdX * 6.2, ry + 2.8, rz - fwdZ * 6.2);
     this.currentLook.set(rx + fwdX * 4.0, ry + 1.2, rz + fwdZ * 4.0);
     this.shakeTimer = 0;
+    this.shakeAge = 0;
     this.shakeIntensity = 0;
     this.lastLookBack = false;
     this.cameraGrade = 0;
@@ -132,6 +134,10 @@ export class CameraController {
       camera.position.copy(this.currentPos);
       if (collision) this.keepAboveTrack(camera.position, kart, collision, false);
       camera.lookAt(this.currentLook);
+      if (Math.abs(camera.fov - 62) > 0.05) {
+        camera.fov += (62 - camera.fov) * (1 - Math.exp(-6 * dt));
+        camera.updateProjectionMatrix();
+      }
       return false;
     }
 

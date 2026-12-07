@@ -15,6 +15,7 @@ export class RacePodium {
   private readonly materials: THREE.Material[] = [];
   private readonly entries: { kart: THREE.Object3D; height: number; driver?: DriverAnimator }[] = [];
   private elapsed = 0;
+  private lastAspect = 0;
 
   constructor(private readonly viewport: HTMLElement, winners: KartEntity[]) {
     this.scene.background = new THREE.Color(0x132242);
@@ -115,12 +116,16 @@ export class RacePodium {
     }
     const width = window.innerWidth;
     const height = window.innerHeight;
-    this.camera.aspect = rect.width / rect.height;
+    const aspect = rect.width / rect.height;
+    if (Math.abs(aspect - this.lastAspect) > 1e-4) {
+      this.lastAspect = aspect;
+      this.camera.aspect = aspect;
+      this.camera.updateProjectionMatrix();
+    }
     const single = this.entries.length === 1;
-    const distance = single ? (this.camera.aspect < 1.1 ? 11.8 : 9.4) : (this.camera.aspect < 1.1 ? 15.8 : 12.2);
+    const distance = single ? (aspect < 1.1 ? 11.8 : 9.4) : (aspect < 1.1 ? 15.8 : 12.2);
     this.camera.position.set(Math.sin(this.elapsed * 0.35) * (single ? 1.8 : 2.8), single ? 4.4 : 4.9, distance);
     this.camera.lookAt(0, single ? 1.75 : 1.9, 0);
-    this.camera.updateProjectionMatrix();
     renderer.setClearColor(0x101a34);
     renderer.setViewport(0, 0, width, height);
     renderer.clear();
@@ -134,7 +139,15 @@ export class RacePodium {
 
   dispose(): void {
     this.viewport.classList.add('hidden');
-    for (const { driver } of this.entries) driver?.dispose();
+    for (const { kart, driver } of this.entries) {
+      driver?.dispose();
+      kart.traverse((obj) => {
+        if ((obj as THREE.SkinnedMesh).isSkinnedMesh) {
+          (obj as THREE.SkinnedMesh).skeleton?.dispose();
+        }
+      });
+    }
+    this.entries.length = 0;
     this.scene.clear();
     this.podiumGeo.dispose();
     this.plinthGeo.dispose();
@@ -146,6 +159,7 @@ export class RacePodium {
       if (material instanceof THREE.MeshBasicMaterial) material.map?.dispose();
       material.dispose();
     }
+    this.materials.length = 0;
   }
 
   private material(color: number): THREE.MeshStandardMaterial {

@@ -60,9 +60,106 @@ def main():
         }""")
         assert tiers == ["high", "medium", "low"]
         assert page.evaluate(START, "timing") == [1, True]
+
+        # Seed >480 dummy runtime entries and trigger real SW pruning; verify CORE_ASSETS + BUILD_ASSETS survive
+        prune_check = page.evaluate("""async () => {
+          const swText = await fetch('./sw.js', { cache: 'no-store' }).then(r => r.text());
+          const verMatch = /const CACHE_VERSION = '([^']+)'/.exec(swText);
+          const buildMatch = /const BUILD_ASSETS = (\\[[^\\]]*\\])/.exec(swText);
+          const coreMatch = /const CORE_ASSETS = (\\[[\\s\\S]*?\\]);/.exec(swText);
+          const cacheName = verMatch[1];
+          const buildAssets = JSON.parse(buildMatch[1]);
+          const coreAssets = Function('return ' + coreMatch[1])();
+          const cache = await caches.open(cacheName);
+          await cache.delete(new URL('./assets/ui/metal-v1/app-180.png', location.href).toString());
+          for (let i = 0; i < 520; i++) {
+            await cache.put(
+              new URL('./assets/dummy-runtime-' + i + '.bin', location.href),
+              new Response('dummy-' + i, { status: 200 }),
+            );
+          }
+          const beforeCount = (await cache.keys()).length;
+          const res = await fetch('./assets/ui/metal-v1/app-180.png');
+          if (!res.ok) throw Error('Failed to fetch prune trigger asset: ' + res.status);
+          for (let attempt = 0; attempt < 40; attempt++) {
+            const keys = await cache.keys();
+            if (keys.length <= 480) {
+              const urls = new Set(keys.map(k => k.url));
+              const protectedList = [...coreAssets, ...buildAssets].map(p => new URL(p, location.href).toString());
+              const missingProtected = protectedList.filter(u => !urls.has(u));
+              const remainingDummies = keys.filter(k => k.url.includes('dummy-runtime-')).length;
+              return { beforeCount, afterCount: keys.length, missingProtected, remainingDummies, buildCount: buildAssets.length };
+            }
+            await new Promise(r => setTimeout(r, 50));
+          }
+          throw Error('Cache was not pruned below 480: ' + (await cache.keys()).length);
+        }""")
+        assert prune_check["beforeCount"] > 480, prune_check
+        assert prune_check["afterCount"] <= 480, prune_check
+        assert prune_check["buildCount"] >= 5, prune_check
+        assert not prune_check["missingProtected"], prune_check
+        assert prune_check["remainingDummies"] < 480, prune_check
+
         context.set_offline(True)
         page.reload(wait_until="domcontentloaded")
         page.wait_for_function("window.__kdcwEngine?.loader?.config?.tracks?.length")
+        # Offline reload after >480 prune must boot the game UI & engine cleanly without missing startup chunks/config
+        assert page.evaluate("""() => {
+          const e = window.__kdcwEngine, c = e.loader.config;
+          return c.tracks.length > 0 && c.characters.length > 0 && !!document.querySelector('#screen-title.active');
+        }""")
+
+        # Also verify a recently cached track after >480 pruning remains playable after offline reload
+        context.set_offline(False)
+        assert page.evaluate("""async () => {
+          const e = window.__kdcwEngine, c = e.loader.config;
+          await e.startRace(c.tracks.find(t => t.id === 'novice'),
+            c.characters.find(d => d.edition === 'mk2'), 'timing', undefined, 1, 'normal');
+          e.setPaused(true);
+          return e.karts.length === 1;
+        }""")
+        post_track_count = page.evaluate("""async () => {
+          const swText = await fetch('./sw.js', { cache: 'no-store' }).then(r => r.text());
+          const cacheName = /const CACHE_VERSION = '([^']+)'/.exec(swText)[1];
+          const cache = await caches.open(cacheName);
+          return (await cache.keys()).length;
+        }""")
+        assert post_track_count <= 480, post_track_count
+        context.set_offline(True)
+        page.reload(wait_until="domcontentloaded")
+        page.wait_for_function("window.__kdcwEngine?.loader?.config?.tracks?.length")
+        assert page.evaluate("""async () => {
+          const e = window.__kdcwEngine, c = e.loader.config;
+          await e.startRace(c.tracks.find(t => t.id === 'novice'),
+            c.characters.find(d => d.edition === 'mk2'), 'timing', undefined, 1, 'normal');
+          e.setPaused(true);
+          return [e.karts.length, !!e.collision];
+        }""") == [1, True]
+
+        # Offline map-editor and model-library routes must show explicit fallback when uncached
+        ed_resp = page.goto(f"{args.preview}/map-editor/", wait_until="domcontentloaded")
+        assert ed_resp is not None and ed_resp.status == 503, ed_resp and ed_resp.status
+        assert page.evaluate("document.body.dataset.offlineFallback") == "map-editor"
+        assert "离线" in page.inner_text("main h1") and page.locator("#screen-title").count() == 0
+
+        lib_resp = page.goto(f"{args.preview}/map-editor/models/", wait_until="domcontentloaded")
+        assert lib_resp is not None and lib_resp.status == 503, lib_resp and lib_resp.status
+        assert page.evaluate("document.body.dataset.offlineFallback") == "model-library"
+        assert "离线" in page.inner_text("main h1") and page.locator("#screen-title").count() == 0
+
+        # Once cached online, offline navigation must return the real editor & model-library pages
+        context.set_offline(False)
+        page.goto(f"{args.preview}/map-editor/", wait_until="domcontentloaded")
+        page.wait_for_function("document.querySelector('#status')?.dataset.error !== 'true' && document.querySelectorAll('select option').length > 8")
+        page.wait_for_function("!document.querySelector('#status')?.textContent?.includes('正在加载')")
+        page.goto(f"{args.preview}/map-editor/models/", wait_until="domcontentloaded")
+        page.wait_for_function("document.querySelector('#library-count')?.textContent?.trim().length > 0")
+
+        context.set_offline(True)
+        page.goto(f"{args.preview}/map-editor/", wait_until="domcontentloaded")
+        page.wait_for_function("document.querySelector('#status')?.dataset.error !== 'true' && document.querySelectorAll('select option').length > 8")
+        page.goto(f"{args.preview}/map-editor/models/", wait_until="domcontentloaded")
+        page.wait_for_function("document.querySelector('#library-count')?.textContent?.trim().length > 0")
         assert not errors, errors
         context.close()
 
@@ -75,6 +172,201 @@ def main():
         library.goto(f"{args.preview}/map-editor/models/", wait_until="domcontentloaded")
         library.wait_for_function("document.querySelector('#library-count')?.textContent?.trim().length > 0")
         fresh.close()
+
+        # Verify parallel race-start failure/delayed settlement/cancellation/retry cleanup (single-player & multiplayer)
+        load_ctx = browser.new_context(service_workers="block", viewport={"width": 900, "height": 520})
+        load_page = load_ctx.new_page()
+        load_errors = []
+        load_page.on("pageerror", lambda error: load_errors.append(str(error)))
+        load_page.goto(args.dev, wait_until="domcontentloaded")
+        load_page.wait_for_function("window.__kdcwEngine?.loader?.config?.tracks?.length")
+        parallel_report = load_page.evaluate("""async () => {
+          const e = window.__kdcwEngine;
+          const config = e.loader.config;
+          const port = config.tracks.find(t => t.id === 'port');
+          const ice = config.tracks.find(t => t.id === 'ice');
+          const driver = config.characters.find(c => c.edition === 'mk2');
+          e.setQuality('low');
+          e.introMode = 'off';
+
+          const origCreate = e.loader.createAssembledKart.bind(e.loader);
+          const origDispose = e.disposeAssembledKart.bind(e);
+          const createdRoots = new Set();
+          const disposedRoots = new Set();
+          e.disposeAssembledKart = (v) => {
+            disposedRoots.add(v.root);
+            return origDispose(v);
+          };
+
+          const countLeakedRoots = () => {
+            const inScene = new Set();
+            e.scene.traverse(obj => inScene.add(obj));
+            let leaked = 0;
+            for (const r of createdRoots) {
+              if (inScene.has(r) && !e.karts.some(k => k.visual.root === r)) leaked++;
+            }
+            return leaked;
+          };
+
+          // 1. Single-player injected failure + delayed resolution + immediate retry
+          let callIdx = 0;
+          let delayedResolved = false;
+          e.loader.createAssembledKart = async (ck, carKey) => {
+            const idx = callIdx++;
+            if (idx === 1) throw new Error('injected kart assembly failure');
+            if (idx === 2) {
+              await new Promise(r => setTimeout(r, 120));
+              const v = await origCreate(ck, carKey);
+              delayedResolved = true;
+              createdRoots.add(v.root);
+              return v;
+            }
+            const v = await origCreate(ck, carKey);
+            createdRoots.add(v.root);
+            return v;
+          };
+
+          let caughtFailure = false;
+          try {
+            await e.startRace(port, driver, 'prop', undefined, 1, 'normal');
+          } catch (err) {
+            caughtFailure = /injected kart assembly failure/.test(String(err));
+          }
+          if (!caughtFailure) throw Error('Expected startRace to reject on injected kart failure');
+          if (e.karts.length !== 0) throw Error('Expected 0 karts after failure, got ' + e.karts.length);
+
+          await new Promise(r => setTimeout(r, 220));
+          if (!delayedResolved) throw Error('Delayed kart never resolved to verify late disposal');
+          const leakedAfterFail = countLeakedRoots();
+          for (const r of createdRoots) {
+            if (!disposedRoots.has(r)) throw Error('Undisposed kart root after failure');
+          }
+
+          // Immediate retry after failure
+          e.loader.createAssembledKart = async (ck, carKey) => {
+            const v = await origCreate(ck, carKey);
+            return v;
+          };
+          await e.startRace(port, driver, 'prop', undefined, 1, 'normal');
+          e.setPaused(true);
+          if (e.karts.length !== 6) throw Error('Retry startRace failed: karts=' + e.karts.length);
+
+          // 2. Single-player mid-load cancel & track switch
+          createdRoots.clear();
+          disposedRoots.clear();
+          let slowCancelCount = 0;
+          let markStarted;
+          const midLoadStarted = new Promise(r => { markStarted = r; });
+          e.loader.createAssembledKart = async (ck, carKey) => {
+            const n = slowCancelCount++;
+            if (n === 0) markStarted();
+            await new Promise(r => setTimeout(r, n === 1 ? 160 : 40));
+            const v = await origCreate(ck, carKey);
+            createdRoots.add(v.root);
+            return v;
+          };
+          const stalePromise = e.startRace(port, driver, 'prop', undefined, 1, 'normal');
+          await midLoadStarted;
+          await new Promise(r => setTimeout(r, 50));
+          e.loader.createAssembledKart = origCreate;
+          await e.startRace(ice, driver, 'prop', undefined, 1, 'normal');
+          e.setPaused(true);
+          await stalePromise;
+          await new Promise(r => setTimeout(r, 220));
+          const leakedAfterSwitch = countLeakedRoots();
+          for (const r of createdRoots) {
+            if (!disposedRoots.has(r)) throw Error('Stale track-switch kart root was not disposed');
+          }
+          if (e.currentTrackInfo.id !== 'ice' || e.karts.length !== 6 || e.activeTrack.visualScene.parent !== e.scene) {
+            throw Error('New race state corrupted after stale load settled');
+          }
+
+          // 3. Multiplayer cancel/failure & retry
+          createdRoots.clear();
+          disposedRoots.clear();
+          const mpStub = {
+            isHost: true,
+            localPeerId: 'local-host',
+            localPingMs: 0,
+            hostClockOffsetMs: 0,
+            shouldSendState() { return false; },
+            broadcastItemEffect() {},
+            broadcastBattleFeed() {},
+            broadcastRaceResults() {},
+            broadcastWorldSnapshot() {},
+            sendGuestKartState() {},
+          };
+          const makePayload = (trackId) => ({
+            trackId,
+            mode: 'prop',
+            laps: 1,
+            aiDifficulty: 'normal',
+            reverseTrack: false,
+            mirrorTrack: false,
+            crazyItems: false,
+            slots: Array.from({ length: 4 }, (_, i) => ({
+              slotIndex: i,
+              peerId: i === 0 ? 'local-host' : 'ai-' + i,
+              nickname: i === 0 ? 'Host' : 'AI-' + i,
+              controlType: i === 0 ? 'human' : 'ai',
+              charId: driver.id,
+              carId: driver.carId,
+            })),
+          });
+          let mpIdx = 0;
+          e.loader.createAssembledKart = async (ck, carKey) => {
+            const idx = mpIdx++;
+            if (idx === 0) throw new Error('injected mp failure');
+            await new Promise(r => setTimeout(r, 140));
+            const v = await origCreate(ck, carKey);
+            createdRoots.add(v.root);
+            return v;
+          };
+          let mpFailed = false;
+          try {
+            await e.startMultiplayerRace(mpStub, makePayload('port'));
+          } catch (err) {
+            mpFailed = /injected mp failure/.test(String(err));
+          }
+          if (!mpFailed || e.karts.length !== 0) throw Error('Expected MP failure cleanup');
+          await new Promise(r => setTimeout(r, 220));
+          for (const r of createdRoots) {
+            if (!disposedRoots.has(r)) throw Error('Undisposed MP kart after failure');
+          }
+
+          createdRoots.clear();
+          disposedRoots.clear();
+          let mpCancelCount = 0;
+          let markMpStarted;
+          const mpLoadStarted = new Promise(r => { markMpStarted = r; });
+          e.loader.createAssembledKart = async (ck, carKey) => {
+            if (mpCancelCount++ === 0) markMpStarted();
+            await new Promise(r => setTimeout(r, 150));
+            const v = await origCreate(ck, carKey);
+            createdRoots.add(v.root);
+            return v;
+          };
+          const staleMp = e.startMultiplayerRace(mpStub, makePayload('port'));
+          await mpLoadStarted;
+          await new Promise(r => setTimeout(r, 30));
+          e.cleanupRace();
+          e.loader.createAssembledKart = origCreate;
+          await e.startMultiplayerRace(mpStub, makePayload('ice'));
+          e.setPaused(true);
+          await staleMp;
+          await new Promise(r => setTimeout(r, 220));
+          const leakedAfterMp = countLeakedRoots();
+          for (const r of createdRoots) {
+            if (!disposedRoots.has(r)) throw Error('Stale cancelled MP kart root was not disposed');
+          }
+          if (e.currentTrackInfo.id !== 'ice' || e.karts.length !== 4 || e.activeTrack.visualScene.parent !== e.scene) {
+            throw Error('Retried MP race state corrupted');
+          }
+          return { leakedAfterFail, leakedAfterSwitch, leakedAfterMp };
+        }""")
+        assert parallel_report == {"leakedAfterFail": 0, "leakedAfterSwitch": 0, "leakedAfterMp": 0}, parallel_report
+        assert not load_errors, load_errors
+        load_ctx.close()
 
         peer = browser.new_context(service_workers="block", viewport={"width": 900, "height": 520})
         def client():

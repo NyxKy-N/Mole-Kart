@@ -90,6 +90,7 @@ interface BoundCreature {
   currentState: CreatureState | null;
   hitCooldown: number;
   ambushCooldown: number;
+  chasing: boolean;
   moleJumpDuration: number;
   horseLeap?: { from: THREE.Vector3; to: THREE.Vector3; elapsed: number; height: number };
 }
@@ -178,7 +179,7 @@ interface FactoryClaw {
   neutralPincerY: number;
   previousPincer: THREE.Vector3;
   previousPincerTime: number;
-  hitCooldown: number;
+  kartCooldowns: Map<number, number>;
 }
 
 type ClawVertex = { pos: THREE.Vector3; normal?: THREE.Vector3; uv?: THREE.Vector2 };
@@ -386,6 +387,7 @@ export class TrackActors {
         currentState: null,
         hitCooldown: 0,
         ambushCooldown: 0,
+        chasing: false,
         moleJumpDuration,
       };
       if (npc.kind === 'mole' && actions.attack) {
@@ -618,7 +620,7 @@ export class TrackActors {
     const origGeom = origMesh.geometry;
     const nonIndexed = origGeom.index ? origGeom.toNonIndexed() : origGeom.clone();
     const posAttr = nonIndexed.getAttribute('position');
-    if (!posAttr || posAttr.count < 9) return;
+    if (!posAttr || posAttr.count < 9) { nonIndexed.dispose(); return; }
     const nrmAttr = nonIndexed.getAttribute('normal');
     const uvAttr = nonIndexed.getAttribute('uv');
 
@@ -840,7 +842,7 @@ export class TrackActors {
       neutralPincerY,
       previousPincer: new THREE.Vector3(),
       previousPincerTime: -Infinity,
-      hitCooldown: 0,
+      kartCooldowns: new Map(),
     });
   }
 
@@ -848,7 +850,7 @@ export class TrackActors {
     return this.claws.some(claw => clawBlocksRecovery(claw, pos));
   }
 
-  public update(clock: number, karts: KartEntity[], dt: number): void {
+  public update(clock: number, karts: KartEntity[], dt: number, canMove = true): void {
     const deck = this.visualScene.userData.placementDeckTexture;
     if (deck instanceof THREE.CanvasTexture) animateSolidRampTexture(deck, clock);
     const mirror = this.visualScene.scale.x < 0 ? -1 : 1;
@@ -890,7 +892,13 @@ export class TrackActors {
         this.advanceHorseLeap(actor, dt);
         continue;
       }
-      const chasing = movement.archetype === 'chaser' && withinAggro && nearestDistSq <= leashSq;
+      if (movement.archetype === 'chaser') {
+        if (!nearestKart || actor.hitCooldown > 0 || nearestDistSq > leashSq) actor.chasing = false;
+        else if (nearestDistSq <= aggroSq) actor.chasing = true;
+      } else {
+        actor.chasing = false;
+      }
+      const chasing = actor.chasing;
       const intercepting = movement.archetype === 'herder' && withinAggro;
 
       const flying = movement.archetype === 'aerial';
@@ -1072,22 +1080,25 @@ export class TrackActors {
 
     // Oscillating overhead mechanical claws on Factory & MK1 Factory
     for (const claw of this.claws) {
-      if (claw.hitCooldown > 0) claw.hitCooldown = Math.max(0, claw.hitCooldown - dt);
+      for (const [id, cd] of claw.kartCooldowns) {
+        if (cd <= dt) claw.kartCooldowns.delete(id);
+        else claw.kartCooldowns.set(id, cd - dt);
+      }
       const phase = clock * CLAW_RAIL_FREQUENCY;
       const slide = THREE.MathUtils.lerp(claw.travelMin, claw.travelMax, (1 - Math.cos(phase)) * 0.5);
       this.tmpVec.copy(claw.anchorWorld).addScaledVector(claw.axisWorld, slide);
-      claw.pivot.position.copy(this.visualScene.worldToLocal(this.tmpVec.clone()));
+      this.tmpLocal.copy(this.tmpVec);
+      claw.pivot.position.copy(this.visualScene.worldToLocal(this.tmpLocal));
       updateClawSwing(claw, clock);
       claw.lowerPivot.localToWorld(this.tmpVec.copy(claw.pincerLocal));
 
-      if (claw.hitCooldown <= 0) {
+      if (canMove) {
         for (const k of karts) {
           if (k.controlType === 'remote' || k.finished || k.invincibleTimer > 0 || k.scaleBigTimer > 0 ||
-              k.spinoutTimer > 0 || k.respawnBlinkTimer > 0) continue;
+              k.spinoutTimer > 0 || k.respawnBlinkTimer > 0 || claw.kartCooldowns.has(k.id)) continue;
           if (clawSweepHits(claw, this.tmpVec, k, clock)) {
             k.startClawFall(pos => this.blocksClawRecoveryAt(pos));
-            claw.hitCooldown = 0.65;
-            break;
+            claw.kartCooldowns.set(k.id, 0.75);
           }
         }
       }
@@ -1096,10 +1107,77 @@ export class TrackActors {
     }
   }
 
+  public reset(): void {
+    const mirror = Math.sign(this.visualScene.scale.x) || 1;
+    for (const actor of this.creatures) {
+      const { node, npc, rest } = actor;
+      actor.hitCooldown = 0;
+      actor.ambushCooldown = 0;
+      actor.chasing = false;
+      actor.horseLeap = undefined;
+      actor.velocity.set(0, 0, 0);
+      actor.effort = 0;
+      actor.heading = actor.baseYaw;
+      actor.gait = actor.npcIndex;
+      npc.pos[0] = rest.x;
+      npc.pos[1] = rest.y;
+      npc.pos[2] = rest.z;
+      actor.scenicContact.copy(rest).setY(rest.y - (npc.placementHeightOffset ?? 0));
+      this.tmpLocal.copy(rest);
+      node.position.copy(this.visualScene.worldToLocal(this.tmpLocal));
+      node.rotation.x = npc.pitch ?? 0;
+      node.rotation.y = actor.baseYaw;
+      node.rotation.z = (npc.roll ?? 0) * mirror;
+      for (const joint of actor.joints) joint.bone.quaternion.copy(joint.rest);
+      if (actor.mixer) {
+        if (npc.kind === 'mole' && actor.actions.attack) {
+          actor.actions.attack.reset();
+          actor.actions.attack.enabled = true;
+          actor.actions.attack.paused = true;
+          actor.actions.attack.time = 0;
+          actor.actions.attack.play();
+          actor.currentState = 'attack';
+          actor.action = actor.actions.attack;
+          actor.mixer.update(0);
+        } else {
+          this.setCreatureState(actor, 'idle');
+          actor.mixer.update((actor.npcIndex * 0.37) % 1.2);
+          this.placeFeet(actor, 1);
+        }
+      }
+      node.updateMatrixWorld(true);
+    }
+    for (let i = 0; i < this.tollgates.length; i++) {
+      const g = this.tollgates[i];
+      g.currentAngle = 0;
+      g.armNode.position.copy(g.restLocalPos);
+      g.armNode.quaternion.copy(g.restLocalQuat);
+      g.armNode.updateMatrixWorld(true);
+      if (g.signal) {
+        g.signal.red.visible = true;
+        g.signal.green.visible = false;
+      }
+    }
+    for (const claw of this.claws) {
+      claw.kartCooldowns.clear();
+      claw.previousPincerTime = -Infinity;
+      claw.swingTick = 0;
+      claw.upperAngle = 0;
+      claw.lowerAngle = 0;
+      claw.upperVelocity = 0;
+      claw.lowerVelocity = 0;
+      claw.pivot.rotation.set(0, 0, 0);
+      claw.lowerPivot.rotation.set(0, 0, 0);
+    }
+  }
+
   public dispose(): void {
     for (const actor of this.creatures) {
       const { node, npc, rest } = actor;
-      actor.mixer?.stopAllAction();
+      if (actor.mixer) {
+        actor.mixer.stopAllAction();
+        actor.mixer.uncacheRoot(actor.animRoot);
+      }
       if (actor.grounding?.clips.size) actor.animRoot.position.y = actor.grounding.rest;
       node.position.copy(this.visualScene.worldToLocal(rest.clone()));
       node.rotation.x = npc.pitch ?? 0;

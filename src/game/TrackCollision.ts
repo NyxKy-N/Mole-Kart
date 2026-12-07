@@ -59,12 +59,24 @@ interface TriggerSphere {
   vSpeed: number;
 }
 
+const SAME_HEIGHT_EPS = 1e-5;
+const PLACED_TOP_PRIORITY = 3;
+const GROUND_SURFACES: SurfaceType[] = [
+  'road',
+  'boost',
+  'offroad',
+  'offroad',
+  'water_shallow',
+  'water_deep',
+  'death',
+];
+
 export class TrackCollision {
   readonly icyRoad: boolean;
+  private groundMesh: THREE.Mesh | null = null;
+  private groundSurfaceAttr: THREE.BufferAttribute | THREE.InterleavedBufferAttribute | null = null;
   private roadMesh: THREE.Mesh | null = null;
   private offroadMesh: THREE.Mesh | null = null;
-  private shallowWaterMesh: THREE.Mesh | null = null;
-  private deepWaterMesh: THREE.Mesh | null = null;
   private wallMesh: THREE.Mesh | null = null;
   private placedWallMesh: THREE.Mesh | null = null;
   private placedTopMesh: THREE.Mesh | null = null;
@@ -78,6 +90,8 @@ export class TrackCollision {
   private speedUps: TriggerSphere[] = [];
   private jumpPads: TriggerSphere[] = [];
   private bouncePads: TriggerSphere[] = [];
+  private sphereBouncePads: { id: number; bp: TriggerSphere }[] = [];
+  private nonMushroomBouncePads: { id: number; bp: TriggerSphere }[] = [];
   private bounceBoosts = new Set<TriggerSphere>();
   private directedBounces = new Set<TriggerSphere>();
 
@@ -90,6 +104,7 @@ export class TrackCollision {
   private tmpClosest = new THREE.Vector3();
   private tmpTriNormal = new THREE.Vector3();
   private tmpRayDir = new THREE.Vector3();
+  private readonly tmpPushAccum = new THREE.Vector3();
 
   public worldBounds = new THREE.Box3(
     new THREE.Vector3(-400, -100, -400),
@@ -135,6 +150,7 @@ export class TrackCollision {
         }
       }
       const nonIndexed = geom.index ? geom.toNonIndexed() : geom;
+      if (nonIndexed !== geom) geom.dispose();
       nonIndexed.applyMatrix4(mesh.matrixWorld);
       if (nonIndexed.attributes.position && nonIndexed.attributes.position.count >= 3) {
         targetBucket.push(nonIndexed);
@@ -144,12 +160,17 @@ export class TrackCollision {
           top.setAttribute('mushroomPad', new THREE.BufferAttribute(ids, 1));
           mushroomTops.push(top);
         }
+      } else {
+        nonIndexed.dispose();
       }
     });
 
     const buildBvhMesh = (list: THREE.BufferGeometry[]): THREE.Mesh | null => {
       if (list.length === 0) return null;
       const merged = list.length === 1 ? list[0] : mergeGeometries(list, false);
+      if (list.length > 1) {
+        for (const g of list) g.dispose();
+      }
       if (!merged) return null;
       (merged as THREE.BufferGeometry & { boundsTree?: MeshBVH }).boundsTree = new MeshBVH(merged);
       const mat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
@@ -158,15 +179,37 @@ export class TrackCollision {
       return mesh;
     };
 
+    const groundParts: THREE.BufferGeometry[] = [];
+    const addGroundBucket = (list: THREE.BufferGeometry[], surfaceCode: number) => {
+      for (const src of list) {
+        const copy = src.clone();
+        const count = copy.getAttribute('position').count;
+        const codes = new Uint8Array(count).fill(surfaceCode);
+        copy.setAttribute('surfaceCode', new THREE.BufferAttribute(codes, 1));
+        groundParts.push(copy);
+      }
+    };
+    addGroundBucket(buckets.road, 0);
+    addGroundBucket(buckets.mushroom, 0);
+    addGroundBucket(buckets.boost, 1);
+    addGroundBucket(buckets.offroad, 2);
+    addGroundBucket(buckets.water_shallow, 4);
+    addGroundBucket(buckets.water_deep, 5);
+    addGroundBucket(buckets.death, 6);
+    for (const g of buckets.water_shallow) g.dispose();
+    for (const g of buckets.water_deep) g.dispose();
+    this.groundMesh = buildBvhMesh(groundParts);
+    this.groundSurfaceAttr = this.groundMesh?.geometry.getAttribute('surfaceCode') ?? null;
+
     this.roadMesh = buildBvhMesh([...buckets.road, ...buckets.mushroom]);
     this.mushroomMesh = buildBvhMesh(mushroomTops);
     this.offroadMesh = buildBvhMesh(buckets.offroad);
-    this.shallowWaterMesh = buildBvhMesh(buckets.water_shallow);
-    this.deepWaterMesh = buildBvhMesh(buckets.water_deep);
     this.deathMesh = buildBvhMesh(buckets.death);
     this.boostMesh = buildBvhMesh(buckets.boost);
     const filteredWalls = this.filterWallGeometries(buckets.wall, graph);
+    for (const g of buckets.wall) g.dispose();
     const filteredPropWalls = this.filterPropWallGeometries(buckets.propwall);
+    for (const g of buckets.propwall) g.dispose();
     const positionOnly = (geometry: THREE.BufferGeometry) => {
       const triangles = geometry.toNonIndexed();
       geometry.dispose();
@@ -221,7 +264,7 @@ export class TrackCollision {
     if (graph) {
       for (const j of this.jumpPads) {
         if (j.approachOnly) continue;
-        const sample = graph.projectPosition(j.pos.x, j.pos.z);
+        const sample = graph.projectPosition(j.pos.x, j.pos.z, j.pos.y);
         const fh = Math.hypot(j.forward.x, j.forward.z);
         const dot = fh > 1e-4 ? (j.forward.x * sample.tangentX + j.forward.z * sample.tangentZ) / fh : 0;
         if (dot < 0.6) {
@@ -230,6 +273,12 @@ export class TrackCollision {
       }
     }
     this.bouncePads = toTriggers(meta.bouncePads || []);
+    for (let id = 0; id < this.bouncePads.length; id++) {
+      if (this.mushroomPadIds.has(id)) continue;
+      const bp = this.bouncePads[id];
+      if (bp.sphereRadius) this.sphereBouncePads.push({ id, bp });
+      this.nonMushroomBouncePads.push({ id, bp });
+    }
     if (baseTrackKey(meta.id) === 'volcano') {
       this.directedBounces = new Set(this.bouncePads.filter((_, index) => !!meta.bouncePads[index].forward));
     }
@@ -239,7 +288,7 @@ export class TrackCollision {
   }
 
   dispose(): void {
-    for (const mesh of [this.roadMesh, this.offroadMesh, this.shallowWaterMesh, this.deepWaterMesh,
+    for (const mesh of [this.groundMesh, this.roadMesh, this.offroadMesh,
       this.wallMesh, this.deathMesh, this.boostMesh, this.mushroomMesh, this.placedWallMesh, this.placedTopMesh]) {
       if (!mesh) continue;
       mesh.geometry.dispose();
@@ -268,7 +317,8 @@ export class TrackCollision {
     this.raycaster.near = 0;
     this.raycaster.far = length + 0.035;
     (this.raycaster as THREE.Raycaster & { firstHitOnly: boolean }).firstHitOnly = true;
-    const hit = this.raycaster.intersectObject(this.mushroomMesh, false)[0];
+    const hit = this.raycaster.intersectObject(this.mushroomMesh, false, this.groundIntersections)[0];
+    this.groundIntersections.length = 0;
     if (!hit) return null;
     const normal = hit.face?.normal.clone() ?? new THREE.Vector3(0, 1, 0);
     if (normal.y < 0) normal.negate();
@@ -282,7 +332,8 @@ export class TrackCollision {
     this.raycaster.near = 0;
     this.raycaster.far = 1.15;
     (this.raycaster as THREE.Raycaster & { firstHitOnly: boolean }).firstHitOnly = true;
-    const hit = this.raycaster.intersectObject(this.mushroomMesh, false)[0];
+    const hit = this.raycaster.intersectObject(this.mushroomMesh, false, this.groundIntersections)[0];
+    this.groundIntersections.length = 0;
     if (hit?.face) return this.mushroomMesh.geometry.getAttribute('mushroomPad').getX(hit.face.a);
   }
 
@@ -324,7 +375,7 @@ export class TrackCollision {
           // Discard road lips, ramp seams, and bridge skirts below guardrail lip height
           if (triMaxY <= hit.y + 0.38) continue;
           if (graph) {
-            const sample = graph.projectPosition(cx, cz);
+            const sample = graph.projectPosition(cx, cz, hit.y);
             const crossRoadAlign = Math.abs(nrm.x * sample.tangentX + nrm.z * sample.tangentZ);
             if (
               Math.abs(sample.lateralOffset) < sample.roadWidth * 0.45 &&
@@ -386,38 +437,57 @@ export class TrackCollision {
     this.raycaster.set(this.tmpOrigin, this.tmpDown);
     this.raycaster.near = 0;
     this.raycaster.far = maxDist + upperClearance;
-    (this.raycaster as THREE.Raycaster & { firstHitOnly: boolean }).firstHitOnly = true;
+    (this.raycaster as THREE.Raycaster & { firstHitOnly: boolean }).firstHitOnly = false;
 
     const result = output ?? { hit: false, y: -Infinity, surface: 'air', normal: new THREE.Vector3() };
     result.hit = false;
     result.y = -Infinity;
     result.surface = 'air';
     result.normal.set(0, 1, 0);
-    this.testGroundMesh(result, this.roadMesh, 'road');
-    this.testGroundMesh(result, this.boostMesh, 'boost');
-    this.testGroundMesh(result, this.offroadMesh, 'offroad');
-    this.testGroundMesh(result, this.placedTopMesh, 'offroad', y + 0.18);
-    this.testGroundMesh(result, this.shallowWaterMesh, 'water_shallow');
-    this.testGroundMesh(result, this.deepWaterMesh, 'water_deep');
-    this.testGroundMesh(result, this.deathMesh, 'death');
+    const bestPriority = this.testGroundMesh(result, this.groundMesh, 'road', Infinity, Infinity);
+    this.testGroundMesh(result, this.placedTopMesh, 'offroad', y + 0.18, bestPriority);
 
     if (result.hit) result.normal.normalize();
     else result.y = -999;
     return result;
   }
 
-  private testGroundMesh(result: GroundHit, mesh: THREE.Mesh | null, surface: SurfaceType, maxY = Infinity): void {
-    if (!mesh) return;
-    const hit = this.raycaster.intersectObject(mesh, false, this.groundIntersections)[0];
+  private testGroundMesh(
+    result: GroundHit,
+    mesh: THREE.Mesh | null,
+    surface: SurfaceType,
+    maxY: number,
+    bestPriority: number,
+  ): number {
+    if (!mesh) return bestPriority;
+    const hits = this.raycaster.intersectObject(mesh, false, this.groundIntersections);
+    for (let i = 0; i < hits.length; i++) {
+      const hit = hits[i];
+      const hy = hit.point.y;
+      if (hy > maxY) continue;
+      let priority = PLACED_TOP_PRIORITY;
+      let resolvedSurface = surface;
+      if (mesh === this.groundMesh && hit.face && this.groundSurfaceAttr) {
+        priority = this.groundSurfaceAttr.getX(hit.face.a);
+        resolvedSurface = GROUND_SURFACES[priority] ?? 'road';
+      }
+      if (
+        result.hit &&
+        !(hy > result.y + SAME_HEIGHT_EPS || (Math.abs(hy - result.y) <= SAME_HEIGHT_EPS && priority < bestPriority))
+      ) {
+        continue;
+      }
+      result.hit = true;
+      result.y = hy;
+      result.surface = resolvedSurface;
+      bestPriority = priority;
+      if (hit.face) {
+        result.normal.copy(hit.face.normal);
+        if (result.normal.y < 0) result.normal.negate();
+      } else result.normal.set(0, 1, 0);
+    }
     this.groundIntersections.length = 0;
-    if (!hit || !(hit.point.y > result.y && hit.point.y <= maxY)) return;
-    result.hit = true;
-    result.y = hit.point.y;
-    result.surface = surface;
-    if (hit.face) {
-      result.normal.copy(hit.face.normal);
-      if (result.normal.y < 0) result.normal.negate();
-    } else result.normal.set(0, 1, 0);
+    return bestPriority;
   }
 
   raycastRoadOnly(x: number, y: number, z: number, maxDist = 40): GroundHit {
@@ -434,12 +504,13 @@ export class TrackCollision {
 
     const testMesh = (mesh: THREE.Mesh | null, surface: SurfaceType) => {
       if (!mesh) return;
-      const hits = this.raycaster.intersectObject(mesh, false);
-      if (hits.length > 0 && hits[0].point.y > bestY) {
-        bestY = hits[0].point.y;
+      const hit = this.raycaster.intersectObject(mesh, false, this.groundIntersections)[0];
+      this.groundIntersections.length = 0;
+      if (hit && hit.point.y > bestY) {
+        bestY = hit.point.y;
         bestSurface = surface;
-        if (hits[0].face) {
-          bestNormal.copy(hits[0].face.normal);
+        if (hit.face) {
+          bestNormal.copy(hit.face.normal);
           if (bestNormal.y < 0) bestNormal.negate();
         } else {
           bestNormal.set(0, 1, 0);
@@ -474,7 +545,7 @@ export class TrackCollision {
 
     const testMesh = (mesh: THREE.Mesh | null, surface: SurfaceType) => {
       if (!mesh) return;
-      const hits = this.raycaster.intersectObject(mesh, false);
+      const hits = this.raycaster.intersectObject(mesh, false, this.groundIntersections);
       for (const h of hits) {
         const score = preferredY !== undefined ? Math.abs(h.point.y - preferredY) : -h.point.y;
         if (!bestHit || score < bestScore) {
@@ -490,6 +561,7 @@ export class TrackCollision {
           }
         }
       }
+      this.groundIntersections.length = 0;
     };
 
     try {
@@ -517,9 +589,10 @@ export class TrackCollision {
     const rc = this.raycaster as THREE.Raycaster & { firstHitOnly: boolean };
     rc.firstHitOnly = true;
     for (const mesh of [this.roadMesh, this.boostMesh, this.offroadMesh]) {
-      if (mesh && this.raycaster.intersectObject(mesh, false).length > 0) {
-        return true;
-      }
+      if (!mesh) continue;
+      const hit = this.raycaster.intersectObject(mesh, false, this.groundIntersections).length > 0;
+      this.groundIntersections.length = 0;
+      if (hit) return true;
     }
     return false;
   }
@@ -540,12 +613,13 @@ export class TrackCollision {
     let bestSurface: SurfaceType = 'air';
     const test = (mesh: THREE.Mesh | null, surface: SurfaceType) => {
       if (!mesh) return;
-      const hits = this.raycaster.intersectObject(mesh, false);
-      if (hits.length > 0 && hits[0].point.y > bestY) {
-        bestY = hits[0].point.y;
+      const hit = this.raycaster.intersectObject(mesh, false, this.groundIntersections)[0];
+      this.groundIntersections.length = 0;
+      if (hit && hit.point.y > bestY) {
+        bestY = hit.point.y;
         bestSurface = surface;
-        if (hits[0].face) {
-          bestNormal.copy(hits[0].face.normal);
+        if (hit.face) {
+          bestNormal.copy(hit.face.normal);
           if (bestNormal.y < 0) bestNormal.negate();
         } else {
           bestNormal.set(0, 1, 0);
@@ -579,9 +653,10 @@ export class TrackCollision {
       this.raycaster.set(this.tmpOrigin, this.tmpRayDir);
       this.raycaster.near = 0;
       this.raycaster.far = maxRay;
-      const hits = this.raycaster.intersectObject(mesh, false);
-      if (hits.length > 0 && (!earliestHit || hits[0].distance < earliestHit.distance)) {
-        earliestHit = hits[0];
+      const hit = this.raycaster.intersectObject(mesh, false, this.groundIntersections)[0];
+      this.groundIntersections.length = 0;
+      if (hit && (!earliestHit || hit.distance < earliestHit.distance)) {
+        earliestHit = hit;
       }
     }
     if (!earliestHit) return false;
@@ -630,9 +705,10 @@ export class TrackCollision {
     this.raycaster.far = maxDist;
     const rc = this.raycaster as THREE.Raycaster & { firstHitOnly: boolean };
     rc.firstHitOnly = true;
-    const hits = this.raycaster.intersectObject(this.wallMesh, false);
-    if (hits.length > 0 && hits[0].distance <= maxDist) {
-      return hits[0].distance;
+    const hit = this.raycaster.intersectObject(this.wallMesh, false, this.groundIntersections)[0];
+    this.groundIntersections.length = 0;
+    if (hit && hit.distance <= maxDist) {
+      return hit.distance;
     }
     return maxDist;
   }
@@ -644,7 +720,8 @@ export class TrackCollision {
     (this.raycaster as THREE.Raycaster & { firstHitOnly: boolean }).firstHitOnly = true;
     for (const mesh of [this.wallMesh, this.roadMesh, this.offroadMesh, this.boostMesh]) {
       if (!mesh) continue;
-      const hit = this.raycaster.intersectObject(mesh, false)[0];
+      const hit = this.raycaster.intersectObject(mesh, false, this.groundIntersections)[0];
+      this.groundIntersections.length = 0;
       if (hit) this.raycaster.far = Math.min(this.raycaster.far, hit.distance);
     }
     return this.raycaster.far;
@@ -659,8 +736,9 @@ export class TrackCollision {
     this.raycaster.near = 0;
     this.raycaster.far = 0.95;
     (this.raycaster as THREE.Raycaster & { firstHitOnly: boolean }).firstHitOnly = true;
-    const hits = this.raycaster.intersectObject(this.deathMesh, false);
-    return hits.length > 0;
+    const hit = this.raycaster.intersectObject(this.deathMesh, false, this.groundIntersections).length > 0;
+    this.groundIntersections.length = 0;
+    return hit;
   }
 
   resolveWalls(pos: THREE.Vector3, vel: THREE.Vector3, radius: number): boolean {
@@ -673,7 +751,7 @@ export class TrackCollision {
     const checkPos = this.tmpOrigin.set(pos.x, pos.y + 1.05, pos.z);
     this.tmpSphere.set(checkPos, r);
 
-    const pushAccum = new THREE.Vector3();
+    const pushAccum = this.tmpPushAccum.set(0, 0, 0);
 
     bvh.shapecast({
       intersectsBounds: (box) => box.intersectsSphere(this.tmpSphere),
@@ -698,14 +776,6 @@ export class TrackCollision {
           if (this.tmpVec.lengthSq() > 1e-6) {
             this.tmpVec.normalize();
             pushAccum.addScaledVector(this.tmpVec, pen);
-            // Slide velocity along wall
-            const vn = vel.x * this.tmpVec.x + vel.z * this.tmpVec.z;
-            if (vn < 0) {
-              vel.x -= 1.25 * vn * this.tmpVec.x;
-              vel.z -= 1.25 * vn * this.tmpVec.z;
-              vel.x *= 0.9;
-              vel.z *= 0.9;
-            }
             hitAny = true;
           }
         }
@@ -714,13 +784,21 @@ export class TrackCollision {
     });
 
     if (hitAny) {
-      // Clamp maximum single-frame push to avoid tunneling jumps
       const len = pushAccum.length();
-      if (len > r * 1.5) {
-        pushAccum.multiplyScalar((r * 1.5) / len);
+      if (len > 1e-6) {
+        const nx = pushAccum.x / len;
+        const nz = pushAccum.z / len;
+        const vn = vel.x * nx + vel.z * nz;
+        if (vn < 0) {
+          vel.x -= 1.25 * vn * nx;
+          vel.z -= 1.25 * vn * nz;
+          vel.x *= 0.9;
+          vel.z *= 0.9;
+        }
+        const pushLen = Math.min(len, r * 1.5);
+        pos.x += nx * pushLen;
+        pos.z += nz * pushLen;
       }
-      pos.x += pushAccum.x;
-      pos.z += pushAccum.z;
     }
     return hitAny;
   }
@@ -744,10 +822,13 @@ export class TrackCollision {
     let settings: PlacedBoost | undefined;
     this.tmpOrigin.copy(pos).y += 0.55;
     this.raycaster.set(this.tmpOrigin, this.tmpDown);
+    this.raycaster.near = 0;
     this.raycaster.far = 1.1;
+    (this.raycaster as THREE.Raycaster & { firstHitOnly: boolean }).firstHitOnly = true;
     for (const pad of this.placedBoosts) {
       if (!pad.bounds.containsPoint(pos)) continue;
-      const hit = this.raycaster.intersectObject(pad.deck, false)[0];
+      const hit = this.raycaster.intersectObject(pad.deck, false, this.groundIntersections)[0];
+      this.groundIntersections.length = 0;
       if (!hit) continue;
       const difference = Math.abs(hit.point.y - pos.y);
       if (difference < closest) {
@@ -761,15 +842,20 @@ export class TrackCollision {
   private insidePad(pad: TriggerSphere, pos: THREE.Vector3, margin: number): boolean {
     const dx = pos.x - pad.pos.x, dz = pos.z - pad.pos.z;
     if (!pad.footprint) return Math.abs(dx) <= pad.halfSize.x + margin && Math.abs(dz) <= pad.halfSize.z + margin;
-    const along = dx * pad.forward.x + dz * pad.forward.z;
-    const across = dx * pad.forward.z - dz * pad.forward.x;
+    const fLen = Math.hypot(pad.forward.x, pad.forward.z) || 1;
+    const fx = pad.forward.x / fLen, fz = pad.forward.z / fLen;
+    const along = dx * fx + dz * fz;
+    const across = dx * fz - dz * fx;
     return Math.abs(along) <= pad.footprint.length / 2 + margin && Math.abs(across) <= pad.footprint.width / 2 + margin;
   }
 
   checkJumpPad(pos: THREE.Vector3, yaw = 0, grounded = true): JumpPadInfo | null {
     if (!grounded) return null;
     for (const j of this.jumpPads) {
-      if (j.approachOnly && j.forward.x * Math.sin(yaw) + j.forward.z * Math.cos(yaw) < 0.65) continue;
+      if (j.approachOnly) {
+        const fLen = Math.hypot(j.forward.x, j.forward.z) || 1;
+        if ((j.forward.x * Math.sin(yaw) + j.forward.z * Math.cos(yaw)) / fLen < 0.65) continue;
+      }
       const margin = j.footprint || j.approachOnly ? 0.35 : 2;
       if (Math.abs(pos.y - j.pos.y) > j.halfSize.y + 2.8) continue;
       if (!this.insidePad(j, pos, margin)) continue;
@@ -807,6 +893,7 @@ export class TrackCollision {
     for (const id of this.mushroomPadIds) {
       if (id === padId) continue;
       const pad = this.bouncePads[id];
+      if (!pad) continue;
       const dx = pad.pos.x - pos.x, dz = pad.pos.z - pos.z;
       const distance = Math.hypot(dx, dz);
       const ahead = dx * x + dz * z;
@@ -839,9 +926,9 @@ export class TrackCollision {
 
   resolveSphereBouncePushout(pos: THREE.Vector3, vel: THREE.Vector3, kartRadius = 0.75): boolean {
     let pushed = false;
-    for (const [id, bp] of this.bouncePads.entries()) {
-      if (this.mushroomPadIds.has(id) || !bp.sphereRadius) continue;
-      const r = bp.sphereRadius + kartRadius;
+    for (let i = 0; i < this.sphereBouncePads.length; i++) {
+      const bp = this.sphereBouncePads[i].bp;
+      const r = bp.sphereRadius! + kartRadius;
       this.tmpVec.subVectors(pos, bp.pos);
       const dSq = this.tmpVec.lengthSq();
       if (dSq >= r * r) continue;
@@ -868,8 +955,8 @@ export class TrackCollision {
       return { id: capId, mushroom: true, hSpeed: cap.hSpeed, vSpeed: cap.vSpeed,
         direction: this.directedBounces.has(cap) ? cap.forward : undefined, landing: cap.landing };
     }
-    for (const [id, bp] of this.bouncePads.entries()) {
-      if (this.mushroomPadIds.has(id)) continue;
+    for (let i = 0; i < this.nonMushroomBouncePads.length; i++) {
+      const { id, bp } = this.nonMushroomBouncePads[i];
       if (bp.sphereRadius) {
         const sphereR = bp.sphereRadius + 0.45;
         const triggerR = sphereR + 1.1;

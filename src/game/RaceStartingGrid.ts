@@ -5,6 +5,15 @@ import type { TrackCollision } from './TrackCollision';
 
 type Grid = TrackMeta['startGrid'];
 type RaceSlot = Grid[number] & { row?: number };
+const startingGridCache = new WeakMap<TrackMeta, Map<string, RaceSlot[]>>();
+
+function cloneGridSlots(slots: readonly RaceSlot[]): RaceSlot[] {
+  return slots.map((slot) => ({
+    ...slot,
+    pos: [slot.pos[0], slot.pos[1], slot.pos[2]],
+    forward: [slot.forward[0], slot.forward[1], slot.forward[2]],
+  }));
+}
 
 export function shuffled<T>(values: readonly T[]): T[] {
   const result = values.slice();
@@ -17,12 +26,26 @@ export function shuffled<T>(values: readonly T[]): T[] {
 
 export function expandStartingGrid(meta: TrackMeta, count: number, graph: RaceGraph, collision: TrackCollision): RaceSlot[] {
   const authored = meta.startGrid;
+  const cacheKey = `${count}:${meta.placedSolids?.length ?? 0}:${meta.centeredPlacementStart ? 1 : 0}:${authored[0]?.pos.join(',') ?? ''}`;
+  let byMeta = startingGridCache.get(meta);
+  const cached = byMeta?.get(cacheKey);
+  if (cached) return cloneGridSlots(cached);
+
+  const cacheResult = (result: RaceSlot[]): RaceSlot[] => {
+    if (!byMeta) {
+      byMeta = new Map();
+      startingGridCache.set(meta, byMeta);
+    }
+    byMeta.set(cacheKey, cloneGridSlots(result));
+    return result;
+  };
+
   const perRow = count === 6 ? 6 : count === 8 || count === 10 ? count / 2 : 0;
   if (perRow && authored.length) {
     const formation = buildAlignedGrid(authored, meta.centeredPlacementStart === true, count, perRow, collision);
-    if (formation) return formation;
+    if (formation) return cacheResult(formation);
   }
-  if (authored.length >= count || !authored.length) return authored;
+  if (authored.length >= count || !authored.length) return cacheResult([...authored]);
   const grid: RaceSlot[] = [...authored];
   const center = new THREE.Vector3();
   for (const slot of authored) center.add(new THREE.Vector3(...slot.pos));
@@ -54,7 +77,7 @@ export function expandStartingGrid(meta: TrackMeta, count: number, graph: RaceGr
   for (const depth of [4.6, 8.8, 13, 17.2, 22]) {
     const row = center.clone().addScaledVector(forward, -depth);
     for (const lane of lanes) trySlot(row.clone().addScaledVector(across, lane), forward, true);
-    if (grid.length >= count) return grid;
+    if (grid.length >= count) return cacheResult(grid);
   }
 
   const start = graph.projectPosition(center.x, center.z, center.y);
@@ -65,7 +88,7 @@ export function expandStartingGrid(meta: TrackMeta, count: number, graph: RaceGr
     row.pos.y = center.y;
     for (const lane of lanes) trySlot(row.pos.clone().addScaledVector(right, lane), facing, depth < 32);
   }
-  return grid;
+  return cacheResult(grid);
 }
 
 function buildAlignedGrid(

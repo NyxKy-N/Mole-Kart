@@ -11,7 +11,6 @@ interface ActiveShot {
   to: THREE.Vector3;
   startTime: number;
   duration: number;
-  impacted: boolean;
 }
 
 const CANNON_INTERVAL = 4.6;
@@ -27,6 +26,8 @@ export class PirateCannons {
   private nextLaunch = CANNON_INTERVAL;
   private shotCount = 0;
   private disposed = false;
+  private fallbackGeo: THREE.BufferGeometry | null = null;
+  private fallbackMat: THREE.Material | null = null;
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -63,6 +64,8 @@ export class PirateCannons {
       if (this.disposed) return;
       const geo = new THREE.SphereGeometry(0.95, 14, 12);
       const mat = new THREE.MeshStandardMaterial({ color: 0x262930, metalness: 0.65, roughness: 0.35 });
+      this.fallbackGeo = geo;
+      this.fallbackMat = mat;
       this.ballGroup.add(new THREE.Mesh(geo, mat));
     }
   }
@@ -113,7 +116,7 @@ export class PirateCannons {
         this.warning.visible = false;
         vfx?.spawnExplosion(at, 0xff5a1f);
         if (observer) {
-          const right = new THREE.Vector3(Math.cos(observer.yaw), 0, -Math.sin(observer.yaw));
+          const right = new THREE.Vector3(-Math.cos(observer.yaw), 0, Math.sin(observer.yaw));
           void audio.playSpatialSfx(52301, at, observer.pos, right, 0.85, 85);
         }
         if (hitKart) {
@@ -123,8 +126,8 @@ export class PirateCannons {
       this.prior.copy(this.ballGroup.position);
     }
 
-    if (!running || !authoritative || elapsed < this.nextLaunch) return;
-    this.nextLaunch += CANNON_INTERVAL;
+    if (this.shot || !running || !authoritative || elapsed < this.nextLaunch) return;
+    this.nextLaunch = elapsed + CANNON_INTERVAL;
     const humans = karts.filter((k) => k.controlType !== 'ai' && !k.finished && k.respawnBlinkTimer <= 0);
     if (humans.length === 0) return;
 
@@ -148,7 +151,7 @@ export class PirateCannons {
     this.warning.position.set(aim.x, aim.y + 0.14, aim.z);
     this.ballGroup.visible = true;
     this.warning.visible = true;
-    this.shot = { from, to: aim, startTime: clock, duration: 1.55, impacted: false };
+    this.shot = { from, to: aim, startTime: clock, duration: 1.55 };
   }
 
   public dispose(): void {
@@ -156,5 +159,7 @@ export class PirateCannons {
     this.scene.remove(this.ballGroup, this.warning);
     this.warning.geometry.dispose();
     this.warning.material.dispose();
+    this.fallbackGeo?.dispose();
+    this.fallbackMat?.dispose();
   }
 }

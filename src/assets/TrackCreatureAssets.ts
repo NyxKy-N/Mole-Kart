@@ -264,16 +264,63 @@ export function prepareCreature(gltf: GLTF, kind: string, sampleContact = true) 
   return { model, clips, ground, size: rest.getSize(new THREE.Vector3()) };
 }
 
+interface SamplerEntry {
+  mesh: THREE.Mesh;
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+  minZ: number;
+  maxZ: number;
+}
+
+const preparedCreatureCache = new WeakMap<GLTF, Map<string, ReturnType<typeof prepareCreature>>>();
+
+function getPreparedCreature(gltf: GLTF, kind: string, sampleContact = true): ReturnType<typeof prepareCreature> {
+  let byKind = preparedCreatureCache.get(gltf);
+  const key = `${kind}:${sampleContact ? 1 : 0}`;
+  const cached = byKind?.get(key);
+  if (cached) return cached;
+  const built = prepareCreature(gltf, kind, sampleContact);
+  if (!byKind) {
+    byKind = new Map();
+    preparedCreatureCache.set(gltf, byKind);
+  }
+  byKind.set(key, built);
+  return built;
+}
+
 function createTerrainSampler(collision: THREE.Group, visual: THREE.Group): (p: THREE.Vector3, tolerance?: number) => number | undefined {
-  const drivable: THREE.Mesh[] = [];
+  collision.updateMatrixWorld(true);
+  visual.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  const toEntry = (mesh: THREE.Mesh): SamplerEntry | null => {
+    mesh.geometry.computeBoundingBox();
+    if (!mesh.geometry.boundingBox || mesh.geometry.boundingBox.isEmpty()) return null;
+    box.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld);
+    return {
+      mesh,
+      minX: box.min.x,
+      maxX: box.max.x,
+      minY: box.min.y,
+      maxY: box.max.y,
+      minZ: box.min.z,
+      maxZ: box.max.z,
+    };
+  };
+
+  const drivable: SamplerEntry[] = [];
   collision.traverse((obj) => {
     if (!(obj instanceof THREE.Mesh)) return;
     const nl = obj.name.toLowerCase();
     if (nl === 'road__object01' || nl === 'road__speed' || nl === 'road__col') return;
-    if (nl.startsWith('road__') || nl.startsWith('offroad__')) drivable.push(obj);
+    if (nl.startsWith('road__') || nl.startsWith('offroad__')) {
+      const entry = toEntry(obj);
+      if (entry) drivable.push(entry);
+    }
   });
 
-  const staticGround: THREE.Mesh[] = [];
+  const staticGround: SamplerEntry[] = [];
   visual.traverse((obj) => {
     if (!(obj instanceof THREE.Mesh) || !obj.visible) return;
     const nl = (obj.userData.name || obj.name || '').toLowerCase();
@@ -289,22 +336,43 @@ function createTerrainSampler(collision: THREE.Group, visual: THREE.Group): (p: 
     ) {
       return;
     }
-    staticGround.push(obj);
+    const entry = toEntry(obj);
+    if (entry) staticGround.push(entry);
   });
 
   const ray = new THREE.Raycaster();
   const origin = new THREE.Vector3();
   const down = new THREE.Vector3(0, -1, 0);
   const normal = new THREE.Vector3();
+  const candidates: THREE.Mesh[] = [];
+  const hits: THREE.Intersection[] = [];
 
-  const sampleList = (meshes: THREE.Mesh[], p: THREE.Vector3, tolerance: number): number | undefined => {
-    if (meshes.length === 0) return undefined;
-    ray.set(origin.set(p.x, p.y + tolerance, p.z), down);
+  const sampleList = (entries: SamplerEntry[], p: THREE.Vector3, tolerance: number): number | undefined => {
+    if (entries.length === 0) return undefined;
+    const maxRayY = p.y + tolerance;
+    const minRayY = p.y - tolerance - 4;
+    candidates.length = 0;
+    for (let i = 0; i < entries.length; i++) {
+      const e = entries[i];
+      if (
+        p.x < e.minX || p.x > e.maxX ||
+        p.z < e.minZ || p.z > e.maxZ ||
+        maxRayY < e.minY || minRayY > e.maxY
+      ) {
+        continue;
+      }
+      candidates.push(e.mesh);
+    }
+    if (candidates.length === 0) return undefined;
+    ray.set(origin.set(p.x, maxRayY, p.z), down);
     ray.near = 0;
     ray.far = tolerance * 2 + 4;
+    hits.length = 0;
+    ray.intersectObjects(candidates, false, hits);
     let best: number | undefined;
     let bestScore = Infinity;
-    for (const hit of ray.intersectObjects(meshes, false)) {
+    for (let i = 0; i < hits.length; i++) {
+      const hit = hits[i];
       if (!hit.face) continue;
       normal.copy(hit.face.normal).transformDirection(hit.object.matrixWorld);
       if (Math.abs(normal.y) < 0.56) continue;
@@ -355,7 +423,7 @@ export async function installTrackCreatures(
     });
   }
   const terrainY = createTerrainSampler(collision, visual);
-  const prepared = new Map([...gltfByKind].map(([kind, gltf]) => [kind, prepareCreature(gltf, kind)]));
+  const prepared = new Map([...gltfByKind].map(([kind, gltf]) => [kind, getPreparedCreature(gltf, kind)]));
   const graph = new RaceGraph(meta);
   const mirrorX = visual.scale.x < 0 ? -1 : 1;
 

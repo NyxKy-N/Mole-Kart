@@ -12,18 +12,6 @@ export function createSolidRampTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 256;
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  animateSolidRampTexture(tex, 0);
-  return tex;
-}
-
-export function animateSolidRampTexture(tex: THREE.CanvasTexture, time: number): void {
-  const frame = Math.floor(time * 20);
-  if (tex.userData.padFrame === frame) return;
-  tex.userData.padFrame = frame;
-  const canvas = tex.image as HTMLCanvasElement;
   const ctx = canvas.getContext('2d')!;
 
   // Solid metallic slate deck with cross-rib traction bars
@@ -43,7 +31,7 @@ export function animateSolidRampTexture(tex: THREE.CanvasTexture, time: number):
   ctx.fillRect(18, 0, 4, 256);
   ctx.fillRect(234, 0, 4, 256);
 
-  // Upward-pointing amber-gold boost chevrons (canvas -Y maps to +V uphill)
+  // Upward-pointing amber-gold boost chevrons (tileable along V for GPU UV offset scrolling)
   const drawChevron = (cy: number, fill: string, rim: string) => {
     ctx.beginPath();
     ctx.moveTo(128, cy - 52);
@@ -62,15 +50,25 @@ export function animateSolidRampTexture(tex: THREE.CanvasTexture, time: number):
 
   ctx.save();
   ctx.beginPath();
-  ctx.rect(22, 3, 212, 250);
+  ctx.rect(22, 0, 212, 256);
   ctx.clip();
-  const offset = (frame * 5) % 256;
   for (const repeat of [-256, 0, 256]) {
-    drawChevron(68 + repeat - offset, '#ffd25a', '#162030');
-    drawChevron(196 + repeat - offset, '#f0aa30', '#162030');
+    drawChevron(68 + repeat, '#ffd25a', '#162030');
+    drawChevron(196 + repeat, '#f0aa30', '#162030');
   }
   ctx.restore();
-  tex.needsUpdate = true;
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  animateSolidRampTexture(tex, 0);
+  return tex;
+}
+
+export function animateSolidRampTexture(tex: THREE.CanvasTexture, time: number): void {
+  tex.offset.y = -((time * (100 / 256)) % 1);
 }
 
 function isRampOnlyCollisionName(name: string): boolean {
@@ -264,13 +262,13 @@ export function installSolidAlignedRamps(
     let leftLocalInPlat = new THREE.Vector3();
     let rightLocalInPlat = new THREE.Vector3();
 
-    if (rim) {
+    rim?.geometry.computeBoundingBox();
+    const rbb = rim?.geometry.boundingBox;
+    if (rim && rbb && !rbb.isEmpty()) {
       const rm = Array.isArray(rim.material) ? rim.material : [rim.material];
       for (const m of rm) {
         if (m) m.side = THREE.DoubleSide;
       }
-      rim.geometry.computeBoundingBox();
-      const rbb = rim.geometry.boundingBox!;
       const rcx = (rbb.min.x + rbb.max.x) * 0.5;
       const rcy = (rbb.min.y + rbb.max.y) * 0.5;
       const rcz = (rbb.min.z + rbb.max.z) * 0.5;
@@ -441,7 +439,12 @@ export function installSolidAlignedRamps(
         const desiredW = Math.min(rampWidth, usableSpan * 0.84);
         const widthRatio = THREE.MathUtils.clamp(desiredW / rampWidth, 0.58, 1.0);
         if (widthRatio < 0.99) {
-          platform.scale.z *= widthRatio;
+          const dxW = Math.abs(rightLocalInPlat.x - leftLocalInPlat.x);
+          const dyW = Math.abs(rightLocalInPlat.y - leftLocalInPlat.y);
+          const dzW = Math.abs(rightLocalInPlat.z - leftLocalInPlat.z);
+          if (dxW >= dyW && dxW >= dzW) platform.scale.x *= widthRatio;
+          else if (dyW >= dzW) platform.scale.y *= widthRatio;
+          else platform.scale.z *= widthRatio;
         }
         const halfFinal = (rampWidth * widthRatio) * 0.52;
         const minShift = -rightSpan + halfFinal;

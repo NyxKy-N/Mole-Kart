@@ -60,16 +60,18 @@ const extractedById = new Map(extracted.map(model => [model.path, model]));
 export function cacheTrackMeshSources(load: (url: string) => Promise<GLTF>, release?: (model: GLTF) => void) {
   const tracks = new Map<string, Promise<GLTF>>();
   return (url: string) => {
-    if (!url.startsWith('assets/tracks/')) return load(url);
-    let flight = tracks.get(url);
-    if (flight) tracks.delete(url);
+    const cleanUrl = url.replace(/^\.\//, '');
+    const cacheKey = cleanUrl.split('?')[0];
+    if (!cacheKey.startsWith('assets/tracks/')) return load(url);
+    let flight = tracks.get(cacheKey);
+    if (flight) tracks.delete(cacheKey);
     else {
-      flight = load(url).catch(error => {
-        if (tracks.get(url) === flight) tracks.delete(url);
+      flight = load(cleanUrl).catch(error => {
+        if (tracks.get(cacheKey) === flight) tracks.delete(cacheKey);
         throw error;
       });
     }
-    tracks.set(url, flight);
+    tracks.set(cacheKey, flight);
     if (tracks.size > 2) {
       const [oldUrl, oldModel] = tracks.entries().next().value!;
       tracks.delete(oldUrl);
@@ -142,6 +144,13 @@ function pickTrackMesh(gltf: GLTF, entry: typeof extracted[number]): THREE.Objec
     if (association(child)?.nodes === undefined) model.add(child.clone(true));
   }
   node.matrixWorld.clone().setPosition(0, 0, 0).decompose(model.position, model.quaternion, model.scale);
+  model.traverse(object => {
+    if (!(object instanceof THREE.Mesh)) return;
+    object.geometry = object.geometry.clone();
+    object.material = Array.isArray(object.material)
+      ? object.material.map(m => m.clone())
+      : object.material.clone();
+  });
   return model;
 }
 
@@ -158,6 +167,7 @@ export async function makePlacementModel(path: string, load: (url: string) => Pr
       mixer.clipAction(idle).play();
       mixer.update(0);
     }
+    mixer.uncacheRoot(model.model);
     holder.add(model.model);
     return holder;
   }

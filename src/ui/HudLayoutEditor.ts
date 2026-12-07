@@ -2,7 +2,6 @@ const ITEMS = {
   'hud-minimap': { label: '小地图', x: 89, y: 27, icon: 'map' },
   'hud-speedo': { label: '时速表', x: 89, y: 52, icon: 'clock' },
   'hud-turn-hint': { label: '急弯提示', x: 50, y: 16, icon: 'turn' },
-  'tc-item': { label: '道具按钮', x: 76, y: 83, icon: 'item-empty' },
 };
 type HudId = keyof typeof ITEMS;
 type Placement = { x: number; y: number; scale: number; opacity: number };

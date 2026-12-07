@@ -56,9 +56,15 @@ export function normalizeRoomCode(raw: string): string {
 }
 
 export function generateRoomCode(): string {
+  const bytes = new Uint8Array(6);
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < 6; i++) bytes[i] = Math.floor(Math.random() * 256);
+  }
   let code = '';
   for (let i = 0; i < 6; i++) {
-    code += ROOM_ALPHABET[Math.floor(Math.random() * ROOM_ALPHABET.length)];
+    code += ROOM_ALPHABET[bytes[i] % ROOM_ALPHABET.length];
   }
   return code;
 }
@@ -170,6 +176,7 @@ interface TransportLink {
   remotePeerId: string;
   send: (msg: NetMessage) => void;
   close: () => void;
+  getBufferedAmount: () => number;
 }
 
 interface PeerRecord {
@@ -216,6 +223,7 @@ export class MultiplayerManager {
   private hostLastSeenMs = 0;
   private hostEpoch = 0;
   private hostPeerJsId = '';
+  private clockSamples: Array<{ rtt: number; offset: number }> = [];
 
   private heartbeatTimer: number | null = null;
   private lastStateSentMs = 0;
@@ -246,7 +254,6 @@ export class MultiplayerManager {
 
   // Callbacks
   public onLobbyUpdate?: (state: LobbyState) => void;
-  public onLobbyEmote?: (peerId: string, text: string) => void;
   public onStatusChange?: (text: string) => void;
   public onError?: (reason: string) => void;
   public onKicked?: (reason: string) => void;
@@ -290,16 +297,20 @@ export class MultiplayerManager {
 
   private getOrCreateReconnectToken(code: string): string {
     const key = `mk_rejoin_${code}`;
+    const makeToken = () =>
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? `tk_${crypto.randomUUID()}`
+        : `tk_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
     try {
       const existing = sessionStorage.getItem(key);
       if (existing && existing.length >= 8) {
         return existing;
       }
-      const created = `tk_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+      const created = makeToken();
       sessionStorage.setItem(key, created);
       return created;
     } catch {
-      return `tk_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+      return makeToken();
     }
   }
 
@@ -513,6 +524,8 @@ export class MultiplayerManager {
           // ignore
         }
       },
+      getBufferedAmount: () =>
+        conn.dataChannel?.bufferedAmount ?? (conn as unknown as { bufferSize?: number }).bufferSize ?? 0,
     };
     conn.on('open', () => {
       this.registerGuestLink(link);
@@ -582,6 +595,7 @@ export class MultiplayerManager {
                 // ignore
               }
             },
+            getBufferedAmount: () => dc.bufferedAmount,
           };
           dc.onopen = () => this.registerGuestLink(link);
           dc.onmessage = (m) => {
@@ -762,6 +776,8 @@ export class MultiplayerManager {
               // ignore
             }
           },
+          getBufferedAmount: () =>
+            reliableConn.dataChannel?.bufferedAmount ?? (reliableConn as unknown as { bufferSize?: number }).bufferSize ?? 0,
         };
         reliableConn.on('open', () => {
           if (settled) return;
@@ -820,9 +836,18 @@ export class MultiplayerManager {
       const dc = pc.createDataChannel('molekart', { ordered: true });
       let settled = false;
 
+      const cleanupFailed = () => {
+        if (this.localRtcConns.get(hostId) === pc) this.localRtcConns.delete(hostId);
+        if (this.localSignalBc === bc) this.localSignalBc = null;
+        try { dc.close(); } catch { /* ignore */ }
+        try { pc.close(); } catch { /* ignore */ }
+        try { bc.close(); } catch { /* ignore */ }
+      };
+
       const timer = window.setTimeout(() => {
         if (!settled) {
           settled = true;
+          cleanupFailed();
           reject(new Error('本地 WebRTC 房间不存在或响应超时'));
         }
       }, 4500);
@@ -840,6 +865,7 @@ export class MultiplayerManager {
             // ignore
           }
         },
+        getBufferedAmount: () => dc.bufferedAmount,
       };
 
       dc.onopen = () => {
@@ -889,6 +915,7 @@ export class MultiplayerManager {
           if (!settled) {
             settled = true;
             window.clearTimeout(timer);
+            cleanupFailed();
             reject(new Error(sig.reason));
           }
         } else if (sig.kind === 'answer') {
@@ -903,14 +930,25 @@ export class MultiplayerManager {
       };
 
       void (async () => {
-        const offer = await pc.createOffer();
-        await pc.setLocalDescription(offer);
-        bc.postMessage({
-          kind: 'offer',
-          from: guestId,
-          to: hostId,
-          sdp: offer,
-        } satisfies LocalSignalMsg);
+        try {
+          const offer = await pc.createOffer();
+          await pc.setLocalDescription(offer);
+          if (!settled) {
+            bc.postMessage({
+              kind: 'offer',
+              from: guestId,
+              to: hostId,
+              sdp: offer,
+            } satisfies LocalSignalMsg);
+          }
+        } catch (err) {
+          if (!settled) {
+            settled = true;
+            window.clearTimeout(timer);
+            cleanupFailed();
+            reject(err instanceof Error ? err : new Error('本地 WebRTC 握手失败'));
+          }
+        }
       })();
     });
   }
@@ -1061,8 +1099,14 @@ export class MultiplayerManager {
     return true;
   }
 
-  private handleMessageFromGuest(peerId: string, msg: NetMessage): void {
+  private isPlainObject(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+  }
+
+  private handleMessageFromGuest(peerId: string, rawMsg: unknown): void {
     if (!this.isHost || !this.lobbyState) return;
+    if (!this.isPlainObject(rawMsg) || typeof rawMsg.type !== 'string') return;
+    const msg = rawMsg as NetMessage;
     const rec = this.guests.get(peerId);
     if (rec) rec.lastSeenMs = Date.now();
 
@@ -1073,11 +1117,14 @@ export class MultiplayerManager {
 
     switch (msg.type) {
       case 'rejoin_req': {
+        if (typeof msg.reconnectToken !== 'string' || typeof msg.nickname !== 'string' ||
+            typeof msg.charId !== 'number' || !Number.isFinite(msg.charId)) return;
+        const safeCarId = typeof msg.carId === 'number' && Number.isFinite(msg.carId) ? msg.carId : undefined;
         if (this.bannedTokens.has(msg.reconnectToken)) {
           rec?.link.send({ type: 'kicked', reason: '你已被房主移出该房间' });
           return;
         }
-        if (this.tryHandleRejoin(peerId, msg.reconnectToken, msg.nickname, msg.charId, msg.carId)) {
+        if (this.tryHandleRejoin(peerId, msg.reconnectToken, msg.nickname, msg.charId, safeCarId)) {
           return;
         }
         // Fallback if slot grace expired: let them join as regular/spectator
@@ -1085,36 +1132,45 @@ export class MultiplayerManager {
           type: 'join_req',
           nickname: msg.nickname,
           charId: msg.charId,
-          carId: msg.carId,
+          carId: safeCarId,
           reconnectToken: msg.reconnectToken,
         });
         break;
       }
 
       case 'join_req': {
-        if (msg.reconnectToken && this.bannedTokens.has(msg.reconnectToken)) {
+        if (typeof msg.nickname !== 'string' || typeof msg.charId !== 'number' || !Number.isFinite(msg.charId)) return;
+        const safeCarId = typeof msg.carId === 'number' && Number.isFinite(msg.carId) ? msg.carId : undefined;
+        const safeToken = typeof msg.reconnectToken === 'string' ? msg.reconnectToken.slice(0, 64) : undefined;
+        if (safeToken && this.bannedTokens.has(safeToken)) {
           rec?.link.send({ type: 'kicked', reason: '你已被房主移出该房间' });
           return;
         }
-        if (msg.reconnectToken && this.tryHandleRejoin(peerId, msg.reconnectToken, msg.nickname, msg.charId, msg.carId)) {
+        if (safeToken && this.tryHandleRejoin(peerId, safeToken, msg.nickname, msg.charId, safeCarId)) {
           return;
         }
-        this.handleGuestJoinReq(peerId, rec, msg);
+        this.handleGuestJoinReq(peerId, rec, {
+          type: 'join_req',
+          nickname: msg.nickname,
+          charId: msg.charId,
+          carId: safeCarId,
+          reconnectToken: safeToken,
+        });
         break;
       }
 
       case 'player_update': {
         const p = this.lobbyState.players.find((x) => x.peerId === peerId);
         if (!p) return;
-        if (msg.charId !== undefined) p.charId = msg.charId;
-        if (msg.carId !== undefined) p.carId = msg.carId;
+        if (typeof msg.charId === 'number' && Number.isFinite(msg.charId)) p.charId = msg.charId;
+        if (typeof msg.carId === 'number' && Number.isFinite(msg.carId)) p.carId = msg.carId;
         if (msg.livery !== undefined) p.livery = normalizeLivery(msg.livery);
         if (msg.accessories !== undefined) p.accessories = normalizeAccessories(msg.accessories);
         if (typeof msg.carLevel === 'number' && Number.isFinite(msg.carLevel)) {
           p.carLevel = Math.max(1, Math.min(4, Math.floor(msg.carLevel)));
         }
-        if (msg.ready !== undefined) p.ready = msg.ready;
-        if (msg.nickname !== undefined && msg.nickname.trim()) {
+        if (typeof msg.ready === 'boolean') p.ready = msg.ready;
+        if (typeof msg.nickname === 'string' && msg.nickname.trim()) {
           p.nickname = msg.nickname.trim().slice(0, 14);
         }
         this.broadcastLobbyState();
@@ -1122,7 +1178,8 @@ export class MultiplayerManager {
       }
 
       case 'lobby_emote': {
-        const cleanText = String(msg.text || '').trim().slice(0, 40);
+        if (typeof msg.text !== 'string') return;
+        const cleanText = msg.text.trim().slice(0, 40);
         if (!cleanText) return;
         this.applyPlayerEmote(peerId, cleanText);
         const outMsg: NetMessage = { type: 'lobby_emote', peerId, text: cleanText };
@@ -1130,7 +1187,6 @@ export class MultiplayerManager {
           g.link.send(outMsg);
         }
         this.broadcastLobbyState();
-        this.onLobbyEmote?.(peerId, cleanText);
         break;
       }
 
@@ -1191,27 +1247,34 @@ export class MultiplayerManager {
       }
 
       case 'kart_state': {
-        const resolvedState =
-          msg.compact && Array.isArray(msg.compact) && msg.compact.length >= 32
-            ? unpackCompactKartTuple(msg.compact)
-            : msg.state;
+        const validCompact = Array.isArray(msg.compact) && msg.compact.length >= 32 &&
+          msg.compact.every(v => typeof v === 'number' && Number.isFinite(v));
+        const resolvedState = validCompact
+          ? unpackCompactKartTuple(msg.compact!)
+          : this.isPlainObject(msg.state) && typeof msg.state.id === 'number' &&
+              Number.isFinite(msg.state.x) && Number.isFinite(msg.state.y) && Number.isFinite(msg.state.z)
+            ? msg.state
+            : undefined;
         if (resolvedState) {
-          this.onGuestKartState?.(peerId, resolvedState, msg.compact);
+          this.onGuestKartState?.(peerId, resolvedState, validCompact ? msg.compact : undefined);
         }
         break;
       }
 
       case 'item_use_req': {
-        this.onItemUseReq?.(peerId, msg.kartId, msg.throwForward, msg.action);
+        if (typeof msg.kartId !== 'number' || !Number.isFinite(msg.kartId)) return;
+        this.onItemUseReq?.(peerId, msg.kartId, typeof msg.throwForward === 'boolean' ? msg.throwForward : undefined, msg.action);
         break;
       }
 
       case 'ping': {
+        if (typeof msg.sentAt !== 'number' || !Number.isFinite(msg.sentAt)) return;
         rec?.link.send({ type: 'pong', sentAt: msg.sentAt, responderTimeMs: Date.now(), rttMs: rec.pingMs });
         break;
       }
 
       case 'pong': {
+        if (typeof msg.sentAt !== 'number' || !Number.isFinite(msg.sentAt)) return;
         if (rec) {
           const rtt = Math.max(1, Math.round(Date.now() - msg.sentAt));
           rec.pingMs = rtt;
@@ -1273,30 +1336,35 @@ export class MultiplayerManager {
     });
   }
 
-  private handleMessageFromHost(msg: NetMessage): void {
+  private handleMessageFromHost(rawMsg: unknown): void {
     if (this.isHost) return;
+    if (!this.isPlainObject(rawMsg) || typeof rawMsg.type !== 'string') return;
+    const msg = rawMsg as NetMessage;
     this.hostLastSeenMs = Date.now();
 
     switch (msg.type) {
       case 'join_reject': {
-        this.pendingJoinReject?.(new Error(msg.reason));
-        this.onError?.(msg.reason);
+        const reason = typeof msg.reason === 'string' ? msg.reason : '无法加入房间';
+        this.pendingJoinReject?.(new Error(reason));
+        this.onError?.(reason);
         this.leaveRoom(false);
         break;
       }
 
       case 'kicked': {
+        const reason = typeof msg.reason === 'string' ? msg.reason : '你已被移出房间';
         this.wasKicked = true;
         this.reconnectAbortToken++;
-        this.pendingJoinReject?.(new Error(msg.reason));
-        this.onError?.(msg.reason);
-        this.onKicked?.(msg.reason);
+        this.pendingJoinReject?.(new Error(reason));
+        this.onError?.(reason);
+        this.onKicked?.(reason);
         this.leaveRoom(false);
-        this.onHostDisconnected?.(msg.reason);
+        this.onHostDisconnected?.(reason);
         break;
       }
 
       case 'lobby_state': {
+        if (!this.isPlainObject(msg.state) || !Array.isArray(msg.state.players)) return;
         this.lobbyState = msg.state;
         this.pendingJoinResolve?.();
         const me = msg.state.players.find((p) => p.peerId === this.localPeerId);
@@ -1309,8 +1377,8 @@ export class MultiplayerManager {
       }
 
       case 'lobby_emote': {
+        if (typeof msg.peerId !== 'string' || typeof msg.text !== 'string') return;
         this.applyPlayerEmote(msg.peerId, msg.text);
-        this.onLobbyEmote?.(msg.peerId, msg.text);
         if (this.lobbyState) {
           this.onLobbyUpdate?.(this.lobbyState);
         }
@@ -1318,34 +1386,42 @@ export class MultiplayerManager {
       }
 
       case 'transfer_host': {
+        if (typeof msg.newHostPeerId !== 'string' || typeof msg.nextHostPeerJsId !== 'string') return;
         void this.handleIncomingHostTransfer(msg.newHostPeerId, msg.nextHostPeerJsId);
         break;
       }
 
       case 'battle_feed': {
+        if (typeof msg.text !== 'string') return;
         this.onBattleFeed?.(msg.text, msg.kind);
         break;
       }
 
       case 'race_prepare': {
+        if (!this.isPlainObject(msg.payload) || typeof msg.payload.trackId !== 'string' || !Array.isArray(msg.payload.slots)) return;
         this.pendingJoinResolve?.();
         this.onRacePrepare?.(msg.payload);
         break;
       }
 
       case 'race_spectate': {
+        if (!this.isPlainObject(msg.payload) || !Array.isArray(msg.karts) || !this.isPlainObject(msg.items)) return;
         this.onRaceSpectate?.(msg);
         break;
       }
 
       case 'race_go': {
+        if (typeof msg.startAtHostMs !== 'number' || !Number.isFinite(msg.startAtHostMs) ||
+            typeof msg.volcanoClock !== 'number' || !Number.isFinite(msg.volcanoClock)) return;
         this.onRaceGo?.(msg.startAtHostMs, msg.volcanoClock);
         break;
       }
 
       case 'world_snapshot': {
+        if (!this.isPlainObject(msg.items) || (!Array.isArray(msg.karts) && !Array.isArray(msg.kartsCompact))) return;
         if ((!msg.karts || msg.karts.length === 0) && msg.kartsCompact && msg.kartsCompact.length > 0) {
-          const unpacked = msg.kartsCompact.map(unpackCompactKartTuple);
+          const validTuples = msg.kartsCompact.filter(t => Array.isArray(t) && t.length >= 32);
+          const unpacked = validTuples.map(unpackCompactKartTuple);
           this.onWorldSnapshot?.({ ...msg, karts: unpacked });
         } else {
           this.onWorldSnapshot?.(msg);
@@ -1354,21 +1430,24 @@ export class MultiplayerManager {
       }
 
       case 'item_effect': {
+        if (!this.isPlainObject(msg.effect) || typeof msg.effect.kind !== 'string') return;
         this.onItemEffect?.(msg.effect);
         break;
       }
 
       case 'race_results': {
+        if (!Array.isArray(msg.results)) return;
         this.onRaceResults?.(msg.results, !!msg.raceEnded);
         break;
       }
 
       case 'return_lobby': {
-        this.onReturnLobby?.(msg.reason);
+        this.onReturnLobby?.(typeof msg.reason === 'string' ? msg.reason : undefined);
         break;
       }
 
       case 'ping': {
+        if (typeof msg.sentAt !== 'number' || !Number.isFinite(msg.sentAt)) return;
         this.hostLink?.send({
           type: 'pong',
           sentAt: msg.sentAt,
@@ -1378,19 +1457,26 @@ export class MultiplayerManager {
       }
 
       case 'pong': {
+        if (typeof msg.sentAt !== 'number' || !Number.isFinite(msg.sentAt) ||
+            typeof msg.responderTimeMs !== 'number' || !Number.isFinite(msg.responderTimeMs)) return;
         const now = Date.now();
         const rtt = Math.max(1, Math.round(now - msg.sentAt));
         this.localPingMs = rtt;
         const estOffset = msg.responderTimeMs - (msg.sentAt + rtt * 0.5);
-        this.hostClockOffsetMs =
-          this.hostClockOffsetMs === 0 ? estOffset : this.hostClockOffsetMs * 0.65 + estOffset * 0.35;
+        this.clockSamples.push({ rtt, offset: estOffset });
+        if (this.clockSamples.length > 8) this.clockSamples.shift();
+        let best = this.clockSamples[0];
+        for (let i = 1; i < this.clockSamples.length; i++) {
+          if (this.clockSamples[i].rtt < best.rtt) best = this.clockSamples[i];
+        }
+        this.hostClockOffsetMs = best.offset;
         this.onPingUpdate?.(rtt);
         break;
       }
 
       case 'host_left': {
         this.wasKicked = true; // Intentional host exit; do not auto-retry reconnect
-        this.handleHostDrop(msg.reason);
+        this.handleHostDrop(typeof msg.reason === 'string' ? msg.reason : '房主已离开房间');
         break;
       }
     }
@@ -1458,12 +1544,8 @@ export class MultiplayerManager {
 
       const timerId = window.setTimeout(() => {
         this.disconnectedSlots.delete(token);
-        if (this.lobbyState && !this.destroyed) {
-          const prevLen = this.lobbyState.players.length;
-          this.lobbyState.players = this.lobbyState.players.filter((p) => p.peerId !== peerId);
-          if (this.lobbyState.players.length !== prevLen) {
-            this.broadcastLobbyState();
-          }
+        if (this.peerToToken.get(peerId) === token) {
+          this.peerToToken.delete(peerId);
         }
       }, REJOIN_GRACE_MS);
 
@@ -1476,6 +1558,8 @@ export class MultiplayerManager {
         carId: droppedPlayer?.carId ?? this.activeRacePayload?.slots[activeSlotIdx]?.carId,
         timerId,
       });
+    } else {
+      this.peerToToken.delete(peerId);
     }
 
     if (this.lobbyState) {
@@ -1576,6 +1660,7 @@ export class MultiplayerManager {
   }
 
   private teardownTransportOnly(): void {
+    this.clockSamples = [];
     if (this.heartbeatTimer !== null) {
       window.clearInterval(this.heartbeatTimer);
       this.heartbeatTimer = null;
@@ -1755,7 +1840,6 @@ export class MultiplayerManager {
         rec.link.send(outMsg);
       }
       this.broadcastLobbyState();
-      this.onLobbyEmote?.(this.localPeerId, cleanText);
     } else {
       this.hostLink?.send({ type: 'lobby_emote', peerId: this.localPeerId, text: cleanText });
     }
@@ -1765,6 +1849,7 @@ export class MultiplayerManager {
     if (!this.isHost || !this.lobbyState || targetPeerId === this.localPeerId) return;
     this.bannedPeerIds.add(targetPeerId);
     const tok = this.peerToToken.get(targetPeerId);
+    this.peerToToken.delete(targetPeerId);
     if (tok) {
       this.bannedTokens.add(tok);
       const entry = this.disconnectedSlots.get(tok);
@@ -1841,9 +1926,11 @@ export class MultiplayerManager {
     }
 
     this.onStatusChange?.('正在移交房主并重连新主机...');
-    await this.reconnectAfterTransfer(nextGuestId, nextHostPeerJsId);
+    const reconnected = await this.reconnectAfterTransfer(nextGuestId, nextHostPeerJsId);
     this.transferInProgress = false;
-    this.onHostTransferred?.(nextHostPeerJsId, false);
+    if (reconnected && !this.destroyed) {
+      this.onHostTransferred?.(nextHostPeerJsId, false);
+    }
   }
 
   private async handleIncomingHostTransfer(newHostPeerId: string, nextHostPeerJsId: string): Promise<void> {
@@ -1912,17 +1999,19 @@ export class MultiplayerManager {
       const nextGuestId = this.generateGuestPeerId();
       this.localPeerId = nextGuestId;
       this.onStatusChange?.('房主已变更，正在连接到新房主...');
-      await this.reconnectAfterTransfer(nextGuestId, nextHostPeerJsId);
+      const reconnected = await this.reconnectAfterTransfer(nextGuestId, nextHostPeerJsId);
       this.transferInProgress = false;
-      this.onHostTransferred?.(nextHostPeerJsId, false);
+      if (reconnected && !this.destroyed) {
+        this.onHostTransferred?.(nextHostPeerJsId, false);
+      }
     }
   }
 
-  private async reconnectAfterTransfer(guestPeerId: string, nextHostPeerJsId: string): Promise<void> {
+  private async reconnectAfterTransfer(guestPeerId: string, nextHostPeerJsId: string): Promise<boolean> {
     const delays = [450, 750, 1100, 1400, 1800];
     for (let i = 0; i < delays.length; i++) {
       await this.sleep(delays[i]);
-      if (this.destroyed || this.wasKicked) return;
+      if (this.destroyed || this.wasKicked) return false;
       try {
         await this.connectToHostAndJoin(
           guestPeerId,
@@ -1937,7 +2026,7 @@ export class MultiplayerManager {
           4500,
           this.usingLocalFallback,
         );
-        return;
+        return true;
       } catch {
         this.teardownTransportOnly();
       }
@@ -1946,6 +2035,7 @@ export class MultiplayerManager {
       this.leaveRoom(false);
       this.onHostDisconnected?.('房主移交后连接新房主失败，已返回联机大厅');
     }
+    return false;
   }
 
   public startOnlineMatch(payload: NetRacePreparePayload): void {
@@ -2011,9 +2101,12 @@ export class MultiplayerManager {
     this.onRaceGo?.(startAtHostMs, volcanoClock);
   }
 
-  private snapshotBacklogged(link: unknown): boolean {
-    const buffered = link as { bufferSize?: number; dataChannel?: { bufferedAmount?: number } };
-    return (buffered.bufferSize ?? 0) > 2 || (buffered.dataChannel?.bufferedAmount ?? 0) > 24 * 1024;
+  private snapshotBacklogged(link: TransportLink): boolean {
+    return link.getBufferedAmount() > 24 * 1024;
+  }
+
+  public shouldSendState(): boolean {
+    return this.isConnected && performance.now() - this.lastStateSentMs >= STATE_SEND_INTERVAL_MS;
   }
 
   public sendGuestKartState(state: NetKartState, force = false, compact?: NetCompactKartTuple): void {
@@ -2250,12 +2343,12 @@ export class MultiplayerManager {
   }
 
   public leaveRoom(notifyPeers = true): void {
-    if (notifyPeers && this.isConnected) {
-      if (this.isHost) {
-        const msg: NetMessage = { type: 'host_left', reason: '房主已退出房间，已安全返回联机大厅' };
-        for (const rec of this.guests.values()) {
-          rec.link.send(msg);
-        }
+    const outgoingLinks: TransportLink[] = [];
+    if (notifyPeers && this.isConnected && this.isHost) {
+      const msg: NetMessage = { type: 'host_left', reason: '房主已退出房间，已安全返回联机大厅' };
+      for (const rec of this.guests.values()) {
+        rec.link.send(msg);
+        outgoingLinks.push(rec.link);
       }
     }
     const prevCode = this.roomCode;
@@ -2272,6 +2365,7 @@ export class MultiplayerManager {
     this.usingLocalFallback = false;
     this.lobbyState = null;
     this.hostClockOffsetMs = 0;
+    this.clockSamples = [];
     this.localPingMs = 0;
     this.awaitingRaceGo = false;
     this.loadedPeers.clear();
@@ -2293,10 +2387,32 @@ export class MultiplayerManager {
       this.clearReconnectToken(prevCode);
     }
 
-    this.teardownTransportOnly();
-  }
+    if (outgoingLinks.length > 0) {
+      const oldConns = [...this.localRtcConns.values()];
+      const oldBc = this.localSignalBc;
+      const oldPeer = this.peer;
+      this.guests.clear();
+      this.peerJsConns.clear();
+      this.localRtcConns.clear();
+      this.localSignalBc = null;
+      this.peer = null;
+      if (this.heartbeatTimer !== null) {
+        window.clearInterval(this.heartbeatTimer);
+        this.heartbeatTimer = null;
+      }
+      this.pendingJoinResolve = null;
+      this.pendingJoinReject = null;
+      window.setTimeout(() => {
+        for (const link of outgoingLinks) link.close();
+        for (const pc of oldConns) {
+          try { pc.close(); } catch { /* ignore */ }
+        }
+        try { oldBc?.close(); } catch { /* ignore */ }
+        try { oldPeer?.destroy(); } catch { /* ignore */ }
+      }, 100);
+      return;
+    }
 
-  public getGuestPing(peerId: string): number {
-    return this.guests.get(peerId)?.pingMs ?? 0;
+    this.teardownTransportOnly();
   }
 }

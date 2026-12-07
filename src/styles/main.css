@@ -1271,9 +1271,6 @@ button:disabled {
   0% { opacity: 0.36; }
   100% { opacity: 0; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .hud-lightning-flash.active { animation-duration: 0.11s; }
-}
 
 .hud-nameplates {
   position: absolute;
@@ -3443,6 +3440,9 @@ dialog h1 {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+  .hud-lightning-flash.active {
+    animation-duration: 0.11s !important;
+  }
 }
 
 .track-setup,
@@ -4484,4 +4484,18 @@ body[data-race-edition='mk2'] .btn-hud-pause {
 .track-preview-panel.track-preview-mk2 #track-preview-img {
   border-radius: 9px;
   object-fit: contain;
+}
+
+@media (pointer: coarse) {
+  .hud-spectator,
+  .hud-timer-box,
+  .hud-ping,
+  .hud-minimap-box,
+  .hud-item-slot,
+  .hud-finish-countdown,
+  .speedo,
+  .tc-btn {
+    backdrop-filter: none;
+    background: rgba(11, 22, 52, 0.92);
+  }
 }

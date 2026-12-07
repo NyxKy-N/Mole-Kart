@@ -479,6 +479,8 @@ interface SavedValue { original: string; last: string }
 
 export class Localization {
   private language: Language = 'zh-CN';
+  private started = false;
+  private observing = false;
   private readonly content = new WeakMap<Node, SavedValue>();
   private readonly attributes = new WeakMap<Element, Map<string, SavedValue>>();
   private readonly observer = new MutationObserver(records => {
@@ -489,16 +491,35 @@ export class Localization {
   });
 
   start(language: Language): void {
+    this.started = true;
     this.apply(language);
+  }
+
+  private ensureObserving(): void {
+    if (!this.started || this.observing) return;
+    this.observing = true;
     this.observer.observe(document.body, {
       subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: attributes,
     });
   }
 
+  private stopObserving(): void {
+    if (!this.observing) return;
+    this.observing = false;
+    this.observer.disconnect();
+  }
+
   apply(language: Language): void {
+    const previous = this.language;
     this.language = language;
     document.documentElement.lang = language;
-    this.scan(document.body);
+    if (language === 'zh-CN') {
+      this.stopObserving();
+      if (previous !== 'zh-CN') this.scan(document.body);
+    } else {
+      this.scan(document.body);
+      this.ensureObserving();
+    }
     document.title = language === 'en' ? 'Mole Kart Web' : '摩尔卡丁车 Web 版 — Mole Kart';
   }
 

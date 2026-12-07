@@ -66,6 +66,15 @@ function addFactoryAccessRamp(visual: THREE.Group, collision: THREE.Group): void
       }
     }
   });
+  for (let i = 0; i < surfaces.length; i++) {
+    if (!materials[i]) {
+      materials[i] = new THREE.MeshStandardMaterial({
+        color: i === 0 ? 0x626b75 : 0x4b535c,
+        roughness: 0.85,
+        side: THREE.DoubleSide,
+      });
+    }
+  }
   const quad = (a: number[], b: number[], c: number[], d: number[], side: boolean) => {
     geometry.addGroup(vertices.length / 3, 6, side ? 1 : 0);
     for (const point of [a, b, d, b, c, d]) {
@@ -112,7 +121,7 @@ function placeVolcanoReversePads(meta: TrackMeta, collision: THREE.Group): void 
 
   for (const pad of meta.speedUps) {
     const source = new THREE.Vector3(...pad.pos);
-    const { tangentX, tangentZ } = graph.projectPosition(source.x, source.z);
+    const { tangentX, tangentZ } = graph.projectPosition(source.x, source.z, source.y);
     const forward = new THREE.Vector3(tangentX, 0, tangentZ);
     const across = new THREE.Vector3(tangentZ, 0, -tangentX);
     let sawGap = false;
@@ -127,7 +136,7 @@ function placeVolcanoReversePads(meta: TrackMeta, collision: THREE.Group): void 
       const center = probe.addScaledVector(forward, -1.7);
       center.y = roadY(center.x, y, center.z) ?? y;
       const takeoff = center.clone().addScaledVector(forward, 0.55);
-      const launch = graph.getLookaheadTarget(graph.projectPosition(takeoff.x, takeoff.z).edgeIndex,
+      const launch = graph.getLookaheadTarget(graph.projectPosition(takeoff.x, takeoff.z, center.y).edgeIndex,
         takeoff.x, takeoff.z, 20, 0, false);
       const direction = new THREE.Vector3(launch.x - takeoff.x, 0, launch.z - takeoff.z).normalize();
       const bounds: [number, number, number] = [Math.abs(across.x) * 23 + Math.abs(forward.x) * 2.4, 1.2,
@@ -191,7 +200,7 @@ export function placeReversePads(meta: TrackMeta, visual: THREE.Group, collision
     }
   }
   const moves = anchors.map(anchor => {
-    const { tangentX, tangentZ } = graph.projectPosition(anchor.x, anchor.z);
+    const { tangentX, tangentZ } = graph.projectPosition(anchor.x, anchor.z, anchor.y);
     const tangent = new THREE.Vector3(tangentX, 0, tangentZ);
     // Keep mushroom pads on their fixed caps. Move other pads slightly toward
     // the incoming kart so the reversed ramp has a usable entry on the road.
@@ -210,12 +219,6 @@ export function placeReversePads(meta: TrackMeta, visual: THREE.Group, collision
           break;
         }
       }
-    }
-    // These bridges span open water/air. The original ramp is on the
-    // receiving deck in reverse; a small offset still leaves it across the gap.
-    if (course === 'maple' && Math.abs(anchor.z - 134) < 3 && Math.abs(mirror * anchor.x + 17) < 5) {
-      target.set(mirror * -68.5, anchor.y, 134);
-      tangent.set(mirror, 0, 0);
     }
     if (course === 'factory' && Math.abs(anchor.z - 202) < 4 && Math.abs(mirror * anchor.x + 8) < 3) {
       target.set(mirror * -54, anchor.y, 179);

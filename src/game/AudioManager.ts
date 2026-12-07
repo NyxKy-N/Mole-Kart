@@ -68,11 +68,10 @@ export class AudioManager {
   private driftTail: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
   private driftCueGeneration = 0;
   private driftCue: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
-  private drillLoading = false;
   private drillVolume = 0;
-  private drillGeneration = 0;
   private drillSource: AudioBufferSourceNode | null = null;
   private drillGain: GainNode | null = null;
+  private onVisibilityChange: (() => void) | null = null;
 
   private engineOsc: OscillatorNode | null = null;
   private engineOsc2: OscillatorNode | null = null;
@@ -103,7 +102,17 @@ export class AudioManager {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
-        this.settings = { ...this.settings, ...JSON.parse(saved) };
+        const parsed = JSON.parse(saved) as Partial<AudioSettings> | null;
+        if (parsed && typeof parsed === 'object') {
+          const clampVol = (v: unknown, fallback: number) =>
+            typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : fallback;
+          this.settings = {
+            masterVolume: clampVol(parsed.masterVolume, this.settings.masterVolume),
+            bgmVolume: clampVol(parsed.bgmVolume, this.settings.bgmVolume),
+            sfxVolume: clampVol(parsed.sfxVolume, this.settings.sfxVolume),
+            muted: typeof parsed.muted === 'boolean' ? parsed.muted : this.settings.muted,
+          };
+        }
       }
     } catch {
       // ignore storage errors
@@ -152,9 +161,21 @@ export class AudioManager {
       this.sfxGain.connect(this.masterGain);
       this.masterGain.connect(this.ctx.destination);
       this.applyVolumes();
+      if (typeof document !== 'undefined' && !this.onVisibilityChange) {
+        this.onVisibilityChange = () => {
+          if (document.visibilityState === 'visible' && this.ctx) {
+            const state = this.ctx.state as string;
+            if (state === 'suspended' || state === 'interrupted') {
+              void this.ctx.resume().catch(() => undefined);
+            }
+          }
+        };
+        document.addEventListener('visibilitychange', this.onVisibilityChange);
+      }
     }
-    if (this.ctx.state === 'suspended') {
-      void this.ctx.resume();
+    const state = this.ctx.state as string;
+    if (state === 'suspended' || state === 'interrupted') {
+      void this.ctx.resume().catch(() => undefined);
     }
   }
 
@@ -261,15 +282,15 @@ export class AudioManager {
         oldFade.gain.cancelScheduledValues(now);
         oldFade.gain.setValueAtTime(oldFade.gain.value, now);
         oldFade.gain.linearRampToValueAtTime(0, now + fadeSec);
-        oldSrc.stop(now + fadeSec + 0.02);
-        window.setTimeout(() => {
+        oldSrc.onended = () => {
           try {
             oldSrc.disconnect();
             oldFade.disconnect();
           } catch {
             // ignore
           }
-        }, Math.ceil((fadeSec + 0.08) * 1000));
+        };
+        this.stopSourceSafe(oldSrc, now + fadeSec + 0.02);
         return;
       } catch {
         // fall through to immediate stop
@@ -301,13 +322,13 @@ export class AudioManager {
     }
 
     const gen = ++this.bgmGeneration;
-    this.currentBgmId = key;
     this.unlock();
 
     const buf = await this.loadBuffer(key);
-    if (!buf || !this.ctx || !this.bgmGain || this.currentBgmId !== key || this.bgmGeneration !== gen) {
+    if (!buf || !this.ctx || !this.bgmGain || this.bgmGeneration !== gen) {
       return;
     }
+    this.currentBgmId = key;
 
     this.fadeOutCurrentBgmSource(0.22);
 
@@ -367,6 +388,15 @@ export class AudioManager {
   dispose(): void {
     this.stopBgm();
     this.stopEngine();
+    if (typeof document !== 'undefined' && this.onVisibilityChange) {
+      document.removeEventListener('visibilitychange', this.onVisibilityChange);
+      this.onVisibilityChange = null;
+    }
+    this.bufferCache.clear();
+    this.loadingPromises.clear();
+    this.motorBands.clear();
+    this.treadBuffers.clear();
+    this.variants.clear();
     const context = this.ctx;
     this.ctx = null;
     if (context && context.state !== 'closed') void context.close().catch(() => undefined);
@@ -403,12 +433,22 @@ export class AudioManager {
     }
   }
 
+  private stopSourceSafe(source: AudioScheduledSourceNode | null | undefined, when?: number): void {
+    if (!source) return;
+    try {
+      if (when !== undefined) source.stop(when);
+      else source.stop();
+    } catch {
+      // ignore already-stopped or invalid-state errors
+    }
+  }
+
   private stopDriftTail(): void {
     if (!this.driftTail || !this.ctx) return;
     const { source, gain } = this.driftTail;
     const t = this.ctx.currentTime;
     gain.gain.setTargetAtTime(0, t, 0.012);
-    source.stop(t + 0.06);
+    this.stopSourceSafe(source, t + 0.06);
     this.driftTail = null;
   }
 
@@ -460,7 +500,7 @@ export class AudioManager {
     const { source, gain } = this.driftCue;
     const t = this.ctx.currentTime;
     gain.gain.setTargetAtTime(0, t, 0.012);
-    source.stop(t + 0.06);
+    this.stopSourceSafe(source, t + 0.06);
     this.driftCue = null;
   }
 
@@ -503,31 +543,24 @@ export class AudioManager {
     if (volume === this.drillVolume) return;
     this.drillVolume = volume;
     if (volume === 0) {
-      this.drillGeneration++;
       if (this.drillSource && this.drillGain && this.ctx) {
         const now = this.ctx.currentTime;
         this.drillGain.gain.cancelScheduledValues(now);
         this.drillGain.gain.setTargetAtTime(0, now, 0.012);
-        this.drillSource.stop(now + 0.055);
+        this.stopSourceSafe(this.drillSource, now + 0.055);
       }
       this.drillSource = null;
       this.drillGain = null;
     } else if (this.drillGain && this.ctx) {
       this.drillGain.gain.setTargetAtTime(volume * 0.18, this.ctx.currentTime, 0.04);
-    } else if (!this.drillLoading) {
-      void this.startDrill(this.drillGeneration);
+    } else {
+      this.startDrill();
     }
   }
 
-  private async startDrill(generation: number): Promise<void> {
-    this.drillLoading = true;
+  private startDrill(): void {
     this.unlock();
     const buffer = this.ctx ? this.treadBuffer(this.ctx, 'drill') : null;
-    this.drillLoading = false;
-    if (generation !== this.drillGeneration) {
-      if (this.drillVolume > 0) void this.startDrill(this.drillGeneration);
-      return;
-    }
     if (!buffer || !this.ctx || !this.sfxGain || !this.drillVolume) return;
     const source = this.ctx.createBufferSource();
     source.buffer = buffer;
@@ -735,8 +768,16 @@ export class AudioManager {
   }
 
   setEngineVehicle(car: CarInfo, edition: GameEdition): void {
+    const editionChanged = this.engineEdition !== edition;
     this.engineEdition = edition;
     this.timbre = engineTimbre(car);
+    if (!this.engineActive || !this.ctx) return;
+    if (editionChanged) {
+      this.startSampledEngine();
+    } else if (this.sampledTone) {
+      this.sampledTone.frequency.setTargetAtTime(this.timbre.formant, this.ctx.currentTime, 0.04);
+      this.sampledTone.gain.setTargetAtTime(this.timbre.color * 12, this.ctx.currentTime, 0.04);
+    }
   }
 
   private startSampledEngine(): void {
@@ -849,7 +890,7 @@ export class AudioManager {
     this.setDrillVolume(0);
     this.stopSampledEngine();
     if (this.nitro) {
-      this.nitro.source.stop();
+      this.stopSourceSafe(this.nitro.source);
       this.nitro.source.disconnect();
       this.nitro.gain.disconnect();
       this.nitro = undefined;

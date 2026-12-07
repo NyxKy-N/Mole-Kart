@@ -75,14 +75,19 @@ export class AssetLoader {
   public chapters: ChapterLevelConfig[] = [];
   public chapterArcs: ChapterArcConfig[] = [];
 
-  private kartCache = new Map<string, GLTF>();
+  private kartCache = new Map<string, Promise<GLTF>>();
   private charCache = new Map<string, Promise<GLTF>>();
-  private propCache = new Map<string, GLTF>();
+  private propCache = new Map<string, Promise<GLTF>>();
   private placementModels = new Map<string, Promise<THREE.Group>>();
-  private loadPlacementSource = cacheTrackMeshSources(url => this.loadGLTF(url));
+  private loadPlacementSource = cacheTrackMeshSources(
+    url => this.loadGLTF(url),
+    gltf => this.disposeObject3D(gltf.scene),
+  );
   private trackCache = new Map<string, LoadedTrack>();
+  private trackLoads = new Map<string, Promise<LoadedTrack>>();
   private raceTrackSources = new Map<string, Promise<{ meta: TrackMeta; layout?: TrackPlacementLayout; digest: string }>>();
   private sharedItemBoxMaterials = new Map<string, THREE.MeshStandardMaterial>();
+  private textureCache = new Map<string, THREE.Texture>();
   private flameGeo: THREE.LatheGeometry | null = null;
   private maxAnisotropy = 4;
 
@@ -137,20 +142,23 @@ export class AssetLoader {
     return clone(await template) as THREE.Group;
   }
 
-  async getKartGltf(carKey: string): Promise<GLTF> {
-    let gltf = this.kartCache.get(carKey);
-    if (!gltf) {
-      gltf = await this.loadGLTF(`assets/models/karts/${carKey}.glb`);
-      this.kartCache.set(carKey, gltf);
+  getKartGltf(carKey: string): Promise<GLTF> {
+    let request = this.kartCache.get(carKey);
+    if (!request) {
+      request = this.loadGLTF(`assets/models/karts/${carKey}.glb`).catch(error => {
+        if (this.kartCache.get(carKey) === request) this.kartCache.delete(carKey);
+        throw error;
+      });
+      this.kartCache.set(carKey, request);
     }
-    return gltf;
+    return request;
   }
 
   getCharGltf(charKey: string): Promise<GLTF> {
     let request = this.charCache.get(charKey);
     if (!request) {
       request = this.loadGLTF(`assets/models/characters/${charKey}.glb?v=5`).catch(error => {
-        this.charCache.delete(charKey);
+        if (this.charCache.get(charKey) === request) this.charCache.delete(charKey);
         throw error;
       });
       this.charCache.set(charKey, request);
@@ -158,13 +166,16 @@ export class AssetLoader {
     return request;
   }
 
-  async getPropGltf(propFile: string): Promise<GLTF> {
-    let gltf = this.propCache.get(propFile);
-    if (!gltf) {
-      gltf = await this.loadGLTF(`assets/models/props/${propFile}.glb`);
-      this.propCache.set(propFile, gltf);
+  getPropGltf(propFile: string): Promise<GLTF> {
+    let request = this.propCache.get(propFile);
+    if (!request) {
+      request = this.loadGLTF(`assets/models/props/${propFile}.glb`).catch(error => {
+        if (this.propCache.get(propFile) === request) this.propCache.delete(propFile);
+        throw error;
+      });
+      this.propCache.set(propFile, request);
     }
-    return gltf;
+    return request;
   }
 
   public getSharedItemBoxMaterial(sourceMat?: THREE.Material): THREE.MeshStandardMaterial {
@@ -252,6 +263,7 @@ export class AssetLoader {
     if (bodyMesh) {
       const bm = bodyMesh as THREE.Mesh;
       bm.geometry = bm.geometry.clone();
+      bm.userData.ownedGeometry = true;
       bm.geometry.computeBoundingBox();
       const bb = bm.geometry.boundingBox;
       if (bb) {
@@ -435,7 +447,7 @@ export class AssetLoader {
     // Exhaust flames in chassisGroup local space
     chassisGroup.updateMatrixWorld(true);
     const flameGeo = this.getFlameGeometry();
-    const flameMatL = new THREE.MeshBasicMaterial({
+    const flameMat = new THREE.MeshBasicMaterial({
       color: 0x33b5ff,
       vertexColors: true,
       transparent: true,
@@ -443,9 +455,8 @@ export class AssetLoader {
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
-    const flameMatR = flameMatL.clone();
-    const flameL = new THREE.Mesh(flameGeo, flameMatL);
-    const flameR = new THREE.Mesh(flameGeo, flameMatR);
+    const flameL = new THREE.Mesh(flameGeo, flameMat);
+    const flameR = new THREE.Mesh(flameGeo, flameMat);
     flameL.visible = false;
     flameR.visible = false;
 
@@ -686,6 +697,16 @@ export class AssetLoader {
       onProgress?.(1.0);
       return cached;
     }
+    if (useCache) {
+      const existingLoad = this.trackLoads.get(cacheKey);
+      if (existingLoad) {
+        const result = await existingLoad;
+        onProgress?.(1.0);
+        return result;
+      }
+    }
+
+    const loadTask = (async (): Promise<LoadedTrack> => {
 
     onProgress?.(0.05);
     const configTrack = this.config.tracks.find(track => track.id === trackId);
@@ -756,6 +777,8 @@ export class AssetLoader {
     if (placements !== 'clean') await installTrackCreatures(meta, visGltf.scene, colGltf.scene, url => this.loadGLTF(url));
 
     const seenMaps = new Set<THREE.Texture>();
+    const convertedMatCache = new Map<string, THREE.MeshBasicMaterial>();
+    const replacedSourceMats = new Set<THREE.Material>();
 
     visGltf.scene.traverse((obj) => {
       const variant = /^(forward|reverse)__/.exec(obj.name);
@@ -779,6 +802,12 @@ export class AssetLoader {
           const converted = rawMats.map((m) => {
             if (!(m instanceof THREE.MeshStandardMaterial || m instanceof THREE.MeshBasicMaterial)) {
               return m;
+            }
+            const convKey = `${m.uuid}:${Number(hasVertexColors)}`;
+            const existingConv = convertedMatCache.get(convKey);
+            if (existingConv) {
+              replacedSourceMats.add(m);
+              return existingConv;
             }
             const extras = (m.userData ?? {}) as {
               shader?: string;
@@ -807,7 +836,7 @@ export class AssetLoader {
                 }
               }
             }
-            return new THREE.MeshBasicMaterial({
+            const basicMat = new THREE.MeshBasicMaterial({
               name: m.name,
               color: m.color ? m.color.clone() : new THREE.Color(0xffffff),
               map,
@@ -821,6 +850,9 @@ export class AssetLoader {
               depthWrite: !isAlpha,
               blending: isAdditive ? THREE.AdditiveBlending : THREE.NormalBlending,
             });
+            convertedMatCache.set(convKey, basicMat);
+            replacedSourceMats.add(m);
+            return basicMat;
           });
           mesh.material = Array.isArray(mesh.material) ? converted : converted[0];
           return;
@@ -929,6 +961,19 @@ export class AssetLoader {
       }
     });
 
+    // Dispose replaced GLTF source materials no longer referenced by any visual mesh
+    if (replacedSourceMats.size > 0) {
+      visGltf.scene.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh) {
+          const ms = Array.isArray((obj as THREE.Mesh).material)
+            ? (obj as THREE.Mesh).material as THREE.Material[]
+            : [(obj as THREE.Mesh).material as THREE.Material];
+          for (const m of ms) replacedSourceMats.delete(m);
+        }
+      });
+      for (const m of replacedSourceMats) m.dispose();
+    }
+
     // Load Skybox if present
     let skyboxTex: THREE.CubeTexture | null = null;
     const sb = meta.renderSettings?.skybox;
@@ -963,18 +1008,29 @@ export class AssetLoader {
     if (!useCache) { onProgress?.(1); return loaded; }
     this.trackCache.set(cacheKey, loaded);
     if (this.trackCache.size > MAX_CACHED_TRACKS) {
-      const oldestKey = this.trackCache.keys().next().value;
-      if (oldestKey !== undefined) {
-        const evicted = this.trackCache.get(oldestKey);
-        this.trackCache.delete(oldestKey);
-        if (evicted) {
-          this.disposeTrackData(evicted);
-        }
+      for (const [candidateKey, candidate] of this.trackCache) {
+        if (candidateKey === cacheKey || candidate.visualScene.parent) continue;
+        this.trackCache.delete(candidateKey);
+        this.disposeTrackData(candidate);
+        if (this.trackCache.size <= MAX_CACHED_TRACKS) break;
       }
     }
 
     onProgress?.(1.0);
     return loaded;
+    })();
+
+    if (useCache) {
+      this.trackLoads.set(cacheKey, loadTask);
+      try {
+        return await loadTask;
+      } finally {
+        if (this.trackLoads.get(cacheKey) === loadTask) {
+          this.trackLoads.delete(cacheKey);
+        }
+      }
+    }
+    return loadTask;
   }
 
   public disposeTrackData(track: LoadedTrack): void {
@@ -1013,7 +1069,11 @@ export class AssetLoader {
     const geometries = new Set<THREE.BufferGeometry>();
     const materials = new Set<THREE.Material>();
     const textures = new Set<THREE.Texture>();
+    const skeletons = new Set<THREE.Skeleton>();
     root.traverse((obj) => {
+      if ((obj as THREE.SkinnedMesh).isSkinnedMesh && (obj as THREE.SkinnedMesh).skeleton) {
+        skeletons.add((obj as THREE.SkinnedMesh).skeleton);
+      }
       if ((obj as THREE.Mesh).isMesh && !obj.userData.sharedPlacementGeometry) {
         const mesh = obj as THREE.Mesh;
         if (mesh.geometry) geometries.add(mesh.geometry);
@@ -1024,17 +1084,51 @@ export class AssetLoader {
           const std = mat as THREE.MeshStandardMaterial;
           if (std.map) textures.add(std.map);
           if (std.emissiveMap) textures.add(std.emissiveMap);
+          if (std.normalMap) textures.add(std.normalMap);
+          if (std.roughnessMap) textures.add(std.roughnessMap);
+          if (std.metalnessMap) textures.add(std.metalnessMap);
+          if (std.aoMap) textures.add(std.aoMap);
+          if (std.bumpMap) textures.add(std.bumpMap);
+          if (std.alphaMap) textures.add(std.alphaMap);
+          if (std.lightMap) textures.add(std.lightMap);
+          if (std.envMap) textures.add(std.envMap);
         }
       }
     });
+    skeletons.forEach((s) => s.dispose());
     textures.forEach((t) => t.dispose());
     materials.forEach((m) => m.dispose());
-    geometries.forEach((g) => g.dispose());
+    geometries.forEach((g) => {
+      delete (g as THREE.BufferGeometry & { boundsTree?: MeshBVH }).boundsTree;
+      g.dispose();
+    });
   }
 
   loadTexture(url: string): THREE.Texture {
-    const t = this.texLoader.load(url);
-    t.colorSpace = THREE.SRGBColorSpace;
-    return t;
+    const key = url.startsWith('http') || url.startsWith('data:') || url.startsWith('blob:')
+      ? url
+      : this.asset(url);
+    let tex = this.textureCache.get(key);
+    if (!tex) {
+      tex = this.texLoader.load(key);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      this.textureCache.set(key, tex);
+    }
+    return tex;
+  }
+
+  public dispose(): void {
+    for (const [key, track] of this.trackCache) {
+      if (!track.visualScene.parent) {
+        this.disposeTrackData(track);
+        this.trackCache.delete(key);
+      }
+    }
+    this.textureCache.forEach((t) => t.dispose());
+    this.textureCache.clear();
+    this.sharedItemBoxMaterials.forEach((m) => m.dispose());
+    this.sharedItemBoxMaterials.clear();
+    this.flameGeo?.dispose();
+    this.flameGeo = null;
   }
 }

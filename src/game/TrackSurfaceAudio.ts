@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import { MeshBVH } from 'three-mesh-bvh';
 import { isGlacierTrack, type SurfaceType } from '../types';
 import type { KartEntity } from './KartPhysics';
-import type { TrackCollision } from './TrackCollision';
+import type { GroundHit, TrackCollision } from './TrackCollision';
 
 export type TireSurface = 'sand' | 'grass' | 'dirt' | 'mud' | 'stone' | 'gravel' | 'asphalt' | 'ice' | 'snow' | 'water' | 'wood' | 'metal';
 export interface TireContact { material: TireSurface; weight: number; depth: number }
@@ -39,6 +40,7 @@ export function tireSurfaceForMaterial(material: string, trackId: string): TireS
 interface SoundMesh {
   mesh: THREE.Mesh;
   bounds: THREE.Box3;
+  normalMatrix: THREE.Matrix3;
   materials: (TireSurface | null)[];
 }
 
@@ -48,13 +50,11 @@ export class TrackSurfaceAudio {
   private readonly down = new THREE.Vector3(0, -1, 0);
   private readonly normal = new THREE.Vector3();
   private readonly hits: THREE.Intersection[] = [];
-  private readonly normalMatrix = new THREE.Matrix3();
-  private lastSampleAt = -Infinity;
-  private lastSurface?: SurfaceType;
-  private lastProfile: TireSurface | null = null;
+  private readonly groundHit: GroundHit = { hit: false, y: -999, surface: 'air', normal: new THREE.Vector3(0, 1, 0) };
   private lastContactAt = -Infinity;
   private contactSurface: SurfaceType = 'air';
   private contacts: TireContact[] = [];
+  private readonly contactBySurface = new Map<TireSurface, TireContact>();
   private readonly wheel = new THREE.Vector3();
   private readonly zeroContacts: TireContact[] = [];
 
@@ -64,23 +64,21 @@ export class TrackSurfaceAudio {
       if (!(obj instanceof THREE.Mesh)) return;
       const materials = [obj.material].flat().map(material => tireSurfaceForMaterial(material.name, trackId));
       if (!materials.some(Boolean)) return;
+      const posAttr = obj.geometry.getAttribute('position');
+      if (!posAttr || posAttr.count < 3) return;
+      const geom = obj.geometry as THREE.BufferGeometry & { boundsTree?: MeshBVH };
+      if (!geom.boundsTree) {
+        try {
+          geom.boundsTree = new MeshBVH(geom);
+        } catch {
+          // keep standard raycast fallback for non-indexed/degenerate geometry
+        }
+      }
       obj.geometry.computeBoundingBox();
       const bounds = obj.geometry.boundingBox!.clone().applyMatrix4(obj.matrixWorld);
-      this.groundMeshes.push({ mesh: obj, bounds, materials });
+      const normalMatrix = new THREE.Matrix3().getNormalMatrix(obj.matrixWorld);
+      this.groundMeshes.push({ mesh: obj, bounds, normalMatrix, materials });
     });
-  }
-
-  sample(pos: THREE.Vector3, surface: SurfaceType, now: number): TireSurface | null {
-    if (surface !== 'road' && surface !== 'offroad' && surface !== 'boost') {
-      this.lastSurface = undefined;
-      return surface === 'water_shallow' ? 'water' : null;
-    }
-    if (surface === this.lastSurface && now - this.lastSampleAt < 75) return this.lastProfile;
-
-    this.lastSampleAt = now;
-    this.lastSurface = surface;
-    this.lastProfile = this.materialAt(pos, surface);
-    return this.lastProfile;
   }
 
   sampleContacts(kart: KartEntity, collision: TrackCollision, now: number): readonly TireContact[] {
@@ -91,13 +89,12 @@ export class TrackSurfaceAudio {
     if (this.contactSurface === kart.surface && now - this.lastContactAt < 82) return this.contacts;
     this.lastContactAt = now;
     this.contactSurface = kart.surface;
-    const wheels = [...kart.visual.frontWheels.slice(0, 2), ...kart.visual.rearWheels.slice(0, 2)];
-    const materials = new Map<TireSurface, TireContact>();
+    this.contactBySurface.clear();
     const touch = (x: number, z: number) => {
       const base = kart.pos;
       const expected = base.y - ((x - base.x) * kart.groundNormal.x + (z - base.z) * kart.groundNormal.z) /
         Math.max(0.55, kart.groundNormal.y);
-      const hit = collision.raycastGround(x, expected - 0.65, z, 2);
+      const hit = collision.raycastGround(x, expected - 0.65, z, 2, 1.65, this.groundHit);
       if (!hit.hit || Math.abs(hit.y - expected) > 0.8) return;
       if (hit.surface !== 'road' && hit.surface !== 'boost' && hit.surface !== 'offroad' && hit.surface !== 'water_shallow') return;
       this.wheel.set(x, hit.y, z);
@@ -107,18 +104,29 @@ export class TrackSurfaceAudio {
         const underneath = collision.raycastRoadColumn(x, z, hit.y - 0.4);
         depth = underneath.hit && underneath.y <= hit.y ? Math.min(1, (hit.y - underneath.y) / 1.1) : 0.48;
       } else if (floor === 'dirt' && kart.surface === 'water_shallow') floor = 'mud';
-      const previous = materials.get(floor);
+      const previous = this.contactBySurface.get(floor);
       if (previous) { previous.weight++; previous.depth = Math.max(previous.depth, depth); }
-      else materials.set(floor, { material: floor, weight: 1, depth });
+      else this.contactBySurface.set(floor, { material: floor, weight: 1, depth });
     };
-    for (const wheel of wheels) {
-      wheel.getWorldPosition(this.wheel);
+    const frontCount = Math.min(2, kart.visual.frontWheels.length);
+    for (let i = 0; i < frontCount; i++) {
+      kart.visual.frontWheels[i].getWorldPosition(this.wheel);
       if (Math.hypot(this.wheel.x - kart.pos.x, this.wheel.z - kart.pos.z) < 3.4) touch(this.wheel.x, this.wheel.z);
     }
-    if (!materials.size) touch(kart.pos.x, kart.pos.z);
-    const total = [...materials.values()].reduce((sum, contact) => sum + contact.weight, 0);
-    this.contacts = [...materials.values()];
-    for (const contact of this.contacts) contact.weight /= Math.max(1, total);
+    const rearCount = Math.min(2, kart.visual.rearWheels.length);
+    for (let i = 0; i < rearCount; i++) {
+      kart.visual.rearWheels[i].getWorldPosition(this.wheel);
+      if (Math.hypot(this.wheel.x - kart.pos.x, this.wheel.z - kart.pos.z) < 3.4) touch(this.wheel.x, this.wheel.z);
+    }
+    if (!this.contactBySurface.size) touch(kart.pos.x, kart.pos.z);
+    this.contacts.length = 0;
+    let total = 0;
+    for (const contact of this.contactBySurface.values()) {
+      total += contact.weight;
+      this.contacts.push(contact);
+    }
+    const invTotal = 1 / Math.max(1, total);
+    for (let i = 0; i < this.contacts.length; i++) this.contacts[i].weight *= invTotal;
     return this.contacts;
   }
 
@@ -127,20 +135,22 @@ export class TrackSurfaceAudio {
     this.ray.ray.origin.set(pos.x, pos.y + tolerance, pos.z);
     this.ray.ray.direction.copy(this.down);
     this.ray.far = 2 * tolerance;
+    (this.ray as THREE.Raycaster & { firstHitOnly: boolean }).firstHitOnly = false;
     let bestDistance = Infinity;
     let profile: TireSurface | null = null;
-    for (const { mesh, bounds, materials } of this.groundMeshes) {
+    for (let i = 0; i < this.groundMeshes.length; i++) {
+      const { mesh, bounds, normalMatrix, materials } = this.groundMeshes[i];
       if (pos.x < bounds.min.x || pos.x > bounds.max.x || pos.z < bounds.min.z || pos.z > bounds.max.z ||
         pos.y + tolerance < bounds.min.y || pos.y - tolerance > bounds.max.y) continue;
       this.hits.length = 0;
       this.ray.intersectObject(mesh, false, this.hits);
-      for (const hit of this.hits) {
+      for (let h = 0; h < this.hits.length; h++) {
+        const hit = this.hits[h];
         if (!hit.face) continue;
         const material = materials[hit.face.materialIndex];
         const distance = Math.abs(hit.point.y - pos.y);
         if (!material || distance >= bestDistance) continue;
-        this.normalMatrix.getNormalMatrix(mesh.matrixWorld);
-        if (this.normal.copy(hit.face.normal).applyNormalMatrix(this.normalMatrix).y < 0.45) continue;
+        if (this.normal.copy(hit.face.normal).applyNormalMatrix(normalMatrix).y < 0.45) continue;
         bestDistance = distance;
         profile = material;
       }

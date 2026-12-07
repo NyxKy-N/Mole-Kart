@@ -32,7 +32,11 @@ export class ModelThumbnails {
 
   async get(asset: string) {
     const existing = this.urls.get(asset);
-    if (existing) return existing;
+    if (existing) {
+      this.urls.delete(asset);
+      this.urls.set(asset, existing);
+      return existing;
+    }
     const url = new URL(`assets/models/${asset}.glb`, this.assetBase);
     const key = new URL(url);
     key.searchParams.set('thumbnail', CACHE);
@@ -44,7 +48,7 @@ export class ModelThumbnails {
     }
     const objectUrl = URL.createObjectURL(blob);
     this.urls.set(asset, objectUrl);
-    if (this.urls.size > 96) {
+    if (this.urls.size > 160) {
       const [oldAsset, oldUrl] = this.urls.entries().next().value!;
       this.urls.delete(oldAsset);
       URL.revokeObjectURL(oldUrl);

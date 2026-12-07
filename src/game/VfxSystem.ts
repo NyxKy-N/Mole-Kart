@@ -45,6 +45,7 @@ export class VfxSystem {
   private trailRight = new THREE.Vector3();
 
   private particles: Particle[] = [];
+  private poolCursor = 0;
   private activePoolLimit = QUALITY_POOL_CAP.high;
   private skidmarksEnabled = true;
   private terrainParticlesEnabled = true;
@@ -57,18 +58,19 @@ export class VfxSystem {
   private readonly chargeGlow = makeChargeGlow();
   private readonly driftCharges: DriftChargeVfx[] = [];
   private readonly effectMaps = new Map<string, THREE.Texture>();
+  private readonly ownedEffectTextures: THREE.Texture[] = [];
   private readonly sprites = new Set<THREE.Material>();
-  private readonly driftSmoke = this.sprite('drift', 0xdbcabd, 0.25);
-  private readonly driftIce = this.tintSprite(this.driftSmoke, 0xc3ebff);
-  private readonly driftDirt = this.tintSprite(this.driftSmoke, 0xca9964);
-  private readonly driftGrass = this.tintSprite(this.driftSmoke, 0xc6ce9f);
-  private readonly driftSand = this.tintSprite(this.driftSmoke, 0xf6d492);
-  private readonly driftSpray = this.tintSprite(this.driftSmoke, 0xc0eaff);
+  private readonly driftSmoke: THREE.MeshBasicMaterial;
+  private readonly driftIce: THREE.MeshBasicMaterial;
+  private readonly driftDirt: THREE.MeshBasicMaterial;
+  private readonly driftGrass: THREE.MeshBasicMaterial;
+  private readonly driftSand: THREE.MeshBasicMaterial;
+  private readonly driftSpray: THREE.MeshBasicMaterial;
   private readonly wheelContact = new THREE.Vector3();
-  private readonly volcanoSmoke = this.makeVolcanoSmoke();
+  private readonly volcanoSmoke: THREE.MeshBasicMaterial[];
   private readonly exhaustMaterial = createExhaustMaterial();
   private readonly exhaust: ExhaustTrail[] = [];
-  private readonly speedStreak = this.sprite('speedy', 0xdff6ff, 0.62, true);
+  private readonly speedStreak: THREE.MeshBasicMaterial;
   private readonly waves: { root: THREE.Object3D; material: THREE.MeshBasicMaterial; life: number }[] = [];
   private readonly impactGeometry = new THREE.RingGeometry(0.82, 1, 32).rotateX(-Math.PI / 2);
   private readonly impacts: { mesh: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>; life: number }[] = [];
@@ -116,7 +118,7 @@ export class VfxSystem {
     opacity: 0.56,
     depthWrite: false,
   });
-  private readonly inkBurst = this.tintSprite(this.driftSmoke, 0x271644);
+  private readonly inkBurst: THREE.MeshBasicMaterial;
   private icePuffMat = new THREE.MeshBasicMaterial({
     color: 0xbfe9ff,
     transparent: true,
@@ -165,7 +167,16 @@ export class VfxSystem {
   private tmpColor = new THREE.Color();
   private tmpEmissive = new THREE.Color();
 
-  constructor(scene: THREE.Scene, loader: AssetLoader, kartCount: number) {
+  constructor(scene: THREE.Scene, private readonly loader: AssetLoader, kartCount: number) {
+    this.driftSmoke = this.sprite('drift', 0xdbcabd, 0.25);
+    this.driftIce = this.tintSprite(this.driftSmoke, 0xc3ebff);
+    this.driftDirt = this.tintSprite(this.driftSmoke, 0xca9964);
+    this.driftGrass = this.tintSprite(this.driftSmoke, 0xc6ce9f);
+    this.driftSand = this.tintSprite(this.driftSmoke, 0xf6d492);
+    this.driftSpray = this.tintSprite(this.driftSmoke, 0xc0eaff);
+    this.volcanoSmoke = this.makeVolcanoSmoke();
+    this.speedStreak = this.sprite('speedy', 0xdff6ff, 0.62, true);
+    this.inkBurst = this.tintSprite(this.driftSmoke, 0x271644);
     void loader.loadPropClone('prop_sphere').then(source => {
       if (!this.disposed) this.waveSource = source;
     }).catch(() => { /* Keep the fallback sphere if the asset cannot load. */ });
@@ -265,7 +276,7 @@ export class VfxSystem {
   }
 
   private sprite(name: string, color: number, opacity: number, additive = false): THREE.MeshBasicMaterial {
-    const map = new THREE.TextureLoader().load(`assets/ui/effects_texture_${name}.png`);
+    const map = this.loader.loadTexture(`assets/ui/effects_texture_${name}.png`);
     map.colorSpace = THREE.SRGBColorSpace;
     this.effectMaps.set(name, map);
     const material = new THREE.MeshBasicMaterial({
@@ -297,6 +308,7 @@ export class VfxSystem {
     }
     const map = new THREE.CanvasTexture(canvas);
     this.effectMaps.set('volcanoSmoke', map);
+    this.ownedEffectTextures.push(map);
     return [0.09, 0.22, 0.41, 0.62].map(opacity => {
       const smoke = new THREE.MeshBasicMaterial({
         map, opacity, color: 0x38343a, transparent: true, depthWrite: false,
@@ -371,19 +383,24 @@ export class VfxSystem {
     const limit = Math.min(this.activePoolLimit, this.particles.length);
     if (limit <= 0) return;
 
-    let slot = this.particles[0];
+    let chosenIdx = this.poolCursor % limit;
+    let slot = this.particles[chosenIdx];
     let minLife = Infinity;
-    for (let i = 0; i < limit; i++) {
-      const p = this.particles[i];
+    for (let step = 0; step < limit; step++) {
+      const idx = (this.poolCursor + step) % limit;
+      const p = this.particles[idx];
       if (!p.active) {
         slot = p;
+        chosenIdx = idx;
         break;
       }
       if (p.life < minLife) {
         minLife = p.life;
         slot = p;
+        chosenIdx = idx;
       }
     }
+    this.poolCursor = (chosenIdx + 1) % limit;
     slot.active = true;
     slot.life = life;
     slot.maxLife = life;
@@ -805,6 +822,13 @@ export class VfxSystem {
       const rightX = Math.cos(k.renderYaw);
       const rightZ = -Math.sin(k.renderYaw);
 
+      while (this.tireTrails.length <= i * 2 + 1) {
+        this.tireTrails.push({
+          left: new THREE.Vector3(),
+          right: new THREE.Vector3(),
+          active: false,
+        });
+      }
       if (this.skidmarksEnabled && k.drifting && k.grounded && k.respawnBlinkTimer <= 0 && Math.abs(k.forwardSpeed) > 8) {
         const scale = k.scaleBigTimer > 0 ? 1.45 : k.scaleSmallTimer > 0 ? 0.65 : 1;
         this.updateTireTrail(i * 2, k, -0.62 * scale, scale);
@@ -1058,7 +1082,9 @@ export class VfxSystem {
     for (const trail of this.exhaust) trail.dispose();
     this.exhaustMaterial.map?.dispose();
     this.exhaustMaterial.dispose();
-    for (const map of this.effectMaps.values()) map.dispose();
+    for (const tex of this.ownedEffectTextures) tex.dispose();
+    this.ownedEffectTextures.length = 0;
+    this.effectMaps.clear();
     for (const material of this.sprites) material.dispose();
     for (const wave of this.waves) {
       wave.material.dispose();

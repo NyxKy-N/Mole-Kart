@@ -3468,7 +3468,12 @@ export class GameEngine {
         cockpit.driverGroup.visible = false;
       }
       try {
-        this.ultraRenderer.render(this.camera, this.karts, this.getCameraTargetKart(), this.collision);
+        const observer = this.getCameraTargetKart();
+        const cinematic = this.canSkipIntro;
+        const nextFocus = cinematic && observer && this.raceIntro ? this.raceIntro.upcomingShadowFocus(
+          this.raceIntro.seconds - (this.isOnline ? this.countdownTimer - ONLINE_COUNTDOWN_SECONDS - .35 : this.introTimer),
+          observer.renderPos) : undefined;
+        this.ultraRenderer.render(this.camera, this.karts, observer, this.collision, this.graph, cinematic, nextFocus);
       } finally {
         if (cockpit) {
           cockpit.root.visible = kartWasVisible ?? true;

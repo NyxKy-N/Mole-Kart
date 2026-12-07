@@ -2880,7 +2880,7 @@ export class UIManager {
     if (qSel) qSel.value = prefs.quality;
     (document.getElementById('set-race-intro') as HTMLSelectElement).value = prefs.raceIntro;
     document.getElementById('set-ultra-options')?.classList.toggle('hidden', prefs.quality !== 'ultra');
-    for (const key of ['shadows', 'reflections', 'post'] as const) {
+    for (const key of ['shadows', 'reflections', 'post', 'antialiasing', 'waterReflections', 'extendedShadows'] as const) {
       (document.getElementById(`set-ultra-${key}`) as HTMLInputElement).checked = prefs.ultra[key];
     }
     const fpsChk = document.getElementById('set-fps') as HTMLInputElement | null;
@@ -3634,7 +3634,7 @@ export class UIManager {
         this.engine.introMode = value;
       }
     });
-    for (const key of ['shadows', 'reflections', 'post'] as const) {
+    for (const key of ['shadows', 'reflections', 'post', 'antialiasing', 'waterReflections', 'extendedShadows'] as const) {
       document.getElementById(`set-ultra-${key}`)?.addEventListener('change', event => {
         const checked = (event.currentTarget as HTMLInputElement).checked;
         const prefs = this.storage.getPreferences();

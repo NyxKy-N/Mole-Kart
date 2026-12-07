@@ -126,4 +126,12 @@ export class RaceIntro {
     camera.updateProjectionMatrix();
     return true;
   }
+
+  upcomingShadowFocus(elapsed: number, start: THREE.Vector3): THREE.Vector3 | undefined {
+    if (elapsed < 0 || elapsed > this.seconds) return;
+    for (let i = 0; i < this.shots.length; i++) {
+      elapsed -= this.shots[i].seconds;
+      if (elapsed < 0) return elapsed >= -.46 ? this.shots[i + 1]?.from.look ?? start : undefined;
+    }
+  }
 }

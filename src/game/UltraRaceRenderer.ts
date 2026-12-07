@@ -3,19 +3,29 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
+import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { LoadedTrack } from '../assets/AssetLoader';
 import type { KartEntity } from './KartPhysics';
 import type { TrackCollision } from './TrackCollision';
+import type { RaceGraph } from './RaceGraph';
 import { RACE_PRESENTATION, type MaterialDetail } from './RacePresentationProfiles';
+import { ShadowWindow, useBlendedShadows } from './UltraShadows';
+import { UltraWater } from './UltraWater';
 
 export interface UltraOptions {
   shadows: boolean;
   reflections: boolean;
   post: boolean;
+  antialiasing: boolean;
+  waterReflections: boolean;
+  extendedShadows: boolean;
 }
 
-export const DEFAULT_ULTRA_OPTIONS: UltraOptions = { shadows: true, reflections: true, post: true };
+export const DEFAULT_ULTRA_OPTIONS: UltraOptions = {
+  shadows: true, reflections: true, post: true, antialiasing: true, waterReflections: true, extendedShadows: true,
+};
 
 const PRESERVE = /sky(?:box|sphere|dome|[-_ ]?star)|(?:^|\s)(?:portsky|sky-sky01|sky-standard_21)(?:\s|$)|water|river|glass|smoke|cloud|sunflare|speed.?speed|star_\d|shadow|halo|banner|decal|checker|marking|guide|sign|flag|(?:^|_)ui_/i;
 const EMITTER = /magma|lava|coral|crystal|lamp|aqua-shortcuts|vent|brake-lights/i;
@@ -80,6 +90,9 @@ const FINISH = {
 
 export class UltraRaceRenderer {
   private readonly sun = new THREE.DirectionalLight();
+  private readonly distantSun = new THREE.DirectionalLight(0xffffff, 0);
+  private readonly nearShadow: ShadowWindow;
+  private readonly farShadow: ShadowWindow;
   private readonly sky = new THREE.HemisphereLight();
   private readonly accent = new THREE.PointLight(0xffcc88, 55, 27, 2);
   private readonly group = new THREE.Group();
@@ -87,13 +100,19 @@ export class UltraRaceRenderer {
   private readonly swaps: { mesh: THREE.Mesh; original: THREE.Mesh['material']; cast: boolean; receive: boolean }[] = [];
   private readonly kartShadows = new Map<THREE.Mesh, boolean>();
   private readonly materials = new Set<THREE.Material>();
-  private readonly casters: { mesh: THREE.Mesh; bounds: THREE.Box3 }[] = [];
+  private readonly textureSettings = new Map<THREE.Texture, { anisotropy: number; minFilter: THREE.MinificationTextureFilter; generateMipmaps: boolean }>();
   private readonly lightAnchors: THREE.Vector3[] = [];
   private readonly hiddenForShadows: THREE.Light[] = [];
   private composer?: EffectComposer;
   private renderPass?: RenderPass;
   private finish?: ShaderPass;
   private output?: OutputPass;
+  private edgePass?: SMAAPass | ShaderPass;
+  private aaMode: 'direct' | 'off' | 'msaa' | 'smaa' | 'fxaa' = 'direct';
+  private readonly nativeAA: boolean;
+  private readonly halfFloat: boolean;
+  private readonly multisamples: number;
+  private water?: UltraWater;
   private reflection?: THREE.WebGLRenderTarget;
   private track?: LoadedTrack;
   private priorFog?: THREE.Scene['fog'];
@@ -102,18 +121,28 @@ export class UltraRaceRenderer {
   private readonly contactMaterial: THREE.MeshBasicMaterial;
   private readonly contacts: THREE.Mesh[] = [];
   private readonly shadowOffset = new THREE.Vector3();
-  private readonly lastShadowCenter = new THREE.Vector3(Infinity, Infinity, Infinity);
-  private lastShadowFrame = -Infinity;
+  private readonly focus = new THREE.Vector3();
+  private readonly nearCenter = new THREE.Vector3();
+  private readonly farCenter = new THREE.Vector3();
+  private readonly cameraDirection = new THREE.Vector3();
+  private readonly previousEye = new THREE.Vector3(Infinity, Infinity, Infinity);
+  private readonly previousDirection = new THREE.Vector3();
   private frame = 0;
   private width = 1;
   private height = 1;
   private readonly softwareRenderer: boolean;
 
   constructor(private readonly renderer: THREE.WebGLRenderer, private readonly scene: THREE.Scene) {
-    const gl = renderer.getContext();
+    const gl = renderer.getContext() as WebGL2RenderingContext;
     const debug = gl.getExtension('WEBGL_debug_renderer_info');
     this.softwareRenderer = Boolean(debug && /swiftshader|llvmpipe|software|warp/i.test(
       gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)));
+    this.nativeAA = gl.getContextAttributes()?.antialias ?? false;
+    this.halfFloat = renderer.extensions.has('EXT_color_buffer_float');
+    const colorSamples = gl.getInternalformatParameter(gl.RENDERBUFFER, this.halfFloat ? gl.RGBA16F : gl.RGBA8, gl.SAMPLES) as Int32Array;
+    const depthSamples = gl.getInternalformatParameter(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, gl.SAMPLES) as Int32Array;
+    this.multisamples = Array.from(colorSamples ?? []).find(samples => samples <= (this.softwareRenderer ? 2 : 4) &&
+      samples > 1 && (depthSamples?.includes(samples) ?? false)) ?? 0;
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 32;
     const ctx = canvas.getContext('2d')!;
@@ -125,15 +154,9 @@ export class UltraRaceRenderer {
     ctx.fillRect(0, 0, 32, 32);
     this.contactMaterial = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true,
       opacity: .67, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 });
-    const shadow = this.sun.shadow;
-    shadow.mapSize.setScalar(this.softwareRenderer ? 512 : 1024);
-    Object.assign(shadow.camera, { left: -39, right: 39, top: 39, bottom: -39, near: .5, far: 185 });
-    shadow.camera.updateProjectionMatrix();
-    shadow.bias = -.00023;
-    shadow.normalBias = .15;
-    shadow.radius = 3;
-    shadow.autoUpdate = false;
-    this.group.add(this.sun, this.sun.target, this.sky, this.accent);
+    this.nearShadow = new ShadowWindow(this.sun, 36, this.softwareRenderer ? 512 : 1536, 185, 1);
+    this.farShadow = new ShadowWindow(this.distantSun, 102, this.softwareRenderer ? 384 : 768, 285, .74);
+    this.group.add(this.sun, this.sun.target, this.distantSun, this.distantSun.target, this.sky, this.accent);
   }
 
   configure(track: LoadedTrack | null, enabled: boolean, options: UltraOptions): void {
@@ -145,18 +168,21 @@ export class UltraRaceRenderer {
       this.attach(next);
     }
     if (!this.track) return;
-    this.options = { ...options };
+    const rebuildPost = options.post !== this.options.post || options.antialiasing !== this.options.antialiasing;
+    this.options = { ...DEFAULT_ULTRA_OPTIONS, ...options };
     this.renderer.shadowMap.enabled = options.shadows;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.sun.castShadow = options.shadows;
+    this.distantSun.castShadow = options.shadows && options.extendedShadows;
     this.sun.shadow.needsUpdate = true;
-    if (!options.shadows) {
-      this.sun.shadow.map?.dispose();
-      this.sun.shadow.map = null;
-    }
+    this.distantSun.shadow.needsUpdate = this.distantSun.castShadow;
+    if (!options.shadows) this.nearShadow.release();
+    if (!this.distantSun.castShadow) this.farShadow.release();
+    this.water?.configure(this.options.waterReflections);
+    this.configureTextureFiltering(this.options.antialiasing);
     if (options.reflections && !this.reflection) this.setupReflection(this.track);
     if (!options.reflections) this.disposeReflection();
-    if (!options.post) this.disposePost();
+    if (rebuildPost) this.disposePost();
   }
 
   private attach(track: LoadedTrack): void {
@@ -186,6 +212,7 @@ export class UltraRaceRenderer {
       }
     }
     this.scene.add(this.group);
+    const water = this.water = new UltraWater(track, this.softwareRenderer);
     track.visualScene.updateMatrixWorld(true);
     const conversions = new Map<THREE.Material, Map<MaterialDetail, THREE.Material>>();
     track.visualScene.traverse(object => {
@@ -195,6 +222,15 @@ export class UltraRaceRenderer {
       const source = Array.isArray(original) ? original : [original];
       const label = `${mesh.name} ${mesh.parent?.name ?? ''} ${mesh.userData.name ?? ''} ${source.map(mat => mat.name).join(' ')}`.toLowerCase();
       const kind = surfaceDetail(label, profile.details);
+      water.registerScenery(mesh, label);
+      for (const material of source) {
+        const map = (material as THREE.MeshBasicMaterial).map;
+        if (map && !material.transparent && (!PRESERVE.test(label) || /road.*marking|path-edge|checker/.test(label)) &&
+          !(map instanceof THREE.CompressedTexture) &&
+          !this.textureSettings.has(map)) {
+          this.textureSettings.set(map, { anisotropy: map.anisotropy, minFilter: map.minFilter, generateMipmaps: map.generateMipmaps });
+        }
+      }
       if (this.lightAnchors.length < 36 && (profile.landmarkObject.test(label) || EMITTER.test(label))) {
         mesh.geometry.computeBoundingSphere();
         const bounds = mesh.geometry.boundingSphere;
@@ -202,19 +238,10 @@ export class UltraRaceRenderer {
       }
       const materials = source.map(material => {
         const name = `${mesh.name} ${material.name}`;
-        if (kind === 'water' && !/foun|waterup|additive|glass|flow|water-20/i.test(name) &&
-          material instanceof THREE.MeshBasicMaterial && material.map && material.blending !== THREE.AdditiveBlending) {
-          const water = material.clone();
-          water.onBeforeCompile = shader => {
-            shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
-              #include <map_fragment>
-              float ripple=sin(vMapUv.x*139.0+sin(vMapUv.y*103.0)*1.5+vMapUv.y*117.0);
-              diffuseColor.rgb *= .99 + ripple*.065;
-              diffuseColor.rgb += vec3(.007,.017,.024)*max(ripple,0.0);
-            `);
-          };
-          this.materials.add(water);
-          return water;
+        const waterMaterial = water.material(mesh, material);
+        if (waterMaterial) {
+          this.materials.add(waterMaterial);
+          return waterMaterial;
         }
         if (!(material instanceof THREE.MeshBasicMaterial || material instanceof THREE.MeshStandardMaterial) ||
           material.transparent || material.blending === THREE.AdditiveBlending || PRESERVE.test(name)) return material;
@@ -230,6 +257,7 @@ export class UltraRaceRenderer {
           alphaMap: material.alphaMap, fog: material.fog, depthWrite: material.depthWrite,
           polygonOffset: material.polygonOffset, polygonOffsetFactor: material.polygonOffsetFactor,
           polygonOffsetUnits: material.polygonOffsetUnits, roughness, metalness, envMapIntensity: .34 });
+        useBlendedShadows(lit);
         if (mesh.geometry.hasAttribute('uv') && material.map) {
           if (!this.textures.has(kind)) this.textures.set(kind, bumpTexture(kind));
           lit.bumpMap = this.textures.get(kind)!;
@@ -247,13 +275,9 @@ export class UltraRaceRenderer {
       this.swaps.push({ mesh, original, cast: mesh.castShadow, receive: mesh.receiveShadow });
       mesh.material = Array.isArray(original) ? materials : materials[0];
       mesh.receiveShadow = materials.some(material => material instanceof THREE.MeshStandardMaterial);
-      mesh.castShadow = false;
-      if (STRUCTURE.test(label) && !PRESERVE.test(label)) {
-        mesh.geometry.computeBoundingBox();
-        if (mesh.geometry.boundingBox) this.casters.push({
-          mesh, bounds: mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld),
-        });
-      }
+      // Frustum culling occurs independently in each shadow camera. Avoid changing
+      // caster eligibility with distance, which made entire shadows appear at once.
+      mesh.castShadow = STRUCTURE.test(label) && !PRESERVE.test(label);
     });
   }
 
@@ -276,6 +300,19 @@ export class UltraRaceRenderer {
     this.reflection = undefined;
   }
 
+  private configureTextureFiltering(enabled: boolean): void {
+    const limit = this.renderer.capabilities.getMaxAnisotropy();
+    for (const [texture, original] of this.textureSettings) {
+      const anisotropy = enabled ? Math.max(original.anisotropy, Math.min(16, limit)) : original.anisotropy;
+      const minFilter = enabled ? THREE.LinearMipmapLinearFilter : original.minFilter;
+      const generateMipmaps = enabled || original.generateMipmaps;
+      if (texture.anisotropy === anisotropy && texture.minFilter === minFilter &&
+        texture.generateMipmaps === generateMipmaps) continue;
+      Object.assign(texture, { anisotropy, minFilter, generateMipmaps });
+      texture.needsUpdate = true;
+    }
+  }
+
   resize(width: number, height: number): void {
     const scale = Math.min(1, (this.softwareRenderer ? 840 : 1440) / Math.max(1, width),
       (this.softwareRenderer ? 480 : 900) / Math.max(1, height));
@@ -283,40 +320,45 @@ export class UltraRaceRenderer {
     this.height = Math.max(1, Math.round(height * scale));
     this.composer?.setSize(this.width, this.height);
     this.finish?.uniforms.pixel.value.set(1 / this.width, 1 / this.height);
+    if (this.edgePass instanceof ShaderPass) this.edgePass.uniforms.resolution.value.set(1 / this.width, 1 / this.height);
   }
 
   private disposePost(): void {
     this.composer?.dispose();
     this.finish?.dispose();
     this.output?.dispose();
+    this.edgePass?.dispose();
     this.composer = undefined;
     this.finish = undefined;
     this.output = undefined;
     this.renderPass = undefined;
+    this.edgePass = undefined;
   }
 
-  private updateLights(camera: THREE.Camera, hero: KartEntity | undefined): void {
-    const center = this.sun.target.position;
-    const cadence = this.softwareRenderer ? 16 : 6;
-    if (this.frame - this.lastShadowFrame >= cadence || !Number.isFinite(this.lastShadowCenter.x)) {
-      const focus = hero && hero.renderPos.distanceToSquared(camera.position) < 70 ** 2 ? hero.renderPos : camera.position;
-      // Snap the shadow window to reduce shimmer during camera movement.
-      center.set(Math.round(focus.x / 2) * 2, Math.round(focus.y / 2) * 2, Math.round(focus.z / 2) * 2);
-      if (center.distanceToSquared(this.lastShadowCenter) >= 1 || this.frame - this.lastShadowFrame >= cadence * 2) {
-        this.lastShadowCenter.copy(center);
-        this.sun.position.copy(center).add(this.shadowOffset);
-        for (const candidate of this.casters) {
-          candidate.mesh.castShadow = this.options.shadows && candidate.mesh.visible &&
-            candidate.bounds.distanceToPoint(center) < (this.softwareRenderer ? 29 : 44);
-        }
-        this.sun.shadow.needsUpdate = this.options.shadows;
-        this.lastShadowFrame = this.frame;
-      }
+  private updateLights(camera: THREE.PerspectiveCamera, hero: KartEntity | undefined, graph: RaceGraph | undefined,
+    cinematic: boolean, now: number, nextFocus?: THREE.Vector3): void {
+    camera.getWorldDirection(this.cameraDirection);
+    this.focus.copy(camera.position).addScaledVector(this.cameraDirection, 19);
+    this.nearCenter.copy(this.focus);
+    this.farCenter.copy(this.focus).addScaledVector(this.cameraDirection, 18);
+    if (!cinematic && hero && graph && hero.renderPos.distanceToSquared(camera.position) < 42 ** 2) {
+      const distance = Math.min(33, 6 + Math.max(0, hero.forwardSpeed) * .61);
+      const roadAhead = graph.getMainLoopPointAtS(hero.trackS + distance).pos;
+      this.nearCenter.copy(hero.renderPos).lerp(roadAhead, .48);
+      this.farCenter.copy(hero.renderPos).lerp(roadAhead, .95).addScaledVector(this.cameraDirection, 16);
+      this.focus.copy(hero.renderPos);
     }
+    const cut = this.previousEye.distanceToSquared(camera.position) > 24 ** 2 ||
+      this.previousDirection.dot(this.cameraDirection) < .57;
+    this.previousEye.copy(camera.position);
+    this.previousDirection.copy(this.cameraDirection);
+    if (nextFocus && nextFocus.distanceToSquared(this.farCenter) < 144 ** 2) this.farCenter.lerp(nextFocus, .5);
+    this.nearShadow.update(this.nearCenter, this.shadowOffset, now, this.softwareRenderer ? 86 : 32, cut);
+    this.farShadow.update(this.farCenter, this.shadowOffset, now, this.softwareRenderer ? 220 : 125, cut);
     let nearest: THREE.Vector3 | undefined;
     let nearestDistance = 35 ** 2;
     for (const point of this.lightAnchors) {
-      const distance = point.distanceToSquared(center);
+      const distance = point.distanceToSquared(this.focus);
       if (distance < nearestDistance) { nearest = point; nearestDistance = distance; }
     }
     this.accent.visible = !!nearest;
@@ -351,48 +393,73 @@ export class UltraRaceRenderer {
   }
 
   render(camera: THREE.PerspectiveCamera, karts: readonly KartEntity[], hero: KartEntity | undefined,
-    collision: TrackCollision): void {
+    collision: TrackCollision, graph?: RaceGraph, cinematic = false, nextFocus?: THREE.Vector3): void {
     if (!this.track) { this.renderer.render(this.scene, camera); return; }
     this.frame++;
-    this.updateLights(camera, hero);
+    const now = performance.now();
+    this.updateLights(camera, hero, graph, cinematic, now, nextFocus);
+    this.water?.update(this.renderer, this.scene, camera, now);
     for (const kart of karts) {
       kart.visual.root.traverse(object => {
         const mesh = object as THREE.Mesh;
         if (!mesh.isMesh || (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).some(mat => mat.transparent)) return;
         if (!this.kartShadows.has(mesh)) this.kartShadows.set(mesh, mesh.castShadow);
-        mesh.castShadow = this.options.shadows && kart.renderPos.distanceToSquared(this.lastShadowCenter) < 60 ** 2;
+        mesh.castShadow = this.options.shadows;
       });
     }
     if (this.options.shadows) {
       if (this.frame % 2 === 0 || !this.contacts.length) this.updateContacts(karts, collision, camera);
     } else for (const contact of this.contacts) contact.visible = false;
-    if (!this.options.post) { this.renderer.render(this.scene, camera); return; }
+    if (!this.options.post && this.options.antialiasing && this.nativeAA) {
+      this.aaMode = 'direct';
+      this.renderer.render(this.scene, camera);
+      return;
+    }
     if (!this.composer) {
-      this.composer = new EffectComposer(this.renderer);
+      const samples = this.options.antialiasing ? this.multisamples : 0;
+      const target = new THREE.WebGLRenderTarget(this.width, this.height, {
+        type: this.halfFloat ? THREE.HalfFloatType : THREE.UnsignedByteType, samples,
+      });
+      this.composer = new EffectComposer(this.renderer, target);
+      // Only the scene render needs multisampling. Full-screen passes have no geometry edges.
+      this.composer.renderTarget1.samples = 0;
       this.composer.setPixelRatio(1);
       this.renderPass = new RenderPass(this.scene, camera);
-      this.finish = new ShaderPass(FINISH);
       this.output = new OutputPass();
       this.composer.addPass(this.renderPass);
-      this.composer.addPass(this.finish);
+      this.aaMode = !this.options.antialiasing ? 'off' : samples ? 'msaa' : this.halfFloat ? 'smaa' : 'fxaa';
+      if (this.aaMode === 'smaa' || this.aaMode === 'fxaa') {
+        this.edgePass = this.aaMode === 'smaa' ? new SMAAPass(this.width, this.height) : new ShaderPass(FXAAShader);
+        if (this.edgePass instanceof ShaderPass) this.edgePass.uniforms.resolution.value.set(1 / this.width, 1 / this.height);
+        this.composer.addPass(this.edgePass);
+      }
+      if (this.options.post) {
+        this.finish = new ShaderPass(FINISH);
+        this.finish.uniforms.pixel.value.set(1 / this.width, 1 / this.height);
+        this.composer.addPass(this.finish);
+      }
       this.composer.addPass(this.output);
       this.composer.setSize(this.width, this.height);
-      this.finish.uniforms.pixel.value.set(1 / this.width, 1 / this.height);
     }
+    // The composer alternates read/write targets on passes that swap.
+    // RenderPass always writes into readBuffer.
+    if (this.aaMode === 'msaa' && this.composer.readBuffer.samples === 0) this.composer.swapBuffers();
     this.composer.render();
   }
 
   detach(): void {
     this.disposeReflection();
     this.disposePost();
+    this.water?.dispose();
+    this.water = undefined;
     this.track = undefined;
     if (this.priorFog !== undefined) this.scene.fog = this.priorFog;
     this.priorFog = undefined;
     this.group.removeFromParent();
     this.renderer.shadowMap.enabled = false;
-    this.sun.shadow.map?.dispose();
-    this.sun.shadow.map = null;
-    this.lastShadowCenter.set(Infinity, Infinity, Infinity);
+    this.nearShadow.release();
+    this.farShadow.release();
+    this.previousEye.setScalar(Infinity);
     for (const light of this.hiddenForShadows.splice(0)) light.visible = true;
     for (const { mesh, original, cast, receive } of this.swaps.splice(0)) {
       mesh.material = original;
@@ -401,7 +468,8 @@ export class UltraRaceRenderer {
     }
     for (const [mesh, cast] of this.kartShadows) mesh.castShadow = cast;
     this.kartShadows.clear();
-    this.casters.length = 0;
+    this.configureTextureFiltering(false);
+    this.textureSettings.clear();
     this.lightAnchors.length = 0;
     for (const contact of this.contacts) contact.visible = false;
     for (const material of this.materials) material.dispose();

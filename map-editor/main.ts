@@ -9,7 +9,7 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { AssetLoader, type LoadedTrack } from '../src/assets/AssetLoader';
 import {
   aimTrackRamp, buildPlacementStartingGrid, buildTrackPlacement, canonicalTrackPlacement, createPlacementGroundSampler, createPlacementMaterials,
-  parseTrackPlacementLayout, MODEL_SCALE_LIMITS, MODEL_TRANSFORM_LIMITS, PLACEMENT_LIMITS,
+  parseTrackPlacementLayout, BOOST_DEFAULTS, BOOST_LIMITS, MODEL_SCALE_LIMITS, MODEL_TRANSFORM_LIMITS, PLACEMENT_LIMITS,
   trackPlacementView, type PlacedTrackPart, type PlacedTrackStart, type TrackPlacementLayout,
 } from '../src/assets/TrackPlacementLayout';
 import { animateSolidRampTexture } from '../src/assets/TrackRamps';
@@ -37,9 +37,23 @@ const status = byId('status');
 const toolButtons = [...document.querySelectorAll<HTMLButtonElement>('button[data-tool]')];
 const fields = [...document.querySelectorAll<HTMLInputElement>('input[data-part]')];
 type Tool = 'select' | 'landing' | 'start' | PlacedTrackPart['kind'];
-type Field = 'yaw' | 'scale' | keyof typeof PLACEMENT_LIMITS | keyof typeof MODEL_TRANSFORM_LIMITS;
-const limits = { ...PLACEMENT_LIMITS, ...MODEL_TRANSFORM_LIMITS, yaw: [0, 360], scale: MODEL_SCALE_LIMITS };
+type Field = 'yaw' | 'scale' | keyof typeof PLACEMENT_LIMITS | keyof typeof MODEL_TRANSFORM_LIMITS | keyof typeof BOOST_LIMITS;
+const limits = { ...PLACEMENT_LIMITS, ...MODEL_TRANSFORM_LIMITS, ...BOOST_LIMITS, yaw: [0, 360], scale: MODEL_SCALE_LIMITS };
 const fieldLimits = (field: Field) => limits[field];
+const commonModels = ['scenery/farm-tree', 'scenery/cavern-boulder', 'scenery/wooden-crate',
+  'scenery/wooden-barrel', 'track-actors/cow', 'track-actors/horse'].map(asset => {
+  const control = document.createElement('button');
+  control.type = 'button';
+  control.textContent = placementModelName(asset);
+  control.setAttribute('aria-pressed', 'false');
+  control.addEventListener('click', () => {
+    placementAsset = asset;
+    setTool('model');
+    message(`点击地面摆放「${control.textContent}」。`);
+  });
+  byId('common-models').append(control);
+  return { asset, control };
+});
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
@@ -71,7 +85,8 @@ const collisionMaterial = new THREE.LineBasicMaterial({ color: 0xffc264, transpa
 let modelSolids: TrackPlacedSolid[] = [];
 let selectedBlocker: string | undefined;
 const solidInput = byId<HTMLInputElement>('model-solid');
-const rampHidden = byId<HTMLInputElement>('ramp-hidden');
+const deckHidden = byId<HTMLInputElement>('deck-hidden');
+const boostJump = byId<HTMLInputElement>('boost-jump');
 const mats = createPlacementMaterials();
 const loader = new AssetLoader(new URL('../', document.baseURI));
 loader.setMaxAnisotropy(renderer.capabilities.getMaxAnisotropy());
@@ -81,7 +96,7 @@ const unavailable = new Map<string, string>();
 const inMemoryDrafts = new Map<string, TrackPlacementLayout>();
 type EditHistory = { present?: TrackPlacementLayout; undo: TrackPlacementLayout[]; redo: TrackPlacementLayout[] };
 const histories = new Map<string, EditHistory>();
-let copiedModel: { part: PlacedTrackPart; track: string } | undefined;
+let copiedPart: { part: PlacedTrackPart; track: string } | undefined;
 const modelTemplates = new Map<string, THREE.Group | 'loading' | 'failed'>();
 const movement = new Set<string>();
 const cameraStep = new THREE.Vector3(), cameraForward = new THREE.Vector3(), cameraRight = new THREE.Vector3();
@@ -170,6 +185,9 @@ function message(text: string, error = false) {
 function setTool(tool: Tool) {
   activeTool = tool;
   for (const control of toolButtons) control.setAttribute('aria-pressed', String(control.dataset.tool === tool));
+  for (const { control, asset } of commonModels) {
+    control.setAttribute('aria-pressed', String(tool === 'model' && placementAsset === asset));
+  }
   button('landing').setAttribute('aria-pressed', String(tool === 'landing'));
   renderer.domElement.style.cursor = tool === 'select' ? 'grab' : 'crosshair';
 }
@@ -434,14 +452,16 @@ function refresh(save = false, record = true) {
   const history = layout ? historyFor(layout) : undefined;
   button('undo').disabled = readOnly || !ground || !history?.undo.length;
   button('redo').disabled = readOnly || !ground || !history?.redo.length;
-  button('copy-part').disabled = !ground || selection?.kind !== 'model';
-  button('paste-part').disabled = readOnly || !ground || !copiedModel || allParts.length >= 200;
+  button('copy-part').disabled = !ground || (selection?.kind !== 'model' && selection?.kind !== 'item');
+  button('paste-part').disabled = readOnly || !ground || !copiedPart || allParts.length >= 200 ||
+    (copiedPart.part.kind === 'item' && !itemPreview.checked);
   byId('properties').hidden = !selection;
   button('focus').disabled = !selection;
   button('export').disabled = !layout || !ground;
   button('trial-open').disabled = !layout || !ground;
   byId('mirror-note').hidden = !readOnly;
   libraryButton.disabled = !ground;
+  for (const { control } of commonModels) control.disabled = !ground || readOnly;
   for (const control of toolButtons) {
     control.disabled = !ground || readOnly && control.dataset.tool !== 'select';
     if (control.dataset.tool === 'item') control.disabled ||= !itemPreview.checked;
@@ -453,7 +473,8 @@ function refresh(save = false, record = true) {
       const [min, max] = fieldLimits(key);
       field.min = String(min);
       field.max = String(max);
-      field.value = String(Number((selection[key] ?? (key === 'scale' ? 1 : 0)).toFixed(2)));
+      const fallback = key === 'scale' ? 1 : key === 'boostAcceleration' || key === 'boostJump' ? BOOST_DEFAULTS[key] : 0;
+      field.value = String(Number((selection[key] ?? fallback).toFixed(2)));
       field.disabled = readOnly || (key === 'yaw' && Boolean(selection.landing));
     }
     for (const element of document.querySelectorAll<HTMLElement>('[data-ramp]')) element.hidden = selection.kind !== 'ramp';
@@ -468,8 +489,14 @@ function refresh(save = false, record = true) {
     solidInput.closest('label')!.hidden = actor;
     solidInput.checked = !actor && selection.solid !== false;
     solidInput.disabled = readOnly || actor;
-    rampHidden.checked = selection.hidden === true;
-    rampHidden.disabled = readOnly;
+    byId('deck-visibility').hidden = selection.kind !== 'ramp' && selection.kind !== 'boost';
+    byId('deck-visibility-label').textContent = selection.kind === 'boost' ? '比赛中隐藏加速带外观' : '比赛中隐藏跳台外观';
+    deckHidden.checked = selection.hidden === true;
+    deckHidden.disabled = readOnly;
+    document.querySelector<HTMLElement>('[data-boost]')!.hidden = selection.kind !== 'boost';
+    boostJump.checked = selection.boostJump !== undefined;
+    boostJump.disabled = readOnly;
+    byId('boost-lift').hidden = !boostJump.checked;
     const body = modelSolids.find(solid => solid.id === selection.id);
     byId('solid-info').textContent = actor ? '使用生物自身的碰撞和攻击判定。'
       : isMushroomPlacement(selection.asset) && solidInput.checked ? '蘑菇帽是实体弹跳面，可设为跳台落点。'
@@ -503,6 +530,7 @@ async function loadVariant(imported?: TrackPlacementLayout, returningFromLibrary
   button('export').disabled = true;
   button('trial-open').disabled = true;
   libraryButton.disabled = true;
+  for (const { control } of commonModels) control.disabled = true;
   message('正在加载赛道…');
   try {
     const loaded = await loader.loadTrack(next.trackId, progress => {
@@ -688,8 +716,11 @@ renderer.domElement.addEventListener('pointerup', event => {
     const kind = activeTool;
     if (kind === 'model' && !placementAsset) return;
     const id = crypto.randomUUID();
-    layout.parts.push({ id, kind, anchor, yaw, width: kind === 'ramp' ? 10 : 8, length: kind === 'ramp' ? 8 : 4,
-      rise: 1.8, distance: 0, arc: 5, landingOffset: 0, asset: kind === 'model' ? placementAsset : undefined });
+    const part: PlacedTrackPart = { id, kind, anchor, yaw, width: kind === 'ramp' ? 10 : 8, length: kind === 'ramp' ? 8 : 4,
+      rise: 1.8, distance: 0, arc: 5, landingOffset: 0, asset: kind === 'model' ? placementAsset : undefined };
+    if (kind === 'item') part.heightOffset = 0.5;
+    if (isTrackActorPlacement(part.asset)) part.scale = 1.5;
+    layout.parts.push(part);
     selectedId = id;
   }
   setTool('select');
@@ -702,6 +733,7 @@ let fieldPreviewFrame = 0;
 function editField(field: Field, input: HTMLInputElement, commit: boolean) {
   const selection = selectedPart();
   if (!selection || input.disabled ||
+    ((field === 'boostAcceleration' || field === 'boostJump') && selection.kind !== 'boost') ||
     (['scale', 'pitch', 'roll'].includes(field) && selection.kind !== 'model') ||
     (field === 'heightOffset' && selection.kind !== 'model' && selection.kind !== 'item')) return;
   const [min, max] = fieldLimits(field);
@@ -802,17 +834,18 @@ for (const action of ['undo', 'redo'] as const) {
 }
 button('copy-part').addEventListener('click', () => {
   const part = selectedPart();
-  if (!layout || !ground || part?.kind !== 'model') return;
-  copiedModel = { part: structuredClone(part), track: draftKey(layout) };
+  if (!layout || !ground || (part?.kind !== 'model' && part?.kind !== 'item')) return;
+  copiedPart = { part: structuredClone(part), track: draftKey(layout) };
   refresh();
-  message('已复制模型及其缩放、旋转、高度和碰撞设置。');
+  message(part.kind === 'item' ? '已复制道具箱及其高度设置。' : '已复制模型及其缩放、旋转、高度和碰撞设置。');
 });
 button('paste-part').addEventListener('click', () => {
-  if (!layout || !ground || !copiedModel || layout.mirrored || layout.parts.length >= 200) return;
-  const original = copiedModel.part;
+  if (!layout || !ground || !copiedPart || button('paste-part').disabled) return;
+  const original = copiedPart.part;
   const part = structuredClone(original);
+  const item = part.kind === 'item';
   const selection = selectedPart();
-  const origin = selection?.anchor ?? (copiedModel.track === draftKey(layout) ? original.anchor : controls.target.toArray());
+  const origin = selection?.anchor ?? (copiedPart.track === draftKey(layout) ? original.anchor : controls.target.toArray());
   const [x, y, z] = origin;
   const body = modelSolids.find(solid => solid.id === original.id);
   const spacing = body ? Math.max(2.5, Math.hypot(...body.half) * 2 + 0.6) : 3.5 * (part.scale ?? 1);
@@ -821,8 +854,8 @@ button('paste-part').addEventListener('click', () => {
   for (const angle of directions) {
     const px = x + Math.cos(yaw + angle) * spacing;
     const pz = z - Math.sin(yaw + angle) * spacing;
-    const height = ground.height(px, pz, y, 4);
-    if (height === undefined || layout.parts.some(other => other.kind === 'model' &&
+    const height = ground.height(px, pz, y, 4, item);
+    if (height === undefined || layout.parts.some(other => (other.kind === 'model' || other.kind === 'item') &&
       Math.hypot(px - other.anchor[0], height - other.anchor[1], pz - other.anchor[2]) < spacing * 0.65)) continue;
     part.id = crypto.randomUUID();
     part.anchor = [px, height, pz];
@@ -830,7 +863,7 @@ button('paste-part').addEventListener('click', () => {
     selectedId = part.id;
     setTool('select');
     refresh(true);
-    message('模型已粘贴到附近，可拖动调整位置。');
+    message(`${item ? '道具箱' : '模型'}已粘贴到附近，可拖动调整位置。`);
     return;
   }
   message('附近没有可贴合的空地，请先选择另一处摆件或移动相机。', true);
@@ -904,11 +937,18 @@ solidInput.addEventListener('change', () => {
   part.solid = solidInput.checked;
   refresh(true);
 });
-rampHidden.addEventListener('change', () => {
-  const ramp = selectedPart();
-  if (ramp?.kind !== 'ramp' || layout?.mirrored) return;
-  if (rampHidden.checked) ramp.hidden = true;
-  else delete ramp.hidden;
+deckHidden.addEventListener('change', () => {
+  const part = selectedPart();
+  if ((part?.kind !== 'ramp' && part?.kind !== 'boost') || layout?.mirrored) return;
+  if (deckHidden.checked) part.hidden = true;
+  else delete part.hidden;
+  refresh(true);
+});
+boostJump.addEventListener('change', () => {
+  const part = selectedPart();
+  if (part?.kind !== 'boost' || layout?.mirrored) return;
+  if (boostJump.checked) part.boostJump = BOOST_DEFAULTS.boostJump;
+  else delete part.boostJump;
   refresh(true);
 });
 button('focus-blocker').addEventListener('click', () => {
@@ -943,7 +983,7 @@ function renderMerge() {
       return `${rotation} · 比例 ${part.scale ?? 1} · 高度 ${part.heightOffset ?? 0} 米 · 俯仰 ${part.pitch ?? 0}° · 侧倾 ${part.roll ?? 0}° · ${collision}`;
     }
     return `${rotation} · ${part.width} × ${part.length} 米${part.kind === 'ramp'
-      ? ` · 坡高 ${part.rise.toFixed(1)} 米${part.hidden ? ' · 隐藏外观' : ''}` : ''}`;
+      ? ` · 坡高 ${part.rise.toFixed(1)} 米` : ''}${part.hidden ? ' · 隐藏外观' : ''}`;
   };
   byId('merge-changes').replaceChildren(...changes.map(({ type, part, previous }) => {
     const row = document.createElement('li');

@@ -91,7 +91,11 @@ interface BoundCreature {
   hitCooldown: number;
   ambushCooldown: number;
   moleJumpDuration: number;
+  horseLeap?: { from: THREE.Vector3; to: THREE.Vector3; elapsed: number; height: number };
 }
+
+const HORSE_LEAP_SECONDS = 0.94;
+const HORSE_AIR_REACH = 13;
 
 function findClipAction(
   mixer: THREE.AnimationMixer,
@@ -444,9 +448,59 @@ export class TrackActors {
     const actor = this.creatures.find(c => c.npcIndex === npcIndex);
     if (!actor) return;
     actor.hitCooldown = 2.1;
-    if (actor.actions.knock) {
+    if (!actor.horseLeap && actor.actions.knock) {
       this.setCreatureState(actor, 'knock');
     }
+  }
+
+  private beginHorseLeap(actor: BoundCreature, kart: KartEntity, mirror: number): boolean {
+    const from = new THREE.Vector3(...actor.npc.pos);
+    const reach = kart.grounded ? actor.movement.attackRange : 11;
+    if (Math.hypot(kart.pos.x - from.x, kart.pos.z - from.z) > reach ||
+      Math.abs(kart.pos.y - from.y) > HORSE_AIR_REACH) return false;
+    // Intercept during the rise so a fast kart cannot pass beneath the apex.
+    const interceptTime = HORSE_LEAP_SECONDS * 0.27;
+    const direction = kart.pos.clone().addScaledVector(kart.vel, interceptTime)
+      .sub(from).setY(0).multiplyScalar(1 / 0.27).clampLength(0, 10.5);
+    const offsetY = actor.npc.placementHeightOffset ?? 0;
+    const to = from.clone();
+    for (const fraction of [1, 0.65, 0.3]) {
+      const point = from.clone().addScaledVector(direction, fraction);
+      point.y -= offsetY;
+      const road = this.collision.raycastRoadColumn(point.x, point.z, point.y);
+      const y = road.hit && Math.abs(road.y - point.y) < 2.5 ? road.y : actor.terrainY?.(point, 2.5);
+      if (y === undefined) continue;
+      to.copy(point).setY(y + offsetY);
+      break;
+    }
+    if (direction.lengthSq() > 0.05) {
+      actor.heading = Math.atan2(direction.x * mirror, direction.z);
+      actor.node.rotation.y = actor.heading;
+    }
+    const height = THREE.MathUtils.clamp(kart.pos.y - from.y + 0.55, 2.0, 11.5);
+    actor.horseLeap = { from, to, elapsed: 0, height };
+    actor.ambushCooldown = 2.5;
+    actor.velocity.set(0, 0, 0);
+    this.setCreatureState(actor, 'run');
+    return true;
+  }
+
+  private advanceHorseLeap(actor: BoundCreature, dt: number): void {
+    const leap = actor.horseLeap!;
+    const progress = Math.min(1, (leap.elapsed += dt) / HORSE_LEAP_SECONDS);
+    const point = this.tmpVec.lerpVectors(leap.from, leap.to, progress);
+    point.y += 4 * leap.height * progress * (1 - progress);
+    if (this.collision.resolveWalls(point, actor.velocity, actor.npc.radius * 0.7)) {
+      leap.from.x = leap.to.x = point.x;
+      leap.from.z = leap.to.z = point.z;
+    }
+    actor.npc.pos = point.toArray();
+    actor.node.position.copy(this.visualScene.worldToLocal(point));
+    const pitch = actor.npc.pitch ?? 0;
+    actor.node.rotation.x = pitch - 0.3 * Math.sin(Math.PI * 2 * progress);
+    actor.mixer?.update(dt * 1.35);
+    this.placeFeet(actor, 1);
+    if (progress === 1) actor.horseLeap = undefined;
   }
 
   private bindMapleTollgates(): void {
@@ -803,11 +857,16 @@ export class TrackActors {
       const { npc, rest, movement, patrol, velocity } = actor;
       if (actor.hitCooldown > 0) actor.hitCooldown = Math.max(0, actor.hitCooldown - dt);
       if (actor.ambushCooldown > 0) actor.ambushCooldown = Math.max(0, actor.ambushCooldown - dt);
+      if (actor.horseLeap) {
+        this.advanceHorseLeap(actor, dt);
+        continue;
+      }
 
       // Find nearest active kart in horizontal + vertical tracking window
       let nearestKart: KartEntity | undefined;
       let nearestDistSq = Infinity;
-      const verticalWindow = movement.archetype === 'ambusher' || movement.archetype === 'aerial' ? 16 : 6.0;
+      const verticalWindow = npc.kind === 'horse' ? HORSE_AIR_REACH :
+        movement.archetype === 'ambusher' || movement.archetype === 'aerial' ? 16 : 6.0;
       for (let i = 0; i < karts.length; i++) {
         const k = karts[i];
         if (k.finished || k.respawnBlinkTimer > 0) continue;
@@ -826,6 +885,11 @@ export class TrackActors {
       const aggroSq = movement.aggroRange * movement.aggroRange;
       const leashSq = movement.leashRange * movement.leashRange;
       const withinAggro = !!nearestKart && nearestDistSq <= aggroSq && actor.hitCooldown <= 0;
+      if (npc.kind === 'horse' && nearestKart && withinAggro && actor.ambushCooldown <= 0 &&
+        this.beginHorseLeap(actor, nearestKart, mirror)) {
+        this.advanceHorseLeap(actor, dt);
+        continue;
+      }
       const chasing = movement.archetype === 'chaser' && withinAggro && nearestDistSq <= leashSq;
       const intercepting = movement.archetype === 'herder' && withinAggro;
 
@@ -1038,6 +1102,7 @@ export class TrackActors {
       actor.mixer?.stopAllAction();
       if (actor.grounding?.clips.size) actor.animRoot.position.y = actor.grounding.rest;
       node.position.copy(this.visualScene.worldToLocal(rest.clone()));
+      node.rotation.x = npc.pitch ?? 0;
       node.rotation.y = actor.baseYaw;
       node.rotation.z = (npc.roll ?? 0) * Math.sign(this.visualScene.scale.x);
       npc.pos = rest.toArray();

@@ -22,6 +22,8 @@ export type PlacedTrackPart = {
   landingOffset: number;
   landing?: Point;
   hidden?: boolean;
+  boostAcceleration?: number;
+  boostJump?: number;
   asset?: string;
   scale?: number;
   solid?: boolean;
@@ -43,7 +45,9 @@ export interface TrackPlacementLayout {
 export const PLACEMENT_LIMITS = {
   width: [1, 42], length: [1, 80], rise: [0.2, 35], distance: [0, 250], arc: [0.5, MAX_PLACED_JUMP_ARC], landingOffset: [-80, 80],
 } as const;
-export const MODEL_SCALE_LIMITS = [0.1, 8] as const;
+export const BOOST_LIMITS = { boostAcceleration: [8, 100], boostJump: [4, 24] } as const;
+export const BOOST_DEFAULTS = { boostAcceleration: 44, boostJump: 12 } as const;
+export const MODEL_SCALE_LIMITS = [0.1, 15] as const;
 export const MODEL_TRANSFORM_LIMITS = { heightOffset: [-10, 20], pitch: [-180, 180], roll: [-180, 180] } as const;
 // Previously exported model placements keep their original height until their height is edited.
 const LEGACY_MODEL_HEIGHT_LIMITS = [-500, 500] as const;
@@ -67,7 +71,15 @@ export function parseTrackPlacementLayout(raw: unknown): TrackPlacementLayout {
       !['ramp', 'boost', 'item', 'model'].includes(part.kind) || !isPoint(part.anchor) ||
       !isYaw(part.yaw)) throw new Error('Invalid placement');
     if (part.landing !== undefined && (part.kind !== 'ramp' || !isPoint(part.landing))) throw new Error('Invalid landing');
-    if (part.hidden !== undefined && (part.kind !== 'ramp' || typeof part.hidden !== 'boolean')) throw new Error('Invalid ramp visibility');
+    if (part.hidden !== undefined && ((part.kind !== 'ramp' && part.kind !== 'boost') ||
+      typeof part.hidden !== 'boolean')) throw new Error('Invalid track part visibility');
+    for (const key of ['boostAcceleration', 'boostJump'] as const) {
+      const value = part[key];
+      const [min, max] = BOOST_LIMITS[key];
+      if (value !== undefined && (part.kind !== 'boost' || !Number.isFinite(value) || value < min || value > max)) {
+        throw new Error(`Invalid ${key}`);
+      }
+    }
     if (part.kind === 'model' && (typeof part.asset !== 'string' || !PLACEMENT_MODEL_LABELS.has(part.asset))) {
       throw new Error('Invalid model');
     }
@@ -290,8 +302,8 @@ export function createPlacementMaterials() {
   boost.polygonOffsetFactor = -1;
   boost.polygonOffsetUnits = -3;
   const side = new THREE.MeshStandardMaterial({ color: 0x324359, side: THREE.DoubleSide, roughness: 0.68 });
-  const hiddenRamp = new THREE.MeshBasicMaterial({ color: 0x69dbff, wireframe: true, transparent: true, opacity: 0.55 });
-  return { ramp, boost, side, hiddenRamp, deckTexture };
+  const hiddenDeck = new THREE.MeshBasicMaterial({ color: 0x69dbff, wireframe: true, transparent: true, opacity: 0.55 });
+  return { ramp, boost, side, hiddenDeck, deckTexture };
 }
 
 export function buildTrackPlacement(
@@ -337,7 +349,7 @@ export function buildTrackPlacement(
   geometry.computeVertexNormals();
   const group = new THREE.Group();
   group.name = 'placed-track-part';
-  group.add(new THREE.Mesh(geometry, part.hidden ? mats.hiddenRamp : mats[part.kind]));
+  group.add(new THREE.Mesh(geometry, part.hidden ? mats.hiddenDeck : mats[part.kind]));
 
   const center = part.kind === 'ramp' ? deckPoint(0.5, part.landing ? 1 : 0.86)! : anchor;
   const trigger: TrackTriggerBox = {
@@ -501,6 +513,9 @@ export async function applyTrackPlacementLayout(
     if (!placed) continue;
     const surface = new THREE.Mesh(placed.deck.clone().applyMatrix4(worldToCollision), mats[part.kind]);
     surface.name = part.kind === 'ramp' ? 'road__placed_ramp' : 'boost__placed_pad';
+    if (part.kind === 'boost') {
+      surface.userData.placedBoost = { acceleration: part.boostAcceleration ?? BOOST_DEFAULTS.boostAcceleration, lift: part.boostJump };
+    }
     collision.add(surface);
     if (part.kind === 'ramp' && !placed.landingIssue) meta.jumpPlatforms.push(placed.trigger);
     if (part.hidden) placed.deck.dispose();

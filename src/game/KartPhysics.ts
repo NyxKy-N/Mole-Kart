@@ -21,7 +21,7 @@ import type { TrackCollision } from './TrackCollision';
 
 export type { KartInput };
 
-type RecoveryPosition = { pos: THREE.Vector3; yaw: number };
+type RecoveryPosition = { pos: THREE.Vector3 };
 type RecoverySample = RecoveryPosition & { time: number; onTrack: boolean };
 type RecoveryHazard = (pos: THREE.Vector3) => boolean;
 
@@ -127,6 +127,7 @@ export class KartEntity {
   public driftLevel = 0; // 0, 1 (blue), 2 (orange)
   public boostTimer = 0;
   public boostTargetSpeed = 0;
+  private padAcceleration?: number;
 
   // Status effects (FStateMachine)
   public spinoutTimer = 0;
@@ -178,7 +179,6 @@ export class KartEntity {
   public justRespawned = false;
 
   private lastRecoverPos = new THREE.Vector3();
-  private lastRecoverYaw = 0;
   private lastSafeSample?: RecoveryPosition;
   private recoverySamples: RecoverySample[] = [];
   private recoveryTime = 0;
@@ -189,6 +189,7 @@ export class KartEntity {
   private lastBouncePad = -1;
   private mushroomFlight = false;
   private flightGraceTimer = 0;
+  private jumpPadFlight = false;
   private cannonFlight = false;
   private guidedJump?: {
     start: THREE.Vector3;
@@ -286,6 +287,7 @@ export class KartEntity {
     this.driftLevel = 0;
     this.boostTimer = 0;
     this.boostTargetSpeed = 0;
+    this.padAcceleration = undefined;
     this.spinoutTimer = 0;
     this.clawFall = undefined;
     this.clawFade = 0;
@@ -305,6 +307,7 @@ export class KartEntity {
     this.lastBouncePad = -1;
     this.mushroomFlight = false;
     this.flightGraceTimer = 0;
+    this.jumpPadFlight = false;
     this.cannonFlight = false;
     this.guidedJump = undefined;
     this.rearStartRemaining = 0;
@@ -370,7 +373,6 @@ export class KartEntity {
     this.lastSafeSample = undefined;
     if (this.grounded) {
       this.lastRecoverPos.copy(this.pos);
-      this.lastRecoverYaw = this.yaw;
     }
   }
 
@@ -381,12 +383,14 @@ export class KartEntity {
     this.prevGroundNormal.copy(this.groundNormal);
   }
 
-  triggerBoost(duration: number, speedBonus = 8.0): void {
+  triggerBoost(duration: number, speedBonus = 8.0, padAcceleration?: number): void {
     this.boostCount++;
     const baseMax = this.car.stats.maxSpeed;
+    if (this.boostTimer <= 0) this.boostTargetSpeed = 0;
     this.boostTimer = Math.max(this.boostTimer, duration);
     this.boostTargetSpeed = Math.max(this.boostTargetSpeed, baseMax + speedBonus);
-    this.forwardSpeed = Math.max(this.forwardSpeed, baseMax + speedBonus * 0.65);
+    this.padAcceleration = padAcceleration;
+    if (padAcceleration === undefined) this.forwardSpeed = Math.max(this.forwardSpeed, baseMax + speedBonus * 0.65);
   }
 
   cancelDrift(preserveExitInertia = false): void {
@@ -403,8 +407,24 @@ export class KartEntity {
     }
   }
 
+  private interruptRampFlight(): boolean {
+    if (!this.guidedJump && !this.jumpPadFlight) return false;
+    this.guidedJump = undefined;
+    this.jumpPadFlight = false;
+    this.flightGraceTimer = 0;
+    this.mushroomFlight = false;
+    this.cannonFlight = false;
+    this.airTrickBuffer = 0;
+    this.airTrickPendingBoost = false;
+    if (this.grounded) return false;
+    this.vel.y = Math.min(this.vel.y, -7);
+    this.jumpPadCooldown = Math.max(this.jumpPadCooldown, 0.6);
+    return true;
+  }
+
   triggerSpinout(duration = 1.2): void {
     if (this.invincibleTimer > 0 || this.scaleBigTimer > 0 || this.autopilotTimer > 0) return;
+    this.interruptRampFlight();
     this.spinoutTimer = Math.max(this.spinoutTimer, duration);
     this.cancelDrift();
     this.airTrickBuffer = 0;
@@ -418,6 +438,7 @@ export class KartEntity {
    */
   triggerNpcStun(duration = 0.85): void {
     if (this.invincibleTimer > 0 || this.scaleBigTimer > 0 || this.autopilotTimer > 0) return;
+    this.interruptRampFlight();
     this.npcStunTimer = Math.max(this.npcStunTimer, duration);
     this.spinoutTimer = Math.max(this.spinoutTimer, duration);
     this.cancelDrift();
@@ -431,9 +452,10 @@ export class KartEntity {
 
   triggerLaunch(duration = 1.4, vy = 11.0): void {
     if (this.invincibleTimer > 0 || this.scaleBigTimer > 0 || this.autopilotTimer > 0) return;
+    const interruptedRamp = this.interruptRampFlight();
     this.launchTimer = Math.max(this.launchTimer, duration);
     this.spinoutTimer = Math.max(this.spinoutTimer, duration * 0.85);
-    this.vel.y = Math.max(this.vel.y, vy);
+    if (!interruptedRamp) this.vel.y = Math.max(this.vel.y, vy);
     this.grounded = false;
     this.cancelDrift();
     this.airTrickBuffer = 0;
@@ -626,8 +648,8 @@ export class KartEntity {
           this.grounded = true;
           this.surface = road.surface;
           this.groundNormal.copy(road.normal);
-          const route = graph.projectPosition(this.pos.x, this.pos.z, this.pos.y);
-          this.yaw = Math.atan2(route.tangentX, route.tangentZ);
+          this.jumpPadFlight = false;
+          this.smoothedTurnRate = 0;
           this.forwardSpeed = Math.min(this.forwardSpeed, this.car.stats.maxSpeed);
           this.vel.set(Math.sin(this.yaw) * this.forwardSpeed, 0, Math.cos(this.yaw) * this.forwardSpeed);
           this.jumpPadCooldown = Math.max(this.jumpPadCooldown, 0.35);
@@ -649,6 +671,7 @@ export class KartEntity {
     const massRatio = Math.max(0, Math.min(1, ((stats.mass || 2600) - 2000) / 2000));
     const speedBeforeStep = this.forwardSpeed;
     if (this.grounded) {
+      this.jumpPadFlight = false;
       this.mushroomFlight = false;
       this.flightGraceTimer = 0;
       this.cannonFlight = false;
@@ -806,10 +829,13 @@ export class KartEntity {
       }
 
       // Acceleration / Braking with longitudinal momentum inertia (reverse disabled: only slows to 0)
-      const accelRate = this.boostTimer > 0 ? 44 : (24 - 2.5 * massRatio) * (1 + 0.22 * rearStartStrength);
+      const accelRate = (24 - 2.5 * massRatio) * (1 + 0.22 * rearStartStrength);
       if (this.boostTimer > 0 || this.invincibleTimer > 0) {
         const assistedMax = mushroomGlide ? Math.max(this.forwardSpeed, maxSpd) : maxSpd;
-        this.forwardSpeed += (assistedMax - this.forwardSpeed) * Math.min(1, 5.5 * dt);
+        const difference = assistedMax - this.forwardSpeed;
+        this.forwardSpeed += this.boostTimer > 0 && this.padAcceleration !== undefined && difference > 0
+          ? Math.min(difference, this.padAcceleration * dt)
+          : difference * Math.min(1, 5.5 * dt);
       } else if (input.throttle > 0.05 && !mushroomGlide) {
         const factor = 1 - 0.45 * Math.min(1, Math.max(0, this.forwardSpeed) / Math.max(1, maxSpd));
         this.forwardSpeed += accelRate * factor * input.throttle * dt;
@@ -988,12 +1014,22 @@ export class KartEntity {
     }
 
     // Trigger checks: Boost pads, Jump platforms, Bounce pads
+    const jump = this.jumpPadCooldown <= 0 ? collision.checkJumpPad(this.pos, this.yaw, this.grounded) : null;
     if (this.grounded && this.boostPadCooldown <= 0 && collision.checkBoostPad(this.pos, this.surface)) {
-      this.triggerBoost(1.15, 11.0);
+      const pad = this.surface === 'boost' ? collision.getPlacedBoost(this.pos) : undefined;
+      this.triggerBoost(1.15, 11.0, pad?.acceleration);
       this.boostPadCooldown = 0.75;
+      if (pad?.lift !== undefined && !jump && this.jumpPadCooldown <= 0) {
+        this.vel.y = pad.lift;
+        this.grounded = false;
+        this.surface = 'air';
+        this.jumpPadFlight = true;
+        this.jumpPadCooldown = Math.max(0.75, (2 * pad.lift) / 28 + 0.2);
+        this.jumpPadCount++;
+        this.cancelDrift();
+      }
       if (this.isPlayer) void audio.playSfx(40002, 0.7);
     }
-    const jump = this.jumpPadCooldown <= 0 ? collision.checkJumpPad(this.pos, this.yaw, this.grounded) : null;
     if (jump) {
       this.jumpPadCount++;
       const jumpFwd = jump.forward;
@@ -1038,6 +1074,7 @@ export class KartEntity {
       this.vel.x = dirX * launchSpeed;
       this.vel.z = dirZ * launchSpeed;
       this.grounded = false;
+      this.jumpPadFlight = true;
       if (!jump.launch) this.triggerBoost(1.4, 12.0);
       this.jumpPadCooldown = 1.0;
       if (jump.isCannon) {
@@ -1183,11 +1220,10 @@ export class KartEntity {
       !avoid?.(this.pos) && collision.isClearOfPlacedModels(this.pos);
     if (onTrack) {
       this.lastRecoverPos.copy(this.pos);
-      this.lastRecoverYaw = this.yaw;
     }
     if (this.recoveryTime + 1e-6 >= this.nextRecoverySample) {
       this.nextRecoverySample += RECOVERY_SAMPLE_INTERVAL;
-      const sample = { pos: this.pos.clone(), yaw: this.yaw, time: this.recoveryTime, onTrack };
+      const sample = { pos: this.pos.clone(), time: this.recoveryTime, onTrack };
       sample.onTrack = onTrack && !!this.recoveryGround(sample.pos, collision, avoid);
       this.recoverySamples.push(sample);
       if (sample.onTrack) this.lastSafeSample = sample;
@@ -1201,24 +1237,24 @@ export class KartEntity {
   public respawnOnTrack(graph: RaceGraph, collision: TrackCollision, avoidHazard?: RecoveryHazard): void {
     const avoid = this.clawFall?.avoid ?? avoidHazard;
     const candidates: RecoveryPosition[] = this.recoverySamples.filter(sample => sample.onTrack).reverse();
-    candidates.push({ pos: this.lastRecoverPos, yaw: this.lastRecoverYaw });
+    candidates.push({ pos: this.lastRecoverPos });
     if (this.lastSafeSample) candidates.push(this.lastSafeSample);
     for (const candidate of candidates) {
       const ground = this.recoveryGround(candidate.pos, collision, avoid);
       if (!ground) continue;
-      this.restoreRecoveryPosition(graph, ground.target, candidate.yaw, ground.hit.surface, ground.hit.normal);
+      const route = graph.projectPosition(ground.target.x, ground.target.z, ground.hit.y);
+      if (Math.abs(route.lateralOffset) > route.roadWidth + 1.5) continue;
+      this.restoreRecoveryPosition(route, ground.target, ground.hit.surface, ground.hit.normal);
       return;
     }
   }
 
   private restoreRecoveryPosition(
-    graph: RaceGraph, target: THREE.Vector3, yaw: number, landedSurface: SurfaceType, landedNormal: THREE.Vector3,
+    sample: ReturnType<RaceGraph['projectPosition']>, target: THREE.Vector3, landedSurface: SurfaceType, landedNormal: THREE.Vector3,
   ): void {
     this.pos.copy(target);
     this.clawFall = undefined;
-    const sample = graph.projectPosition(target.x, target.z, target.y);
-    const routeYaw = Math.atan2(sample.tangentX, sample.tangentZ);
-    this.yaw = Math.cos(yaw - routeYaw) > 0.45 ? yaw : routeYaw;
+    this.yaw = Math.atan2(sample.tangentX, sample.tangentZ);
     this.currentEdge = sample.edgeIndex;
     this.trackS = sample.s;
     this.grounded = true;
@@ -1234,10 +1270,10 @@ export class KartEntity {
     this.renderGroundNormal.copy(landedNormal);
     this.justRespawned = true;
     this.flightGraceTimer = 0;
+    this.jumpPadFlight = false;
     this.cannonFlight = false;
     this.guidedJump = undefined;
     this.lastRecoverPos.copy(this.pos);
-    this.lastRecoverYaw = this.yaw;
     this.vel.set(0, 0, 0);
     this.forwardSpeed = 0;
     this.drifting = false;

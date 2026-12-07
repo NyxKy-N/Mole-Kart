@@ -50,6 +50,8 @@
             <button type="button" data-tool="item" aria-pressed="false">道具箱</button>
           </div>
           <button type="button" id="open-model-library">打开模型库</button>
+          <h3>常用模型</h3>
+          <div class="tools common-models" role="group" id="common-models" aria-label="常用模型"></div>
           <p>WASD 移动，左键拖动摆件，右键旋转，滚轮缩放。触屏用双指旋转或缩放。</p>
         </div>
         <div class="panel-block">
@@ -70,8 +72,8 @@
           <div class="tools" role="group" aria-label="编辑历史和剪贴板">
             <button type="button" id="undo" title="Ctrl+Z" disabled>撤回</button>
             <button type="button" id="redo" title="Ctrl+Y" disabled>恢复</button>
-            <button type="button" id="copy-part" title="Ctrl+C" disabled>复制模型</button>
-            <button type="button" id="paste-part" title="Ctrl+V" disabled>粘贴模型</button>
+            <button type="button" id="copy-part" title="Ctrl+C" disabled>复制</button>
+            <button type="button" id="paste-part" title="Ctrl+V" disabled>粘贴</button>
           </div>
           <select id="parts" size="4" aria-label="赛道摆件"></select>
         </div>
@@ -141,11 +143,24 @@
               <input id="landing-offset-value" type="number" data-part="landingOffset" step="any" />
             </div>
           </div>
+          <div class="boost-settings" data-boost hidden>
+            <div class="dimension-row">
+              <label for="boost-acceleration">加速度（米/秒²）</label>
+              <input type="range" data-part="boostAcceleration" step="1" aria-label="加速度滑杆" />
+              <input id="boost-acceleration" type="number" data-part="boostAcceleration" step="any" />
+            </div>
+            <label><input id="boost-jump" type="checkbox" /> 跳跃加速带</label>
+            <div class="dimension-row" id="boost-lift" hidden>
+              <label for="boost-lift-value">起跳速度（米/秒）</label>
+              <input type="range" data-part="boostJump" step="0.5" aria-label="起跳速度滑杆" />
+              <input id="boost-lift-value" type="number" data-part="boostJump" step="any" />
+            </div>
+          </div>
           <div class="landing-actions" data-ramp>
             <button id="landing" type="button" aria-pressed="false">选择落点</button>
             <button id="clear-landing" type="button">清除落点</button>
           </div>
-          <label data-ramp><input id="ramp-hidden" type="checkbox" /> 比赛中隐藏跳台外观</label>
+          <label id="deck-visibility" hidden><input id="deck-hidden" type="checkbox" /> <span id="deck-visibility-label">比赛中隐藏外观</span></label>
           <p id="landing-note" aria-live="polite"></p>
           <button id="focus-blocker" type="button" hidden>定位障碍模型</button>
           <button id="delete" class="danger" type="button">删除摆件</button>

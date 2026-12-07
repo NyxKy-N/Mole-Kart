@@ -47,6 +47,9 @@ h2 span,p { color:#b3c9d4; font-size:.78rem; font-weight:500; }
 p { line-height:1.55; }
 .tools { display:grid; grid-template-columns:repeat(auto-fit,minmax(2.85rem,1fr)); gap:.36rem; }
 .tools button { padding-inline:.25rem; }
+.common-models { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.panel-block h3 { margin:.15rem 0 0; font-size:.88rem; }
+.boost-settings:not([hidden]) { display:grid; gap:.6rem; }
 .picker { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:.65rem; }
 .landing-actions { display:flex; flex-wrap:wrap; gap:.36rem; }
 #landing-note { padding:.55rem .65rem; border-radius:.4rem; border-left:2px solid var(--line); background:#101e29; }

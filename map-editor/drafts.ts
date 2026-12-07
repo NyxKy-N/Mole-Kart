@@ -1,4 +1,4 @@
-import { canonicalTrackPlacement, parseTrackPlacementLayout, type PlacedTrackPart, type TrackPlacementLayout } from '../src/assets/TrackPlacementLayout';
+import { BOOST_DEFAULTS, canonicalTrackPlacement, parseTrackPlacementLayout, type PlacedTrackPart, type TrackPlacementLayout } from '../src/assets/TrackPlacementLayout';
 
 const directionKey = (draft: TrackPlacementLayout) => `${draft.trackId}:${Number(draft.reversed)}`;
 export const draftKey = (draft: TrackPlacementLayout) => `kart-map-editor:v2:${directionKey(draft)}`;
@@ -33,9 +33,10 @@ function fingerprint(part: PlacedTrackPart) {
   const yaw = number(part.yaw) % 360000;
   if (part.kind === 'model') return JSON.stringify([...base, yaw, part.asset, number(part.scale ?? 1),
     part.solid !== false, number(part.heightOffset ?? 0), number(part.pitch ?? 0), number(part.roll ?? 0)]);
-  const deck = [...base, yaw, number(part.width), number(part.length)];
-  if (part.kind === 'boost') return JSON.stringify(deck);
-  return JSON.stringify([...deck, number(part.rise), part.hidden === true, part.landing ? point(part.landing) :
+  const deck = [...base, yaw, number(part.width), number(part.length), part.hidden === true];
+  if (part.kind === 'boost') return JSON.stringify([...deck, number(part.boostAcceleration ?? BOOST_DEFAULTS.boostAcceleration),
+    part.boostJump === undefined ? null : number(part.boostJump)]);
+  return JSON.stringify([...deck, number(part.rise), part.landing ? point(part.landing) :
     [part.distance, part.arc, part.landingOffset].map(number)]);
 }
 

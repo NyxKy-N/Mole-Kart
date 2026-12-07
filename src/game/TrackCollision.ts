@@ -37,6 +37,11 @@ interface JumpPadInfo {
   cannonMuzzle?: THREE.Vector3;
 }
 
+interface PlacedBoost {
+  acceleration: number;
+  lift?: number;
+}
+
 interface TriggerSphere {
   approachOnly?: boolean;
   placementId?: string;
@@ -65,6 +70,7 @@ export class TrackCollision {
   private readonly placedSolids: NonNullable<TrackMeta['placedSolids']>;
   private deathMesh: THREE.Mesh | null = null;
   private boostMesh: THREE.Mesh | null = null;
+  private placedBoosts: { deck: THREE.Mesh; bounds: THREE.Box3; settings: PlacedBoost }[] = [];
   private mushroomMesh: THREE.Mesh | null = null;
   private mushroomPadIds = new Set<number>();
 
@@ -110,6 +116,11 @@ export class TrackCollision {
       if (!(obj as THREE.Mesh).isMesh) return;
       const mesh = obj as THREE.Mesh;
       const cat = (mesh.name.split('__')[0] || 'road').toLowerCase();
+      if (cat === 'boost' && mesh.userData.placedBoost) {
+        mesh.geometry.computeBoundingBox();
+        const bounds = mesh.geometry.boundingBox!.clone().applyMatrix4(mesh.matrixWorld).expandByScalar(0.65);
+        this.placedBoosts.push({ deck: mesh, bounds, settings: mesh.userData.placedBoost as PlacedBoost });
+      }
       const cap = /^road__mushroom_cap_(\d+)$/.exec(mesh.name);
       if (cap) this.mushroomPadIds.add(Number(cap[1]));
       const targetBucket = cap ? buckets.mushroom : buckets[cat] ?? buckets.wall;
@@ -727,6 +738,25 @@ export class TrackCollision {
       }
     }
     return false;
+  }
+
+  getPlacedBoost(pos: THREE.Vector3): PlacedBoost | undefined {
+    let closest = 0.55;
+    let settings: PlacedBoost | undefined;
+    this.tmpOrigin.copy(pos).y += 0.55;
+    this.raycaster.set(this.tmpOrigin, this.tmpDown);
+    this.raycaster.far = 1.1;
+    for (const pad of this.placedBoosts) {
+      if (!pad.bounds.containsPoint(pos)) continue;
+      const hit = this.raycaster.intersectObject(pad.deck, false)[0];
+      if (!hit) continue;
+      const difference = Math.abs(hit.point.y - pos.y);
+      if (difference < closest) {
+        closest = difference;
+        settings = pad.settings;
+      }
+    }
+    return settings;
   }
 
   private insidePad(pad: TriggerSphere, pos: THREE.Vector3, margin: number): boolean {

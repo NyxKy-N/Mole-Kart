@@ -1855,6 +1855,10 @@
       "bgmId": 10101,
       "thumb": "mk1/tracks/mk1_port.png",
       "assetRevision": "mk1v1",
+      "placementLayouts": {
+        "forward": "mk1_port-forward-layout.json",
+        "reverse": "mk1_port-reverse-layout.json"
+      },
       "minimap": "mk1/minimaps/mk1_port.png",
       "waypoint": "waypoint_port",
       "medalTimes": null

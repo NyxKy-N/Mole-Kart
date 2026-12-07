@@ -120,9 +120,9 @@ export class KartAI {
   private mergeTime = 0;
   private mergeLane = 0;
 
-  constructor(private slotIndex: number, difficulty: AiDifficulty = 'normal') {
+  constructor(private slotIndex: number, difficulty: AiDifficulty = 'normal', mirrored = false) {
     const lanes = [-3.2, 2.8, -1.6, 1.8, 0.2];
-    this.laneOffset = lanes[slotIndex % lanes.length];
+    this.laneOffset = lanes[slotIndex % lanes.length] * (mirrored ? -1 : 1);
     this.difficulty = difficulty;
     this.profile = AI_PROFILES[difficulty] ?? AI_PROFILES.normal;
   }

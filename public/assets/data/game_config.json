@@ -1936,7 +1936,11 @@
       "assetRevision": "mk1v1",
       "minimap": "mk1/minimaps/mk1_volcano.png",
       "waypoint": "waypoint_volcano",
-      "medalTimes": null
+      "medalTimes": null,
+      "placementLayouts": {
+        "forward": "mk1_volcano-forward-layout.json",
+        "reverse": "mk1_volcano-reverse-layout.json"
+      }
     },
     {
       "id": "mk1_ice",
@@ -2032,7 +2036,11 @@
         "bronze": 90
       },
       "edition": "mk2",
-      "cover": "mk2/tracks/preview_novice.png"
+      "cover": "mk2/tracks/preview_novice.png",
+      "placementLayouts": {
+        "forward": "novice-forward-layout.json",
+        "reverse": "novice-reverse-layout.json"
+      }
     },
     {
       "id": "port",

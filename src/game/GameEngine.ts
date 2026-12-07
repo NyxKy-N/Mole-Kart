@@ -316,7 +316,7 @@ export class GameEngine {
     target.reset(setup.pos, new THREE.Vector3(setup.tangentX, 0, setup.tangentZ));
     this.scene.add(visual.root);
     this.karts.push(target);
-    this.aiControllers.set(id, new KartAI(id, 'easy'));
+    this.aiControllers.set(id, new KartAI(id, 'easy', this.isMirroredTrack));
     this.practiceTarget = target;
     this.practiceTargetMode = mode;
     this.practiceShellDelay = mode === 'defense' ? 0.9 : 0;
@@ -1098,7 +1098,7 @@ export class GameEngine {
       this.wireKartItemCallback(kart);
       this.karts.push(kart);
       if (i > 0) {
-        this.aiControllers.set(kart.id, new KartAI(i - 1, this.aiDifficulty));
+        this.aiControllers.set(kart.id, new KartAI(i - 1, this.aiDifficulty, this.isMirroredTrack));
       }
     }
 
@@ -1271,7 +1271,7 @@ export class GameEngine {
       if (i > 0) {
         const spec = npcSpecs[i - 1];
         const diff: AiDifficulty = spec && spec.aiLevel >= 3 ? 'hard' : 'normal';
-        this.aiControllers.set(kart.id, new KartAI(i - 1, diff));
+        this.aiControllers.set(kart.id, new KartAI(i - 1, diff, this.isMirroredTrack));
       }
     }
 
@@ -1497,7 +1497,7 @@ export class GameEngine {
 
       this.karts.push(kart);
       if (ctrlType === 'ai') {
-        this.aiControllers.set(kart.id, new KartAI(i, this.aiDifficulty));
+        this.aiControllers.set(kart.id, new KartAI(i, this.aiDifficulty, this.isMirroredTrack));
       }
     }
 
@@ -2234,7 +2234,7 @@ export class GameEngine {
     if (!k.nickname.endsWith('[AI]') && !k.nickname.endsWith(' (AI)')) {
       k.nickname = `${k.nickname} (AI)`;
     }
-    this.aiControllers.set(k.id, new KartAI(k.id, this.aiDifficulty));
+    this.aiControllers.set(k.id, new KartAI(k.id, this.aiDifficulty, this.isMirroredTrack));
     if (!this.funMaker && this.graph) {
       this.funMaker = new FunMaker(
         this.loader.config.funmaker,
@@ -3192,7 +3192,7 @@ export class GameEngine {
           if (!canMove || this.isPaused) continue;
           this.drivingFeedback.sample(k, this.totalElapsed, effect => {
             this.vfx?.emitDrivingFeedback(k, effect);
-            if (k === localKart && effect !== 'brake') void this.audio.playSfx(`kart-${effect}`, effect === 'land' ? .50 : .70);
+            if (k === localKart) void this.audio.playSfx(`kart-${effect}`, effect === 'land' || effect === 'brake' ? .50 : .70);
           }, effect => {
             if (k === localKart) void this.audio.playSfx(`item-${effect}-end`, .54);
           });
@@ -3340,9 +3340,6 @@ export class GameEngine {
           if (!this.isSpectating && !viewKart.finished) {
             const speedRatio = Math.abs(viewKart.forwardSpeed) / Math.max(1, viewKart.car.stats.maxSpeed);
             this.audio.updateEngine(speedRatio, viewKart.boostTimer > 0, this.isPaused);
-            if (!this.isPaused) {
-              this.audio.updateTires(speedRatio, tireContacts, viewKart.drifting, viewKart.presentationThrottle);
-            }
           } else {
             this.audio.updateEngine(0, false, true);
           }

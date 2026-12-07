@@ -96,6 +96,7 @@ export class AudioManager {
   private lastEnginePaused = false;
   private readonly engineVols: [number, number, number] = [0, 0, 0];
   private readonly engineRates: [number, number, number] = [0, 0, 0];
+  private raceCuesPrewarmed = false;
 
   public settings: AudioSettings = {
     masterVolume: 0.8,
@@ -182,6 +183,40 @@ export class AudioManager {
     const state = this.ctx.state as string;
     if (state === 'suspended' || state === 'interrupted') {
       void this.ctx.resume().catch(() => undefined);
+    }
+    this.prewarmRaceCues();
+  }
+
+  public prewarmRaceCues(): void {
+    if (!this.ctx || this.raceCuesPrewarmed) return;
+    this.raceCuesPrewarmed = true;
+    const ctx = this.ctx;
+    this.treadBuffer(ctx, 'nitro');
+    this.treadBuffer(ctx, 'drill');
+    for (const id of [
+      'drift-boost-small',
+      'drift-boost-big',
+      'kart-jump',
+      'kart-land',
+      'kart-trick',
+      'kart-wall',
+      'kart-brake',
+      'kart-water',
+      'kart-reset',
+      'item-box-pickup',
+      'item-warning',
+      'race-count',
+      'race-go',
+      'race-lap',
+      'race-final',
+    ]) {
+      for (let variant = 0; variant < 3; variant++) {
+        const key = variant === 0 ? id : `${id}:${variant}`;
+        if (!this.bufferCache.has(key)) {
+          const buf = makeRaceCue(ctx, id, variant);
+          if (buf) this.bufferCache.set(key, buf);
+        }
+      }
     }
   }
 

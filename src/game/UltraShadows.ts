@@ -50,6 +50,7 @@ export class ShadowWindow {
   private readonly focus = new THREE.Vector3();
   private readonly center = new THREE.Vector3(Infinity, Infinity, Infinity);
   private readonly up = new THREE.Vector3(0, 1, 0);
+  private readonly halfSize = new THREE.Vector3();
   private lastMs = -Infinity;
 
   constructor(readonly light: THREE.DirectionalLight, private readonly radius: number,
@@ -84,6 +85,41 @@ export class ShadowWindow {
     this.light.shadow.needsUpdate = true;
     this.lastMs = now;
     return true;
+  }
+
+  bakeStatic(bounds: THREE.Box3, lightVector: THREE.Vector3): void {
+    if (!this.light.castShadow || bounds.isEmpty()) return;
+    bounds.getCenter(this.focus);
+    bounds.getSize(this.halfSize).multiplyScalar(0.5);
+    this.axisZ.copy(lightVector).normalize();
+    this.axisX.crossVectors(this.up, this.axisZ).normalize();
+    this.axisY.crossVectors(this.axisZ, this.axisX);
+    const halfW = THREE.MathUtils.clamp(
+      Math.abs(this.axisX.x) * this.halfSize.x + Math.abs(this.axisX.y) * this.halfSize.y + Math.abs(this.axisX.z) * this.halfSize.z + 8,
+      60,
+      260,
+    );
+    const halfH = THREE.MathUtils.clamp(
+      Math.abs(this.axisY.x) * this.halfSize.x + Math.abs(this.axisY.y) * this.halfSize.y + Math.abs(this.axisY.z) * this.halfSize.z + 8,
+      60,
+      260,
+    );
+    const halfD = Math.abs(this.axisZ.x) * this.halfSize.x + Math.abs(this.axisZ.y) * this.halfSize.y + Math.abs(this.axisZ.z) * this.halfSize.z;
+    const shadow = this.light.shadow;
+    Object.assign(shadow.camera, {
+      left: -halfW,
+      right: halfW,
+      top: halfH,
+      bottom: -halfH,
+      near: 1,
+      far: halfD * 2 + 120,
+    });
+    shadow.camera.updateProjectionMatrix();
+    this.center.copy(this.focus);
+    this.light.target.position.copy(this.focus);
+    this.light.position.copy(this.focus).addScaledVector(this.axisZ, halfD + 40);
+    shadow.needsUpdate = true;
+    this.lastMs = performance.now();
   }
 
   release(): void {
@@ -132,7 +168,33 @@ export class UltraKartShadows {
       revision: kart.renderPoseRevision, layerY: undefined, near: false, casters: new Map(), contacts: [],
       dirty: true, invalidate: () => { state.dirty = true; }, nodes: [], meshes: [],
     };
+    const contactCount = kart.visual.frontWheels.length + kart.visual.rearWheels.length;
+    for (let i = 0; i < contactCount; i++) {
+      const patch = new THREE.Mesh(this.geometry, this.material.clone());
+      patch.material.opacity = 0;
+      patch.visible = false;
+      this.group.add(patch);
+      state.contacts.push(patch);
+    }
     return state;
+  }
+
+  prewarm(karts: readonly KartEntity[]): void {
+    for (const kart of karts) {
+      let state = this.states.get(kart);
+      if (!state || state.visual !== kart.visual) {
+        if (state) this.remove(state);
+        state = this.makeState(kart);
+        this.states.set(kart, state);
+      }
+      if (state.dirty) this.updateRegistration(state);
+      for (const mesh of state.meshes) {
+        const opaque = Array.isArray(mesh.material) ? !mesh.material.some(isTransparent) : !mesh.material.transparent;
+        if (opaque && !state.casters.has(mesh)) {
+          state.casters.set(mesh, this.registerCaster(mesh));
+        }
+      }
+    }
   }
 
   private updateRegistration(state: KartShadow): void {

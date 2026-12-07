@@ -1351,6 +1351,7 @@ export class GameEngine {
       this.physicsAccum = 0;
       this.isPaused = false;
       this.isFinished = false;
+      this.prewarmBeforeRaceStart(this.karts[0]);
       this.isRacing = true;
 
       this.audio.startEngine();
@@ -1528,6 +1529,7 @@ export class GameEngine {
       this.physicsAccum = 0;
       this.isPaused = false;
       this.isFinished = false;
+      this.prewarmBeforeRaceStart(this.karts[0]);
       this.isRacing = true;
       this.audio.startEngine();
     } catch (err) {
@@ -1780,6 +1782,7 @@ export class GameEngine {
       this.announcedFinishedKarts.clear();
       this.isPaused = false;
       this.isFinished = false;
+      this.prewarmBeforeRaceStart(localKart);
       this.isRacing = true;
       this.audio.startEngine();
       if (isRejoin) {
@@ -1921,11 +1924,25 @@ export class GameEngine {
       this.physicsAccum = 0;
       this.isPaused = false;
       this.isFinished = false;
+      this.prewarmBeforeRaceStart(firstKart);
       this.isRacing = true;
       void this.audio.playBgm(track.bgmId);
     } catch (err) {
       if (loadToken === this.raceLoadToken) this.cleanupRace();
       throw err;
+    }
+  }
+
+  private prewarmBeforeRaceStart(hero?: KartEntity): void {
+    this.audio.prewarmRaceCues();
+    if (this.qualityLevel === 'ultra' && this.collision) {
+      this.ultraRenderer.prewarm(this.camera, this.karts, hero, this.collision, this.graph ?? undefined);
+      return;
+    }
+    try {
+      this.renderer.compile(this.scene, this.camera);
+    } catch {
+      // Ignore WebGL compile prewarm failures on constrained headless contexts.
     }
   }
 

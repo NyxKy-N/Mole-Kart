@@ -42,7 +42,6 @@ interface SoundMesh {
   bounds: THREE.Box3;
   normalMatrix: THREE.Matrix3;
   materials: (TireSurface | null)[];
-  bvhChecked: boolean;
 }
 
 export class TrackSurfaceAudio {
@@ -72,7 +71,14 @@ export class TrackSurfaceAudio {
       const bounds = obj.geometry.boundingBox!.clone().applyMatrix4(obj.matrixWorld);
       const normalMatrix = new THREE.Matrix3().getNormalMatrix(obj.matrixWorld);
       const geom = obj.geometry as THREE.BufferGeometry & { boundsTree?: MeshBVH };
-      this.groundMeshes.push({ mesh: obj, bounds, normalMatrix, materials, bvhChecked: !!geom.boundsTree });
+      if (!geom.boundsTree) {
+        try {
+          geom.boundsTree = new MeshBVH(geom);
+        } catch {
+          // keep standard raycast fallback for non-indexed/degenerate geometry
+        }
+      }
+      this.groundMeshes.push({ mesh: obj, bounds, normalMatrix, materials });
     });
   }
 
@@ -138,17 +144,6 @@ export class TrackSurfaceAudio {
       const { mesh, bounds, normalMatrix, materials } = entry;
       if (pos.x < bounds.min.x || pos.x > bounds.max.x || pos.z < bounds.min.z || pos.z > bounds.max.z ||
         pos.y + tolerance < bounds.min.y || pos.y - tolerance > bounds.max.y) continue;
-      if (!entry.bvhChecked) {
-        entry.bvhChecked = true;
-        const geom = mesh.geometry as THREE.BufferGeometry & { boundsTree?: MeshBVH };
-        if (!geom.boundsTree) {
-          try {
-            geom.boundsTree = new MeshBVH(geom);
-          } catch {
-            // keep standard raycast fallback for non-indexed/degenerate geometry
-          }
-        }
-      }
       this.hits.length = 0;
       this.ray.intersectObject(mesh, false, this.hits);
       for (let h = 0; h < this.hits.length; h++) {

@@ -165,6 +165,9 @@ export class UltraRaceRenderer {
     }
   };
   private readonly routePoint = { pos: new THREE.Vector3(), tangentX: 0, tangentZ: 0 };
+  private accentBaseIntensity = 48;
+  private readonly staticShadowBounds = new THREE.Box3();
+  private readonly tmpMeshBox = new THREE.Box3();
   private width = 1;
   private height = 1;
   private readonly softwareRenderer: boolean;
@@ -196,7 +199,7 @@ export class UltraRaceRenderer {
     this.contactMaterial = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true,
       opacity: .67, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 });
     this.nearShadow = new ShadowWindow(this.sun, 36, this.softwareRenderer ? 512 : 1536, 185, 1);
-    this.farShadow = new ShadowWindow(this.distantSun, 102, this.softwareRenderer ? 384 : 768, 285, .74);
+    this.farShadow = new ShadowWindow(this.distantSun, 102, this.softwareRenderer ? 512 : 1024, 285, .74);
     this.kartShadows = new UltraKartShadows(this.group, this.contactGeometry, this.contactMaterial, this.distantSun.shadow.camera);
     const fallback = createFallbackCube();
     this.fallbackCubeFace = fallback.face;
@@ -234,12 +237,15 @@ export class UltraRaceRenderer {
       this.sun.castShadow = options.shadows;
       this.distantSun.castShadow = options.shadows && options.extendedShadows;
       this.sun.shadow.needsUpdate = options.shadows;
-      this.distantSun.shadow.needsUpdate = this.distantSun.castShadow;
+      if (this.distantSun.castShadow) {
+        this.farShadow.bakeStatic(this.staticShadowBounds, this.shadowOffset);
+      } else {
+        this.farShadow.release();
+      }
       if (!options.shadows) {
         this.nearShadow.release();
         this.kartShadows.clear();
       }
-      if (!this.distantSun.castShadow) this.farShadow.release();
     }
     if (waterChanged) {
       this.water?.configure(this.options.waterReflections);
@@ -271,7 +277,10 @@ export class UltraRaceRenderer {
     this.sky.groundColor.setHex(ground);
     this.sky.intensity = track.meta.id === 'abyss' || track.meta.id === 'cavern' ? 2.1 : 1.72;
     this.accent.color.setHex(tint);
-    this.accent.intensity = profile.details === 'metal' || track.meta.id === 'cavern' ? 100 : 48;
+    this.accentBaseIntensity = profile.details === 'metal' || track.meta.id === 'cavern' ? 100 : 48;
+    this.accent.intensity = 0;
+    this.accent.visible = true;
+    this.staticShadowBounds.makeEmpty();
     this.priorFog = this.scene.fog;
     if (haze > 0) {
       if (this.priorFog instanceof THREE.FogExp2) {
@@ -371,7 +380,17 @@ export class UltraRaceRenderer {
       // Frustum culling occurs independently in each shadow camera. Avoid changing
       // caster eligibility with distance, which made entire shadows appear at once.
       mesh.castShadow = STRUCTURE.test(label) && !PRESERVE.test(label);
+      if (mesh.castShadow) {
+        mesh.geometry.computeBoundingBox();
+        if (mesh.geometry.boundingBox) {
+          this.tmpMeshBox.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld);
+          this.staticShadowBounds.union(this.tmpMeshBox);
+        }
+      }
     });
+    if (this.staticShadowBounds.isEmpty()) {
+      this.staticShadowBounds.setFromObject(track.visualScene);
+    }
   }
 
   private setupReflection(track: LoadedTrack): void {
@@ -566,19 +585,34 @@ export class UltraRaceRenderer {
     this.previousDirection.copy(this.cameraDirection);
     if (nextFocus && nextFocus.distanceToSquared(this.farCenter) < 144 ** 2) this.farCenter.lerp(nextFocus, .5);
     this.nearShadow.update(this.nearCenter, this.shadowOffset, now, this.softwareRenderer ? 86 : 32, cut);
-    const farUpdated = this.farShadow.update(this.farCenter, this.shadowOffset, now, this.softwareRenderer ? 220 : 125, cut);
     let nearest: THREE.Vector3 | undefined;
     let nearestDistance = 35 ** 2;
     for (const point of this.lightAnchors) {
       const distance = point.distanceToSquared(this.focus);
       if (distance < nearestDistance) { nearest = point; nearestDistance = distance; }
     }
-    this.accent.visible = !!nearest;
+    this.accent.visible = true;
+    this.accent.intensity = nearest ? this.accentBaseIntensity : 0;
     if (nearest) {
       this.accent.position.copy(nearest);
       this.accent.position.y += 2.8;
     }
-    return farUpdated;
+    return false;
+  }
+
+  public prewarm(camera: THREE.PerspectiveCamera, karts: readonly KartEntity[], hero: KartEntity | undefined,
+    _collision: TrackCollision, graph?: RaceGraph): void {
+    if (!this.track) return;
+    this.updateLights(camera, hero, graph, false, performance.now());
+    this.ensureStaticSceneReflection();
+    if (this.options.shadows) {
+      this.kartShadows.prewarm(karts);
+    }
+    try {
+      this.renderer.compile(this.scene, camera);
+    } catch {
+      // Ignore WebGL compile prewarm failures on constrained headless contexts.
+    }
   }
 
   resetTemporal(): void {
@@ -668,6 +702,7 @@ export class UltraRaceRenderer {
     this.staticEnv.envReady.value = 0;
     this.water?.dispose();
     this.water = undefined;
+    this.staticShadowBounds.makeEmpty();
     this.track = undefined;
     if (this.priorFog !== undefined) this.scene.fog = this.priorFog;
     this.priorFog = undefined;

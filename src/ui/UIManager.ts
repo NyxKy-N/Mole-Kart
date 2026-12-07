@@ -183,6 +183,7 @@ export class UIManager {
   private hudControls = new HudControlsView(this.theme);
   private coarsePointerQuery: MediaQueryList | null = null;
   private isCoarsePointer = false;
+  private prefersReducedMotion = false;
   private showFps = false;
   private hudEls!: {
     skipRaceIntro: HTMLElement | null;
@@ -315,6 +316,11 @@ export class UIManager {
       this.isCoarsePointer = this.coarsePointerQuery.matches;
       this.coarsePointerQuery.addEventListener?.('change', (e) => {
         this.isCoarsePointer = e.matches;
+      });
+      const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+      this.prefersReducedMotion = reducedQuery.matches;
+      reducedQuery.addEventListener?.('change', (e) => {
+        this.prefersReducedMotion = e.matches;
       });
     }
     this.cacheHudElements();
@@ -4001,9 +4007,17 @@ export class UIManager {
     const now = performance.now();
     if (!el || now - this.lastLightningFlash < 330) return;
     this.lastLightningFlash = now;
-    el.classList.remove('active');
-    void el.offsetWidth;
-    el.classList.add('active');
+    if (typeof el.animate === 'function') {
+      for (const anim of el.getAnimations?.() ?? []) anim.cancel();
+      el.animate([{ opacity: 0.36 }, { opacity: 0 }], {
+        duration: this.prefersReducedMotion ? 110 : 280,
+        easing: 'ease-out',
+        fill: 'forwards',
+      });
+    } else {
+      el.classList.remove('active');
+      requestAnimationFrame(() => el.classList.add('active'));
+    }
   }
 
   private pushBattleToast(text: string, kind: 'hit' | 'overtake' | 'cup'): void {

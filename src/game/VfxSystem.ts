@@ -74,6 +74,7 @@ export class VfxSystem {
   private readonly waves: { root: THREE.Object3D; material: THREE.MeshBasicMaterial; life: number }[] = [];
   private readonly impactGeometry = new THREE.RingGeometry(0.82, 1, 32).rotateX(-Math.PI / 2);
   private readonly impacts: { mesh: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>; life: number }[] = [];
+  private readonly fallbackSphereGeo = new THREE.SphereGeometry(1, 24, 12);
   private waveSource?: THREE.Group;
   private disposed = false;
 
@@ -178,7 +179,9 @@ export class VfxSystem {
     this.speedStreak = this.sprite('speedy', 0xdff6ff, 0.62, true);
     this.inkBurst = this.tintSprite(this.driftSmoke, 0x271644);
     void loader.loadPropClone('prop_sphere').then(source => {
-      if (!this.disposed) this.waveSource = source;
+      if (this.disposed) return;
+      this.waveSource = source;
+      if (!this.waves.length) this.createShockwaveSlot(false);
     }).catch(() => { /* Keep the fallback sphere if the asset cannot load. */ });
     scene.add(this.group);
     for (let i = 0; i < kartCount; i++) this.exhaust.push(new ExhaustTrail(this.group, this.exhaustMaterial));
@@ -274,6 +277,37 @@ export class VfxSystem {
         active: false,
       });
     }
+
+    for (let i = 0; i < 6; i++) {
+      const mesh = new THREE.Mesh(this.impactGeometry, new THREE.MeshBasicMaterial({
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      }));
+      mesh.visible = false;
+      this.group.add(mesh);
+      this.impacts.push({ mesh, life: 0 });
+    }
+  }
+
+  private createShockwaveSlot(visible: boolean): { root: THREE.Object3D; material: THREE.MeshBasicMaterial; life: number } {
+    const material = new THREE.MeshBasicMaterial({
+      color: 0xffc28e, map: this.effectMaps.get('speedy'), opacity: 0.36, transparent: true,
+      depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    });
+    const root = this.waveSource?.clone(true) ?? new THREE.Mesh(this.fallbackSphereGeo, material);
+    root.traverse(obj => {
+      if (obj instanceof THREE.Mesh) obj.material = material;
+    });
+    const bounds = new THREE.Box3().setFromObject(root);
+    const span = bounds.getSize(new THREE.Vector3());
+    root.scale.set(2 / (span.x || 2), 2 / (span.y || 2), 2 / (span.z || 2));
+    const waveRoot = new THREE.Group();
+    waveRoot.add(root);
+    waveRoot.scale.set(2, 1, 2);
+    waveRoot.visible = visible;
+    this.group.add(waveRoot);
+    const entry = { root: waveRoot, material, life: 0 };
+    this.waves.push(entry);
+    return entry;
   }
 
   private sprite(name: string, color: number, opacity: number, additive = false): THREE.MeshBasicMaterial {
@@ -320,30 +354,12 @@ export class VfxSystem {
   }
 
   spawnShockwave(pos: THREE.Vector3): void {
-    const wave = this.waves.find(candidate => candidate.life <= 0);
-    if (wave) {
-      wave.root.position.copy(pos);
-      wave.root.visible = true;
-      wave.life = 0.55;
-      return;
-    }
-    const material = new THREE.MeshBasicMaterial({
-      color: 0xffc28e, map: this.effectMaps.get('speedy'), opacity: 0.36, transparent: true,
-      depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-    });
-    const root = this.waveSource?.clone(true) ?? new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12), material);
-    root.traverse(obj => {
-      if (obj instanceof THREE.Mesh) obj.material = material;
-    });
-    const bounds = new THREE.Box3().setFromObject(root);
-    const span = bounds.getSize(new THREE.Vector3());
-    root.scale.set(2 / (span.x || 2), 2 / (span.y || 2), 2 / (span.z || 2));
-    const waveRoot = new THREE.Group();
-    waveRoot.add(root);
-    waveRoot.userData.fallback = root instanceof THREE.Mesh && !this.waveSource;
-    waveRoot.position.copy(pos);
-    this.group.add(waveRoot);
-    this.waves.push({ root: waveRoot, material, life: 0.55 });
+    const wave = this.waves.find(candidate => candidate.life <= 0) ?? this.createShockwaveSlot(true);
+    wave.root.position.copy(pos);
+    wave.root.scale.set(2, 1, 2);
+    wave.material.opacity = 0.36;
+    wave.root.visible = true;
+    wave.life = 0.55;
   }
 
   public setQuality(level: QualityLevel): void {
@@ -1091,8 +1107,8 @@ export class VfxSystem {
     for (const material of this.sprites) material.dispose();
     for (const wave of this.waves) {
       wave.material.dispose();
-      if (wave.root.userData.fallback) (wave.root.children[0] as THREE.Mesh).geometry.dispose();
     }
+    this.fallbackSphereGeo.dispose();
     this.sparkGeo.dispose();
     this.confettiGeo.dispose();
     this.starGeo.dispose();

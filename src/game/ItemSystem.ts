@@ -93,6 +93,10 @@ export class ItemSystem {
   private questionTex: THREE.CanvasTexture | null = null;
   private qMat: THREE.SpriteMaterial | null = null;
   private resetEpoch = 0;
+  private readonly cheatBoxMaterials = new Map<THREE.Material, THREE.MeshStandardMaterial>();
+  private readonly hazardMetrics = new Map<'banana' | 'cheat_box', {
+    cx: number; cy: number; cz: number; groundClearance: number; radius: number;
+  }>();
   private readonly scratchLookahead = { x: 0, z: 0, tangentX: 0, tangentZ: 0, maxSpeed: null as number | null };
   private readonly scratchGroundHit: GroundHit = {
     hit: false,
@@ -175,9 +179,11 @@ export class ItemSystem {
     if (!placements.some((p) => p.position)) return;
     const proto = await this.loader.loadPropClone('prop_box');
     if (this.disposed) return;
-    for (const propFile of ['prop_banana', 'prop_cheat_box', 'prop_green_tortoise', 'prop_red_tortoise', 'prop_blue_tortoise', 'prop_bomb']) {
-      void this.loader.loadPropClone(propFile).catch(() => undefined);
-    }
+    await Promise.allSettled(
+      ['prop_banana', 'prop_cheat_box', 'prop_green_tortoise', 'prop_red_tortoise', 'prop_blue_tortoise', 'prop_bomb']
+        .map((propFile) => this.loader.loadPropClone(propFile)),
+    );
+    if (this.disposed) return;
     for (const placement of placements) {
       if (!placement.position) continue;
       const position = placement.position;
@@ -704,31 +710,45 @@ export class ItemSystem {
           const m = obj as THREE.Mesh;
           const mats = Array.isArray(m.material) ? m.material : [m.material];
           const tinted = mats.map((raw) => {
-            const c = raw.clone() as THREE.MeshStandardMaterial;
-            if ('emissive' in c && c.emissive) {
-              c.emissive.setHex(0x8a1122);
-              c.emissiveIntensity = 0.28;
+            let shared = this.cheatBoxMaterials.get(raw);
+            if (!shared) {
+              shared = raw.clone() as THREE.MeshStandardMaterial;
+              if ('emissive' in shared && shared.emissive) {
+                shared.emissive.setHex(0x8a1122);
+                shared.emissiveIntensity = 0.28;
+              }
+              this.cheatBoxMaterials.set(raw, shared);
             }
-            ownedMaterials.push(c);
-            return c;
+            return shared;
           });
           m.material = tinted.length === 1 ? tinted[0] : tinted;
         }
       });
     }
-    const bounds = new THREE.Box3().setFromObject(model);
-    const center = bounds.getCenter(new THREE.Vector3());
-    const size = bounds.getSize(new THREE.Vector3());
-    model.position.x -= center.x;
-    model.position.y -= center.y;
-    model.position.z -= center.z;
+    let metrics = this.hazardMetrics.get(kind);
+    if (!metrics) {
+      const bounds = new THREE.Box3().setFromObject(model);
+      const center = bounds.getCenter(new THREE.Vector3());
+      const size = bounds.getSize(new THREE.Vector3());
+      metrics = {
+        cx: center.x,
+        cy: center.y,
+        cz: center.z,
+        groundClearance: size.y * 0.5 + 0.08,
+        radius: Math.max(size.x, size.z) * 0.5,
+      };
+      this.hazardMetrics.set(kind, metrics);
+    }
+    model.position.x -= metrics.cx;
+    model.position.y -= metrics.cy;
+    model.position.z -= metrics.cz;
     const mesh = new THREE.Group();
     mesh.add(model);
     mesh.position.copy(pos);
     this.group.add(mesh);
     this.hazards.push({
-      groundClearance: size.y * 0.5 + 0.08,
-      radius: Math.max(size.x, size.z) * 0.5,
+      groundClearance: metrics.groundClearance,
+      radius: metrics.radius,
       settled: forcedUid !== undefined,
       uid,
       kind,
@@ -1480,6 +1500,9 @@ export class ItemSystem {
     this.warningGeo.dispose();
     this.warningOrange.dispose();
     this.warningBlue.dispose();
+    for (const mat of this.cheatBoxMaterials.values()) mat.dispose();
+    this.cheatBoxMaterials.clear();
+    this.hazardMetrics.clear();
     this.group.parent?.remove(this.group);
   }
 }

@@ -1609,14 +1609,14 @@ dialog.mole-dialog[open] > :is(.dialog-footer, form[method='dialog']) button {
     font-size: 13px;
   }
 
-  /* Character Portrait Ratio Protection (Explicit height prevents Grid/Button flex shrink overlap) */
+  /* Character Portrait Ratio Protection (MK1 1:1 square contain + MK2 slanted contain) */
   .char-grid:not(.char-grid-mk2) .char-card img,
   .lobby-char-strip:not(.lobby-char-strip-mk2) .lobby-char-chip img {
-    width: 100%;
-    height: clamp(34px, 9.5dvh, 42px);
-    aspect-ratio: auto;
-    object-fit: cover;
-    object-position: center 20%;
+    width: clamp(42px, 12.2dvh, 52px);
+    height: clamp(42px, 12.2dvh, 52px);
+    aspect-ratio: 1 / 1;
+    object-fit: contain;
+    object-position: center;
     border-radius: 7px;
     flex: none;
   }
@@ -1855,11 +1855,11 @@ dialog.mole-dialog[open] > :is(.dialog-footer, form[method='dialog']) button {
     flex: none;
   }
   body[data-theme] .screen-character .char-grid:not(.char-grid-mk2) .char-card img {
-    width: 100%;
-    height: clamp(34px, 9.5dvh, 42px);
-    aspect-ratio: auto;
-    object-fit: cover;
-    object-position: center 20%;
+    width: clamp(42px, 12.2dvh, 52px);
+    height: clamp(42px, 12.2dvh, 52px);
+    aspect-ratio: 1 / 1;
+    object-fit: contain;
+    object-position: center;
     border-radius: 7px;
     flex: none;
   }
@@ -1935,6 +1935,7 @@ dialog.mole-dialog[open] > :is(.dialog-footer, form[method='dialog']) button {
     width: 38px;
     height: 38px;
     border-radius: 8px;
+    object-fit: contain;
   }
   .screen-character .char-mini-identity h3 {
     font-size: 14px;
@@ -2142,31 +2143,52 @@ dialog.mole-dialog[open] > :is(.dialog-footer, form[method='dialog']) button {
     max-height: none;
     min-height: 0;
     overflow-y: auto;
+    scrollbar-gutter: stable;
     overscroll-behavior: contain;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: clamp(60px, 15.8dvh, 66px);
     align-content: start;
     gap: 6px;
     padding: 2px 4px 6px 2px;
   }
   body[data-theme] .screen-track .track-grid .track-card {
-    min-height: 54px;
-    padding: 5px 8px;
-    gap: 7px;
+    height: 100%;
+    min-height: 60px;
+    padding: 6px 10px;
+    gap: 8px;
+    flex-direction: row;
+    align-items: center;
   }
   .screen-track .track-grid .track-card-thumb {
-    width: clamp(54px, 7.6vw, 68px);
-    aspect-ratio: 16 / 10;
-    height: auto;
+    width: clamp(60px, 7.6vw, 74px);
+    height: clamp(38px, 9.8dvh, 46px);
+    aspect-ratio: auto;
     object-fit: cover;
+    border-radius: 6px;
+    flex: none;
   }
-  .screen-track .track-card-title {
+  .screen-track .track-grid .track-card-body {
+    padding: 0;
+    gap: 2px;
+    min-width: 0;
+    justify-content: center;
+  }
+  .screen-track .track-grid .track-card-title {
     font-size: 13px;
+    height: 22px;
+    line-height: 22px;
+    display: flex;
+    align-items: center;
+    min-width: 0;
   }
-  .screen-track .track-card-title img {
-    max-height: 18px;
+  .screen-track .track-grid .track-card-title :is(img, svg) {
+    height: 20px;
+    max-height: 20px;
+    width: auto;
   }
-  .screen-track .track-card .track-record {
+  .screen-track .track-grid .track-card .track-record {
     font-size: 10.5px;
+    line-height: 1.2;
   }
   .screen-track .track-preview-panel {
     height: 100%;
@@ -2183,15 +2205,18 @@ dialog.mole-dialog[open] > :is(.dialog-footer, form[method='dialog']) button {
     width: 100%;
     flex: 1 1 auto;
     min-height: 0;
-    display: grid;
-    place-items: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
   }
-  .screen-track .track-preview-frame > img#track-preview-img {
-    width: 100%;
-    height: 100%;
+  body[data-theme] .screen-track .track-preview-frame > img#track-preview-img {
+    width: auto;
+    height: auto;
+    max-width: 100%;
     max-height: 100%;
-    aspect-ratio: 16 / 10;
-    object-fit: cover;
+    aspect-ratio: auto;
+    object-fit: contain;
     border-radius: 9px;
   }
   .screen-track .track-preview-meta {
@@ -2570,7 +2595,17 @@ dialog.mole-dialog[open] > :is(.dialog-footer, form[method='dialog']) button {
     align-items: stretch;
     gap: 4px;
   }
-  #screen-lobby .lobby-track-preview :is(#lobby-track-thumb, #lobby-mystery-cover) {
+  #screen-lobby .lobby-track-preview #lobby-track-thumb {
+    width: auto;
+    max-width: 100%;
+    height: clamp(78px, 24dvh, 108px);
+    max-height: 108px;
+    aspect-ratio: auto;
+    object-fit: contain;
+    align-self: center;
+    border-radius: 8px;
+  }
+  #screen-lobby .lobby-track-preview #lobby-mystery-cover {
     width: 100%;
     max-width: 100%;
     height: auto;
@@ -2691,6 +2726,14 @@ dialog.mole-dialog[open] > :is(.dialog-footer, form[method='dialog']) button {
   }
   #screen-lobby #lobby-char-strip .lobby-char-chip img {
     flex: none;
+  }
+  #screen-lobby #lobby-char-strip:not(.lobby-char-strip-mk2) .lobby-char-chip img {
+    width: clamp(44px, 13dvh, 56px);
+    height: clamp(44px, 13dvh, 56px);
+    aspect-ratio: 1 / 1;
+    object-fit: contain;
+    object-position: center;
+    border-radius: 7px;
   }
   #screen-lobby #lobby-char-strip .lobby-char-chip span,
   #screen-lobby #lobby-char-strip.lobby-char-strip-mk2 .lobby-char-chip span {

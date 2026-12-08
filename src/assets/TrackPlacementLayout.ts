@@ -545,6 +545,7 @@ export async function applyTrackPlacementLayout(
     surface.name = part.kind === 'ramp' ? 'road__placed_ramp' : 'boost__placed_pad';
     if (part.kind === 'boost') {
       usedBoost = true;
+      surface.userData.placementId = part.id;
       surface.userData.placedBoost = { acceleration: part.boostAcceleration ?? BOOST_DEFAULTS.boostAcceleration, lift: part.boostJump };
     } else {
       usedRamp = true;

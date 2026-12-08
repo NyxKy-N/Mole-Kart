@@ -600,6 +600,9 @@ export interface LobbyState {
   cupScores?: Record<string, number>;
   cupRounds?: CupRoundSummary[];
   randomRace?: boolean;
+  randomExcludeCustom?: boolean;
+  cupExcludeCustom?: boolean;
+  randomWeather?: boolean;
   players: LobbyPlayer[];
 }
 
@@ -624,6 +627,7 @@ export interface NetRacePreparePayload {
   reverseTrack?: boolean;
   mirrorTrack?: boolean;
   crazyItems?: boolean;
+  weatherSeed?: number;
   cupRaces?: 0 | 3 | 4;
   cupRaceIndex?: number;
   rejoinSlotIndex?: number;
@@ -742,6 +746,7 @@ export type NetItemEffectEvent =
   | { kind: 'volcano_impact'; at: [number, number, number] }
   | { kind: 'dragon_fire_launch'; shot: number; shooter: number; clock: number; from: [number, number, number]; to: [number, number, number]; arc: number; duration: number }
   | { kind: 'dragon_fire_impact'; shot: number; at: [number, number, number] }
+  | { kind: 'shark_leap'; clock: number }
   | { kind: 'kart_bump'; kartId: number; vx: number; vz: number; dx: number; dz: number }
   | { kind: 'pickup_sfx'; kartId: number; stage: 'roll' | 'done' }
   | { kind: 'boost'; kartId: number; duration: number; speedBonus: number; sfxId: number; goldenSec?: number; autopilotSec?: number; invincibleSec?: number; bigSec?: number }

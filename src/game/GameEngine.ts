@@ -51,6 +51,7 @@ import { DEFAULT_ULTRA_OPTIONS, UltraRaceRenderer } from './UltraRaceRenderer';
 import { FunMaker } from './FunMaker';
 import { RacePodium } from './RacePodium';
 import { RaceWeather } from './RaceWeather';
+import { CourseHazards } from './CourseHazards';
 import { RaceTelemetry } from './RaceTelemetry';
 import { GhostSystem, type GhostRecord } from './GhostSystem';
 import { ItemSystem } from './ItemSystem';
@@ -124,6 +125,7 @@ export interface HudSnapshot {
   turnHint: { dir: 'left' | 'right'; angleDeg: number } | null;
   rearStartAssist: boolean;
   landingCue: LandingCue | null;
+  trainingCue?: string;
   shellWarning: { kind: 'red' | 'blue'; distance: number } | null;
   gapBar: HudGapInfo | null;
   speedLinesActive: boolean;
@@ -132,6 +134,14 @@ export interface HudSnapshot {
   fps: number;
   nameplates: HudNameplate[];
 }
+
+const NOVICE_TRAINING_CUES = [
+  '控车练习 · 加速后沿内外线转弯',
+  '漂移练习 · 入弯按住漂移，蓄力后松开',
+  '加速练习 · 对准并驶过加速带',
+  '飞跃练习 · 对准跳台，留足助跑',
+  '道具练习 · 拾取道具箱，抽取结束后使用',
+] as const;
 
 
 const AI_PERFECT_START_CHANCE: Record<AiDifficulty, number> = {
@@ -559,6 +569,7 @@ export class GameEngine {
   private podium?: RacePodium;
   private readonly tmpPodiumCenter = new THREE.Vector3();
   private raceWeather?: RaceWeather;
+  private courseHazards?: CourseHazards;
 
   public showResultsPodium(results: RacerResult[]): void {
     this.podium?.dispose();
@@ -685,6 +696,7 @@ export class GameEngine {
     this.loader.setMaxAnisotropy(Math.min(targetAniso, maxAniso));
     this.vfx?.setQuality(level);
     this.raceWeather?.setQuality(level);
+    this.courseHazards?.setLowQuality(level === 'low');
     const showcaseMode = this.isShowcase && this.showcaseWorldMode;
     this.ultraRenderer.configure(this.activeTrack ?? this.showcaseTrack, level === 'ultra', options, showcaseMode);
     if (showcaseMode && this.showcaseAssembled) {
@@ -1563,10 +1575,19 @@ export class GameEngine {
 
   private initTrackActors(loaded: LoadedTrack, collision: TrackCollision, graph: RaceGraph): void {
     this.trackActors = new TrackActors(loaded.visualScene, loaded.meta, collision, graph);
+    this.courseHazards = CourseHazards.create(this.scene, loaded.meta.id, this.isMirroredTrack, collision);
+    this.courseHazards?.setLowQuality(this.qualityLevel === 'low');
+    this.courseHazards?.resize(this.renderer.domElement.clientHeight || 760);
     if (this.trackActors.dragonMouths.length) {
       this.dragonFire = new DragonFire(this.scene, this.trackActors.dragonMouths, collision,
         (index, x, z, lockTime) => this.trackActors?.playDragonAttack(index, x, z, lockTime));
     }
+  }
+
+  private initRaceWeather(trackId: string, seed?: number): void {
+    this.raceWeather = RaceWeather.create(this.scene, trackId, this.loader, seed);
+    this.raceWeather.setQuality(this.qualityLevel);
+    this.raceWeather.resize(this.renderer.domElement.clientHeight || 760);
   }
 
   private initVolcanoTraps(visualScene: THREE.Group): void {
@@ -1950,10 +1971,7 @@ export class GameEngine {
       this.activeTrack = loaded;
       this.animatedMats = loaded.animatedMats;
       this.applyTrackEnvironment(loaded);
-      if (options?.weather) {
-        this.raceWeather = RaceWeather.create(this.scene, track.id, this.loader);
-        this.raceWeather?.setQuality(this.qualityLevel);
-      }
+      if (options?.weather) this.initRaceWeather(track.id);
 
       this.scene.add(loaded.visualScene);
       this.graph = new RaceGraph(loaded.meta);
@@ -2403,6 +2421,7 @@ export class GameEngine {
       this.activeTrack = loaded;
       this.animatedMats = loaded.animatedMats;
       this.applyTrackEnvironment(loaded);
+      if (payload.weatherSeed !== undefined) this.initRaceWeather(track.id, payload.weatherSeed);
 
       this.scene.add(loaded.visualScene);
       this.graph = new RaceGraph(loaded.meta);
@@ -2592,6 +2611,7 @@ export class GameEngine {
       this.activeTrack = loaded;
       this.animatedMats = loaded.animatedMats;
       this.applyTrackEnvironment(loaded);
+      if (payload.weatherSeed !== undefined) this.initRaceWeather(track.id, payload.weatherSeed);
 
       this.scene.add(loaded.visualScene);
       this.graph = new RaceGraph(loaded.meta);
@@ -3138,6 +3158,9 @@ export class GameEngine {
       case 'dragon_fire_impact':
         this.dragonFire?.receive(effect, this.volcanoClock, this.vfx);
         break;
+      case 'shark_leap':
+        this.trackActors?.receiveSharkLeap(effect.clock);
+        break;
 
       case 'volcano_launch':
       case 'volcano_impact':
@@ -3406,6 +3429,7 @@ export class GameEngine {
     this.vfx?.reset(this.karts);
     this.volcanoEruption?.reset();
     this.iceCrushers?.reset();
+    this.courseHazards?.reset();
     this.pirateCannons?.reset();
     this.chapterLeadSec = 0;
     this.chapterCollisionCount = 0;
@@ -3532,6 +3556,8 @@ export class GameEngine {
     this.podium = undefined;
     this.raceWeather?.dispose();
     this.raceWeather = undefined;
+    this.courseHazards?.dispose();
+    this.courseHazards = undefined;
     this.practice = false;
     this.practiceStops = [];
     this.practiceTarget = undefined;
@@ -3821,7 +3847,7 @@ export class GameEngine {
         }
         this.podium.getWorldCenter(this.tmpPodiumCenter);
         this.coldFountains?.update(this.totalElapsed, this.tmpPodiumCenter, this.qualityLevel === 'low');
-        this.raceWeather?.update(this.tmpPodiumCenter, rawDt, this.totalElapsed);
+        this.raceWeather?.update(this.tmpPodiumCenter, this.volcanoClock);
         if (this.podium.update(rawDt)) {
           if (this.qualityLevel === 'ultra' && this.activeTrack && this.collision) {
             this.ultraRenderer.render(
@@ -3946,6 +3972,7 @@ export class GameEngine {
         this.syncedCountdownPhase = cdPhase;
 
         // Dynamic creatures, Factory claws & Maple tollgate barriers
+        const authoritative = !this.isOnline || this.isOnlineHost;
         this.trackActors?.update(
           this.volcanoClock,
           this.karts,
@@ -3969,6 +3996,7 @@ export class GameEngine {
               void this.audio.playSpatialSfx(51202, clawPos, obs.renderPos, right, 0.72, 65);
             }
           },
+          authoritative ? clock => this.mp?.broadcastItemEffect({ kind: 'shark_leap', clock }) : null,
         );
         if (canMove && !this.isPaused && this.trackAmbientAudio) {
           const obs = this.getCameraTargetKart();
@@ -4008,7 +4036,8 @@ export class GameEngine {
         const trapCameraTarget = this.getCameraTargetKart();
         const fixedDt = 1 / 60;
         this.physicsAccum += rawDt;
-        const authoritative = !this.isOnline || this.isOnlineHost;
+        this.courseHazards?.update(this.volcanoClock, canMove && !this.isFinished, this.karts, authoritative,
+          (kart, fire) => this.applyTrackStun(kart, fire ? 1.05 : 0.65, fire ? 51002 : 20702));
         this.dragonFire?.update(this.volcanoClock, rawDt, canMove && !this.isFinished,
           authoritative, this.karts, this.vfx,
           effect => this.mp?.broadcastItemEffect(effect),
@@ -4433,7 +4462,7 @@ export class GameEngine {
           primaryTire && localKart ? { kart: localKart, material: primaryTire.material } : undefined);
         this.coldFountains?.update(this.totalElapsed, this.camera.position, this.qualityLevel === 'low');
         const weatherKart = this.getCameraTargetKart();
-        if (weatherKart) this.raceWeather?.update(weatherKart.renderPos, rawDt, this.totalElapsed);
+        if (weatherKart) this.raceWeather?.update(weatherKart.renderPos, this.volcanoClock);
         if (canMove && this.raceMode === 'timing') {
           this.ghostSystem?.updatePlayback(this.raceElapsed, rawDt);
         }
@@ -4652,6 +4681,11 @@ export class GameEngine {
           this.landingGuide ??= new LandingGuide(this.scene, this.activeTrack.meta, this.graph, this.collision);
           const landingCue = this.landingGuide.update(viewKart,
             this.turnHintEnabled && !this.isSpectating && !this.isPaused && !this.isFinished && canMove, this.totalElapsed);
+          let trainingCue: string | undefined;
+          if (this.practice && canMove && this.activeTrack.meta.id === 'novice') {
+            const progress = Math.max(0, viewKart.totalProgress % this.graph.lapLength) / this.graph.lapLength;
+            trainingCue = NOVICE_TRAINING_CUES[Math.floor(progress * NOVICE_TRAINING_CUES.length)];
+          }
 
           const sector = this.raceTelemetry.lastSector;
           const ghostTime = sector && !this.isOnline && this.raceElapsed - sector.elapsed <= 5
@@ -4706,6 +4740,7 @@ export class GameEngine {
               turnHint,
               rearStartAssist: !this.isSpectating && !this.isFinished && viewKart.hasRearGridAssist(),
               landingCue,
+              trainingCue,
               shellWarning: !this.isSpectating && canMove ? shellWarn : null,
               gapBar: this.karts.length > 1 ? this.computeGapBar(viewKart) : null,
               speedLinesActive:
@@ -4989,6 +5024,7 @@ export class GameEngine {
     this.renderer.setSize(w, h, false);
     this.ultraRenderer.resize(w, h);
     this.raceWeather?.resize(h);
+    this.courseHazards?.resize(h);
   };
 
   private handleCanvasPointerDown = (e: PointerEvent) => {

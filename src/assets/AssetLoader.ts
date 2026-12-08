@@ -1,7 +1,7 @@
 import { CHAPTER_CONFIG_PATH, GAME_CONFIG_PATH, TRACK_DATA_VERSION } from './TrackDataVersion';
 import { addVisibleMushroomCaps } from './MushroomCollision';
 import { alignFlatBoostPads, placeReversePads } from './ReversePads';
-import { paintVolcanoStrips, placeMushroomReverseLaunches, placeSkyReverseLaunches, ensureReverseTrackPassable, configureSkySmileyBalls, installFarmLogWalls, installFarmLogDeckWalls, installReverseFarmLogApproach, installFactoryContainerDeck, configureCourseJumps, settleReversePads, installLaunchBeacons } from './TrackGapPads';
+import { paintVolcanoStrips, placeMushroomReverseLaunches, placeSkyReverseLaunches, ensureReverseTrackPassable, configureSkySmileyBalls, installFarmLogWalls, installFarmLogDeckWalls, installReverseFarmLogApproach, installFactoryContainerDeck, configureCourseJumps, restoreCourseCannons, guidePirateDeckBoost, settleReversePads, installLaunchBeacons } from './TrackGapPads';
 import { installSolidAlignedRamps, installProceduralTrackRamps } from './TrackRamps';
 import { installTrackCreatures } from './TrackCreatureAssets';
 import { applyTrackPlacementLayout, parseTrackPlacementLayout, stripLegacyTrackParts, trackPlacementView, type TrackPlacementLayout } from './TrackPlacementLayout';
@@ -899,6 +899,9 @@ export class AssetLoader {
     const animatedMats: AnimatedUvMat[] = [];
     const mushroomPads = baseKey === 'mogu' ? meta.bouncePads : undefined;
     const defaultDragon = baseKey === 'sky' ? meta.stunNpcs?.find(npc => npc.kind === 'pterosaur') : undefined;
+    const nativeSeaCreatures = baseKey === 'pirate_ship'
+      ? meta.stunNpcs?.filter(npc => npc.kind === 'shark' || npc.kind === 'octopus') ?? [] : [];
+    const courseJumps = meta.jumpPlatforms;
     if (placements) stripLegacyTrackParts(meta, visGltf.scene, colGltf.scene);
     else {
       installSolidAlignedRamps(meta, visGltf.scene, colGltf.scene);
@@ -929,14 +932,19 @@ export class AssetLoader {
     }
     if (baseKey === 'sky' && placements) configureSkySmileyBalls(meta, visGltf.scene, colGltf.scene, reversed, false);
     if (placements && placements !== 'clean') {
-      await applyTrackPlacementLayout(trackPlacementView(placements, mirrored), meta, visGltf.scene, colGltf.scene,
-        asset => this.loadPlacementModel(asset));
-      if (approved?.layout && trackId === 'mk1_volcano') {
-        configureCourseJumps(meta, visGltf.scene, colGltf.scene, reversed);
-      }
+      const layout = trackPlacementView(placements, mirrored);
+      await applyTrackPlacementLayout(layout, meta, visGltf.scene, colGltf.scene, asset => this.loadPlacementModel(asset));
+      const cannons = courseJumps.filter(pad => pad.isCannon);
+      if (cannons.length) restoreCourseCannons(meta, colGltf.scene, cannons);
+      if (baseKey === 'pirate_ship' && !reversed) guidePirateDeckBoost(meta, colGltf.scene, courseJumps, layout);
     }
     if (defaultDragon && !meta.stunNpcs?.some(npc => npc.kind === 'pterosaur')) {
       (meta.stunNpcs ??= []).push(defaultDragon);
+    }
+    if (placements !== 'clean' && nativeSeaCreatures.length) {
+      const actors = meta.stunNpcs ??= [];
+      const placedKinds = new Set(actors.map(npc => npc.kind));
+      actors.push(...nativeSeaCreatures.filter(npc => !placedKinds.has(npc.kind)));
     }
     if (placements !== 'clean' || defaultDragon) await installTrackCreatures(meta, visGltf.scene, colGltf.scene, url => this.loadGLTF(url));
 

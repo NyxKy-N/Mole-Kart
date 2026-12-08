@@ -421,6 +421,8 @@ export class TrackActors {
     surface: 'air',
     normal: new THREE.Vector3(0, 1, 0),
   };
+  private nativeSharkStart = -Infinity;
+  private nativeSharkActive = false;
 
   constructor(
     private visualScene: THREE.Group,
@@ -614,6 +616,9 @@ export class TrackActors {
     const actor = this.creatures.find(c => c.npcIndex === npcIndex);
     if (!actor) return null;
     const { npc } = actor;
+    if (this.meta.id === 'pirate_ship' && npc.name === 'shark_mov') {
+      return { active: this.nativeSharkActive, hitRadius: 4.1, hitHeight: 4.5, sfxId: 51202, stunSec: 1.15 };
+    }
     const { movement } = actor;
     const leap = actor.horseLeap;
     const attackAction = actor.actions.attack;
@@ -1350,6 +1355,39 @@ export class TrackActors {
     return this.claws.some(claw => clawBlocksRecovery(claw, pos));
   }
 
+  public receiveSharkLeap(clock: number): void {
+    if (Number.isFinite(clock) && clock >= this.nativeSharkStart) this.nativeSharkStart = clock;
+  }
+
+  private updateNativeShark(actor: BoundCreature, karts: readonly KartEntity[], clock: number, dt: number,
+    mirror: number, running: boolean, announce?: ((clock: number) => void) | null): void {
+    const deckX = -175.15 * mirror;
+    const deckZ = -276.02;
+    if (running && announce !== null && clock >= this.nativeSharkStart + 6 && karts.some(kart => !kart.finished &&
+      kart.respawnBlinkTimer <= 0 && Math.abs(kart.pos.y - 131) < 6 &&
+      Math.abs(kart.pos.x - deckX) <= 14.5 && Math.abs(kart.pos.z - deckZ) <= 10.5)) {
+      this.nativeSharkStart = clock;
+      announce?.(clock);
+    }
+    const elapsed = clock - this.nativeSharkStart;
+    const phase = THREE.MathUtils.clamp((elapsed - 0.35) / 2.45, 0, 1);
+    const arc = Math.sin(phase * Math.PI) ** 1.4;
+    const p = this.tmpVec.set(deckX + (phase * 2 - 1) * 18 * mirror,
+      actor.rest.y + 71 * arc, deckZ + 3.2 * (phase * 2 - 1));
+    const leaping = elapsed >= 0.35 && elapsed < 2.8;
+    this.nativeSharkActive = running && leaping && p.y >= 126 && actor.hitCooldown <= 0;
+    actor.node.visible = leaping;
+    actor.npc.pos[0] = p.x;
+    actor.npc.pos[1] = p.y;
+    actor.npc.pos[2] = p.z;
+    actor.node.position.copy(this.visualScene.worldToLocal(p));
+    actor.node.rotation.set((phase - 0.5) * 0.65, 1.37, 0);
+    if (leaping) {
+      this.setCreatureState(actor, phase > 0.33 && phase < 0.68 ? 'attack' : 'walk');
+      actor.mixer?.update(dt);
+    }
+  }
+
   public update(
     clock: number,
     karts: KartEntity[],
@@ -1357,6 +1395,7 @@ export class TrackActors {
     canMove = true,
     onTollgateLift?: (pos: THREE.Vector3) => void,
     onClawHit?: (kart: KartEntity, pos: THREE.Vector3) => void,
+    announceSharkLeap?: ((clock: number) => void) | null,
   ): void {
     const deck = this.visualScene.userData.placementDeckTexture;
     if (deck instanceof THREE.CanvasTexture) animateSolidRampTexture(deck, clock);
@@ -1367,6 +1406,10 @@ export class TrackActors {
       if (actor.hitCooldown > 0) actor.hitCooldown = Math.max(0, actor.hitCooldown - dt);
       if (actor.ambushCooldown > 0) actor.ambushCooldown = Math.max(0, actor.ambushCooldown - dt);
       if (actor.attackCommitTimer > 0) actor.attackCommitTimer = Math.max(0, actor.attackCommitTimer - dt);
+      if (this.meta.id === 'pirate_ship' && npc.name === 'shark_mov') {
+        this.updateNativeShark(actor, karts, clock, dt, mirror, canMove, announceSharkLeap);
+        continue;
+      }
       if (actor.horseLeap) {
         this.advanceHorseLeap(actor, dt);
         continue;
@@ -1851,6 +1894,8 @@ export class TrackActors {
   }
 
   public reset(): void {
+    this.nativeSharkStart = -Infinity;
+    this.nativeSharkActive = false;
     const mirror = Math.sign(this.visualScene.scale.x) || 1;
     for (const actor of this.creatures) {
       const { node, npc, rest } = actor;

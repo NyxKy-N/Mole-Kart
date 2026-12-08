@@ -1862,9 +1862,9 @@
       "minimap": "mk1/minimaps/mk1_port.png",
       "waypoint": "waypoint_port",
       "medalTimes": {
-        "gold": 75,
-        "silver": 95,
-        "bronze": 120
+        "gold": 67,
+        "silver": 85,
+        "bronze": 108
       }
     },
     {
@@ -1886,9 +1886,9 @@
       "minimap": "mk1/minimaps/mk1_farm.png",
       "waypoint": "waypoint_farm",
       "medalTimes": {
-        "gold": 140,
-        "silver": 170,
-        "bronze": 210
+        "gold": 126,
+        "silver": 153,
+        "bronze": 189
       }
     },
     {
@@ -1910,9 +1910,9 @@
       },
       "edition": "mk1",
       "medalTimes": {
-        "gold": 105,
-        "silver": 128,
-        "bronze": 158
+        "gold": 94,
+        "silver": 115,
+        "bronze": 142
       }
     },
     {
@@ -1934,9 +1934,9 @@
       "minimap": "mk1/minimaps/mk1_sky.png",
       "waypoint": "waypoint_sky",
       "medalTimes": {
-        "gold": 90,
-        "silver": 112,
-        "bronze": 138
+        "gold": 81,
+        "silver": 100,
+        "bronze": 124
       }
     },
     {
@@ -1955,9 +1955,9 @@
       "waypoint": "waypoint_volcano",
       "cover": "mk2/tracks/preview_volcano.png",
       "medalTimes": {
-        "gold": 115,
-        "silver": 140,
-        "bronze": 175
+        "gold": 103,
+        "silver": 126,
+        "bronze": 157
       },
       "placementLayouts": {
         "forward": "mk1_volcano-forward-layout.json",
@@ -1983,9 +1983,9 @@
       "minimap": "mk1/minimaps/mk1_ice.png",
       "waypoint": "waypoint_ice",
       "medalTimes": {
-        "gold": 105,
-        "silver": 130,
-        "bronze": 160
+        "gold": 94,
+        "silver": 117,
+        "bronze": 144
       }
     },
     {
@@ -2003,9 +2003,9 @@
       "minimap": "mk1/minimaps/mk1_manor.png",
       "waypoint": "waypoint_manor",
       "medalTimes": {
-        "gold": 125,
-        "silver": 155,
-        "bronze": 190
+        "gold": 112,
+        "silver": 139,
+        "bronze": 171
       },
       "placementLayouts": {
         "forward": "mk1_manor-forward-layout.json",
@@ -2027,9 +2027,9 @@
       "minimap": "mk1/minimaps/mk1_maple.png",
       "waypoint": "waypoint_maple",
       "medalTimes": {
-        "gold": 95,
-        "silver": 118,
-        "bronze": 145
+        "gold": 85,
+        "silver": 106,
+        "bronze": 130
       },
       "placementLayouts": {
         "forward": "mk1_maple-forward-layout.json",
@@ -2051,9 +2051,9 @@
       "minimap": "mk1/minimaps/mk1_factory.png",
       "waypoint": "waypoint_factory",
       "medalTimes": {
-        "gold": 115,
-        "silver": 140,
-        "bronze": 175
+        "gold": 103,
+        "silver": 126,
+        "bronze": 157
       },
       "placementLayouts": {
         "forward": "mk1_factory-forward-layout.json",
@@ -2085,9 +2085,9 @@
         "maxY": 60.43
       },
       "medalTimes": {
-        "gold": 58,
-        "silver": 72,
-        "bronze": 90
+        "gold": 52,
+        "silver": 64,
+        "bronze": 81
       },
       "edition": "mk2",
       "cover": "mk2/tracks/preview_novice.png",
@@ -2116,9 +2116,9 @@
         "reverse": "port-reverse-layout.json"
       },
       "medalTimes": {
-        "gold": 75,
-        "silver": 95,
-        "bronze": 120
+        "gold": 67,
+        "silver": 85,
+        "bronze": 108
       }
     },
     {
@@ -2141,9 +2141,9 @@
         "reverse": "farm-reverse-layout.json"
       },
       "medalTimes": {
-        "gold": 100,
-        "silver": 122,
-        "bronze": 150
+        "gold": 90,
+        "silver": 109,
+        "bronze": 135
       }
     },
     {
@@ -2166,9 +2166,9 @@
       "edition": "mk2",
       "cover": "mk2/tracks/preview_sky.png",
       "medalTimes": {
-        "gold": 98,
-        "silver": 120,
-        "bronze": 148
+        "gold": 88,
+        "silver": 108,
+        "bronze": 133
       }
     },
     {
@@ -2190,9 +2190,9 @@
       },
       "edition": "mk1",
       "medalTimes": {
-        "gold": 115,
-        "silver": 140,
-        "bronze": 175
+        "gold": 103,
+        "silver": 126,
+        "bronze": 157
       }
     },
     {
@@ -2215,9 +2215,9 @@
       "edition": "mk2",
       "cover": "mk2/tracks/preview_ice.png",
       "medalTimes": {
-        "gold": 105,
-        "silver": 130,
-        "bronze": 160
+        "gold": 94,
+        "silver": 117,
+        "bronze": 144
       }
     },
     {
@@ -2233,12 +2233,16 @@
       "minimap": "mk2/minimaps/manor.png",
       "waypoint": "waypoint_manor",
       "assetRevision": "evo3",
+      "placementLayouts": {
+        "forward": "manor-forward-layout.json",
+        "reverse": "manor-reverse-layout.json"
+      },
       "edition": "mk2",
       "cover": "mk2/tracks/preview_manor.png",
       "medalTimes": {
-        "gold": 125,
-        "silver": 155,
-        "bronze": 190
+        "gold": 112,
+        "silver": 139,
+        "bronze": 171
       }
     },
     {
@@ -2254,12 +2258,16 @@
       "minimap": "mk2/minimaps/maple.png",
       "waypoint": "waypoint_maple",
       "assetRevision": "evo3",
+      "placementLayouts": {
+        "forward": "maple-forward-layout.json",
+        "reverse": "maple-reverse-layout.json"
+      },
       "edition": "mk2",
       "cover": "mk2/tracks/preview_maple.png",
       "medalTimes": {
-        "gold": 98,
-        "silver": 120,
-        "bronze": 148
+        "gold": 88,
+        "silver": 108,
+        "bronze": 133
       }
     },
     {
@@ -2282,9 +2290,9 @@
       "edition": "mk2",
       "cover": "mk2/tracks/preview_factory.png",
       "medalTimes": {
-        "gold": 115,
-        "silver": 140,
-        "bronze": 175
+        "gold": 103,
+        "silver": 126,
+        "bronze": 157
       }
     },
     {
@@ -2300,6 +2308,10 @@
       "minimap": "mk2/minimaps/remains.png",
       "waypoint": "waypoint_remains",
       "assetRevision": "evo3",
+      "placementLayouts": {
+        "forward": "remains-forward-layout.json",
+        "reverse": "remains-reverse-layout.json"
+      },
       "minimapTransform": {
         "posX": 0,
         "posY": 0,
@@ -2312,9 +2324,9 @@
         "maxY": 417.49
       },
       "medalTimes": {
-        "gold": 120,
-        "silver": 145,
-        "bronze": 175
+        "gold": 108,
+        "silver": 130,
+        "bronze": 157
       },
       "edition": "mk2",
       "cover": "mk2/tracks/preview_remains.png"
@@ -2332,6 +2344,10 @@
       "minimap": "mk2/minimaps/pirate_ship.png",
       "waypoint": "waypoint_pirate_ship",
       "assetRevision": "evo3",
+      "placementLayouts": {
+        "forward": "pirate_ship-forward-layout.json",
+        "reverse": "pirate_ship-reverse-layout.json"
+      },
       "minimapTransform": {
         "posX": 0,
         "posY": 0,
@@ -2344,9 +2360,9 @@
         "maxY": 252.39
       },
       "medalTimes": {
-        "gold": 135,
-        "silver": 160,
-        "bronze": 190
+        "gold": 121,
+        "silver": 144,
+        "bronze": 171
       },
       "edition": "mk2",
       "cover": "mk2/tracks/preview_pirate_ship.png"
@@ -2368,9 +2384,9 @@
       "custom": true,
       "assetRevision": "evo3",
       "medalTimes": {
-        "gold": 135,
-        "silver": 165,
-        "bronze": 205
+        "gold": 121,
+        "silver": 148,
+        "bronze": 184
       }
     },
     {
@@ -2390,9 +2406,9 @@
       "custom": true,
       "assetRevision": "evo3",
       "medalTimes": {
-        "gold": 195,
-        "silver": 240,
-        "bronze": 295
+        "gold": 175,
+        "silver": 216,
+        "bronze": 265
       }
     },
     {
@@ -2411,9 +2427,9 @@
       "custom": true,
       "assetRevision": "kdcw2-v1",
       "medalTimes": {
-        "gold": 75,
-        "silver": 95,
-        "bronze": 120
+        "gold": 67,
+        "silver": 85,
+        "bronze": 108
       }
     },
     {
@@ -2432,9 +2448,9 @@
       "custom": true,
       "assetRevision": "kdcw2-v1",
       "medalTimes": {
-        "gold": 115,
-        "silver": 140,
-        "bronze": 175
+        "gold": 103,
+        "silver": 126,
+        "bronze": 157
       }
     },
     {
@@ -2453,9 +2469,9 @@
       "custom": true,
       "assetRevision": "kdcw2-v1",
       "medalTimes": {
-        "gold": 105,
-        "silver": 130,
-        "bronze": 160
+        "gold": 94,
+        "silver": 117,
+        "bronze": 144
       }
     },
     {
@@ -2474,9 +2490,9 @@
       "custom": true,
       "assetRevision": "kdcw2-v1",
       "medalTimes": {
-        "gold": 125,
-        "silver": 155,
-        "bronze": 190
+        "gold": 112,
+        "silver": 139,
+        "bronze": 171
       }
     }
   ],

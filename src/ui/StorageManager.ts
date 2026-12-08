@@ -73,6 +73,8 @@ export interface UserPreferences {
 export interface RaceRulesPref {
   laps: number;
   aiDifficulty: AiDifficulty;
+  randomExcludeCustom: boolean;
+  cupExcludeCustom: boolean;
 }
 
 const DEFAULT_PREFERENCES: UserPreferences = {
@@ -538,8 +540,8 @@ export class StorageManager {
   }
 
   public getRaceRules(): RaceRulesPref {
-    const raw = safeReadJson<{ laps?: unknown; aiDifficulty?: unknown }>(RACE_RULES_KEY);
-    const out: RaceRulesPref = { laps: 3, aiDifficulty: 'normal' };
+    const raw = safeReadJson<Partial<Record<keyof RaceRulesPref, unknown>>>(RACE_RULES_KEY);
+    const out: RaceRulesPref = { laps: 3, aiDifficulty: 'normal', randomExcludeCustom: false, cupExcludeCustom: false };
     if (raw && typeof raw === 'object') {
       if (typeof raw.laps === 'number' && raw.laps >= 1 && raw.laps <= 5) {
         out.laps = Math.round(raw.laps);
@@ -547,6 +549,8 @@ export class StorageManager {
       if (typeof raw.aiDifficulty === 'string' && raw.aiDifficulty in AI_DIFFICULTY_LABELS) {
         out.aiDifficulty = raw.aiDifficulty as AiDifficulty;
       }
+      out.randomExcludeCustom = raw.randomExcludeCustom === true;
+      out.cupExcludeCustom = raw.cupExcludeCustom === true;
     }
     return out;
   }
@@ -555,6 +559,8 @@ export class StorageManager {
     safeWriteJson(RACE_RULES_KEY, {
       laps: Math.max(1, Math.min(5, Math.round(rules.laps || 3))),
       aiDifficulty: rules.aiDifficulty in AI_DIFFICULTY_LABELS ? rules.aiDifficulty : 'normal',
+      randomExcludeCustom: rules.randomExcludeCustom,
+      cupExcludeCustom: rules.cupExcludeCustom,
     });
   }
 

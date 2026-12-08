@@ -3,6 +3,7 @@ import { RaceGraph } from '../game/RaceGraph';
 import { baseTrackKey, type TrackMeta, type TrackTriggerBox } from '../types';
 import { createSolidRampTexture } from './TrackRamps';
 import { FORWARD_COURSE_JUMPS, REVERSE_COURSE_JUMPS, REVERSE_MAPLE_BRIDGE } from './CourseJumpLayout';
+import type { TrackPlacementLayout } from './TrackPlacementLayout';
 
 type Point = [number, number, number];
 
@@ -518,6 +519,50 @@ export function configureCourseJumps(
         paintTakeoffStrip(visual, roadY, start, new THREE.Vector3(...pad.forward), 15, 5.2, art);
       }
     }
+  }
+}
+
+export function restoreCourseCannons(meta: TrackMeta, collision: THREE.Group, cannons: TrackTriggerBox[]): void {
+  const roadY = trackRoadSampler(collision);
+  for (const cannon of cannons) {
+    if (!cannon.landing) continue;
+    const landing = new THREE.Vector3(...cannon.landing);
+    // A placed ramp can mark the cannon crossing with a custom landing. Keep
+    // its deck, while giving the crossing a single trigger with the cannon's muzzle and launch zone.
+    const ramp = meta.jumpPlatforms.find(pad => pad.placementId && pad.landing &&
+      new THREE.Vector3(...pad.pos).distanceToSquared(new THREE.Vector3(...cannon.pos)) < 12 ** 2 &&
+      new THREE.Vector3(...pad.landing).distanceToSquared(landing) < 10 ** 2);
+    if (ramp) {
+      landing.fromArray(ramp.landing!);
+      meta.jumpPlatforms.splice(meta.jumpPlatforms.indexOf(ramp), 1);
+    }
+    landing.y = roadY(landing, 16) ?? landing.y;
+    cannon.landing = landing.toArray();
+    cannon.flightArc = Math.max(26, ramp?.flightArc ?? 0);
+    meta.jumpPlatforms.unshift(cannon);
+  }
+}
+
+export function guidePirateDeckBoost(
+  meta: TrackMeta, collision: THREE.Group, courseJumps: TrackTriggerBox[], layout: TrackPlacementLayout,
+): void {
+  const roadY = trackRoadSampler(collision);
+  for (const jump of courseJumps) {
+    if (jump.isCannon || !jump.landing || !jump.forward) continue;
+    const [x, y, z] = jump.pos;
+    const part = layout.parts.find(part => part.kind === 'boost' && part.boostJump !== undefined &&
+      Math.hypot(part.anchor[0] - x, part.anchor[2] - z) < 8 && Math.abs(part.anchor[1] - y) < 3);
+    if (!part) continue;
+    const boost = collision.children.find(child => child.userData.placementId === part.id);
+    if (!boost) continue;
+    const landing = new THREE.Vector3(...jump.landing);
+    const height = roadY(landing, 16);
+    if (height === undefined) continue;
+    landing.y = height;
+    // Keep the laid-out boost's acceleration. The fixed gap crossing handles
+    // takeoff so the boost can't lift the kart too early and send it below the next deck.
+    delete boost.userData.placedBoost.lift;
+    meta.jumpPlatforms.push({ ...jump, landing: landing.toArray(), flightArc: 15, fixedLaunchSpeed: true });
   }
 }
 

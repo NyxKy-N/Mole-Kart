@@ -221,6 +221,16 @@
             </select>
           </label>
         </div>
+        <div class="track-rule-group" role="group" aria-label="随机选图范围">
+          <label class="rule-pill rule-check">
+            <input id="sp-random-exclude-custom" type="checkbox" />
+            <span>随机排除自定义</span>
+          </label>
+          <label class="rule-pill rule-check" id="sp-cup-exclude-wrap">
+            <input id="sp-cup-exclude-custom" type="checkbox" />
+            <span>杯赛排除自定义</span>
+          </label>
+        </div>
         <div class="track-rule-group" role="group" aria-label="赛道方向">
           <label class="rule-pill rule-check">
             <input id="sp-reverse-toggle" type="checkbox" />
@@ -237,11 +247,11 @@
             <span>疯狂道具</span>
           </label>
           <button id="btn-track-item-guide" class="rule-pill rule-help-btn" type="button" title="查看当前模式道具列表" aria-label="查看当前模式道具列表">?</button>
-          <label class="rule-pill rule-check">
-            <input id="sp-weather" type="checkbox" />
-            <span>随机天气</span>
-          </label>
         </div>
+        <label class="rule-pill rule-check">
+          <input id="sp-weather" type="checkbox" />
+          <span>随机天气</span>
+        </label>
       </div>
       <div id="track-ghost-status" class="track-ghost-status hidden" role="status"></div>
       <div class="track-toolbar">
@@ -422,6 +432,16 @@
                   <select id="lobby-ai-diff-select" class="lobby-select"></select>
                 </label>
               </div>
+              <div class="lobby-toggles-row" role="group" aria-label="随机选图范围">
+                <label class="lobby-ai-toggle">
+                  <input id="lobby-random-exclude-custom" type="checkbox" />
+                  <span>随机排除自定义</span>
+                </label>
+                <label class="lobby-ai-toggle">
+                  <input id="lobby-cup-exclude-custom" type="checkbox" />
+                  <span>杯赛排除自定义</span>
+                </label>
+              </div>
               <div class="lobby-toggles-row">
                 <label class="lobby-ai-toggle">
                   <input id="lobby-reverse-toggle" type="checkbox" />
@@ -434,6 +454,10 @@
                 <label class="lobby-ai-toggle">
                   <input id="lobby-crazy-toggle" type="checkbox" />
                   <span>疯狂道具</span>
+                </label>
+                <label class="lobby-ai-toggle">
+                  <input id="lobby-weather" type="checkbox" />
+                  <span>随机天气</span>
                 </label>
               </div>
               <label class="lobby-ai-toggle">
@@ -621,6 +645,7 @@
       <div id="hud-course-guide" class="hud-course-guide hidden">
         <span id="hud-rear-assist" hidden>第二排起步补偿</span>
         <span id="hud-landing-guide" hidden></span>
+        <span id="hud-training-guide" hidden></span>
       </div>
       <div id="hud-ai-debug" class="hud-ai-debug hidden">
         <output id="hud-ai-readout"></output>

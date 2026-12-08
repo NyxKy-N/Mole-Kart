@@ -1835,6 +1835,9 @@ export class MultiplayerManager {
     cupScores?: Record<string, number>;
     cupRounds?: LobbyState['cupRounds'];
     randomRace?: boolean;
+    randomExcludeCustom?: boolean;
+    cupExcludeCustom?: boolean;
+    randomWeather?: boolean;
   }): void {
     if (!this.isHost || !this.lobbyState) return;
     if (patch.trackId !== undefined) this.lobbyState.trackId = patch.trackId;
@@ -1858,6 +1861,9 @@ export class MultiplayerManager {
     if (patch.cupScores !== undefined) this.lobbyState.cupScores = { ...patch.cupScores };
     if (patch.cupRounds !== undefined) this.lobbyState.cupRounds = structuredClone(patch.cupRounds);
     if (patch.randomRace !== undefined) this.lobbyState.randomRace = patch.randomRace;
+    if (patch.randomExcludeCustom !== undefined) this.lobbyState.randomExcludeCustom = patch.randomExcludeCustom;
+    if (patch.cupExcludeCustom !== undefined) this.lobbyState.cupExcludeCustom = patch.cupExcludeCustom;
+    if (patch.randomWeather !== undefined) this.lobbyState.randomWeather = patch.randomWeather;
     this.broadcastLobbyState();
   }
 

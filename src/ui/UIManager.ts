@@ -12,10 +12,8 @@ import { MultiplayerManager, normalizeRoomCode } from '../net/MultiplayerManager
 import {
   baseTrackKey,
   trackRecordId,
-  normalizeAccessories,
   normalizeLivery,
   AI_DIFFICULTY_LABELS,
-  DEFAULT_CAR_ACCESSORIES,
   DEFAULT_KEY_BINDINGS,
   TOUCH_BUTTON_IDS,
   PROP_LABELS,
@@ -47,7 +45,7 @@ import {
 import { MinimapHUD } from './MinimapHUD';
 import { StorageManager, type MedalTier } from './StorageManager';
 import { shuffled } from '../game/RaceStartingGrid';
-import { drawAiRoster, drawCupTracks, drawDifficulty, drawLaps, drawTrack, raceLaps } from '../game/RaceDraw';
+import { drawAiRoster, drawCupTracks, drawDifficulty, drawLaps, drawTrack, raceLaps, trackDrawPool } from '../game/RaceDraw';
 import { ACCESSORY_SLOTS, KART_LEVEL_XP, KartProgress } from './KartProgress';
 import { HudControlsView } from './HudControlsView';
 import { getPropIconPath, ThemeManager, type VisualTheme } from './ThemeManager';
@@ -171,7 +169,9 @@ export class UIManager {
   private lobbyEntryPending = false;
   private chaptersTabEdition: GameEdition = 'mk2';
   private recordsCategory: TrackCategory = 'mk2';
-  private selectedAccessories: CarAccessoriesConfig = { ...DEFAULT_CAR_ACCESSORIES };
+  private get selectedAccessories(): CarAccessoriesConfig {
+    return this.kartProgress.equipment(this.carGroupKey(this.selectedCar));
+  }
   private uiReady = false;
   private lobbyDisplayedTrackId?: string;
   private ghostChallenge?: GhostChallenge;
@@ -202,6 +202,8 @@ export class UIManager {
   private offlineCupTier: 'bronze' | 'silver' | 'gold' | null = null;
   private previousOnlineAi = new Set<number>();
   private randomRace = false;
+  private randomExcludeCustom: boolean;
+  private cupExcludeCustom: boolean;
   private offlineRacePlan?: { id: string; laps: number; difficulty: AiDifficulty };
   private release?: {
     build: string;
@@ -288,6 +290,7 @@ export class UIManager {
     courseGuide: HTMLElement;
     rearAssist: HTMLElement;
     landingGuide: HTMLElement;
+    trainingGuide: HTMLElement;
   };
 
   constructor(private engine: GameEngine) {
@@ -297,6 +300,8 @@ export class UIManager {
     const rules = this.storage.getRaceRules();
     this.customLaps = rules.laps;
     this.aiDifficulty = rules.aiDifficulty;
+    this.randomExcludeCustom = rules.randomExcludeCustom;
+    this.cupExcludeCustom = rules.cupExcludeCustom;
   }
 
   init(): void {
@@ -335,7 +340,6 @@ export class UIManager {
     this.lobbyTrackCategory = this.currentEdition;
     this.chaptersTabEdition = this.currentEdition;
     this.recordsCategory = this.currentEdition;
-    this.selectedAccessories = this.kartProgress.equipment(normalizeAccessories(prefs.accessories));
 
     const chars = this.engine.loader.config.characters;
     const cars = this.engine.loader.getCars();
@@ -424,7 +428,9 @@ export class UIManager {
     this.engine.onHudUpdate = (snap) => this.updateHud(snap);
     this.engine.onRaceFinish = (results) => this.showResults(results);
     this.engine.onLocalItemBoxPickup = () => {
-      const drop = this.kartProgress.rollAccessory();
+      const car = this.engine.currentCarInfo;
+      if (!car) return;
+      const drop = this.kartProgress.rollAccessory(this.carGroupKey(car));
       if (drop) this.pushBattleToast(`获得改装配件 · ${drop.label} ${drop.level}阶`, 'cup');
     };
     this.engine.onChapterFinish = (res) => {
@@ -762,7 +768,10 @@ export class UIManager {
   }
 
   private saveRaceRules(): void {
-    this.storage.saveRaceRules({ laps: this.customLaps, aiDifficulty: this.aiDifficulty });
+    this.storage.saveRaceRules({
+      laps: this.customLaps, aiDifficulty: this.aiDifficulty,
+      randomExcludeCustom: this.randomExcludeCustom, cupExcludeCustom: this.cupExcludeCustom,
+    });
   }
 
   private bindRuleSelectors(): void {
@@ -830,6 +839,15 @@ export class UIManager {
       this.randomRace = !this.randomRace;
       this.updateTrackPreview(this.selectedTrack);
     });
+    for (const [id, key] of [['sp-random-exclude-custom', 'randomExcludeCustom'], ['sp-cup-exclude-custom', 'cupExcludeCustom']] as const) {
+      const checkbox = document.getElementById(id) as HTMLInputElement;
+      checkbox.checked = this[key];
+      checkbox.addEventListener('change', () => {
+        this[key] = checkbox.checked;
+        this.saveRaceRules();
+        this.updateTrackPreview(this.selectedTrack);
+      });
+    }
     document.getElementById('btn-open-records-track')?.addEventListener('click', () => {
       this.openRecordsModal();
     });
@@ -1203,6 +1221,16 @@ export class UIManager {
       if (!this.mp.isHost) return;
       this.mp.updateHostSettings({ randomRace: !this.mp.lobbyState?.randomRace });
     });
+    const weatherToggle = document.getElementById('lobby-weather') as HTMLInputElement;
+    weatherToggle.addEventListener('change', () => {
+      if (this.mp.isHost && !this.mp.lobbyState?.inRace) this.mp.updateHostSettings({ randomWeather: weatherToggle.checked });
+    });
+    for (const [id, key] of [['lobby-random-exclude-custom', 'randomExcludeCustom'], ['lobby-cup-exclude-custom', 'cupExcludeCustom']] as const) {
+      const checkbox = document.getElementById(id) as HTMLInputElement;
+      checkbox.addEventListener('change', () => {
+        if (this.mp.isHost && !this.mp.lobbyState?.inRace) this.mp.updateHostSettings({ [key]: checkbox.checked });
+      });
+    }
 
     const modeSelect = document.getElementById('lobby-mode-select') as HTMLSelectElement;
     modeSelect.addEventListener('change', () => {
@@ -1282,7 +1310,7 @@ export class UIManager {
       const st = this.mp.lobbyState;
       const cupTotal = st.cupRaces === 3 || st.cupRaces === 4 ? st.cupRaces : 0;
       if (cupTotal === 3 || cupTotal === 4) {
-        const order = drawCupTracks(this.engine.loader.config.tracks, cupTotal).map(track => track.id);
+        const order = drawCupTracks(trackDrawPool(this.engine.loader.config.tracks, st.cupExcludeCustom), cupTotal).map(track => track.id);
         this.cupState = {
           enabled: true,
           totalRaces: cupTotal,
@@ -1294,7 +1322,7 @@ export class UIManager {
         void this.startOnlineHostRaceFromLobby(st, order[0], 0);
       } else {
         this.cupState = null;
-        const trackId = st.randomRace ? drawTrack(this.engine.loader.config.tracks).id : st.trackId;
+        const trackId = st.randomRace ? drawTrack(trackDrawPool(this.engine.loader.config.tracks, st.randomExcludeCustom)).id : st.trackId;
         void this.startOnlineHostRaceFromLobby(st, trackId);
       }
     });
@@ -1375,6 +1403,7 @@ export class UIManager {
       reverseTrack: reverse,
       mirrorTrack: mirror,
       crazyItems: !!st.crazyItems,
+      weatherSeed: st.randomWeather ? Math.floor(Math.random() * 0x100000000) : undefined,
       cupRaces: st.cupRaces ?? 0,
       cupRaceIndex,
       slots: shuffled(slots).map((slot, slotIndex) => ({ ...slot, slotIndex })),
@@ -1718,16 +1747,19 @@ export class UIManager {
     this.selectedTrack = track;
     this.selectedMode = state.mode;
     const mystery = !state.inRace && (!!state.randomRace || !!state.cupRaces);
+    const excludeCustom = state.cupRaces ? state.cupExcludeCustom : state.randomExcludeCustom;
     const difficulty = state.randomRace ? 'AI 难度抽签' : `AI ${AI_DIFFICULTY_LABELS[state.aiDifficulty || 'normal']}`;
     const mode = { prop: '道具赛', race: '普通竞速', timing: '计时赛' }[state.mode];
     document.getElementById('lobby-rule-readout')!.textContent = state.inRace ? `${track.name} · 比赛进行中` : [
       mode,
       state.cupRaces ? `${state.cupRaces} 站杯赛` : '单场',
       mystery ? '开赛时抽取赛道与圈数' : `${track.name} · 本场 ${raceLaps(track.id, state.laps || 3)} 圈`,
+      mystery && excludeCustom ? '仅抽取一代和二代赛道' : '',
       difficulty,
       state.reverseTrack ? '反向' : '正向',
       state.mirrorTrack ? '镜像' : '',
       state.mode === 'prop' && state.crazyItems ? '疯狂道具' : '',
+      state.randomWeather ? '随机天气' : '',
     ].filter(Boolean).join(' · ');
     const trackSelect = document.getElementById('lobby-track-select') as HTMLSelectElement;
     if (this.lobbyDisplayedTrackId !== track.id) {
@@ -1776,6 +1808,11 @@ export class UIManager {
       cupSelect.value = String(state.cupRaces ?? 0);
       cupSelect.disabled = !this.mp.isHost;
     }
+    for (const [id, key] of [['lobby-random-exclude-custom', 'randomExcludeCustom'], ['lobby-cup-exclude-custom', 'cupExcludeCustom']] as const) {
+      const checkbox = document.getElementById(id) as HTMLInputElement;
+      checkbox.checked = state[key] === true;
+      checkbox.disabled = !this.mp.isHost || state.inRace;
+    }
 
     const lapsSelect = document.getElementById('lobby-laps-select') as HTMLSelectElement;
     this.showDrawValue(lapsSelect, String(raceLaps(track.id, state.laps || 3)), mystery);
@@ -1799,6 +1836,9 @@ export class UIManager {
       crazyToggle.checked = !!state.crazyItems;
       crazyToggle.disabled = !this.mp.isHost;
     }
+    const weatherToggle = document.getElementById('lobby-weather') as HTMLInputElement;
+    weatherToggle.checked = !!state.randomWeather;
+    weatherToggle.disabled = !this.mp.isHost || state.inRace;
 
     const aiCheck = document.getElementById('lobby-ai-fill') as HTMLInputElement;
     aiCheck.checked = state.fillWithAi;
@@ -2044,7 +2084,7 @@ export class UIManager {
     const label = this.practiceSelected ? '自由练习' : { prop: '道具竞速赛', race: '普通竞速', timing: '计时挑战赛' }[this.selectedMode];
     document.getElementById('char-mode-badge')!.textContent = label;
     document.getElementById('track-mode-badge')!.textContent = label;
-    for (const id of ['sp-cup-wrap', 'offline-effects-options']) {
+    for (const id of ['sp-cup-wrap', 'sp-cup-exclude-wrap', 'offline-effects-options']) {
       document.getElementById(id)?.classList.toggle('hidden', this.selectedMode !== 'prop');
     }
     document.getElementById('btn-track-item-guide')?.classList.toggle('is-crazy', this.crazyItems);
@@ -2081,7 +2121,8 @@ export class UIManager {
   }
 
   private carGroupKey(car: CarInfo): string {
-    return car.evo && car.series ? car.series : `classic:${car.id}`;
+    const edition = car.edition ?? (car.evo ? 'mk2' : 'mk1');
+    return car.evo && car.series ? `${edition}:evo:${car.series}` : `${edition}:car:${car.id}`;
   }
 
   private kartLevel(car: CarInfo): number {
@@ -2238,9 +2279,11 @@ export class UIManager {
     wrap.classList.remove('hidden');
     const focusedPart = document.activeElement instanceof HTMLElement && grid.contains(document.activeElement)
       ? document.activeElement.dataset.part : undefined;
+    const carKey = this.carGroupKey(this.selectedCar);
+    const equipment = this.kartProgress.equipment(carKey);
     grid.replaceChildren();
     for (const s of ACCESSORY_SLOTS) {
-      const curLvl = this.selectedAccessories[s.key] ?? 0;
+      const curLvl = equipment[s.key];
       const row = document.createElement('div');
       row.className = 'acc-slot-row';
       const lbl = document.createElement('span');
@@ -2251,7 +2294,7 @@ export class UIManager {
       for (const lvl of [0, 1, 2, 3] as const) {
         const btn = document.createElement('button');
         btn.type = 'button';
-        const locked = lvl > this.kartProgress.unlocked(s.key);
+        const locked = lvl > this.kartProgress.unlocked(carKey, s.key);
         btn.className = `acc-lvl-btn${curLvl === lvl ? ' active' : ''}${locked ? ' locked' : ''}`;
         btn.title = lvl === 0 ? `${s.label} 原厂` : `${s.label} ${lvl}阶${locked ? ' · 从道具箱解锁' : ''}`;
         btn.disabled = locked;
@@ -2267,8 +2310,7 @@ export class UIManager {
           btn.insertAdjacentHTML('beforeend', `<span class="acc-lock">${LOCK_MARK}</span>`);
         }
         btn.addEventListener('click', () => {
-          this.selectedAccessories = { ...this.selectedAccessories, [s.key]: lvl };
-          this.storage.updatePreferences({ accessories: this.selectedAccessories });
+          this.kartProgress.equip(carKey, s.key, lvl);
           this.mp.updateLocalPlayer({ accessories: this.selectedAccessories });
           this.updateCharacterPanelAndShowcase();
         });
@@ -2486,7 +2528,7 @@ export class UIManager {
     const otherBase = this.resolveCarForGroup(this.carGroupKey(other), 1, this.kartTabEdition) ?? other;
     const before = [getKartComparison(currentBase), getKartComparison(otherBase)];
     const after = [getKartComparison(applyCarAccessories(current, this.selectedAccessories, this.kartLevel(current))),
-      getKartComparison(applyCarAccessories(other, this.selectedAccessories, this.kartLevel(other)))];
+      getKartComparison(applyCarAccessories(other, this.kartProgress.equipment(this.carGroupKey(other)), this.kartLevel(other)))];
     document.getElementById('kart-compare-current')!.textContent = current.name;
     document.getElementById('kart-compare-other')!.textContent = other.name;
     const tableRows = [
@@ -2524,7 +2566,7 @@ export class UIManager {
   private selectCar(car: CarInfo): void {
     this.selectedCar = this.unlockedCar(car);
     this.storage.updatePreferences({ selectedCarId: this.selectedCar.id });
-    this.mp.updateLocalPlayer({ carId: this.selectedCar.id, carLevel: this.kartLevel(this.selectedCar) });
+    this.mp.updateLocalPlayer({ carId: this.selectedCar.id, carLevel: this.kartLevel(this.selectedCar), accessories: this.selectedAccessories });
     this.updateCharacterPanelAndShowcase();
   }
 
@@ -2632,7 +2674,7 @@ export class UIManager {
       this.reverseTrack ? '反向' : '正向',
       this.mirrorTrack ? '镜像' : '',
       this.selectedMode === 'prop' && this.crazyItems ? '疯狂道具' : '',
-      this.selectedMode === 'prop' && (document.getElementById('sp-weather') as HTMLInputElement).checked ? '随机天气' : '',
+      (document.getElementById('sp-weather') as HTMLInputElement).checked ? '随机天气' : '',
     ].filter(Boolean).join(' · ');
     const laps = document.getElementById('sp-laps-select') as HTMLSelectElement;
     const difficulty = document.getElementById('sp-ai-diff-select') as HTMLSelectElement;
@@ -2647,8 +2689,9 @@ export class UIManager {
     if (mystery) {
       document.getElementById('track-preview-name')!.textContent = cupDraw ? '杯赛随机赛道' : '完全随机';
       document.getElementById('track-preview-stars')!.replaceChildren();
-      document.getElementById('track-preview-record')!.textContent = this.randomRace
-        ? '' : '候选赛道含一代、二代和自定义地图';
+      const excludeCustom = cupDraw ? this.cupExcludeCustom : this.randomExcludeCustom;
+      document.getElementById('track-preview-record')!.textContent = excludeCustom
+        ? '仅抽取一代和二代赛道' : '候选赛道含一代、二代和自定义地图';
       document.getElementById('track-record-scope')!.textContent = '';
       document.getElementById('btn-ghost-share')!.classList.add('hidden');
       document.getElementById('track-ghost-status')!.classList.add('hidden');
@@ -2949,11 +2992,13 @@ export class UIManager {
       if (selection) {
         this.offlineCupTier = selection;
         const totalRaces = selection === 'gold' ? 4 : 3;
-        const selected = drawCupTracks(this.engine.loader.config.tracks, totalRaces);
+        const selected = drawCupTracks(trackDrawPool(this.engine.loader.config.tracks, this.cupExcludeCustom), totalRaces);
         const trackOrder = selected.map(candidate => candidate.id);
         track = selected[0];
         this.cupState = { enabled: true, totalRaces, currentRaceIndex: 0, trackOrder, scores: {} };
-      } else if (this.randomRace) track = drawTrack(this.engine.loader.config.tracks, this.engine.currentTrackInfo?.id);
+      } else if (this.randomRace) {
+        track = drawTrack(trackDrawPool(this.engine.loader.config.tracks, this.randomExcludeCustom), this.engine.currentTrackInfo?.id);
+      }
     }
     this.selectedTrack = track;
     const raceEd: GameEdition = track.edition === 'mk1' ? 'mk1' : track.edition === 'mk2' ? 'mk2' : this.currentEdition;
@@ -2972,7 +3017,7 @@ export class UIManager {
         track, this.selectedChar, this.selectedMode, progress, plan.laps, plan.difficulty,
         {
           livery: this.storage.getPreferences().livery,
-          weather: this.selectedMode === 'prop' && (document.getElementById('sp-weather') as HTMLInputElement).checked,
+          weather: (document.getElementById('sp-weather') as HTMLInputElement).checked,
           playerCar: this.selectedCar,
           accessories: this.selectedAccessories,
           carLevel: this.kartLevel(this.selectedCar),
@@ -4520,6 +4565,7 @@ export class UIManager {
       courseGuide: document.getElementById('hud-course-guide')!,
       rearAssist: document.getElementById('hud-rear-assist')!,
       landingGuide: document.getElementById('hud-landing-guide')!,
+      trainingGuide: document.getElementById('hud-training-guide')!,
     };
   }
 
@@ -4980,7 +5026,10 @@ export class UIManager {
         landing.textContent = message;
       }
     }
-    courseGuide.classList.toggle('hidden', !snap.rearStartAssist && !snap.landingCue);
+    const training = hud.trainingGuide;
+    training.hidden = !snap.trainingCue || !!snap.landingCue;
+    if (snap.trainingCue && training.textContent !== snap.trainingCue) training.textContent = snap.trainingCue;
+    courseGuide.classList.toggle('hidden', !snap.rearStartAssist && !snap.landingCue && !snap.trainingCue);
   }
 
   private renderResultsRows(results: RacerResult[]): void {

@@ -1,0 +1,558 @@
+{
+  "version": 2,
+  "trackId": "remains",
+  "reversed": false,
+  "mirrored": false,
+  "parts": [
+    {
+      "id": "db0712a0-ca41-400e-9b57-097f8cf7ac15",
+      "kind": "item",
+      "anchor": [
+        -5.197634680818645,
+        4.422353493250057,
+        382.1651604103664
+      ],
+      "yaw": 211,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "3b7ce8e3-6eb8-4d42-9fca-44110b8cd177",
+      "kind": "item",
+      "anchor": [
+        -4.043692665482672,
+        4.942549037001903,
+        366.81669731740914
+      ],
+      "yaw": 184,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "2463a96b-73eb-469c-b293-a2fc0d3c207f",
+      "kind": "item",
+      "anchor": [
+        -3.992556032143812,
+        7.9828525087203275,
+        349.32220292494776
+      ],
+      "yaw": 181,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "aee4628b-b8e9-484b-9d12-9997b4d33edb",
+      "kind": "boost",
+      "anchor": [
+        -4.539923566634633,
+        8.373566977177475,
+        316.3793723587033
+      ],
+      "yaw": 160,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "hidden": true
+    },
+    {
+      "id": "31c3f864-7ffd-4b20-97ca-d3e3cdac28e9",
+      "kind": "item",
+      "anchor": [
+        -11.284140538648277,
+        4.6407274448278955,
+        271.22646698814043
+      ],
+      "yaw": 222,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "5de5a955-5865-4c34-a206-abd896ee84e1",
+      "kind": "boost",
+      "anchor": [
+        -25.252766695328496,
+        3.111565884973133,
+        223.59585017587875
+      ],
+      "yaw": 136,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0
+    },
+    {
+      "id": "6ab864d9-5483-4b1a-adfe-145c3b70b077",
+      "kind": "boost",
+      "anchor": [
+        14.163654243641638,
+        5.387932871712989,
+        174.1779186460031
+      ],
+      "yaw": 181,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0
+    },
+    {
+      "id": "ebfdb167-8822-4609-829f-d6966962c798",
+      "kind": "boost",
+      "anchor": [
+        -49.50231820284016,
+        6.011156490182069,
+        141.7833127205518
+      ],
+      "yaw": 268,
+      "width": 20.27,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0
+    },
+    {
+      "id": "ec50a191-0dff-4e33-946e-7775b8d876d3",
+      "kind": "item",
+      "anchor": [
+        -63.707980931508395,
+        4.7639625624084765,
+        141.79876717075769
+      ],
+      "yaw": 270,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "cbd86d0b-d4c3-4dcc-945b-e9b43f6496a8",
+      "kind": "item",
+      "anchor": [
+        -78.8783529568552,
+        3.2337568452692462,
+        141.78507200073733
+      ],
+      "yaw": 270,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "792b5646-b220-4a70-aa06-b78ad1bdc7e3",
+      "kind": "item",
+      "anchor": [
+        -97.1467019204155,
+        1.3910642103291213,
+        141.3659961797536
+      ],
+      "yaw": 269,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "766a5926-1f98-49f5-884c-136c153f73af",
+      "kind": "item",
+      "anchor": [
+        -115.20591718945059,
+        -0.4305333627509107,
+        142.17332844727014
+      ],
+      "yaw": 269,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "95670a3e-ac74-4064-893d-44440f341009",
+      "kind": "item",
+      "anchor": [
+        -138.64773769065096,
+        -2.7950638966823753,
+        142.09322436303822
+      ],
+      "yaw": 268,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "17897887-519b-4b2b-af92-debdd98496c5",
+      "kind": "item",
+      "anchor": [
+        -159.11553962125265,
+        -4.859611031791392,
+        141.77886441773788
+      ],
+      "yaw": 270,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "6194fe4d-745d-43bc-9d70-60eda1ee726f",
+      "kind": "model",
+      "anchor": [
+        -201.5902182687527,
+        -5.51770782470703,
+        130.61182080901384
+      ],
+      "yaw": 162,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "asset": "track-actors/stone_man",
+      "scale": 2
+    },
+    {
+      "id": "7da199d7-de65-4fc0-85cb-8dd1bf7d630a",
+      "kind": "model",
+      "anchor": [
+        -197.22233658081285,
+        -5.8861223300293695,
+        -5.57396837433415
+      ],
+      "yaw": 162,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "asset": "track-actors/stone_man",
+      "scale": 2
+    },
+    {
+      "id": "cb210f68-863f-4710-87e7-b6cb4eaaa837",
+      "kind": "item",
+      "anchor": [
+        -218.3108391828383,
+        -5.886102540041334,
+        139.17156855770483
+      ],
+      "yaw": 227,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "d0781635-4d7b-4705-b9f6-aa2e1d775051",
+      "kind": "boost",
+      "anchor": [
+        -203.28862582724847,
+        -5.886102045143716,
+        144.5013558172201
+      ],
+      "yaw": 263,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0
+    },
+    {
+      "id": "623db778-7619-4a2e-ae1d-54000816bfbe",
+      "kind": "model",
+      "anchor": [
+        -216.6419067084477,
+        -5.886128464186334,
+        -51.460641860480216
+      ],
+      "yaw": 162,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "asset": "track-actors/stone_man",
+      "scale": 2
+    },
+    {
+      "id": "cd0ae348-5c44-4ca3-8f4b-2fe7303a558f",
+      "kind": "item",
+      "anchor": [
+        -206.77104106424986,
+        -5.8861256085139715,
+        -31.8407210460498
+      ],
+      "yaw": 200,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "286fa319-d2d7-447a-bb30-6eb3fee3eaeb",
+      "kind": "item",
+      "anchor": [
+        -207.0090705469577,
+        -5.886132246806989,
+        -81.32655996509452
+      ],
+      "yaw": 179,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "c950254c-9296-4f49-bef0-0328ca45ae37",
+      "kind": "boost",
+      "anchor": [
+        -121.30325029427759,
+        -5.886128138118269,
+        -51.179958292544825
+      ],
+      "yaw": 0,
+      "width": 20.45,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0
+    },
+    {
+      "id": "0b20bf5a-5a6f-430a-9f47-e06dac2f3920",
+      "kind": "boost",
+      "anchor": [
+        -42.03781136055597,
+        -5.886127818268284,
+        -48.93304369399321
+      ],
+      "yaw": 181,
+      "width": 20.45,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0
+    },
+    {
+      "id": "0661a69d-a5b4-46e1-8d92-ceed84663fdb",
+      "kind": "model",
+      "anchor": [
+        13.344276572653378,
+        -5.886130250658347,
+        -66.76116242786685
+      ],
+      "yaw": 356,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "asset": "track-actors/stone_man",
+      "scale": 1.5
+    },
+    {
+      "id": "b9eea3da-45ef-4f9f-b9ee-4bd010992c6c",
+      "kind": "model",
+      "anchor": [
+        -3.518158890396743,
+        -5.886126813807142,
+        -40.68641815031721
+      ],
+      "yaw": 339,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "asset": "track-actors/stone_man",
+      "scale": 1.5
+    },
+    {
+      "id": "6884f3e8-e1bd-4349-81e2-808374604c41",
+      "kind": "item",
+      "anchor": [
+        7.01049290945395,
+        -5.886128147497308,
+        -50.8048729322362
+      ],
+      "yaw": 339,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "35b9366f-1cd9-4ecb-962d-66c4121396bc",
+      "kind": "boost",
+      "anchor": [
+        -5.0205262996474085,
+        -5.838419809095383,
+        -13.370069756105295
+      ],
+      "yaw": 356,
+      "width": 18.52,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0
+    },
+    {
+      "id": "541b16f8-632a-4843-a4d9-5042ae33afe7",
+      "kind": "item",
+      "anchor": [
+        8.653927165475274,
+        -2.7387316601741656,
+        48.580128670194
+      ],
+      "yaw": 42,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "63799b4f-6836-4fd1-870a-dd6a27b192e2",
+      "kind": "item",
+      "anchor": [
+        93.16702029943428,
+        -0.2421417527048284,
+        73.32981054501232
+      ],
+      "yaw": 66,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "a0cdaf63-3535-4b0d-b77e-06839bc693b2",
+      "kind": "boost",
+      "anchor": [
+        180.2719485324782,
+        1.7388388222446154,
+        297.69202541686025
+      ],
+      "yaw": 315,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0
+    },
+    {
+      "id": "b2cdccc6-cee7-4696-8ebe-342135a48e20",
+      "kind": "boost",
+      "anchor": [
+        162.85598360970346,
+        1.0297942521027394,
+        214.40550155013398
+      ],
+      "yaw": 0,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "boostAcceleration": 100
+    },
+    {
+      "id": "e3c3bb49-8340-431f-8a13-41396e506548",
+      "kind": "model",
+      "anchor": [
+        148.5777914885615,
+        4.689245025783194,
+        273.77069199276343
+      ],
+      "yaw": 3,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "asset": "track-actors/stone_man",
+      "scale": 3
+    }
+  ],
+  "start": {
+    "anchor": [
+      128.71576879317752,
+      1.079310283301993,
+      325.08311186373777
+    ],
+    "yaw": 317.4658513888488
+  }
+}

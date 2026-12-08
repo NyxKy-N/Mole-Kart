@@ -467,12 +467,26 @@ def main():
         expect(guest.locator("#lobby-rule-readout")).to_contain_text("本场 1 圈")
         expect(guest.locator("#lobby-rule-readout")).to_contain_text("镜像")
         expect(guest.locator("#lobby-mode-select")).to_have_value("race")
+        host.locator("#lobby-weather").check()
+        expect(guest.locator("#lobby-weather")).to_be_checked()
+        expect(guest.locator("#lobby-weather")).to_be_disabled()
+        expect(guest.locator("#lobby-rule-readout")).to_contain_text("随机天气")
+        host.locator("#lobby-cup-exclude-custom").check()
+        expect(guest.locator("#lobby-cup-exclude-custom")).to_be_checked()
+        expect(guest.locator("#lobby-cup-exclude-custom")).to_be_disabled()
+        expect(guest.locator("#lobby-random-exclude-custom")).not_to_be_checked()
         host.locator("#lobby-cup-select").select_option("3")
         expect(guest.locator("#lobby-rule-readout")).to_contain_text("3 站杯赛")
         expect(guest.locator("#lobby-rule-readout")).to_contain_text("开赛时抽取赛道与圈数")
+        expect(guest.locator("#lobby-rule-readout")).to_contain_text("仅抽取一代和二代赛道")
         host.locator("#lobby-cup-select").select_option("0")
         host.locator("#btn-lobby-random").click()
         expect(guest.locator("#lobby-rule-readout")).to_contain_text("AI 难度抽签")
+        expect(guest.locator("#lobby-rule-readout")).not_to_contain_text("仅抽取一代和二代赛道")
+        host.locator("#lobby-random-exclude-custom").check()
+        expect(guest.locator("#lobby-random-exclude-custom")).to_be_checked()
+        expect(guest.locator("#lobby-random-exclude-custom")).to_be_disabled()
+        expect(guest.locator("#lobby-rule-readout")).to_contain_text("仅抽取一代和二代赛道")
         host.locator("#btn-lobby-random").click()
         expect(guest.locator("#lobby-rule-readout")).to_contain_text("本场 1 圈")
 
@@ -510,8 +524,13 @@ def main():
             tab.wait_for_function("window.__kdcwEngine.raceElapsed > .05", timeout=60000)
             assert tab.evaluate("""() => {
               const e = window.__kdcwEngine;
-              return e.currentTrackInfo.id === 'novice' && e.raceTotalLaps === 1 && e.isMirroredTrack;
+              return e.currentTrackInfo.id === 'novice' && e.raceTotalLaps === 1 && e.isMirroredTrack && !!e.raceWeather;
             }""")
+        weather_style = """() => {
+          const weather = window.__kdcwEngine.raceWeather;
+          return [weather.points.material.uniforms.uColor.value.getHex(), weather.fall, weather.drift];
+        }"""
+        assert host.evaluate(weather_style) == guest.evaluate(weather_style)
 
         # Verify early race_go buffering & snapshot waitingForRaceGo failsafe
         early_go_check = host.evaluate("""async () => {

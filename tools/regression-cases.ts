@@ -241,20 +241,37 @@ if (stage === 'all' || stage === 'garage') {
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: stored });
   try {
+    contents.set('mole-kart:growth:v1', JSON.stringify({
+      experience: { 'mk1-car': 5000 }, inventory: { body: 3 },
+    }));
     // Both UI handlers share one garage instance in a running game.
     const garage = new KartProgress();
+    assert.equal(garage.level('mk1-car'), 1);
+    assert.equal(garage.xp('mk1-car'), 0);
+    assert.equal(garage.unlocked('mk1-car', 'body'), 0);
+    assert.equal(garage.rollAccessory('mk1-car', () => 0.01), undefined);
     const pending = [
       () => garage.award('mk1-car', 1, 6),
-      () => garage.rollAccessory(() => 0),
+      () => garage.rollAccessory('mk1-car', () => 0.00999),
       () => garage.award('mk2-car', 6, 6),
       () => garage.award('mk1-car', 1, 6),
     ];
     await Promise.all(pending.map(update => Promise.resolve().then(update)));
+    garage.equip('mk1-car', 'body', 1);
+    garage.equip('mk2-car', 'body', 1);
+    for (let race = 0; race < 5; race++) garage.award('mk1-car', 1, 6);
     const reloaded = new KartProgress();
-    assert.equal(reloaded.xp('mk1-car'), 300);
+    assert.equal(reloaded.xp('mk1-car'), 1050);
+    assert.equal(reloaded.level('mk1-car'), 2);
     assert.equal(reloaded.xp('mk2-car'), 25);
-    assert.equal(reloaded.unlocked('body'), 1);
-    console.log('Garage: overlapping award and accessory handlers in one game session survive reload');
+    assert.equal(reloaded.level('mk2-car'), 1);
+    assert.equal(reloaded.unlocked('mk1-car', 'body'), 1);
+    assert.equal(reloaded.equipment('mk1-car').body, 1);
+    assert.equal(reloaded.unlocked('mk2-car', 'body'), 0);
+    assert.equal(reloaded.equipment('mk2-car').body, 0);
+    assert.equal(reloaded.rollAccessory('mk1-car', () => 0)?.level, 2);
+    assert.equal(reloaded.rollAccessory('mk2-car', () => 0)?.level, 1);
+    console.log('Garage: legacy reset, 1% boundary, isolated XP and equipment, sequential drops, and reload');
   } finally {
     if (previous) Object.defineProperty(globalThis, 'localStorage', previous);
     else Reflect.deleteProperty(globalThis, 'localStorage');

@@ -10,6 +10,10 @@ export function trackCategory(track: TrackInfo): TrackCategory {
   return track.custom ? 'custom' : track.edition === 'mk1' ? 'mk1' : 'mk2';
 }
 
+export function trackDrawPool(tracks: readonly TrackInfo[], excludeCustom?: boolean): readonly TrackInfo[] {
+  return excludeCustom ? tracks.filter(track => trackCategory(track) !== 'custom') : tracks;
+}
+
 export function drawTrack(tracks: readonly TrackInfo[], previous?: string): TrackInfo {
   const choices = tracks.filter(track => track.id !== previous);
   const pool = choices.length ? choices : tracks;

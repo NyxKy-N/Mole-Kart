@@ -2,6 +2,12 @@ import * as THREE from 'three';
 import type { AssetLoader } from '../assets/AssetLoader';
 import type { GameConfig, NetItemEffectEvent, NetItemSnapshot, PropType } from '../types';
 import type { AudioManager } from './AudioManager';
+import {
+  ROULETTE_DURATION_CRAZY,
+  ROULETTE_DURATION_NORMAL,
+  ROULETTE_SOUND_DURATION_CRAZY,
+  ROULETTE_SOUND_DURATION_NORMAL,
+} from './RaceSfx';
 import type { KartEntity } from './KartPhysics';
 import type { RaceGraph } from './RaceGraph';
 import type { GroundHit, TrackCollision } from './TrackCollision';
@@ -52,10 +58,6 @@ const ALL_ROULETTE_PROPS: PropType[] = [
   'LUCKY_STAR', 'LIGHTNING', 'CUTTLE_FISH', 'CHEAT_BOX', 'QUAKE', 'THUNDER_CLOUD',
 ];
 
-const ROULETTE_DURATION = 1.25;
-const ROULETTE_SOUND_DELAY = 0.22;
-const ROULETTE_SOUND_DURATION = ROULETTE_DURATION - ROULETTE_SOUND_DELAY;
-
 const CRAZY_HIGH_IMPACT_PROPS = new Set<PropType>([
   'LUCKY_STAR',
   'MISSILE',
@@ -84,6 +86,8 @@ export class ItemSystem {
   private dragVisuals = new Map<number, { kind: 'banana' | 'green_shell'; mesh: THREE.Group; ownerRoot: THREE.Object3D }>();
   private pendingDragKarts = new Set<number>();
   private rouletteAudioRemaining = 0;
+  private rouletteAudioSoundDuration = ROULETTE_SOUND_DURATION_NORMAL;
+  private rouletteAudioCue = 'item-roulette';
   private rouletteAudio?: AbortController;
 
   public isGuestMode = false;
@@ -124,9 +128,19 @@ export class ItemSystem {
     this.group.visible = visible;
   }
 
+  private rouletteDuration(): number {
+    return this.crazyItems ? ROULETTE_DURATION_CRAZY : ROULETTE_DURATION_NORMAL;
+  }
+
+  private rouletteSoundDuration(): number {
+    return this.crazyItems ? ROULETTE_SOUND_DURATION_CRAZY : ROULETTE_SOUND_DURATION_NORMAL;
+  }
+
   queueRouletteSound(): void {
     this.pauseRouletteSound();
-    this.rouletteAudioRemaining = ROULETTE_DURATION;
+    this.rouletteAudioRemaining = this.rouletteDuration();
+    this.rouletteAudioSoundDuration = this.rouletteSoundDuration();
+    this.rouletteAudioCue = this.crazyItems ? 'item-roulette-crazy' : 'item-roulette';
     void this.audio.playSfx('item-box-pickup', 0.67);
   }
 
@@ -859,10 +873,10 @@ export class ItemSystem {
   update(dt: number, elapsed: number, karts: KartEntity[], collision: TrackCollision, graph: RaceGraph): void {
     if (this.rouletteAudioRemaining > 0) {
       this.rouletteAudioRemaining = Math.max(0, this.rouletteAudioRemaining - dt);
-      if (!this.rouletteAudio && this.rouletteAudioRemaining <= ROULETTE_SOUND_DURATION && this.rouletteAudioRemaining > 0) {
+      if (!this.rouletteAudio && this.rouletteAudioRemaining <= this.rouletteAudioSoundDuration && this.rouletteAudioRemaining > 0) {
         this.rouletteAudio = new AbortController();
-        void this.audio.playSfx('item-roulette', 0.75, 1, {
-          offset: ROULETTE_SOUND_DURATION - this.rouletteAudioRemaining,
+        void this.audio.playSfx(this.rouletteAudioCue, 0.78, 1, {
+          offset: this.rouletteAudioSoundDuration - this.rouletteAudioRemaining,
           signal: this.rouletteAudio.signal,
         });
       }
@@ -962,7 +976,7 @@ export class ItemSystem {
             const rolled = this.rollProp(k.rank);
             k.heldProp = rolled;
             k.heldCount = this.initialCount(rolled);
-            k.rouletteTimer = ROULETTE_DURATION;
+            k.rouletteTimer = this.rouletteDuration();
             k.rouletteDisplayProp = ALL_ROULETTE_PROPS[Math.floor(Math.random() * ALL_ROULETTE_PROPS.length)];
             if (k.isPlayer) this.queueRouletteSound();
             this.onEffect?.({ kind: 'pickup_sfx', kartId: k.id, stage: 'roll' });

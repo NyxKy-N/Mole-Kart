@@ -1,5 +1,12 @@
 const RATE = 22050;
+const UI_RATE = 44100;
 const TAU = Math.PI * 2;
+
+export const ROULETTE_DURATION_NORMAL = 1.25;
+export const ROULETTE_DURATION_CRAZY = 0.82;
+export const ROULETTE_SOUND_DELAY = 0.22;
+export const ROULETTE_SOUND_DURATION_NORMAL = ROULETTE_DURATION_NORMAL - ROULETTE_SOUND_DELAY;
+export const ROULETTE_SOUND_DURATION_CRAZY = ROULETTE_DURATION_CRAZY - ROULETTE_SOUND_DELAY;
 
 type Voice = [delay: number, duration: number, startHz: number, endHz: number, gain: number, rasp?: number];
 
@@ -70,6 +77,15 @@ function randomSeed(seed: number) {
 }
 
 export function makeRaceCue(context: BaseAudioContext, id: string, variant = 0): AudioBuffer | null {
+  if (id === 'item-roulette') {
+    return makeRetro2000sRouletteCue(context, ROULETTE_SOUND_DURATION_NORMAL, false);
+  }
+  if (id === 'item-roulette-crazy') {
+    return makeRetro2000sRouletteCue(context, ROULETTE_SOUND_DURATION_CRAZY, true);
+  }
+  if (Object.hasOwn(uiCueSpecs, id)) {
+    return makeRetro2000sUiCue(context, id as UiCueId, variant);
+  }
   const voices = Object.hasOwn(cues, id) ? cues[id] : undefined;
   if (!voices) return null;
   const duration = Math.max(...voices.map(([offset, length]) => offset + length));
@@ -99,6 +115,282 @@ export function makeRaceCue(context: BaseAudioContext, id: string, variant = 0):
     else if (samples[i] < -0.98) samples[i] = -0.98;
   }
   return buffer;
+}
+
+interface UiToneNote {
+  delay: number;
+  dur: number;
+  hzStart: number;
+  hzEnd: number;
+  gain: number;
+  modRatio: number;
+  modIndex: number;
+  modTau: number;
+  clickGain: number;
+  clickHz: number;
+  grit?: number;
+}
+
+interface UiCueSpec {
+  duration: number;
+  echoMix: number;
+  warmthBits: number;
+  notes: UiToneNote[];
+}
+
+type UiCueId = 'ui-click' | 'ui-confirm' | 'ui-back' | 'ui-cancel' | 'ui-toggle' | 'ui-locked' | 'ui-error';
+
+const UI_VARIANT_PROFILES: ReadonlyArray<{
+  pitchMul: number;
+  modMul: number;
+  decayMul: number;
+  clickMul: number;
+  shimmerDetune: number;
+}> = [
+  { pitchMul: 1.0, modMul: 1.0, decayMul: 1.0, clickMul: 1.0, shimmerDetune: 2.0 },
+  { pitchMul: 1.0595, modMul: 1.24, decayMul: 0.92, clickMul: 1.15, shimmerDetune: 2.01 },
+  { pitchMul: 0.9439, modMul: 0.82, decayMul: 1.08, clickMul: 0.85, shimmerDetune: 1.5 },
+  { pitchMul: 1.1225, modMul: 1.38, decayMul: 0.88, clickMul: 1.22, shimmerDetune: 2.0 },
+  { pitchMul: 0.8909, modMul: 0.72, decayMul: 1.14, clickMul: 0.78, shimmerDetune: 2.5 },
+];
+
+const uiCueSpecs: Record<UiCueId, UiCueSpec> = {
+  'ui-click': {
+    duration: 0.085,
+    echoMix: 0.14,
+    warmthBits: 84,
+    notes: [
+      { delay: 0, dur: 0.055, hzStart: 784, hzEnd: 1175, gain: 0.44, modRatio: 2.0, modIndex: 1.35, modTau: 0.016, clickGain: 0.24, clickHz: 2600 },
+      { delay: 0.014, dur: 0.048, hzStart: 1318, hzEnd: 1568, gain: 0.22, modRatio: 1.5, modIndex: 0.85, modTau: 0.014, clickGain: 0.08, clickHz: 3400 },
+    ],
+  },
+  'ui-confirm': {
+    duration: 0.24,
+    echoMix: 0.2,
+    warmthBits: 96,
+    notes: [
+      { delay: 0, dur: 0.085, hzStart: 587.3, hzEnd: 659.3, gain: 0.36, modRatio: 2.0, modIndex: 1.45, modTau: 0.025, clickGain: 0.2, clickHz: 2400 },
+      { delay: 0.046, dur: 0.095, hzStart: 880, hzEnd: 932.3, gain: 0.34, modRatio: 2.0, modIndex: 1.6, modTau: 0.026, clickGain: 0.14, clickHz: 2900 },
+      { delay: 0.094, dur: 0.135, hzStart: 1174.7, hzEnd: 1318.5, gain: 0.35, modRatio: 2.5, modIndex: 1.85, modTau: 0.036, clickGain: 0.12, clickHz: 3600 },
+    ],
+  },
+  'ui-back': {
+    duration: 0.165,
+    echoMix: 0.16,
+    warmthBits: 88,
+    notes: [
+      { delay: 0, dur: 0.075, hzStart: 932.3, hzEnd: 784, gain: 0.34, modRatio: 2.0, modIndex: 1.2, modTau: 0.022, clickGain: 0.2, clickHz: 2300 },
+      { delay: 0.048, dur: 0.11, hzStart: 622.3, hzEnd: 466.2, gain: 0.33, modRatio: 1.5, modIndex: 0.9, modTau: 0.028, clickGain: 0.1, clickHz: 1850 },
+    ],
+  },
+  'ui-cancel': {
+    duration: 0.155,
+    echoMix: 0.13,
+    warmthBits: 80,
+    notes: [
+      { delay: 0, dur: 0.068, hzStart: 659.3, hzEnd: 523.3, gain: 0.33, modRatio: 1.5, modIndex: 1.15, modTau: 0.02, clickGain: 0.22, clickHz: 2100 },
+      { delay: 0.042, dur: 0.105, hzStart: 440, hzEnd: 329.6, gain: 0.32, modRatio: 1.414, modIndex: 1.1, modTau: 0.026, clickGain: 0.12, clickHz: 1600, grit: 0.14 },
+    ],
+  },
+  'ui-toggle': {
+    duration: 0.11,
+    echoMix: 0.14,
+    warmthBits: 90,
+    notes: [
+      { delay: 0, dur: 0.048, hzStart: 740, hzEnd: 880, gain: 0.31, modRatio: 2.0, modIndex: 1.25, modTau: 0.015, clickGain: 0.25, clickHz: 3000 },
+      { delay: 0.032, dur: 0.068, hzStart: 1046.5, hzEnd: 1174.7, gain: 0.29, modRatio: 2.0, modIndex: 1.45, modTau: 0.019, clickGain: 0.16, clickHz: 3500 },
+    ],
+  },
+  'ui-locked': {
+    duration: 0.18,
+    echoMix: 0.1,
+    warmthBits: 64,
+    notes: [
+      { delay: 0, dur: 0.072, hzStart: 245, hzEnd: 185, gain: 0.44, modRatio: 1.414, modIndex: 1.9, modTau: 0.022, clickGain: 0.28, clickHz: 1350, grit: 0.28 },
+      { delay: 0.064, dur: 0.105, hzStart: 196, hzEnd: 148, gain: 0.41, modRatio: 1.414, modIndex: 1.7, modTau: 0.028, clickGain: 0.22, clickHz: 1100, grit: 0.34 },
+    ],
+  },
+  'ui-error': {
+    duration: 0.21,
+    echoMix: 0.12,
+    warmthBits: 68,
+    notes: [
+      { delay: 0, dur: 0.088, hzStart: 355, hzEnd: 295, gain: 0.4, modRatio: 1.414, modIndex: 2.1, modTau: 0.03, clickGain: 0.22, clickHz: 1700, grit: 0.32 },
+      { delay: 0.078, dur: 0.125, hzStart: 277, hzEnd: 205, gain: 0.42, modRatio: 1.414, modIndex: 2.35, modTau: 0.038, clickGain: 0.2, clickHz: 1400, grit: 0.38 },
+    ],
+  },
+};
+
+function addFmVoice(
+  out: Float32Array,
+  sampleRate: number,
+  delaySec: number,
+  durSec: number,
+  hzStart: number,
+  hzEnd: number,
+  gain: number,
+  modRatio: number,
+  modIndex: number,
+  modTau: number,
+  clickGain: number,
+  clickHz: number,
+  shimmerRatio: number,
+  grit: number,
+  random: () => number,
+): void {
+  const startIdx = Math.max(0, Math.round(delaySec * sampleRate));
+  const count = Math.max(1, Math.floor(durSec * sampleRate));
+  let phaseC = 0;
+  let phaseM = 0;
+  let phaseS = 0;
+  let clickPhase = 0;
+  let lp = 0;
+  let prevNoise = 0;
+
+  for (let i = 0; i < count && startIdx + i < out.length; i++) {
+    const t = i / sampleRate;
+    const progress = i / count;
+    const glide = 1 - (1 - progress) * (1 - progress);
+    const freq = hzStart + (hzEnd - hzStart) * glide;
+    phaseC = (phaseC + freq / sampleRate) % 1;
+    phaseM = (phaseM + (freq * modRatio) / sampleRate) % 1;
+    phaseS = (phaseS + (freq * shimmerRatio) / sampleRate) % 1;
+
+    const mod = modIndex * Math.exp(-t / Math.max(0.004, modTau)) * Math.sin(TAU * phaseM);
+    const body = Math.sin(TAU * phaseC + mod) + 0.22 * Math.exp(-t / 0.025) * Math.sin(TAU * phaseS);
+    const sawGrit = grit > 0 ? grit * (2 * phaseC - 1) : 0;
+
+    // Tactile 2000s switch transient during the first 9 ms
+    let tick = 0;
+    if (t < 0.009 && clickGain > 0) {
+      clickPhase = (clickPhase + clickHz / sampleRate) % 1;
+      const white = random();
+      const hp = white - prevNoise * 0.72;
+      prevNoise = white;
+      lp += (hp - lp) * 0.48;
+      const clickEnv = Math.exp(-t / 0.0024);
+      tick = (0.58 * Math.sin(TAU * clickPhase) + 0.42 * lp) * clickGain * clickEnv;
+    }
+
+    const attack = Math.min(1, t / 0.0018);
+    const tailFade = progress > 0.76 ? Math.cos(((progress - 0.76) / 0.24) * (Math.PI * 0.5)) : 1;
+    const env = attack * Math.exp(-t / Math.max(0.012, durSec * 0.36)) * tailFade;
+    out[startIdx + i] += (body * 0.78 + sawGrit) * env * gain + tick;
+  }
+}
+
+function finalizeRetroBuffer(
+  context: BaseAudioContext,
+  samples: Float32Array,
+  sampleRate: number,
+  echoMix: number,
+  warmthBits: number,
+  fadeOutSec = 0.012,
+): AudioBuffer {
+  const len = samples.length;
+  const tap1 = Math.round(0.017 * sampleRate);
+  const tap2 = Math.round(0.033 * sampleRate);
+  const tailSamples = Math.min(len, Math.max(1, Math.round(fadeOutSec * sampleRate)));
+  const buffer = context.createBuffer(1, len, sampleRate);
+  const out = buffer.getChannelData(0);
+
+  for (let i = 0; i < len; i++) {
+    let s = samples[i];
+    if (echoMix > 0) {
+      if (i >= tap1) s += samples[i - tap1] * (echoMix * 0.65);
+      if (i >= tap2) s += samples[i - tap2] * (echoMix * 0.32);
+    }
+    if (warmthBits > 0) {
+      s = Math.round(s * warmthBits) / warmthBits;
+    }
+    const remaining = len - 1 - i;
+    if (remaining < tailSamples) {
+      s *= remaining / tailSamples;
+    }
+    // Soft saturation keeps peaks crisp without harsh digital clipping
+    if (Math.abs(s) > 0.85) {
+      s = Math.tanh(s * 1.12) * 0.94;
+    }
+    out[i] = Math.max(-0.96, Math.min(0.96, s));
+  }
+  return buffer;
+}
+
+function makeRetro2000sUiCue(context: BaseAudioContext, id: UiCueId, variant: number): AudioBuffer {
+  const spec = uiCueSpecs[id];
+  const v = ((variant % UI_VARIANT_PROFILES.length) + UI_VARIANT_PROFILES.length) % UI_VARIANT_PROFILES.length;
+  const prof = UI_VARIANT_PROFILES[v];
+  const total = Math.max(1, Math.round(spec.duration * UI_RATE));
+  const buf = new Float32Array(total);
+  const random = randomSeed(id.split('').reduce((acc, ch) => acc * 33 + ch.charCodeAt(0), 701 + v * 97));
+
+  spec.notes.forEach((n, idx) => {
+    const noteDelay = n.delay * (idx === 0 ? 1 : (0.94 + v * 0.03));
+    const noteDur = Math.min(spec.duration - noteDelay, n.dur * prof.decayMul);
+    if (noteDur <= 0.005) return;
+    addFmVoice(
+      buf,
+      UI_RATE,
+      noteDelay,
+      noteDur,
+      n.hzStart * prof.pitchMul,
+      n.hzEnd * prof.pitchMul,
+      n.gain,
+      n.modRatio,
+      n.modIndex * prof.modMul,
+      n.modTau * prof.decayMul,
+      n.clickGain * prof.clickMul,
+      n.clickHz * (0.92 + v * 0.04),
+      prof.shimmerDetune,
+      n.grit ?? 0,
+      random,
+    );
+  });
+
+  return finalizeRetroBuffer(context, buf, UI_RATE, spec.echoMix, spec.warmthBits, 0.01);
+}
+
+const ROULETTE_SCALE_HZ = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98];
+
+function makeRetro2000sRouletteCue(context: BaseAudioContext, durationSec: number, crazy: boolean): AudioBuffer {
+  const total = Math.max(1, Math.round(durationSec * UI_RATE));
+  const buf = new Float32Array(total);
+  const random = randomSeed(crazy ? 20031 : 20001);
+  const transpose = crazy ? 1.1892 : 1.0; // +3 semitones higher energy in crazy items mode
+  const minStep = crazy ? 0.036 : 0.050;
+  const maxStep = crazy ? 0.070 : 0.112;
+  const usableEnd = Math.max(0.12, durationSec - 0.042);
+
+  let cursor = 0;
+  let stepIdx = 0;
+  while (cursor < usableEnd) {
+    const progress = cursor / usableEnd;
+    const baseHz = ROULETTE_SCALE_HZ[stepIdx % ROULETTE_SCALE_HZ.length] * transpose * (1 + progress * 0.05);
+    const tickDur = Math.min(durationSec - cursor, crazy ? 0.068 : 0.088);
+    const accent = progress > 0.74 ? 1.12 : 0.94 + (stepIdx % 2) * 0.08;
+    addFmVoice(
+      buf,
+      UI_RATE,
+      cursor,
+      tickDur,
+      baseHz * 0.985,
+      baseHz * 1.045,
+      0.34 * accent,
+      crazy ? 2.5 : 2.0,
+      crazy ? 1.85 : 1.45,
+      crazy ? 0.018 : 0.022,
+      crazy ? 0.22 : 0.18,
+      (crazy ? 3400 : 2800) + (stepIdx % 3) * 280,
+      crazy ? 2.0 : 1.5,
+      0,
+      random,
+    );
+    const step = minStep + (maxStep - minStep) * (progress * progress);
+    cursor += step;
+    stepIdx += 1;
+  }
+
+  return finalizeRetroBuffer(context, buf, UI_RATE, crazy ? 0.18 : 0.15, 92, 0.018);
 }
 
 const continuousEffects = {

@@ -3,7 +3,7 @@ import type { CarInfo, CharacterInfo, GameEdition, RoleVoiceMap, SoundMetaEntry 
 import { makeEngineBand, makeRaceCue, makeTreadLoop } from './RaceSfx';
 
 const PRIORITY_CUES = new Set(['race-go', 'race-final', 'item-warning', '51204', '51202', '51602', '51701', '52801']);
-const FIXED_CUES = new Set(['race-count', 'race-go', 'item-roulette', '50001', '50002', '60004', '60007']);
+const FIXED_CUES = new Set(['race-count', 'race-go', 'item-roulette', 'item-roulette-crazy', '50001', '50002', '60004', '60007']);
 
 export function engineTimbre(car: Pick<CarInfo, 'id' | 'key'>) {
   let hash = car.id >>> 0;
@@ -218,6 +218,21 @@ export class AudioManager {
         }
       }
     }
+    for (const id of ['item-roulette', 'item-roulette-crazy']) {
+      if (!this.bufferCache.has(id)) {
+        const buf = makeRaceCue(ctx, id, 0);
+        if (buf) this.bufferCache.set(id, buf);
+      }
+    }
+    for (const id of ['ui-click', 'ui-confirm', 'ui-back', 'ui-cancel', 'ui-toggle', 'ui-locked', 'ui-error']) {
+      for (let variant = 0; variant < 5; variant++) {
+        const key = variant === 0 ? id : `${id}:${variant}`;
+        if (!this.bufferCache.has(key)) {
+          const buf = makeRaceCue(ctx, id, variant);
+          if (buf) this.bufferCache.set(key, buf);
+        }
+      }
+    }
   }
 
   applyVolumes(): void {
@@ -283,7 +298,8 @@ export class AudioManager {
   }
 
   private nextVariant(id: string): number {
-    const index = ((this.variants.get(id) ?? -1) + 1) % 3;
+    const count = id.startsWith('ui-') ? 5 : 3;
+    const index = ((this.variants.get(id) ?? -1) + 1) % count;
     this.variants.set(id, index);
     return index;
   }
@@ -646,7 +662,7 @@ export class AudioManager {
     src.playbackRate.value = playbackRate;
 
     const g = this.ctx.createGain();
-    const metaGain = this.getNormalizedSfxMetaGain(key === 'item-roulette' ? '50001' : key);
+    const metaGain = this.getNormalizedSfxMetaGain(key === 'item-roulette' || key === 'item-roulette-crazy' ? '50001' : key);
     g.gain.value = Math.min(1.0, Math.max(0, metaGain * volume));
 
     src.connect(g);
@@ -765,7 +781,7 @@ export class AudioManager {
 
   startEngine(): void {
     this.unlock();
-    for (const id of ['40003', '40011', '40012', 'drift-boost-small', 'drift-boost-big', 'item-box-pickup', 'item-roulette', '50002']) {
+    for (const id of ['40003', '40011', '40012', 'drift-boost-small', 'drift-boost-big', 'item-box-pickup', 'item-roulette', 'item-roulette-crazy', '50002']) {
       void this.loadBuffer(id);
     }
     if (!this.ctx || !this.sfxGain || this.engineActive) return;

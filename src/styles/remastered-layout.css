@@ -244,8 +244,9 @@ body[data-theme] .screen-track .track-grid .track-card:not(.selected, :hover, :f
 .screen-track .track-grid .track-card-thumb {
   width: clamp(3.75rem, min(6.5vw, 11svh), 9.2rem);
   height: auto;
-  aspect-ratio: 4 / 3;
-  object-fit: contain;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  object-position: center;
   background: #102748;
 }
 .screen-track .track-card .track-record,

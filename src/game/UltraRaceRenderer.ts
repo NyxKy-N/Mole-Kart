@@ -31,7 +31,7 @@ export const DEFAULT_ULTRA_OPTIONS: UltraOptions = {
 
 const PRESERVE = /sky(?:box|sphere|dome|[-_ ]?star)|(?:^|\s)(?:portsky|sky-sky01|sky-standard_21)(?:\s|$)|water|river|glass|smoke|cloud|sunflare|speed.?speed|star_\d|shadow|halo|banner|decal|checker|marking|guide|sign|flag|(?:^|_)ui_/i;
 const EMITTER = /magma|lava|coral|crystal|lamp|aqua-shortcuts|vent|brake-lights/i;
-const STRUCTURE = /wall|building|hous|tower|arch|castle|pillar|bridge|rock|mountain|guard|fence|container|log|rail|truss|tree|trap_int|massif|cave|gate/i;
+const STRUCTURE = /wall|building|hous|tower|arch|castle|pillar|bridge|rock|mountain|guard|fence|container|log|rail|truss|tree|trap_int|massif|cave|gate|door|totem|statue|stel|pirate_boat|pirate_flag|paotai|mast/i;
 const DETAIL: Readonly<Record<MaterialDetail, readonly [roughness: number, metal: number, bump: number]>> = {
   stone: [.85, .04, .050], wood: [.84, .02, .066], metal: [.54, .24, .032],
   ice: [.38, .08, .022], water: [.30, .08, .012], earth: [.94, .01, .065],
@@ -319,7 +319,7 @@ export class UltraRaceRenderer {
     const icySky = new THREE.Color(sky);
     track.visualScene.traverse(object => {
       const mesh = object as THREE.Mesh;
-      if (!mesh.isMesh || !mesh.geometry.getAttribute('normal')) return;
+      if (!mesh.isMesh || !mesh.visible || !mesh.geometry.getAttribute('normal')) return;
       const original = mesh.material;
       const source = Array.isArray(original) ? original : [original];
       const label = `${mesh.name} ${mesh.parent?.name ?? ''} ${mesh.userData.name ?? ''} ${source.map(mat => mat.name).join(' ')}`.toLowerCase();
@@ -391,13 +391,20 @@ export class UltraRaceRenderer {
       mesh.receiveShadow = materials.some(material => material instanceof THREE.MeshStandardMaterial);
       // Frustum culling occurs independently in each shadow camera. Avoid changing
       // caster eligibility with distance, which made entire shadows appear at once.
-      mesh.castShadow = STRUCTURE.test(label) && !PRESERVE.test(label);
-      if (mesh.castShadow) {
-        mesh.geometry.computeBoundingBox();
-        if (mesh.geometry.boundingBox) {
-          this.tmpMeshBox.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld);
+      let casts = STRUCTURE.test(label) && !PRESERVE.test(label);
+      mesh.geometry.computeBoundingBox();
+      if (mesh.geometry.boundingBox) {
+        this.tmpMeshBox.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld);
+        if (!casts && track.meta.id === 'remains' && !PRESERVE.test(label)) {
+          const dy = this.tmpMeshBox.max.y - this.tmpMeshBox.min.y;
+          casts = dy >= 2.0 && dy <= 280;
+        }
+        mesh.castShadow = casts;
+        if (casts) {
           this.staticShadowBounds.union(this.tmpMeshBox);
         }
+      } else {
+        mesh.castShadow = casts;
       }
     });
     if (this.staticShadowBounds.isEmpty()) {

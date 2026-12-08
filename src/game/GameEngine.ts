@@ -808,10 +808,17 @@ export class GameEngine {
   private resolveShowcaseStageTransformFromScene(
     graph: RaceGraph,
     collisionScene: THREE.Group,
+    meta: LoadedTrack['meta'],
   ): { pos: THREE.Vector3; rotY: number; maxCamDist: number } {
-    const fallbackOrigin = new THREE.Vector3(0, 0.10, 0);
+    const startGrid = meta.startGrid?.[0];
+    const fallbackOrigin = startGrid
+      ? new THREE.Vector3(startGrid.pos[0], startGrid.pos[1] + 0.10, startGrid.pos[2])
+      : new THREE.Vector3(0, 0.10, 0);
+    const fallbackRotY = startGrid
+      ? Math.atan2(-startGrid.forward[0], -startGrid.forward[2])
+      : 0;
     if (graph.lapLength <= 0) {
-      return { pos: fallbackOrigin, rotY: 0, maxCamDist: 14 };
+      return { pos: fallbackOrigin, rotY: fallbackRotY, maxCamDist: 14 };
     }
 
     const candidates = [0, 14, -14, 28, -28, 42];
@@ -822,12 +829,17 @@ export class GameEngine {
       graph.getMainLoopPointAtS(s, routePt);
       regionBox.expandByPoint(routePt.pos);
     }
-    regionBox.expandByVector(new THREE.Vector3(24, 30, 24));
+    regionBox.expandByVector(new THREE.Vector3(24, 0, 24));
+    // Route graph nodes may omit Y (null -> 0) on elevated tracks such as Sky or Pirate Ship.
+    regionBox.min.y = -1e5;
+    regionBox.max.y = 1e5;
 
     collisionScene.updateMatrixWorld(true);
     const roadMeshes: THREE.Mesh[] = [];
     const obstacleMeshes: THREE.Mesh[] = [];
     const meshBox = new THREE.Box3();
+    let colMinY = Infinity;
+    let colMaxY = -Infinity;
     collisionScene.traverse((obj) => {
       if (!(obj as THREE.Mesh).isMesh) return;
       const mesh = obj as THREE.Mesh;
@@ -839,10 +851,16 @@ export class GameEngine {
       if (cat === 'road' || cat === 'boost') {
         roadMeshes.push(mesh);
         obstacleMeshes.push(mesh);
+        colMinY = Math.min(colMinY, meshBox.min.y);
+        colMaxY = Math.max(colMaxY, meshBox.max.y);
       } else if (cat === 'wall' || cat === 'guardrail' || cat === 'propwall' || cat === 'offroad') {
         obstacleMeshes.push(mesh);
       }
     });
+    if (!Number.isFinite(colMinY) || !Number.isFinite(colMaxY)) {
+      colMinY = -100;
+      colMaxY = 300;
+    }
 
     const rayOrigin = new THREE.Vector3();
     const downDir = new THREE.Vector3(0, -1, 0);
@@ -852,10 +870,12 @@ export class GameEngine {
 
     const raycastLocalRoad = (x: number, z: number, preferredY: number): { hit: boolean; y: number; normalY: number } => {
       if (roadMeshes.length === 0) return { hit: false, y: preferredY, normalY: 1 };
-      rayOrigin.set(x, preferredY + 40, z);
+      const topY = Math.max(colMaxY, preferredY) + 30;
+      const botY = Math.min(colMinY, preferredY) - 30;
+      rayOrigin.set(x, topY, z);
       this.showcaseStageRaycaster.set(rayOrigin, downDir);
       this.showcaseStageRaycaster.near = 0;
-      this.showcaseStageRaycaster.far = 90;
+      this.showcaseStageRaycaster.far = Math.max(120, topY - botY);
       rc.firstHitOnly = false;
       rayHits.length = 0;
       this.showcaseStageRaycaster.intersectObjects(roadMeshes, false, rayHits);
@@ -889,20 +909,24 @@ export class GameEngine {
       return rayHits.length > 0 ? Math.min(distance, rayHits[0].distance) : distance;
     };
 
+    const startGridY = startGrid?.pos?.[1];
     const originCheck = new THREE.Vector3();
     const dirCheck = new THREE.Vector3();
     let bestScore = -Infinity;
     const bestPos = new THREE.Vector3();
     const bestCamDir = new THREE.Vector3(0, 0, 1);
     let bestClearance = 14;
+    let foundRoadHit = false;
 
     for (const offsetS of candidates) {
       const s = ((offsetS % graph.lapLength) + graph.lapLength) % graph.lapLength;
       graph.getMainLoopPointAtS(s, routePt);
-      let y = routePt.pos.y;
-      let flatScore = 1;
-      const ground = raycastLocalRoad(routePt.pos.x, routePt.pos.z, routePt.pos.y);
+      const hintY = (Math.abs(routePt.pos.y) < 1e-4 && startGridY !== undefined) ? startGridY : routePt.pos.y;
+      let y = hintY;
+      let flatScore = -10;
+      const ground = raycastLocalRoad(routePt.pos.x, routePt.pos.z, hintY);
       if (ground.hit) {
+        foundRoadHit = true;
         y = ground.y;
         flatScore = ground.normalY >= 0.85 ? 2 : ground.normalY >= 0.7 ? 0.5 : -2;
       }
@@ -934,7 +958,7 @@ export class GameEngine {
           bestCamDir.copy(dirCheck);
           bestClearance = clearance;
         }
-        if (offsetS === 0 && sign === -1 && flatScore >= 2 && clearance >= 14) {
+        if (offsetS === 0 && sign === -1 && ground.hit && flatScore >= 2 && clearance >= 14) {
           return {
             pos: bestPos,
             rotY: Math.atan2(bestCamDir.x, bestCamDir.z),
@@ -942,6 +966,10 @@ export class GameEngine {
           };
         }
       }
+    }
+
+    if (!foundRoadHit && startGrid) {
+      return { pos: fallbackOrigin, rotY: fallbackRotY, maxCamDist: 14 };
     }
 
     return {
@@ -970,7 +998,7 @@ export class GameEngine {
       }
 
       const graph = new RaceGraph(loaded.meta);
-      const stage = this.resolveShowcaseStageTransformFromScene(graph, loaded.collisionScene);
+      const stage = this.resolveShowcaseStageTransformFromScene(graph, loaded.collisionScene, loaded.meta);
 
       this.applyTrackFog(loaded);
       const useUltra = this.qualityLevel === 'ultra';

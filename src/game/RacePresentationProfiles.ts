@@ -4,6 +4,7 @@ type Theme = readonly [sun: number, sky: number, ground: number, accent: number,
 
 const daylight = [0xffe6bf, 0xd9edff, 0x8799ad, 0xffc97e, 78, 0] as const;
 const pasture = [0xffe5ad, 0xe9f5ff, 0x8eaa76, 0xffca74, 79, 0.0007] as const;
+const ruins = [0xffe2a8, 0xcbe6e2, 0x5d7868, 0xffc96b, 54, 0.0012] as const;
 const sky = [0xfff1d8, 0xdef2ff, 0x8f9bd3, 0xc3e6ff, 93, 0.0008] as const;
 const lava = [0xffceac, 0xb9c4e7, 0x905044, 0xff6929, 48, 0.0025] as const;
 const glacier = [0xe3f6ff, 0xc0eaff, 0x769acb, 0x8de8ff, 65, 0.0014] as const;
@@ -48,7 +49,7 @@ export const RACE_PRESENTATION: Readonly<Record<string, RacePresentationProfile>
   manor: track('城堡外墙与喷泉转弯', /manor.*foun|statue/, 'stone', daylight, 162, [30, -8, 12, 14, 54, 2.25], [76, 7, 6, 13, 56, 1.7]),
   maple: track('林道收费站和缓坡', /charge_80|chargr08|gate08/, 'earth', autumn, 118, [22, 10, 11, 19, 58, 2.1], [84, -8, 7, 15, 55, 1.65]),
   factory: track('机械爪和窄桥接缝', /factory-claw|container|packway/, 'metal', industrial, 285, [16, -6, 8, 13, 56, 2.05], [103, 5, 6, 13, 55, 1.85]),
-  remains: track('石拱遗迹与临水弯', /remains29|remains23|remains17/, 'stone', pasture, 130, [26, 13, 12, 15, 58, 1.95], [86, -7, 8, 16, 55, 1.75]),
+  remains: track('石拱遗迹与临水弯', /remains29|remains23|remains17/, 'stone', ruins, 130, [26, 13, 12, 15, 58, 1.95], [86, -7, 8, 16, 55, 1.75]),
   pirate_ship: track('海盗船桅杆和甲板', /pirate_boat|pirate_flag|paotai/, 'wood', sky, 51, [18, -9, 16, 19, 57, 2.15], [101, 9, 10, 17, 58, 1.85]),
   cavern: track('矿灯、钟乳石与矿车栈道', /crystal|cavern.*(?:rail|lamp)/, 'stone', cavern, 208, [18, 5, 6, 13, 54, 2.05], [132, -7, 7, 14, 58, 1.9]),
   abyss: track('透明管道与下层回廊', /abyss.*(?:glass|coral|vent)/, 'metal', abyss, 174, [33, 6, 8, 22, 57, 2.2], [173, -8, 9, 22, 59, 1.9]),

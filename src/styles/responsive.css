@@ -315,7 +315,8 @@ body #dialog-pause .dialog-stack :is([value='resume'], [value='restart'])::after
   .screen-track .track-card-thumb {
     width: clamp(2.4rem, 15vw, 4.25rem);
     height: auto;
-    aspect-ratio: 4 / 3;
+    aspect-ratio: 16 / 10;
+    object-fit: cover;
   }
   .screen-track .track-card .ui-star-icon { min-width: 0; }
   .screen-track .track-preview-panel {

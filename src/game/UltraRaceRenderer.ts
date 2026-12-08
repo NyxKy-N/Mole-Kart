@@ -143,6 +143,7 @@ export class UltraRaceRenderer {
   private track?: LoadedTrack;
   private priorFog?: THREE.Scene['fog'];
   private options = DEFAULT_ULTRA_OPTIONS;
+  private showcaseMode = false;
   private readonly contactGeometry = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   private readonly contactMaterial: THREE.MeshBasicMaterial;
   private readonly kartShadows: UltraKartShadows;
@@ -212,37 +213,41 @@ export class UltraRaceRenderer {
     this.group.add(this.sun, this.sun.target, this.distantSun, this.distantSun.target, this.sky, this.accent);
   }
 
-  configure(track: LoadedTrack | null, enabled: boolean, options: UltraOptions): void {
+  configure(track: LoadedTrack | null, enabled: boolean, options: UltraOptions, showcaseMode = false): void {
     const next = enabled ? track ?? undefined : undefined;
+    const effective: UltraOptions = showcaseMode
+      ? { ...DEFAULT_ULTRA_OPTIONS, ...options, extendedShadows: false, post: false }
+      : { ...DEFAULT_ULTRA_OPTIONS, ...options };
     let attachedNow = false;
-    if (this.track !== next) {
+    if (this.track !== next || (Boolean(next) && this.showcaseMode !== showcaseMode)) {
       this.detach();
       if (!next || !RACE_PRESENTATION[next.meta.id]) return;
+      this.showcaseMode = showcaseMode;
       this.track = next;
       this.attach(next);
       attachedNow = true;
     }
     if (!this.track) return;
     const prev = this.options;
-    const shadowsChanged = attachedNow || options.shadows !== prev.shadows || options.extendedShadows !== prev.extendedShadows;
-    const waterChanged = attachedNow || options.waterReflections !== prev.waterReflections;
-    const aaChanged = attachedNow || options.antialiasing !== prev.antialiasing;
-    const reflectionsChanged = attachedNow || options.reflections !== prev.reflections;
-    const rebuildPost = !attachedNow && (options.post !== prev.post || options.antialiasing !== prev.antialiasing);
-    this.options = { ...DEFAULT_ULTRA_OPTIONS, ...options };
+    const shadowsChanged = attachedNow || effective.shadows !== prev.shadows || effective.extendedShadows !== prev.extendedShadows;
+    const waterChanged = attachedNow || effective.waterReflections !== prev.waterReflections;
+    const aaChanged = attachedNow || effective.antialiasing !== prev.antialiasing;
+    const reflectionsChanged = attachedNow || effective.reflections !== prev.reflections;
+    const rebuildPost = !attachedNow && (effective.post !== prev.post || effective.antialiasing !== prev.antialiasing);
+    this.options = effective;
 
     if (shadowsChanged) {
-      this.renderer.shadowMap.enabled = options.shadows;
+      this.renderer.shadowMap.enabled = effective.shadows;
       this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-      this.sun.castShadow = options.shadows;
-      this.distantSun.castShadow = options.shadows && options.extendedShadows;
-      this.sun.shadow.needsUpdate = options.shadows;
+      this.sun.castShadow = effective.shadows;
+      this.distantSun.castShadow = effective.shadows && effective.extendedShadows;
+      this.sun.shadow.needsUpdate = effective.shadows;
       if (this.distantSun.castShadow) {
         this.farShadow.bakeStatic(this.staticShadowBounds, this.shadowOffset);
       } else {
         this.farShadow.release();
       }
-      if (!options.shadows) {
+      if (!effective.shadows) {
         this.nearShadow.release();
         this.kartShadows.clear();
       }
@@ -251,20 +256,25 @@ export class UltraRaceRenderer {
       this.water?.configure(this.options.waterReflections);
     }
     this.iceEnabled.value = Number(this.options.iceReflections);
-    if (aaChanged) {
+    if (aaChanged && !this.showcaseMode) {
       this.configureTextureFiltering(this.options.antialiasing);
     }
     if (reflectionsChanged) {
-      if (options.reflections && !this.reflection) this.setupReflection(this.track);
-      if (!options.reflections) this.disposeReflection();
+      if (effective.reflections && !this.reflection) this.setupReflection(this.track);
+      if (!effective.reflections) this.disposeReflection();
     }
     if (rebuildPost) this.disposePost();
   }
 
-  public resetAfterContextRestore(track: LoadedTrack | null, enabled: boolean, options: UltraOptions): void {
+  public resetAfterContextRestore(track: LoadedTrack | null, enabled: boolean, options: UltraOptions, showcaseMode = false): void {
     this.clearReflectionCache();
     this.detach();
-    this.configure(track, enabled, options);
+    this.configure(track, enabled, options, showcaseMode);
+  }
+
+  public prepareShowcaseLights(camera: THREE.PerspectiveCamera, stageCenter: THREE.Vector3): void {
+    if (!this.track) return;
+    this.updateLights(camera, undefined, undefined, true, performance.now(), stageCenter);
   }
 
   private attach(track: LoadedTrack): void {
@@ -313,12 +323,14 @@ export class UltraRaceRenderer {
       const original = mesh.material;
       const source = Array.isArray(original) ? original : [original];
       const label = `${mesh.name} ${mesh.parent?.name ?? ''} ${mesh.userData.name ?? ''} ${source.map(mat => mat.name).join(' ')}`.toLowerCase();
-      for (const material of source) {
-        const map = (material as THREE.MeshBasicMaterial).map;
-        if (map && !material.transparent && (!PRESERVE.test(label) || /road.*marking|path-edge|checker/.test(label)) &&
-          !(map instanceof THREE.CompressedTexture) &&
-          !this.textureSettings.has(map)) {
-          this.textureSettings.set(map, { anisotropy: map.anisotropy, minFilter: map.minFilter, generateMipmaps: map.generateMipmaps });
+      if (!this.showcaseMode) {
+        for (const material of source) {
+          const map = (material as THREE.MeshBasicMaterial).map;
+          if (map && !material.transparent && (!PRESERVE.test(label) || /road.*marking|path-edge|checker/.test(label)) &&
+            !(map instanceof THREE.CompressedTexture) &&
+            !this.textureSettings.has(map)) {
+            this.textureSettings.set(map, { anisotropy: map.anisotropy, minFilter: map.minFilter, generateMipmaps: map.generateMipmaps });
+          }
         }
       }
       if (this.lightAnchors.length < 36 && (profile.landmarkObject.test(label) || EMITTER.test(label))) {
@@ -486,7 +498,7 @@ export class UltraRaceRenderer {
   }
 
   private ensureStaticSceneReflection(): void {
-    if (this.staticReflectionBaked || !this.track) return;
+    if (this.showcaseMode || this.staticReflectionBaked || !this.track) return;
     const needsWater = this.options.waterReflections && (this.water?.hasWater() ?? false);
     const needsIce = this.options.iceReflections && this.hasIceMaterials;
     if (!needsWater && !needsIce) return;
@@ -621,7 +633,7 @@ export class UltraRaceRenderer {
   }
 
   render(camera: THREE.PerspectiveCamera, karts: readonly KartEntity[], hero: KartEntity | undefined,
-    collision: TrackCollision, graph?: RaceGraph, cinematic = false, nextFocus?: THREE.Vector3): void {
+    collision?: TrackCollision, graph?: RaceGraph, cinematic = false, nextFocus?: THREE.Vector3): void {
     if (!this.track) { this.renderer.render(this.scene, camera); return; }
     const now = performance.now();
     this.updateLights(camera, hero, graph, cinematic, now, nextFocus);
@@ -665,7 +677,7 @@ export class UltraRaceRenderer {
     this.renderFrame(camera, karts, collision, now, true);
   }
 
-  private renderFrame(camera: THREE.PerspectiveCamera, karts: readonly KartEntity[], collision: TrackCollision,
+  private renderFrame(camera: THREE.PerspectiveCamera, karts: readonly KartEntity[], collision: TrackCollision | undefined,
     now: number, post: boolean): void {
     const before = this.scene.onBeforeRender;
     if (this.options.shadows) {
@@ -703,6 +715,7 @@ export class UltraRaceRenderer {
     this.water?.dispose();
     this.water = undefined;
     this.staticShadowBounds.makeEmpty();
+    this.showcaseMode = false;
     this.track = undefined;
     if (this.priorFog !== undefined) this.scene.fog = this.priorFog;
     this.priorFog = undefined;
@@ -718,7 +731,7 @@ export class UltraRaceRenderer {
       mesh.receiveShadow = receive;
     }
     this.kartShadows.clear();
-    this.configureTextureFiltering(false);
+    if (this.textureSettings.size > 0) this.configureTextureFiltering(false);
     this.textureSettings.clear();
     this.lightAnchors.length = 0;
     for (const material of this.materials) material.dispose();

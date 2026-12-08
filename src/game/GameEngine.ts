@@ -145,11 +145,11 @@ export class GameEngine {
   private showcaseAssembled: AssembledKart | null = null;
   private showcaseViewport?: HTMLElement;
   private showcaseWorldMode = false;
+  private showcaseBackdropReady = false;
   private showcaseTrack: LoadedTrack | null = null;
   private showcaseTrackId: string | null = null;
   private lastShowcaseTrackId: string | null = null;
   private showcaseGraph: RaceGraph | null = null;
-  private showcaseCollision: TrackCollision | null = null;
   private showcaseTrackToken = 0;
   private showcaseCharToken = 0;
   private showcaseMaxCameraDistance = 14;
@@ -165,6 +165,7 @@ export class GameEngine {
   private showcaseDragging = false;
   private showcaseDragX = 0;
   private showcaseAutoResumeMs = 0;
+  private readonly showcaseStageRaycaster = new THREE.Raycaster();
   private readonly onShowcaseViewportScroll = (): void => {
     if (this.isShowcase && this.showcaseWorldMode) this.frameShowcaseCamera();
   };
@@ -656,8 +657,9 @@ export class GameEngine {
     this.loader.setMaxAnisotropy(Math.min(targetAniso, maxAniso));
     this.vfx?.setQuality(level);
     this.raceWeather?.setQuality(level);
-    this.ultraRenderer.configure(this.activeTrack ?? this.showcaseTrack, level === 'ultra', options);
-    if (this.isShowcase && this.showcaseWorldMode && this.showcaseAssembled) {
+    const showcaseMode = this.isShowcase && this.showcaseWorldMode;
+    this.ultraRenderer.configure(this.activeTrack ?? this.showcaseTrack, level === 'ultra', options, showcaseMode);
+    if (showcaseMode && this.showcaseAssembled) {
       this.applyShowcaseShadowFlags(this.showcaseAssembled, level === 'ultra' && options.shadows);
     }
   }
@@ -770,18 +772,123 @@ export class GameEngine {
     }
   }
 
-  private resolveShowcaseStageTransform(graph: RaceGraph, collision: TrackCollision): void {
-    const fallbackOrigin = new THREE.Vector3(0, 0.06, 0);
+  private nextAnimationFrame(): Promise<void> {
+    return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+  }
+
+  private async preuploadShowcaseTextures(loaded: LoadedTrack, token: number, budgetMs = 6): Promise<boolean> {
+    const textures = new Set<THREE.Texture>();
+    if (loaded.skyboxTex) textures.add(loaded.skyboxTex);
+    loaded.visualScene.traverse((obj) => {
+      if (!(obj as THREE.Mesh).isMesh) return;
+      const mats = Array.isArray((obj as THREE.Mesh).material)
+        ? ((obj as THREE.Mesh).material as THREE.Material[])
+        : [(obj as THREE.Mesh).material as THREE.Material];
+      for (const mat of mats) {
+        if (!mat) continue;
+        const std = mat as THREE.MeshStandardMaterial;
+        for (const tex of [std.map, std.alphaMap, std.emissiveMap, std.bumpMap, std.roughnessMap, std.metalnessMap]) {
+          if (tex) textures.add(tex);
+        }
+      }
+    });
+    const list = Array.from(textures);
+    let sliceStart = performance.now();
+    for (let i = 0; i < list.length; i++) {
+      this.renderer.initTexture(list[i]);
+      if (i + 1 < list.length && performance.now() - sliceStart >= budgetMs) {
+        await this.nextAnimationFrame();
+        if (token !== this.showcaseTrackToken || !this.isShowcase || !this.showcaseWorldMode) return false;
+        sliceStart = performance.now();
+      }
+    }
+    return true;
+  }
+
+  private resolveShowcaseStageTransformFromScene(
+    graph: RaceGraph,
+    collisionScene: THREE.Group,
+  ): { pos: THREE.Vector3; rotY: number; maxCamDist: number } {
+    const fallbackOrigin = new THREE.Vector3(0, 0.10, 0);
     if (graph.lapLength <= 0) {
-      this.showcaseStageRoot.position.copy(fallbackOrigin);
-      this.showcaseStageRoot.rotation.set(0, 0, 0);
-      this.showcaseMaxCameraDistance = 14;
-      this.showcaseStageRoot.updateMatrixWorld(true);
-      return;
+      return { pos: fallbackOrigin, rotY: 0, maxCamDist: 14 };
     }
 
     const candidates = [0, 14, -14, 28, -28, 42];
     const routePt = { pos: new THREE.Vector3(), tangentX: 0, tangentZ: 0 };
+    const regionBox = new THREE.Box3();
+    for (const offsetS of candidates) {
+      const s = ((offsetS % graph.lapLength) + graph.lapLength) % graph.lapLength;
+      graph.getMainLoopPointAtS(s, routePt);
+      regionBox.expandByPoint(routePt.pos);
+    }
+    regionBox.expandByVector(new THREE.Vector3(24, 30, 24));
+
+    collisionScene.updateMatrixWorld(true);
+    const roadMeshes: THREE.Mesh[] = [];
+    const obstacleMeshes: THREE.Mesh[] = [];
+    const meshBox = new THREE.Box3();
+    collisionScene.traverse((obj) => {
+      if (!(obj as THREE.Mesh).isMesh) return;
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+      if (!mesh.geometry.boundingBox) return;
+      meshBox.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld);
+      if (!meshBox.intersectsBox(regionBox)) return;
+      const cat = (mesh.name.split('__')[0] || 'road').toLowerCase();
+      if (cat === 'road' || cat === 'boost') {
+        roadMeshes.push(mesh);
+        obstacleMeshes.push(mesh);
+      } else if (cat === 'wall' || cat === 'guardrail' || cat === 'propwall' || cat === 'offroad') {
+        obstacleMeshes.push(mesh);
+      }
+    });
+
+    const rayOrigin = new THREE.Vector3();
+    const downDir = new THREE.Vector3(0, -1, 0);
+    const hitNormal = new THREE.Vector3();
+    const rayHits: THREE.Intersection[] = [];
+    const rc = this.showcaseStageRaycaster as THREE.Raycaster & { firstHitOnly: boolean };
+
+    const raycastLocalRoad = (x: number, z: number, preferredY: number): { hit: boolean; y: number; normalY: number } => {
+      if (roadMeshes.length === 0) return { hit: false, y: preferredY, normalY: 1 };
+      rayOrigin.set(x, preferredY + 40, z);
+      this.showcaseStageRaycaster.set(rayOrigin, downDir);
+      this.showcaseStageRaycaster.near = 0;
+      this.showcaseStageRaycaster.far = 90;
+      rc.firstHitOnly = false;
+      rayHits.length = 0;
+      this.showcaseStageRaycaster.intersectObjects(roadMeshes, false, rayHits);
+      let bestHit: THREE.Intersection | undefined;
+      let bestScore = Infinity;
+      for (const h of rayHits) {
+        const score = Math.abs(h.point.y - preferredY);
+        if (!bestHit || score < bestScore) {
+          bestHit = h;
+          bestScore = score;
+        }
+      }
+      if (!bestHit) return { hit: false, y: preferredY, normalY: 1 };
+      let normalY = 1;
+      if (bestHit.face) {
+        hitNormal.copy(bestHit.face.normal).transformDirection(bestHit.object.matrixWorld);
+        if (hitNormal.y < 0) hitNormal.negate();
+        normalY = hitNormal.y;
+      }
+      return { hit: true, y: bestHit.point.y, normalY };
+    };
+
+    const raycastLocalObstacles = (origin: THREE.Vector3, dir: THREE.Vector3, distance: number): number => {
+      if (obstacleMeshes.length === 0) return distance;
+      this.showcaseStageRaycaster.set(origin, dir);
+      this.showcaseStageRaycaster.near = 0.015;
+      this.showcaseStageRaycaster.far = distance;
+      rc.firstHitOnly = true;
+      rayHits.length = 0;
+      this.showcaseStageRaycaster.intersectObjects(obstacleMeshes, false, rayHits);
+      return rayHits.length > 0 ? Math.min(distance, rayHits[0].distance) : distance;
+    };
+
     const originCheck = new THREE.Vector3();
     const dirCheck = new THREE.Vector3();
     let bestScore = -Infinity;
@@ -794,21 +901,21 @@ export class GameEngine {
       graph.getMainLoopPointAtS(s, routePt);
       let y = routePt.pos.y;
       let flatScore = 1;
-      const ground = collision.raycastRoadColumn(routePt.pos.x, routePt.pos.z, routePt.pos.y);
+      const ground = raycastLocalRoad(routePt.pos.x, routePt.pos.z, routePt.pos.y);
       if (ground.hit) {
         y = ground.y;
-        flatScore = ground.normal.y >= 0.85 ? 2 : ground.normal.y >= 0.7 ? 0.5 : -2;
+        flatScore = ground.normalY >= 0.85 ? 2 : ground.normalY >= 0.7 ? 0.5 : -2;
       }
       let highestRoadY = y;
       for (const radius of [1.2, 2.5]) {
         for (let i = 0; i < 8; i++) {
           const angle = i * Math.PI / 4;
-          const road = collision.raycastRoadColumn(
+          const road = raycastLocalRoad(
             routePt.pos.x + Math.cos(angle) * radius,
             routePt.pos.z + Math.sin(angle) * radius,
             y,
           );
-          if (road.hit && road.normal.y >= 0.7 && Math.abs(road.y - y) <= 0.8) {
+          if (road.hit && road.normalY >= 0.7 && Math.abs(road.y - y) <= 0.8) {
             highestRoadY = Math.max(highestRoadY, road.y);
           }
         }
@@ -817,7 +924,7 @@ export class GameEngine {
       for (const sign of [-1, 1] as const) {
         dirCheck.set(routePt.tangentX * sign, 0, routePt.tangentZ * sign).normalize();
         originCheck.set(routePt.pos.x, stageY + 2.2, routePt.pos.z);
-        const clearance = collision.raycastCameraObstacles(originCheck, dirCheck, 16);
+        const clearance = raycastLocalObstacles(originCheck, dirCheck, 16);
         const forwardBias = sign === -1 ? 1.5 : 0;
         const startBias = offsetS === 0 ? 1.2 : 0;
         const score = Math.min(clearance, 15) + flatScore * 3 + forwardBias + startBias;
@@ -828,39 +935,102 @@ export class GameEngine {
           bestClearance = clearance;
         }
         if (offsetS === 0 && sign === -1 && flatScore >= 2 && clearance >= 14) {
-          this.showcaseStageRoot.position.copy(bestPos);
-          this.showcaseStageRoot.rotation.set(0, Math.atan2(bestCamDir.x, bestCamDir.z), 0);
-          this.showcaseMaxCameraDistance = Math.max(5.5, bestClearance - 1.2);
-          this.showcaseStageRoot.updateMatrixWorld(true);
-          return;
+          return {
+            pos: bestPos,
+            rotY: Math.atan2(bestCamDir.x, bestCamDir.z),
+            maxCamDist: Math.max(5.5, bestClearance - 1.2),
+          };
         }
       }
     }
 
-    this.showcaseStageRoot.position.copy(bestPos);
-    this.showcaseStageRoot.rotation.set(0, Math.atan2(bestCamDir.x, bestCamDir.z), 0);
-    this.showcaseMaxCameraDistance = Math.max(5.5, bestClearance - 1.2);
-    this.showcaseStageRoot.updateMatrixWorld(true);
+    return {
+      pos: bestPos,
+      rotY: Math.atan2(bestCamDir.x, bestCamDir.z),
+      maxCamDist: Math.max(5.5, bestClearance - 1.2),
+    };
   }
 
   private async loadShowcaseBackdropTrack(track: TrackInfo, token: number): Promise<void> {
     try {
       const loaded = await this.loader.loadTrack(track.id, undefined, false, false);
-      if (token !== this.showcaseTrackToken || !this.isShowcase || !this.showcaseWorldMode) {
+      const isStale = () => token !== this.showcaseTrackToken || !this.isShowcase || !this.showcaseWorldMode;
+      const cleanupLoaded = () => {
         if (loaded.transient) this.loader.disposeTrackData(loaded);
+      };
+      if (isStale()) {
+        cleanupLoaded();
         return;
       }
+
+      await this.nextAnimationFrame();
+      if (isStale()) {
+        cleanupLoaded();
+        return;
+      }
+
+      const graph = new RaceGraph(loaded.meta);
+      const stage = this.resolveShowcaseStageTransformFromScene(graph, loaded.collisionScene);
+
+      this.applyTrackFog(loaded);
+      const useUltra = this.qualityLevel === 'ultra';
+      if (useUltra) {
+        this.ultraRenderer.configure(loaded, true, this.ultraOptions, true);
+        this.ultraRenderer.prepareShowcaseLights(this.camera, stage.pos);
+        await this.nextAnimationFrame();
+        if (isStale()) {
+          this.ultraRenderer.detach();
+          cleanupLoaded();
+          return;
+        }
+      }
+
+      const uploaded = await this.preuploadShowcaseTextures(loaded, token);
+      if (!uploaded) {
+        if (useUltra) this.ultraRenderer.detach();
+        cleanupLoaded();
+        return;
+      }
+
+      await this.nextAnimationFrame();
+      if (isStale()) {
+        if (useUltra) this.ultraRenderer.detach();
+        cleanupLoaded();
+        return;
+      }
+
+      try {
+        await this.renderer.compileAsync(loaded.visualScene, this.camera, this.scene);
+      } catch {
+        // Ignore headless shader precompile errors and allow normal render path.
+      }
+      if (isStale()) {
+        if (useUltra) this.ultraRenderer.detach();
+        cleanupLoaded();
+        return;
+      }
+
+      this.showcaseStageRoot.position.copy(stage.pos);
+      this.showcaseStageRoot.rotation.set(0, stage.rotY, 0);
+      this.showcaseMaxCameraDistance = stage.maxCamDist;
+      this.showcaseStageRoot.updateMatrixWorld(true);
+
       this.showcaseTrack = loaded;
+      this.showcaseGraph = graph;
       this.animatedMats = loaded.animatedMats;
-      this.applyTrackEnvironment(loaded);
-      this.scene.add(loaded.visualScene);
-      this.showcaseGraph = new RaceGraph(loaded.meta);
-      this.showcaseCollision = new TrackCollision(loaded.collisionScene, loaded.meta, this.showcaseGraph);
+      const rs = loaded.meta.renderSettings;
+      this.scene.background = loaded.skyboxTex ??
+        (rs.backgroundColor ? new THREE.Color(...rs.backgroundColor) : new THREE.Color(0x6ec3f8));
+      if (/^(?:(?:mk1|apk)_)?(?:manor|port)$/.test(loaded.meta.id)) {
+        this.coldFountains = new ColdFountains(loaded.visualScene, this.scene);
+      }
       this.freezeStaticTrackMatrices(loaded.visualScene);
-      this.resolveShowcaseStageTransform(this.showcaseGraph, this.showcaseCollision);
-      if (this.showcaseAssembled && this.qualityLevel === 'ultra' && this.ultraOptions.shadows) {
+      this.scene.add(loaded.visualScene);
+      if (this.showcaseAssembled && useUltra && this.ultraOptions.shadows) {
         this.applyShowcaseShadowFlags(this.showcaseAssembled, true);
       }
+      this.showcaseBackdropReady = true;
+      if (this.showcaseViewport) this.showcaseViewport.dataset.showcaseReady = 'true';
       this.frameShowcaseCamera();
       this.camera.updateProjectionMatrix();
     } catch (error) {
@@ -1050,6 +1220,7 @@ export class GameEngine {
     this.showcaseCharToken++;
     this.isShowcase = false;
     this.showcaseWorldMode = false;
+    this.showcaseBackdropReady = false;
     this.showcaseKey = '';
     this.showcaseTrackId = null;
     if (this.showcaseViewport) this.setShowcaseViewport();
@@ -1066,8 +1237,6 @@ export class GameEngine {
       if (this.showcaseTrack.transient) this.loader.disposeTrackData(this.showcaseTrack);
       this.showcaseTrack = null;
     }
-    this.showcaseCollision?.dispose();
-    this.showcaseCollision = null;
     this.showcaseGraph = null;
     if (this.showcaseDisc) {
       this.showcaseDisc.geometry.dispose();
@@ -1102,6 +1271,7 @@ export class GameEngine {
       this.showcaseResizeObserver?.disconnect();
       delete oldViewport.dataset.previewState;
       delete oldViewport.dataset.showcaseTrack;
+      delete oldViewport.dataset.showcaseReady;
       oldViewport.removeAttribute('aria-busy');
     }
     if (!viewport || !worldMode || oldViewport !== viewport) {
@@ -1321,14 +1491,8 @@ export class GameEngine {
       this.iceCrushers = new IceCrushers(loaded.visualScene, this.scene, this.collision);
   }
 
-  private applyTrackEnvironment(loaded: LoadedTrack): void {
-    this.trackSurfaceAudio = new TrackSurfaceAudio(loaded.visualScene, loaded.meta.id);
-    if (/^(?:(?:mk1|apk)_)?(?:manor|port)$/.test(loaded.meta.id)) {
-      this.coldFountains = new ColdFountains(loaded.visualScene, this.scene);
-    }
+  private applyTrackFog(loaded: LoadedTrack): void {
     const rs = loaded.meta.renderSettings;
-    this.scene.background = loaded.skyboxTex ??
-      (rs.backgroundColor ? new THREE.Color(...rs.backgroundColor) : new THREE.Color(0x6ec3f8));
     if (baseTrackKey(loaded.meta.id) === 'volcano') {
       this.scene.fog = new THREE.FogExp2(0x363438, 0.0044);
     } else if (rs.fog) {
@@ -1342,7 +1506,20 @@ export class GameEngine {
     } else {
       this.scene.fog = null;
     }
-    this.ultraRenderer.configure(loaded, this.qualityLevel === 'ultra', this.ultraOptions);
+  }
+
+  private applyTrackEnvironment(loaded: LoadedTrack, options?: { forShowcase?: boolean }): void {
+    if (!options?.forShowcase) {
+      this.trackSurfaceAudio = new TrackSurfaceAudio(loaded.visualScene, loaded.meta.id);
+    }
+    if (/^(?:(?:mk1|apk)_)?(?:manor|port)$/.test(loaded.meta.id)) {
+      this.coldFountains = new ColdFountains(loaded.visualScene, this.scene);
+    }
+    const rs = loaded.meta.renderSettings;
+    this.scene.background = loaded.skyboxTex ??
+      (rs.backgroundColor ? new THREE.Color(...rs.backgroundColor) : new THREE.Color(0x6ec3f8));
+    this.applyTrackFog(loaded);
+    this.ultraRenderer.configure(loaded, this.qualityLevel === 'ultra', this.ultraOptions, Boolean(options?.forShowcase));
   }
 
   private prepareRaceIntro(hero: KartEntity, mode: RaceIntroMode): number {
@@ -3386,12 +3563,12 @@ export class GameEngine {
         }
         this.showcaseGroup.rotation.y = this.showcaseAngle;
         this.showcaseAssembled?.driverAnimator.updatePreview(rawDt);
-        if (this.showcaseWorldMode && this.qualityLevel === 'ultra' && this.showcaseTrack && this.showcaseCollision) {
+        if (this.showcaseWorldMode && this.showcaseBackdropReady && this.qualityLevel === 'ultra' && this.showcaseTrack) {
           this.ultraRenderer.render(
             this.camera,
             [],
             undefined,
-            this.showcaseCollision,
+            undefined,
             this.showcaseGraph ?? undefined,
             true,
             this.showcaseStageRoot.position,
@@ -4451,7 +4628,12 @@ export class GameEngine {
     this.contextLost = false;
     this.consecutiveRenderErrors = 0;
     this.handleResize();
-    this.ultraRenderer.resetAfterContextRestore(this.activeTrack ?? this.showcaseTrack, this.qualityLevel === 'ultra', this.ultraOptions);
+    this.ultraRenderer.resetAfterContextRestore(
+      this.activeTrack ?? this.showcaseTrack,
+      this.qualityLevel === 'ultra',
+      this.ultraOptions,
+      this.isShowcase && this.showcaseWorldMode,
+    );
   };
 
   dispose(): void {

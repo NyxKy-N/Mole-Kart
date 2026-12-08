@@ -624,18 +624,27 @@ export class AssetLoader {
     return meta;
   }
 
-  private attachCollisionBvh(root: THREE.Object3D): void {
+  private async attachCollisionBvhAsync(root: THREE.Object3D, budgetMs = 8): Promise<void> {
+    const meshes: Array<THREE.BufferGeometry & { boundsTree?: MeshBVH }> = [];
     root.traverse((obj) => {
       if (!(obj instanceof THREE.Mesh)) return;
       const geom = obj.geometry as THREE.BufferGeometry & { boundsTree?: MeshBVH };
       const pos = geom?.attributes?.position;
-      if (!pos || pos.count < 3 || geom.boundsTree) return;
+      if (pos && pos.count >= 3 && !geom.boundsTree) meshes.push(geom);
+    });
+    let sliceStart = performance.now();
+    for (let i = 0; i < meshes.length; i++) {
+      const geom = meshes[i];
       try {
         geom.boundsTree = new MeshBVH(geom);
       } catch {
         // Ignore degenerate geometries and allow standard fallback raycasting
       }
-    });
+      if (i + 1 < meshes.length && performance.now() - sliceStart >= budgetMs) {
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+        sliceStart = performance.now();
+      }
+    }
   }
 
   private readRaceTrackSource(trackId: string, reversed: boolean, query: string) {
@@ -745,7 +754,7 @@ export class AssetLoader {
     }
     visGltf.scene.updateMatrixWorld(true);
     colGltf.scene.updateMatrixWorld(true);
-    this.attachCollisionBvh(colGltf.scene);
+    await this.attachCollisionBvhAsync(colGltf.scene);
     const baseKey = baseTrackKey(meta.id);
     const animatedMats: AnimatedUvMat[] = [];
     const mushroomPads = baseKey === 'mogu' ? meta.bouncePads : undefined;

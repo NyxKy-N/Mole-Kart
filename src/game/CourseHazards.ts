@@ -20,7 +20,7 @@ const manorCacti: Readonly<Record<string, readonly Point[]>> = {
 
 interface FireTrap {
   zone: THREE.Group;
-  warning: THREE.LineLoop<THREE.BufferGeometry, THREE.LineBasicMaterial>;
+  warning: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   flame: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
   phaseOffset: number;
 }
@@ -31,10 +31,6 @@ export class CourseHazards {
   private readonly cacti: THREE.Vector3[] = [];
   private readonly cooldowns = new Map<number, number>();
   private readonly testPoint = new THREE.Vector3();
-  private readonly warningGeometry = new THREE.BufferGeometry().setFromPoints([
-    new THREE.Vector3(-1.85, 0.08, -5.7), new THREE.Vector3(1.85, 0.08, -5.7),
-    new THREE.Vector3(1.85, 0.08, 5.7), new THREE.Vector3(-1.85, 0.08, 5.7),
-  ]);
   private readonly flameGeometry = new THREE.BufferGeometry();
 
   static create(scene: THREE.Scene, id: string, mirrored: boolean, collision: TrackCollision): CourseHazards | undefined {
@@ -49,42 +45,91 @@ export class CourseHazards {
     };
     for (const p of manorCacti[id] ?? []) this.cacti.push(floor(p));
     if (id !== 'remains') return;
-    const particles = new Float32Array(66 * 3);
+    const particles = new Float32Array(135 * 3);
+    const layers = new Float32Array(135);
     for (let i = 0; i < particles.length / 3; i++) {
-      particles[3 * i] = Math.sin(i * 2.4) * 1.55;
+      const source = i % 7 - 3;
+      particles[3 * i] = Math.sin(i * 2.39) * 1.2;
       particles[3 * i + 1] = (i * 0.618) % 1;
-      particles[3 * i + 2] = (i * 3.37) % 10.8 - 5.4;
+      particles[3 * i + 2] = source * 1.55 + Math.sin(i * 1.21) * 0.49;
+      layers[i] = i % 9 < 6 ? 0 : i % 9 === 8 ? 2 : 1;
     }
     this.flameGeometry.setAttribute('position', new THREE.BufferAttribute(particles, 3));
+    this.flameGeometry.setAttribute('aLayer', new THREE.BufferAttribute(layers, 1));
     for (const [index, [pos, yaw]] of ruinFire.entries()) {
       const zone = new THREE.Group();
       zone.name = 'ruins-fire-trap-' + (index + 1);
       zone.position.copy(floor(pos));
       zone.rotation.y = yaw * sign;
-      const warning = new THREE.LineLoop(this.warningGeometry,
-        new THREE.LineBasicMaterial({ color: 0xff813e, transparent: true }));
-      const flame = new THREE.Points(this.flameGeometry, new THREE.ShaderMaterial({
-        uniforms: { uTime: { value: 0 }, uScale: { value: 300 } },
+      const guide = new THREE.PlaneGeometry(3.9, 11.6, 2, 8).rotateX(-Math.PI / 2);
+      const guidePos = guide.getAttribute('position');
+      const groundProbe = new THREE.Vector3();
+      for (let i = 0; i < guidePos.count; i++) {
+        groundProbe.fromBufferAttribute(guidePos, i).applyAxisAngle(THREE.Object3D.DEFAULT_UP, zone.rotation.y).add(zone.position);
+        const hit = collision.raycastRoadColumn(groundProbe.x, groundProbe.z, zone.position.y);
+        if (hit.hit && Math.abs(hit.y - zone.position.y) <= 1.45) guidePos.setY(i, hit.y - zone.position.y + 0.07);
+        else guidePos.setY(i, 0.08);
+      }
+      const warning = new THREE.Mesh(guide, new THREE.ShaderMaterial({
+        uniforms: { uPulse: { value: 0 }, uFire: { value: 0 } },
         vertexShader: `
-          uniform float uTime, uScale;
-          varying float heat;
+          varying vec2 vUv;
           void main() {
-            heat = fract(position.y + uTime * 2.8);
-            vec3 p = vec3(position.x * (1.0 - 0.46 * heat), 0.2 + heat * 3.15,
-              position.z + sin(position.z * 3.2 + uTime * 6.0) * heat * 0.3);
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }`,
+        fragmentShader: `
+          uniform float uPulse, uFire;
+          varying vec2 vUv;
+          void main() {
+            vec2 edge = min(vUv, 1.0 - vUv);
+            float rim = 1.0 - smoothstep(0.018, 0.040, min(edge.x, edge.y * 3.0));
+            float hatching = step(0.62, fract(vUv.y * 12.0 + abs(vUv.x - 0.5) * 2.0));
+            float alpha = max(rim * 0.68, hatching * (1.0 - uFire * 0.65) * 0.30) * uPulse;
+            gl_FragColor = vec4(mix(vec3(1.0, 0.65, 0.16), vec3(1.0, 0.27, 0.075), uFire), alpha);
+          }`,
+        transparent: true, depthWrite: false, side: THREE.DoubleSide,
+        polygonOffset: true, polygonOffsetFactor: -1,
+      }));
+      const flame = new THREE.Points(this.flameGeometry, new THREE.ShaderMaterial({
+        uniforms: { uTime: { value: 0 }, uScale: { value: 300 }, uStrength: { value: 0 } },
+        vertexShader: `
+          uniform float uTime, uScale, uStrength;
+          attribute float aLayer;
+          varying float vAge, vLayer, vSeed;
+          void main() {
+            vLayer = aLayer;
+            vSeed = position.y;
+            vAge = fract(vSeed + uTime * (aLayer < 0.5 ? 2.35 : aLayer < 1.5 ? 0.8 : 1.48));
+            float rise = aLayer < 0.5 ? 3.0 : aLayer < 1.5 ? 5.0 : 4.3;
+            float sway = sin(position.z * 2.0 + uTime * 5.0 + vAge * 4.0);
+            vec3 p = vec3(position.x * (1.0 - 0.45 * vAge) + sway * vAge * 0.45,
+              0.18 + rise * vAge * uStrength, position.z + sway * vAge * 0.34);
+            if (aLayer > 0.5 && aLayer < 1.5) p.x += vAge * 0.75;
             vec4 view = modelViewMatrix * vec4(p, 1.0);
-            gl_PointSize = clamp(uScale * (1.18 - heat * 0.55) / max(1.0, -view.z), 1.0, 40.0);
+            float size = aLayer < 0.5 ? 1.36 - vAge * 0.63 : aLayer < 1.5 ? 0.95 + vAge : 0.17;
+            gl_PointSize = clamp(uScale * size / max(1.0, -view.z), 1.0, 72.0);
             gl_Position = projectionMatrix * view;
           }`,
         fragmentShader: `
-          varying float heat;
+          uniform float uStrength;
+          varying float vAge, vLayer, vSeed;
           void main() {
-            float d = length(gl_PointCoord - 0.5) * 2.0;
-            float alpha = (1.0 - smoothstep(0.08, 1.0, d)) * (1.0 - heat * 0.8);
-            vec3 rgb = mix(vec3(1.0, 0.78, 0.27), vec3(1.0, 0.20, 0.045), heat);
-            gl_FragColor = vec4(rgb, alpha * 0.59);
+            vec2 uv = gl_PointCoord * 2.0 - 1.0;
+            uv.x += sin(uv.y * 3.7 + vSeed * 8.0) * 0.15;
+            float falloff = 1.0 - smoothstep(0.06, 1.0, length(uv * vec2(vLayer < 0.5 ? 1.65 : 1.0, 1.0)));
+            vec3 rgb = mix(vec3(1.0, 0.75, 0.18), vec3(0.93, 0.18, 0.025), vAge);
+            float alpha = falloff * (1.0 - vAge) * 0.88;
+            if (vLayer > 0.5 && vLayer < 1.5) {
+              rgb = vec3(0.24, 0.205, 0.17);
+              alpha = falloff * sin(vAge * 3.14159) * 0.25;
+            } else if (vLayer > 1.5) {
+              rgb = vec3(1.0, 0.58, 0.11);
+              alpha = falloff * (1.0 - vAge) * 0.94;
+            }
+            gl_FragColor = vec4(rgb, alpha * uStrength);
           }`,
-        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        transparent: true, depthWrite: false,
       }));
       flame.frustumCulled = false;
       flame.visible = warning.visible = false;
@@ -107,8 +152,11 @@ export class CourseHazards {
       const warningOn = phase >= 2.45 && phase < 3.55;
       flame.visible = running && phase >= 3.55 && phase < 4.7;
       warning.visible = running && (warningOn || flame.visible);
-      warning.material.opacity = warningOn ? 0.5 + 0.35 * Math.sin(phase * 28) : 0.85;
-      flame.material.uniforms.uTime.value = clock;
+      warning.material.uniforms.uPulse.value = warningOn ? 0.64 + 0.25 * Math.sin(phase * 21) : 0.95;
+      warning.material.uniforms.uFire.value = Number(flame.visible);
+      flame.material.uniforms.uTime.value = phase;
+      flame.material.uniforms.uStrength.value = THREE.MathUtils.smoothstep(phase, 3.55, 3.70) *
+        (1 - THREE.MathUtils.smoothstep(phase, 4.45, 4.7));
       zone.visible = warning.visible || flame.visible;
     }
     if (!running || !authoritative) return;
@@ -127,7 +175,7 @@ export class CourseHazards {
     }
   }
 
-  setLowQuality(low: boolean): void { this.flameGeometry.setDrawRange(0, low ? 32 : 66); }
+  setLowQuality(low: boolean): void { this.flameGeometry.setDrawRange(0, low ? 63 : 135); }
   reset(): void { this.cooldowns.clear(); }
 
   dispose(): void {
@@ -135,8 +183,8 @@ export class CourseHazards {
     for (const { flame, warning } of this.traps) {
       flame.material.dispose();
       warning.material.dispose();
+      warning.geometry.dispose();
     }
     this.flameGeometry.dispose();
-    this.warningGeometry.dispose();
   }
 }

@@ -61,6 +61,7 @@ interface TriggerSphere {
 
 const SAME_HEIGHT_EPS = 1e-5;
 const PLACED_TOP_PRIORITY = 3;
+const MANOR_SAND_PRIORITY = 7;
 const GROUND_SURFACES: SurfaceType[] = [
   'road',
   'boost',
@@ -69,6 +70,7 @@ const GROUND_SURFACES: SurfaceType[] = [
   'water_shallow',
   'water_deep',
   'death',
+  'offroad',
 ];
 
 export class TrackCollision {
@@ -119,6 +121,7 @@ export class TrackCollision {
     const buckets: Record<string, THREE.BufferGeometry[]> = {
       road: [],
       offroad: [],
+      manor_sand: [],
       water_shallow: [],
       water_deep: [],
       wall: [],
@@ -196,6 +199,7 @@ export class TrackCollision {
     addGroundBucket(buckets.water_shallow, 4);
     addGroundBucket(buckets.water_deep, 5);
     addGroundBucket(buckets.death, 6);
+    addGroundBucket(buckets.manor_sand, MANOR_SAND_PRIORITY);
     for (const g of buckets.water_shallow) g.dispose();
     for (const g of buckets.water_deep) g.dispose();
     this.groundMesh = buildBvhMesh(groundParts);
@@ -203,7 +207,7 @@ export class TrackCollision {
 
     this.roadMesh = buildBvhMesh([...buckets.road, ...buckets.mushroom]);
     this.mushroomMesh = buildBvhMesh(mushroomTops);
-    this.offroadMesh = buildBvhMesh(buckets.offroad);
+    this.offroadMesh = buildBvhMesh([...buckets.offroad, ...buckets.manor_sand]);
     this.deathMesh = buildBvhMesh(buckets.death);
     this.boostMesh = buildBvhMesh(buckets.boost);
     const filteredWalls = this.filterWallGeometries(buckets.wall, graph);
@@ -471,9 +475,12 @@ export class TrackCollision {
         priority = this.groundSurfaceAttr.getX(hit.face.a);
         resolvedSurface = GROUND_SURFACES[priority] ?? 'road';
       }
+      const authoredLaneWithSand = (priority <= 1 && bestPriority === MANOR_SAND_PRIORITY) ||
+        (bestPriority <= 1 && priority === MANOR_SAND_PRIORITY);
+      const sameHeight = authoredLaneWithSand ? 0.6 : SAME_HEIGHT_EPS;
       if (
         result.hit &&
-        !(hy > result.y + SAME_HEIGHT_EPS || (Math.abs(hy - result.y) <= SAME_HEIGHT_EPS && priority < bestPriority))
+        !(hy > result.y + sameHeight || (Math.abs(hy - result.y) <= sameHeight && priority < bestPriority))
       ) {
         continue;
       }

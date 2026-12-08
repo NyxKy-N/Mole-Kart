@@ -4,6 +4,7 @@ import { alignFlatBoostPads, placeReversePads } from './ReversePads';
 import { paintVolcanoStrips, placeMushroomReverseLaunches, placeSkyReverseLaunches, ensureReverseTrackPassable, configureSkySmileyBalls, installFarmLogWalls, installFarmLogDeckWalls, installReverseFarmLogApproach, installFactoryContainerDeck, configureCourseJumps, restoreCourseCannons, guidePirateDeckBoost, settleReversePads, installLaunchBeacons } from './TrackGapPads';
 import { installSolidAlignedRamps, installProceduralTrackRamps } from './TrackRamps';
 import { installTrackCreatures } from './TrackCreatureAssets';
+import { installManorSandCollision } from './ManorSandCollision';
 import { applyTrackPlacementLayout, parseTrackPlacementLayout, stripLegacyTrackParts, trackPlacementView, type TrackPlacementLayout } from './TrackPlacementLayout';
 import { cacheTrackMeshSources, makePlacementModel } from './TrackPlacementModels';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
@@ -896,6 +897,7 @@ export class AssetLoader {
       await this.attachCollisionBvhAsync(colGltf.scene);
     }
     const baseKey = baseTrackKey(meta.id);
+    if (meta.id === 'manor') installManorSandCollision(visGltf.scene, colGltf.scene);
     const animatedMats: AnimatedUvMat[] = [];
     const mushroomPads = baseKey === 'mogu' ? meta.bouncePads : undefined;
     const defaultDragon = baseKey === 'sky' ? meta.stunNpcs?.find(npc => npc.kind === 'pterosaur') : undefined;

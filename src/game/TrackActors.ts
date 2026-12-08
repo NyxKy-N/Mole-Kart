@@ -100,6 +100,9 @@ interface BoundCreature {
   groundCheckTimer: number;
   skippedAnimDt: number;
   horseLeap?: { from: THREE.Vector3; to: THREE.Vector3; elapsed: number; height: number };
+  tentacleBones?: THREE.Object3D[];
+  tentaclePoints?: THREE.Vector3[];
+  tentacleRise?: number;
 }
 
 type SceneryMotion =
@@ -147,6 +150,7 @@ export interface NpcHitSpec {
   active: boolean;
   forwardX?: number;
   forwardZ?: number;
+  tentaclePoints?: readonly THREE.Vector3[];
   sfxId: number;
   stunSec: number;
 }
@@ -401,6 +405,18 @@ function updateClawSwing(claw: FactoryClaw, clock: number): void {
 const TOLLGATE_LIFT_RAD = (72 * Math.PI) / 180;
 const TOLLGATE_TRIGGER_DIST_SQ = 12 * 12;
 
+export function tentacleHitsKart(points: readonly THREE.Vector3[], pos: THREE.Vector3, radius: number): boolean {
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i];
+    const x = b.x - a.x, y = b.y - a.y, z = b.z - a.z;
+    const dx = pos.x - a.x, dy = pos.y + 0.65 - a.y, dz = pos.z - a.z;
+    const lengthSq = x * x + y * y + z * z;
+    const t = lengthSq ? THREE.MathUtils.clamp((dx * x + dy * y + dz * z) / lengthSq, 0, 1) : 0;
+    if ((dx - t * x) ** 2 + (dy - t * y) ** 2 + (dz - t * z) ** 2 <= radius * radius) return true;
+  }
+  return false;
+}
+
 export class TrackActors {
   private creatures: BoundCreature[] = [];
   readonly dragonMouths: THREE.Object3D[] = [];
@@ -423,6 +439,8 @@ export class TrackActors {
   };
   private nativeSharkStart = -Infinity;
   private nativeSharkActive = false;
+  private nativeSharkDirection: 1 | -1 = 1;
+  private sharkWarning?: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
 
   constructor(
     private visualScene: THREE.Group,
@@ -459,7 +477,7 @@ export class TrackActors {
           mixer,
           clips,
           ['attack', 'atk', 'pirate_atk', 'jump', 'transformation'],
-          npc.kind === 'mole',
+          npc.kind === 'mole' || npc.kind === 'octopus',
         );
         const knock = findClipAction(mixer, clips, ['knock', 'fall'], true);
         if (idle) actions.idle = idle;
@@ -542,6 +560,11 @@ export class TrackActors {
         groundCheckTimer: 0,
         skippedAnimDt: 0,
       };
+      if (npc.kind === 'octopus') {
+        creature.tentacleBones = Array.from({ length: 10 }, (_, i) => animRoot.getObjectByName('Bone' + (33 + i)))
+          .filter((bone): bone is THREE.Object3D => !!bone);
+        creature.tentaclePoints = creature.tentacleBones.map(() => new THREE.Vector3());
+      }
       if (npc.kind === 'mole' && actions.attack) {
         // Hold mole calmly peeking at t=0 of burrow animation until a racer nears
         actions.attack.reset();
@@ -617,7 +640,7 @@ export class TrackActors {
     if (!actor) return null;
     const { npc } = actor;
     if (this.meta.id === 'pirate_ship' && npc.name === 'shark_mov') {
-      return { active: this.nativeSharkActive, hitRadius: 4.1, hitHeight: 4.5, sfxId: 51202, stunSec: 1.15 };
+      return { active: this.nativeSharkActive, hitRadius: 3.5, hitHeight: 3.5, sfxId: 51202, stunSec: 1.15 };
     }
     const { movement } = actor;
     const leap = actor.horseLeap;
@@ -629,6 +652,12 @@ export class TrackActors {
     const attacking = actor.hitCooldown <= 0 && npc.kind !== 'pterosaur' && (leap
       ? leap.elapsed >= 0.12 && leap.elapsed <= 0.72
       : actor.currentState === 'attack' && phase >= 0.24 && phase <= 0.76);
+    if (npc.kind === 'octopus') {
+      return {
+        active: attacking && actor.attackCommitTimer > 0 && (actor.tentaclePoints?.length ?? 0) > 1,
+        hitRadius: 2.2, hitHeight: 0, stunSec: 1.0, sfxId: 51202, tentaclePoints: actor.tentaclePoints,
+      };
+    }
     const sfxId =
       npc.kind === 'cow' ? 20202 :
       npc.kind === 'ghost' ? 20404 :
@@ -656,10 +685,7 @@ export class TrackActors {
 
     let baseRadius = npc.radius + 0.75;
     let attackBonus = 0;
-    if (npc.kind === 'octopus') {
-      baseRadius = 2.6;
-      attackBonus = attacking ? 1.65 : 0;
-    } else if (npc.kind === 'stone_man' || npc.kind === 'remains_monster') {
+    if (npc.kind === 'stone_man' || npc.kind === 'remains_monster') {
       baseRadius = 2.2;
       attackBonus = attacking ? 0.85 : 0;
     } else if (npc.kind === 'robot') {
@@ -682,7 +708,7 @@ export class TrackActors {
 
     const radial = movement.archetype === 'ambusher' && npc.kind !== 'plant';
     const mirror = this.visualScene.scale.x < 0 ? -1 : 1;
-    const attackReach = radial ? Math.min(movement.attackRange, npc.kind === 'octopus' ? 10 : 6) : movement.attackRange;
+    const attackReach = radial ? Math.min(movement.attackRange, 6) : movement.attackRange;
     return {
       hitRadius: Math.max(baseRadius + attackBonus, attackReach),
       hitHeight: npc.height + 1.1,
@@ -1348,6 +1374,7 @@ export class TrackActors {
     }
     for (const claw of this.claws) nodes.push(claw.pivot);
     for (const item of this.scenery) nodes.push(item.obj);
+    if (this.sharkWarning) nodes.push(this.sharkWarning);
     return nodes;
   }
 
@@ -1355,27 +1382,54 @@ export class TrackActors {
     return this.claws.some(claw => clawBlocksRecovery(claw, pos));
   }
 
-  public receiveSharkLeap(clock: number): void {
-    if (Number.isFinite(clock) && clock >= this.nativeSharkStart) this.nativeSharkStart = clock;
+  public receiveSharkLeap(clock: number, direction?: 1 | -1): void {
+    if (Number.isFinite(clock) && clock >= this.nativeSharkStart) {
+      this.nativeSharkStart = clock;
+      this.nativeSharkDirection = direction === -1 ? -1 : 1;
+    }
   }
 
   private updateNativeShark(actor: BoundCreature, karts: readonly KartEntity[], clock: number, dt: number,
-    mirror: number, running: boolean, announce?: ((clock: number) => void) | null): void {
+    mirror: number, running: boolean, announce?: ((clock: number, direction: 1 | -1) => void) | null): void {
     const deckX = -175.15 * mirror;
     const deckZ = -276.02;
-    if (running && announce !== null && clock >= this.nativeSharkStart + 6 && karts.some(kart => !kart.finished &&
-      kart.respawnBlinkTimer <= 0 && Math.abs(kart.pos.y - 131) < 6 &&
-      Math.abs(kart.pos.x - deckX) <= 14.5 && Math.abs(kart.pos.z - deckZ) <= 10.5)) {
-      this.nativeSharkStart = clock;
-      announce?.(clock);
+    const deckY = 129.4;
+    if (!this.sharkWarning) {
+      const material = new THREE.MeshBasicMaterial({ color: 0x79ecff, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+      this.sharkWarning = new THREE.Mesh(this.lockRingGeo, material);
+      this.sharkWarning.name = 'shark-crossing-warning';
+      this.visualScene.add(this.sharkWarning);
+    }
+    if (running && announce !== null && clock >= this.nativeSharkStart + 6) {
+      const approaching = karts.find(kart => {
+        const dz = kart.pos.z - deckZ;
+        return !kart.finished && kart.grounded && kart.respawnBlinkTimer <= 0 &&
+          Math.abs(kart.pos.y - deckY) < 4 && Math.abs(kart.pos.x - deckX) <= 11.5 &&
+          Math.abs(dz) >= 5 && Math.abs(dz) <= 32 && Math.sign(dz) * kart.vel.z < -2.7;
+      });
+      if (approaching) {
+        const direction = approaching.vel.z < 0 ? -1 : 1;
+        this.receiveSharkLeap(clock, direction);
+        announce?.(clock, direction);
+      }
     }
     const elapsed = clock - this.nativeSharkStart;
-    const phase = THREE.MathUtils.clamp((elapsed - 0.35) / 2.45, 0, 1);
+    const warning = this.sharkWarning;
+    warning.visible = running && elapsed >= 0 && elapsed < 0.95;
+    const crossingZ = deckZ + this.nativeSharkDirection * 5;
+    if (warning.visible) {
+      warning.position.copy(this.visualScene.worldToLocal(this.tmpVec.set(deckX, deckY + 0.19, crossingZ)));
+      warning.scale.set(10.2, 1, 3.3);
+      warning.material.opacity = 0.46 + 0.25 * Math.sin(elapsed * 19) ** 2;
+      warning.updateMatrix();
+    }
+    const phase = THREE.MathUtils.clamp((elapsed - 0.62) / 2.15, 0, 1);
     const arc = Math.sin(phase * Math.PI) ** 1.4;
-    const p = this.tmpVec.set(deckX + (phase * 2 - 1) * 18 * mirror,
-      actor.rest.y + 71 * arc, deckZ + 3.2 * (phase * 2 - 1));
-    const leaping = elapsed >= 0.35 && elapsed < 2.8;
-    this.nativeSharkActive = running && leaping && p.y >= 126 && actor.hitCooldown <= 0;
+    const waterY = Math.max(actor.rest.y, deckY - 23);
+    const p = this.tmpVec.set(deckX + (phase * 2 - 1) * 19 * mirror,
+      waterY + (deckY + 2.7 - waterY) * arc, crossingZ + this.nativeSharkDirection * 2.5 * (phase * 2 - 1));
+    const leaping = elapsed >= 0.62 && elapsed < 2.77;
+    this.nativeSharkActive = running && leaping && p.y >= deckY - 3.5 && actor.hitCooldown <= 0;
     actor.node.visible = leaping;
     actor.npc.pos[0] = p.x;
     actor.npc.pos[1] = p.y;
@@ -1395,7 +1449,7 @@ export class TrackActors {
     canMove = true,
     onTollgateLift?: (pos: THREE.Vector3) => void,
     onClawHit?: (kart: KartEntity, pos: THREE.Vector3) => void,
-    announceSharkLeap?: ((clock: number) => void) | null,
+    announceSharkLeap?: ((clock: number, direction: 1 | -1) => void) | null,
   ): void {
     const deck = this.visualScene.userData.placementDeckTexture;
     if (deck instanceof THREE.CanvasTexture) animateSolidRampTexture(deck, clock);
@@ -1403,6 +1457,7 @@ export class TrackActors {
 
     for (const actor of this.creatures) {
       const { npc, rest, movement, patrol, velocity } = actor;
+      const nativeTentacle = this.meta.id === 'pirate_ship' && npc.kind === 'octopus' && npc.name === 'pirate15_2_int';
       if (actor.hitCooldown > 0) actor.hitCooldown = Math.max(0, actor.hitCooldown - dt);
       if (actor.ambushCooldown > 0) actor.ambushCooldown = Math.max(0, actor.ambushCooldown - dt);
       if (actor.attackCommitTimer > 0) actor.attackCommitTimer = Math.max(0, actor.attackCommitTimer - dt);
@@ -1418,12 +1473,13 @@ export class TrackActors {
       // Find nearest active kart in horizontal + vertical tracking window
       let nearestKart: KartEntity | undefined;
       let nearestDistSq = Infinity;
-      const verticalWindow = npc.kind === 'horse' ? HORSE_AIR_REACH :
+      const verticalWindow = nativeTentacle ? 76 : npc.kind === 'horse' ? HORSE_AIR_REACH :
         movement.archetype === 'ambusher' || movement.archetype === 'aerial' ? 16 : 6.0;
       for (let i = 0; i < karts.length; i++) {
         const k = karts[i];
         if (k.finished || k.respawnBlinkTimer > 0) continue;
         if (Math.abs(k.pos.y - rest.y) > verticalWindow) continue;
+        if (nativeTentacle && (!k.grounded || k.pos.y - rest.y < 39)) continue;
         const dx = k.pos.x - rest.x;
         const dz = k.pos.z - rest.z;
         const dSq = dx * dx + dz * dz;
@@ -1479,26 +1535,38 @@ export class TrackActors {
         desiredState = 'knock';
       } else if (movement.archetype === 'ambusher') {
         const kartDist = nearestKart ? Math.hypot(nearestKart.pos.x - npc.pos[0], nearestKart.pos.z - npc.pos[2]) : Infinity;
-        if (npc.kind === 'octopus' && kartDist <= movement.attackRange && actor.attackCommitTimer <= 0 && actor.hitCooldown <= 0) {
-          actor.attackCommitTimer = 1.65;
-        }
-        desiredState = (kartDist <= movement.attackRange || actor.attackCommitTimer > 0) ? 'attack' : 'idle';
-        if (nearestKart && kartDist <= movement.aggroRange) {
+        const octopus = npc.kind === 'octopus';
+        let aligned = true;
+        if (nearestKart && kartDist <= movement.aggroRange && (!octopus || actor.currentState !== 'attack')) {
           const wanted = Math.atan2((nearestKart.pos.x - npc.pos[0]) * mirror, nearestKart.pos.z - npc.pos[2]);
           const turn = Math.atan2(Math.sin(wanted - actor.heading), Math.cos(wanted - actor.heading));
           actor.heading += turn * (1 - Math.exp(-5.5 * dt));
-        } else {
+          aligned = Math.abs(turn) < 0.32;
+        } else if ((!nearestKart || kartDist > movement.aggroRange) && (!octopus || actor.currentState !== 'attack')) {
           const turn = Math.atan2(Math.sin(actor.baseYaw - actor.heading), Math.cos(actor.baseYaw - actor.heading));
           actor.heading += turn * (1 - Math.exp(-3.0 * dt));
         }
+        if (octopus && canMove && nearestKart?.grounded && kartDist <= (nativeTentacle ? 26 : movement.attackRange) &&
+          aligned && actor.ambushCooldown <= 0 && actor.hitCooldown <= 0) {
+          actor.attackCommitTimer = (actor.actions.attack?.getClip().duration ?? 2) / 1.34;
+          actor.ambushCooldown = actor.attackCommitTimer + 1.85;
+          if (nativeTentacle) actor.tentacleRise = nearestKart.pos.y - rest.y - 18.5;
+        }
+        desiredState = (octopus ? actor.attackCommitTimer > 0 : kartDist <= movement.attackRange) ? 'attack' : 'idle';
         actor.node.rotation.y = actor.heading;
         if (npc.kind === 'octopus') {
           const isAtk = desiredState === 'attack';
-          const writheZ = (Math.sin(clock * (isAtk ? 4.8 : 2.1) + actor.phase) * (isAtk ? 0.14 : 0.085)) +
+          const writheZ = (Math.sin(clock * (isAtk ? 4.8 : 2.1) + actor.phase) * (isAtk ? 0.035 : 0.085)) +
             Math.cos(clock * 3.4 + actor.phase) * 0.035;
-          const writheX = Math.cos(clock * (isAtk ? 3.9 : 1.7) + actor.phase) * (isAtk ? 0.095 : 0.055);
+          const writheX = Math.cos(clock * (isAtk ? 3.9 : 1.7) + actor.phase) * (isAtk ? 0.025 : 0.055);
           actor.node.rotation.z = THREE.MathUtils.lerp(actor.node.rotation.z, (npc.roll ?? 0) * mirror + writheZ, 1 - Math.exp(-8 * dt));
           actor.node.rotation.x = THREE.MathUtils.lerp(actor.node.rotation.x, (npc.pitch ?? 0) + writheX, 1 - Math.exp(-8 * dt));
+          if (nativeTentacle) {
+            const duration = (actor.actions.attack?.getClip().duration ?? 2) / 1.34;
+            const phase = 1 - actor.attackCommitTimer / duration;
+            const lift = isAtk ? THREE.MathUtils.smoothstep(phase, 0, 0.26) * (1 - THREE.MathUtils.smoothstep(phase, 0.68, 1)) : 0;
+            actor.node.position.copy(this.visualScene.worldToLocal(this.tmpVec.copy(rest).setY(rest.y + (actor.tentacleRise ?? 0) * lift)));
+          }
         }
 
         // Calm burrow ambush for mole: idle peek at hole unless a kart enters ambush trigger
@@ -1668,7 +1736,7 @@ export class TrackActors {
         }
         const speedMul =
           npc.kind === 'dog' && desiredState === 'idle' ? 0.22 :
-          npc.kind === 'octopus' && desiredState === 'attack' ? 1.45 :
+          npc.kind === 'octopus' && desiredState === 'attack' ? 1.34 :
           npc.kind === 'octopus' ? 1.18 :
           desiredState === 'attack' ? 1.35 :
           desiredState === 'run' ? 1.25 :
@@ -1677,6 +1745,12 @@ export class TrackActors {
         actor.skippedAnimDt = 0;
         actor.mixer.update(stepDt * speedMul);
         this.placeFeet(actor, 1 - Math.exp(-36 * stepDt));
+        if (actor.tentacleBones && actor.tentaclePoints && desiredState === 'attack') {
+          actor.node.updateWorldMatrix(true, true);
+          for (const [i, bone] of actor.tentacleBones.entries()) {
+            actor.tentaclePoints[i].setFromMatrixPosition(bone.matrixWorld);
+          }
+        }
       }
     }
 
@@ -1896,6 +1970,7 @@ export class TrackActors {
   public reset(): void {
     this.nativeSharkStart = -Infinity;
     this.nativeSharkActive = false;
+    if (this.sharkWarning) this.sharkWarning.visible = false;
     const mirror = Math.sign(this.visualScene.scale.x) || 1;
     for (const actor of this.creatures) {
       const { node, npc, rest } = actor;
@@ -1903,6 +1978,7 @@ export class TrackActors {
       actor.attackElapsed = 0;
       actor.ambushCooldown = 0;
       actor.attackCommitTimer = 0;
+      actor.tentacleRise = undefined;
       actor.lockOnTimer = 0;
       if (actor.lockRing) actor.lockRing.visible = false;
       actor.chasing = false;
@@ -1973,6 +2049,8 @@ export class TrackActors {
   }
 
   public dispose(): void {
+    this.sharkWarning?.material.dispose();
+    this.sharkWarning?.removeFromParent();
     this.lockRingGeo.dispose();
     for (const actor of this.creatures) {
       const { node, npc, rest } = actor;

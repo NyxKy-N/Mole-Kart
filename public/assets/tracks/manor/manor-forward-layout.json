@@ -604,22 +604,6 @@
       "heightOffset": 0.5
     },
     {
-      "id": "b8e3a3c1-fa79-405e-b3f7-5ab4d1f2b536",
-      "kind": "ramp",
-      "anchor": [
-        57.01125741341111,
-        32.22705649773299,
-        271.0897350097331
-      ],
-      "yaw": 328,
-      "width": 10,
-      "length": 8,
-      "rise": 1.8,
-      "distance": 0,
-      "arc": 5,
-      "landingOffset": 0
-    },
-    {
       "id": "8b14200d-0a7d-4a18-aed1-d542a676aa9f",
       "kind": "boost",
       "anchor": [

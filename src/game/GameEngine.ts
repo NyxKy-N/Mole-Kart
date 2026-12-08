@@ -59,7 +59,7 @@ import { KartAI } from './KartAI';
 import { LandingGuide, type LandingCue } from './LandingGuide';
 import { applyCarAccessories, KartEntity, resolveKartCollisions, type KartInput } from './KartPhysics';
 import { RaceGraph } from './RaceGraph';
-import { TrackActors } from './TrackActors';
+import { TrackActors, tentacleHitsKart } from './TrackActors';
 import { VolcanoEruption } from './VolcanoEruption';
 import { DragonFire } from './DragonFire';
 import { PirateCannons } from './PirateCannons';
@@ -3159,7 +3159,7 @@ export class GameEngine {
         this.dragonFire?.receive(effect, this.volcanoClock, this.vfx);
         break;
       case 'shark_leap':
-        this.trackActors?.receiveSharkLeap(effect.clock);
+        this.trackActors?.receiveSharkLeap(effect.clock, effect.direction);
         break;
 
       case 'volcano_launch':
@@ -3996,7 +3996,7 @@ export class GameEngine {
               void this.audio.playSpatialSfx(51202, clawPos, obs.renderPos, right, 0.72, 65);
             }
           },
-          authoritative ? clock => this.mp?.broadcastItemEffect({ kind: 'shark_leap', clock }) : null,
+          authoritative ? (clock, direction) => this.mp?.broadcastItemEffect({ kind: 'shark_leap', clock, direction }) : null,
         );
         if (canMove && !this.isPaused && this.trackAmbientAudio) {
           const obs = this.getCameraTargetKart();
@@ -4311,15 +4311,19 @@ export class GameEngine {
                   const npc = stunNpcs[idx];
                   const spec = this.trackActors?.getNpcHitSpec(idx);
                   if (spec ? !spec.active : npc.kind !== 'barrier') continue;
-                  const dx = k.pos.x - npc.pos[0];
-                  const dz = k.pos.z - npc.pos[2];
-                  const hr = spec ? spec.hitRadius : npc.radius + 0.85;
-                  const hh = spec ? spec.hitHeight : npc.height + 1.1;
-                  const distanceSq = dx * dx + dz * dz;
-                  if (distanceSq > hr * hr) continue;
-                  if (spec?.forwardX !== undefined && spec.forwardZ !== undefined &&
-                    dx * spec.forwardX + dz * spec.forwardZ < Math.sqrt(distanceSq) * 0.28) continue;
-                  if (k.pos.y < npc.pos[1] - 2.2 || k.pos.y > npc.pos[1] + hh) continue;
+                  if (spec?.tentaclePoints) {
+                    if (!tentacleHitsKart(spec.tentaclePoints, k.pos, spec.hitRadius)) continue;
+                  } else {
+                    const dx = k.pos.x - npc.pos[0];
+                    const dz = k.pos.z - npc.pos[2];
+                    const hr = spec ? spec.hitRadius : npc.radius + 0.85;
+                    const hh = spec ? spec.hitHeight : npc.height + 1.1;
+                    const distanceSq = dx * dx + dz * dz;
+                    if (distanceSq > hr * hr) continue;
+                    if (spec?.forwardX !== undefined && spec.forwardZ !== undefined &&
+                      dx * spec.forwardX + dz * spec.forwardZ < Math.sqrt(distanceSq) * 0.28) continue;
+                    if (k.pos.y < npc.pos[1] - 2.2 || k.pos.y > npc.pos[1] + hh) continue;
+                  }
                   const ckey = (k.id << 10) | idx;
                   if (this.totalElapsed < (this.npcStunCooldowns.get(ckey) ?? 0)) continue;
                   this.npcStunCooldowns.set(ckey, this.totalElapsed + 2.4);

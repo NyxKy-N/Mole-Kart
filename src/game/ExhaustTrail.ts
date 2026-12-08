@@ -1,6 +1,39 @@
 import * as THREE from 'three';
 import type { KartEntity } from './KartPhysics';
 
+export interface CharacterFlameTheme {
+  core: number;
+  trail: number;
+  spark: number;
+}
+
+export const CHARACTER_FLAME_THEMES: Record<string, CharacterFlameTheme> = {
+  rk:     { core: 0xff2255, trail: 0xb018ff, spark: 0xff3b7a }, // RK_ERUP
+  kula:   { core: 0xa832ff, trail: 0xff6622, spark: 0xd058ff }, // KULA_FIRE
+  yali:   { core: 0xff4da6, trail: 0xff99cc, spark: 0xff66bb }, // YALI_FIRE
+  momo:   { core: 0xff77c8, trail: 0xffd166, spark: 0xffa6de },
+  molele: { core: 0x33c8ff, trail: 0x66e0ff, spark: 0x80e8ff },
+  puti:   { core: 0xffc83d, trail: 0xffe680, spark: 0xffd966 },
+  fred:   { core: 0x5ef2ff, trail: 0xb8fbff, spark: 0x8af7ff },
+  mmt:    { core: 0x3ef08a, trail: 0x9bffc4, spark: 0x6ef7a8 },
+  santa:  { core: 0xff4433, trail: 0xffcc44, spark: 0xff7744 },
+  heidi:  { core: 0x2ae8d8, trail: 0x88fff4, spark: 0x5cf2e6 },
+  ben:    { core: 0xff9d2e, trail: 0xffd275, spark: 0xffb84d },
+  xiaoen: { core: 0x7b6dff, trail: 0xc2b8ff, spark: 0xa094ff },
+  nikola: { core: 0x44aaff, trail: 0x99d6ff, spark: 0x70c4ff },
+};
+
+const DEFAULT_FLAME_THEME: CharacterFlameTheme = {
+  core: 0x33b5ff,
+  trail: 0x48c7ff,
+  spark: 0x66d4ff,
+};
+
+export function getCharacterFlameTheme(charKey: string): CharacterFlameTheme {
+  const normalized = charKey.replace(/^evo_/, '').toLowerCase();
+  return CHARACTER_FLAME_THEMES[normalized] ?? DEFAULT_FLAME_THEME;
+}
+
 interface TrailPoint {
   left: THREE.Vector3;
   right: THREE.Vector3;
@@ -65,7 +98,11 @@ export class ExhaustTrail {
       point.time = elapsed;
     }
     if (this.count < 2) { this.geometry.setDrawRange(0, 0); return; }
-    const color = kart.invincibleTimer > 0 ? 0xffdb71 : kart.autopilotTimer > 0 ? 0xff9b54 : kart.visual.flameColor ?? 0x48c7ff;
+    const color = kart.invincibleTimer > 0
+      ? 0xffdb71
+      : kart.autopilotTimer > 0
+        ? 0xff9b54
+        : kart.visual.flameColor ?? getCharacterFlameTheme(kart.character.key).trail;
     this.tint.setHex(color);
     let vertex = 0;
     const write = (point: TrailPoint, tail: number, edge: number) => {

@@ -2,6 +2,9 @@ export type Language = 'zh-CN' | 'en';
 
 const labels: Record<string, string> = Object.fromEntries(`
 AI 难度|AI difficulty
+比赛音效风格|Race SFX style
+原版摩尔卡丁车音效|Original Mole Kart SFX
+经典 8-bit 合成音效|Retro 8-bit Synth SFX
 幽邃地窟|Hollowdeep Cavern
 深海回廊|Abyssal Circuit
 驾驶视角|Driving camera

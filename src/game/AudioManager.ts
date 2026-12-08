@@ -28,11 +28,14 @@ export function engineTimbre(car: Pick<CarInfo, 'id' | 'key'>) {
   };
 }
 
+export type AudioStyle = 'original' | 'retro8bit';
+
 export interface AudioSettings {
   masterVolume: number;
   bgmVolume: number;
   sfxVolume: number;
   muted: boolean;
+  audioStyle: AudioStyle;
 }
 
 export type VoiceEventType = 'select' | 'scream' | 'success' | 'fail' | 'happy' | 'throw';
@@ -64,6 +67,15 @@ export class AudioManager {
   private rawBufferCache = new Map<string, ArrayBuffer>();
   private rawFetchPromises = new Map<string, Promise<ArrayBuffer | null>>();
   public lastUiPlayInfo: { key: string; source: string } | null = null;
+  public lastSfxPlayInfo: { key: string; source: 'original-mp3' | 'synthetic-8bit' | 'ui-sample' } | null = null;
+
+  private static readonly ORIGINAL_MP3_IDS = new Set([
+    '40002', '40011', '40012',
+    '51001', '51002', '51201', '51202', '51203', '51204',
+    '51601', '51602', '51701', '52001', '52101', '52301',
+    '52401', '52601', '52701', '52702', '52801', '52901',
+    '60006', '60007', '60015', '60016',
+  ]);
 
   private currentBgmId: string | null = null;
   private baseTrackBgmId: string | null = null;
@@ -124,6 +136,7 @@ export class AudioManager {
     bgmVolume: 0.65,
     sfxVolume: 0.85,
     muted: false,
+    audioStyle: 'original',
   };
 
   constructor() {
@@ -139,12 +152,33 @@ export class AudioManager {
             bgmVolume: clampVol(parsed.bgmVolume, this.settings.bgmVolume),
             sfxVolume: clampVol(parsed.sfxVolume, this.settings.sfxVolume),
             muted: typeof parsed.muted === 'boolean' ? parsed.muted : this.settings.muted,
+            audioStyle: parsed.audioStyle === 'retro8bit' ? 'retro8bit' : 'original',
           };
         }
       }
     } catch {
       // ignore storage errors
     }
+  }
+
+  private shouldPreferOriginalMp3(id: string): boolean {
+    return this.settings.audioStyle === 'original' &&
+      AudioManager.ORIGINAL_MP3_IDS.has(id) &&
+      Boolean(this.manifest[id]);
+  }
+
+  public setAudioStyle(style: AudioStyle): void {
+    const next: AudioStyle = style === 'retro8bit' ? 'retro8bit' : 'original';
+    if (this.settings.audioStyle === next) return;
+    this.settings.audioStyle = next;
+    for (const id of AudioManager.ORIGINAL_MP3_IDS) {
+      this.bufferCache.delete(id);
+      this.bufferCache.delete(`${id}:1`);
+      this.bufferCache.delete(`${id}:2`);
+    }
+    this.raceCuesPrewarmed = false;
+    this.prewarmRaceCues();
+    this.saveSettings();
   }
 
   setManifest(manifest: Record<string, string>, soundsMeta?: Record<string, SoundMetaEntry>): void {
@@ -234,9 +268,9 @@ export class AudioManager {
     const ctx = this.ctx;
     this.treadBuffer(ctx, 'nitro');
     this.treadBuffer(ctx, 'drill');
-    for (const id of [
-      'drift-boost-small',
-      'drift-boost-big',
+    const retro = this.settings.audioStyle === 'retro8bit';
+    const synthIds = [
+      ...(retro ? ['drift-boost-small', 'drift-boost-big', 'item-box-pickup', 'race-lap'] : []),
       'kart-jump',
       'kart-land',
       'kart-trick',
@@ -244,13 +278,12 @@ export class AudioManager {
       'kart-brake',
       'kart-water',
       'kart-reset',
-      'item-box-pickup',
       'item-warning',
       'race-count',
       'race-go',
-      'race-lap',
       'race-final',
-    ]) {
+    ];
+    for (const id of synthIds) {
       for (let variant = 0; variant < 3; variant++) {
         const key = variant === 0 ? id : `${id}:${variant}`;
         if (!this.bufferCache.has(key)) {
@@ -304,13 +337,22 @@ export class AudioManager {
   private async loadBuffer(id: string): Promise<AudioBuffer | null> {
     if (this.bufferCache.has(id)) return this.bufferCache.get(id)!;
     if (!this.ctx) return null;
-    const cue = makeRaceCue(this.ctx, id);
-    if (cue) {
-      this.bufferCache.set(id, cue);
-      return cue;
+    if (!this.shouldPreferOriginalMp3(id)) {
+      const cue = makeRaceCue(this.ctx, id);
+      if (cue) {
+        this.bufferCache.set(id, cue);
+        return cue;
+      }
     }
     const url = this.manifest[id];
-    if (!url) return null;
+    if (!url) {
+      const fallback = makeRaceCue(this.ctx, id);
+      if (fallback) {
+        this.bufferCache.set(id, fallback);
+        return fallback;
+      }
+      return null;
+    }
 
     let p = this.loadingPromises.get(id);
     if (!p) {
@@ -322,7 +364,11 @@ export class AudioManager {
           }
           if (!ab) {
             const res = await fetch(url);
-            if (!res.ok) return null;
+            if (!res.ok) {
+              const fb = makeRaceCue(this.ctx!, id);
+              if (fb) this.bufferCache.set(id, fb);
+              return fb;
+            }
             ab = await res.arrayBuffer();
             if (id === '60003' || id === '60025' || id === '60040' || id === '60041' || id === '60004') {
               this.rawBufferCache.set(id, ab);
@@ -332,7 +378,9 @@ export class AudioManager {
           this.bufferCache.set(id, buf);
           return buf;
         } catch {
-          return null;
+          const fb = this.ctx ? makeRaceCue(this.ctx, id) : null;
+          if (fb) this.bufferCache.set(id, fb);
+          return fb;
         } finally {
           this.loadingPromises.delete(id);
         }
@@ -526,6 +574,7 @@ export class AudioManager {
 
   private async cueBuffer(id: string): Promise<AudioBuffer | null> {
     if (!this.ctx) return null;
+    if (this.shouldPreferOriginalMp3(id)) return this.loadBuffer(id);
     const variant = FIXED_CUES.has(id) ? 0 : this.nextVariant(id);
     if (!variant) return this.loadBuffer(id);
     const key = `${id}:${variant}`;
@@ -790,7 +839,11 @@ export class AudioManager {
     if (this.settings.muted) return;
     const generation = ++this.driftCueGeneration;
     this.unlock();
-    const buffer = await this.cueBuffer(phase === 'boost' ? (id === 40012 ? 'drift-boost-big' : 'drift-boost-small') : String(id));
+    const orig = this.settings.audioStyle === 'original';
+    const cueKey = phase === 'boost'
+      ? (orig && this.manifest['40002'] ? '40002' : (id === 40012 ? 'drift-boost-big' : 'drift-boost-small'))
+      : String(id);
+    const buffer = await this.cueBuffer(cueKey);
     if (!buffer || !this.ctx || !this.sfxGain || this.settings.muted || generation !== this.driftCueGeneration) return;
 
     // Each level transition (and the actual mini-turbo) owns its cue. Crossfade
@@ -799,7 +852,7 @@ export class AudioManager {
     const source = this.ctx.createBufferSource();
     source.buffer = buffer;
     const boost = phase === 'boost';
-    source.playbackRate.value = boost ? 1.06 : (id === 40012 ? 1.04 : 0.96);
+    source.playbackRate.value = boost ? (orig && id === 40012 ? 1.09 : 1.04) : (id === 40012 ? 1.04 : 0.96);
     const filter = this.ctx.createBiquadFilter();
     filter.frequency.value = grass ? 2400 : (boost ? 6500 : 3800);
     filter.Q.value = 0.65;
@@ -881,6 +934,7 @@ export class AudioManager {
     let buf: AudioBuffer | null = null;
     let effectiveRate = playbackRate;
     let gainScale = 1.0;
+    let sourceTag: 'original-mp3' | 'synthetic-8bit' | 'ui-sample' = 'original-mp3';
 
     if (!clip && key.startsWith('ui-')) {
       let mkSample = this.resolveUiSample(key);
@@ -893,6 +947,7 @@ export class AudioManager {
         effectiveRate = playbackRate * mkSample.rate;
         gainScale = mkSample.gainScale;
         this.lastUiPlayInfo = { key, source: mkSample.sampleId };
+        sourceTag = 'ui-sample';
       } else {
         this.lastUiPlayInfo = { key, source: 'fallback' };
       }
@@ -900,12 +955,31 @@ export class AudioManager {
     if (!buf && !clip && key === '60003') {
       if (!this.bufferCache.has('60003')) await this.loadBuffer('60003');
       buf = this.getTrimmedSample('60003', 0.165, 0.085, 0.018);
+      if (buf) sourceTag = 'ui-sample';
     }
     if (!buf) {
-      buf = await this.cueBuffer(key);
+      if (this.shouldPreferOriginalMp3(key)) {
+        buf = await this.loadBuffer(key);
+        if (buf && this.manifest[key]) {
+          sourceTag = 'original-mp3';
+          if (!FIXED_CUES.has(key)) {
+            const v = this.nextVariant(key);
+            effectiveRate = playbackRate * MK_UI_RATES[v % MK_UI_RATES.length];
+          }
+        } else {
+          sourceTag = 'synthetic-8bit';
+        }
+      } else {
+        buf = await this.cueBuffer(key);
+        const usesSynth = this.ctx
+          ? Boolean(makeRaceCue(this.ctx, key)) && !this.shouldPreferOriginalMp3(key)
+          : false;
+        sourceTag = usesSynth ? 'synthetic-8bit' : 'original-mp3';
+      }
     }
     if (!buf || !this.ctx || !this.sfxGain || (this.ctx.state as AudioContextState) === 'suspended' ||
       clip?.signal.aborted || (clip && clip.offset >= buf.duration)) return;
+    this.lastSfxPlayInfo = { key, source: sourceTag };
 
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
@@ -1134,7 +1208,10 @@ export class AudioManager {
 
   startEngine(): void {
     this.unlock();
-    for (const id of ['40003', '40011', '40012', 'drift-boost-small', 'drift-boost-big', 'item-box-pickup', 'item-roulette', 'item-roulette-crazy', 'item-roulette-done']) {
+    const boostIds = this.settings.audioStyle === 'original'
+      ? ['40002', '40003', '40011', '40012']
+      : ['40003', '40011', '40012', 'drift-boost-small', 'drift-boost-big'];
+    for (const id of [...boostIds, 'item-box-pickup', 'item-roulette', 'item-roulette-crazy', 'item-roulette-done']) {
       void this.loadBuffer(id);
     }
     if (!this.ctx || !this.sfxGain || this.engineActive) return;

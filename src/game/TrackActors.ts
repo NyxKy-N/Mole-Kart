@@ -539,6 +539,12 @@ export class TrackActors {
       npc.kind === 'cow' ? 20202 :
       npc.kind === 'ghost' ? 20404 :
       npc.kind === 'robot' ? 20904 :
+      npc.kind === 'bear' ? 20601 :
+      npc.kind === 'seal' ? 20602 :
+      npc.kind === 'mole' ? 20701 :
+      npc.kind === 'dog' ? 20702 :
+      npc.kind === 'plant' ? 20801 :
+      npc.kind === 'robber' ? 20103 :
       npc.kind === 'octopus' || npc.kind === 'pirate' ? 51202 : 51002;
     const stunSec = npc.kind === 'dog' ? 1.05 : npc.kind === 'robot' ? 0.95 : 0.85;
 
@@ -1238,7 +1244,13 @@ export class TrackActors {
     return this.claws.some(claw => clawBlocksRecovery(claw, pos));
   }
 
-  public update(clock: number, karts: KartEntity[], dt: number, canMove = true): void {
+  public update(
+    clock: number,
+    karts: KartEntity[],
+    dt: number,
+    canMove = true,
+    onTollgateLift?: (pos: THREE.Vector3) => void,
+  ): void {
     const deck = this.visualScene.userData.placementDeckTexture;
     if (deck instanceof THREE.CanvasTexture) animateSolidRampTexture(deck, clock);
     const mirror = this.visualScene.scale.x < 0 ? -1 : 1;
@@ -1509,8 +1521,12 @@ export class TrackActors {
         }
       }
 
+      const prevAngle = gate.currentAngle;
       const targetAngle = anyNear ? TOLLGATE_LIFT_RAD : 0;
       gate.currentAngle += (targetAngle - gate.currentAngle) * blend;
+      if (canMove && anyNear && prevAngle <= 0.05 && gate.currentAngle > 0.05) {
+        onTollgateLift?.(gate.triggerWorldPos);
+      }
       this.tmpQuat.setFromAxisAngle(gate.liftAxisInParent, gate.currentAngle);
       gate.armNode.quaternion.copy(this.tmpQuat).multiply(gate.restLocalQuat);
 

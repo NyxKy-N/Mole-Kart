@@ -39,6 +39,7 @@ import {
 } from '../types';
 import { Haptics, TiltSteerController, WakeLockManager } from '../ui/MobileSensors';
 import { AudioManager } from './AudioManager';
+import { TrackAmbientAudio } from './TrackAmbientAudio';
 import { TrackSurfaceAudio } from './TrackSurfaceAudio';
 import { DrivingFeedback } from './DrivingFeedback';
 import { IceCrushers } from './IceCrushers';
@@ -493,6 +494,7 @@ export class GameEngine {
   private lastSavedNewRecord = false;
   private volcanoClock = 0;
   private volcanoEruption: VolcanoEruption | null = null;
+  private trackAmbientAudio: TrackAmbientAudio | null = null;
   private trackSurfaceAudio: TrackSurfaceAudio | null = null;
   private drivingFeedback = new DrivingFeedback();
   private nextCollisionFx = 0;
@@ -534,7 +536,12 @@ export class GameEngine {
   private activePowerBgm: 52001 | 52702 | null = null;
   private prevHeroLap = 1;
   private prevHeroRank = 0;
+  private rankChimeCooldown = 0;
   private prevHeroStunned = false;
+  private prevHeroSpinout = false;
+  private prevHeroBig = false;
+  private prevHeroSmall = false;
+  private prevHeroInkedTimer = 0;
   private prevHeroBoost = false;
   private prevHeroDriftLevel = 0;
   private prevHeroSpeed = 0;
@@ -1703,6 +1710,7 @@ export class GameEngine {
   private applyTrackEnvironment(loaded: LoadedTrack, options?: { forShowcase?: boolean }): void {
     if (!options?.forShowcase) {
       this.trackSurfaceAudio = new TrackSurfaceAudio(loaded.visualScene, loaded.meta.id);
+      this.trackAmbientAudio = new TrackAmbientAudio(loaded.meta.id, loaded.visualScene);
     }
     if (/^(?:(?:mk1|apk)_)?(?:manor|port)$/.test(loaded.meta.id)) {
       this.coldFountains = new ColdFountains(loaded.visualScene, this.scene);
@@ -2711,11 +2719,17 @@ export class GameEngine {
     this.audio.setBgmPlaybackRate(1.0);
     this.prevHeroLap = 1;
     this.prevHeroRank = 0;
+    this.rankChimeCooldown = 0;
     this.prevHeroStunned = false;
+    this.prevHeroSpinout = false;
+    this.prevHeroBig = false;
+    this.prevHeroSmall = false;
+    this.prevHeroInkedTimer = 0;
     this.prevHeroBoost = false;
     this.prevHeroDriftLevel = 0;
     this.prevHeroSpeed = 0;
     this.prevLeaderId = -1;
+    this.trackAmbientAudio?.reset();
     this.lapStartSec = 0;
     this.bestLocalLapSec = null;
     this.rocketArmed = false;
@@ -3544,6 +3558,7 @@ export class GameEngine {
 
     this.collision?.dispose();
     this.collision = null;
+    this.trackAmbientAudio = null;
     this.trackSurfaceAudio = null;
     this.graph = null;
     this.animatedMats = [];
@@ -3906,7 +3921,20 @@ export class GameEngine {
         this.syncedCountdownPhase = cdPhase;
 
         // Dynamic creatures & Maple tollgate barriers
-        this.trackActors?.update(this.volcanoClock, this.karts, rawDt, canMove);
+        this.trackActors?.update(this.volcanoClock, this.karts, rawDt, canMove, (gatePos) => {
+          const obs = this.getCameraTargetKart();
+          if (obs) {
+            const right = this.tmpListenerRight.setFromMatrixColumn(this.camera.matrixWorld, 0).normalize();
+            void this.audio.playSpatialSfx(20802, gatePos, obs.renderPos, right, 0.72, 65);
+          }
+        });
+        if (canMove && !this.isPaused && this.trackAmbientAudio) {
+          const obs = this.getCameraTargetKart();
+          if (obs) {
+            const right = this.tmpListenerRight.setFromMatrixColumn(this.camera.matrixWorld, 0).normalize();
+            this.trackAmbientAudio.update(rawDt, obs.renderPos, right, this.audio);
+          }
+        }
 
         for (const ball of this.skyBalls) {
           for (const k of this.karts) {
@@ -3950,6 +3978,10 @@ export class GameEngine {
               this.vfx?.spawnVolcanoImpactSmoke(trap.center);
               if (trapCameraTarget && trapCameraTarget.pos.distanceToSquared(trap.center) < 36 * 36) {
                 this.cameraCtrl.triggerShake(0.22, 0.18);
+              }
+              if (trapCameraTarget && trapCameraTarget.pos.distanceToSquared(trap.center) < 65 * 65) {
+                const right = this.tmpListenerRight.setFromMatrixColumn(this.camera.matrixWorld, 0).normalize();
+                void this.audio.playSpatialSfx(20502, trap.center, trapCameraTarget.pos, right, 0.65, 70);
               }
             }
           }
@@ -4261,7 +4293,7 @@ export class GameEngine {
                 const secCeil = Math.ceil(this.finishCountdown);
                 if (secCeil >= 1 && secCeil <= 5 && secCeil < this.lastFinishWarnSec) {
                   this.lastFinishWarnSec = secCeil;
-                  void this.audio.playSfx(60003, 0.75);
+                  void this.audio.playSfx(60005, 0.78);
                 }
               }
 
@@ -4329,7 +4361,12 @@ export class GameEngine {
             this.vfx?.emitDrivingFeedback(k, effect);
             if (k === localKart) void this.audio.playSfx(`kart-${effect}`, effect === 'land' || effect === 'brake' ? .50 : .70);
           }, effect => {
-            if (k === localKart) void this.audio.playSfx(`item-${effect}-end`, .54);
+            if (k === localKart) {
+              const id = effect === 'missile' && this.audio.settings.audioStyle === 'original'
+                ? 52102
+                : `item-${effect}-end`;
+              void this.audio.playSfx(id, effect === 'missile' ? 0.72 : 0.54);
+            }
           });
         }
         const tireContacts = localKart ? this.trackSurfaceAudio?.sampleContacts(localKart, this.collision, performance.now()) ?? [] : [];
@@ -4354,6 +4391,8 @@ export class GameEngine {
             this.audio.setPowerBGM(desiredPower);
           }
 
+          if (this.rankChimeCooldown > 0) this.rankChimeCooldown = Math.max(0, this.rankChimeCooldown - rawDt);
+
           // Lap transition & 1.12x Final Lap Tempo (local hero ONLY!)
           if (localKart.lap > this.prevHeroLap) {
             const lapDur = this.raceElapsed - this.lapStartSec;
@@ -4367,20 +4406,52 @@ export class GameEngine {
               void this.audio.playSfx('race-final', 0.9);
               this.onBanner?.('最后一圈 FINAL LAP!', 'final');
             } else {
-              void this.audio.playSfx('race-lap', 0.68);
+              void this.audio.playSfx(this.audio.settings.audioStyle === 'original' ? 60006 : 'race-lap', 0.76);
               this.onBanner?.(`第 ${localKart.lap} 圈`, 'lap');
             }
           }
 
-          // Rank overtake happy voice
-          if (this.raceElapsed > 1.5 && this.prevHeroRank > 0 && localKart.rank < this.prevHeroRank) {
-            this.audio.playVoice(localKart.character.id, 'happy', localKart.character.voices);
-            if (!this.isOnline && this.battleFeedCooldown <= 0) {
-              this.battleFeedCooldown = 2.2;
-              this.onLocalBattleFeed?.(`🚀 你超越到了第 ${localKart.rank} 名！`, 'overtake');
+          // Original RealtimeRankUIController 60007..60012 rank change chime + overtake happy voice
+          if (this.raceElapsed > 1.5 && this.prevHeroRank > 0 && localKart.rank !== this.prevHeroRank && !localKart.finished) {
+            if (this.rankChimeCooldown <= 0) {
+              this.rankChimeCooldown = 1.25;
+              const rankSfx = localKart.rank <= 1 ? 60007 : localKart.rank === 2 ? 60008 : localKart.rank === 3 ? 60009 : localKart.rank === 4 ? 60010 : localKart.rank === 5 ? 60011 : 60012;
+              void this.audio.playSfx(rankSfx, 0.56);
+            }
+            if (localKart.rank < this.prevHeroRank) {
+              this.audio.playVoice(localKart.character.id, 'happy', localKart.character.voices);
+              if (!this.isOnline && this.battleFeedCooldown <= 0) {
+                this.battleFeedCooldown = 2.2;
+                this.onLocalBattleFeed?.(`🚀 你超越到了第 ${localKart.rank} 名！`, 'overtake');
+              }
             }
           }
           this.prevHeroRank = localKart.rank;
+
+          // Original 52402 ink/leaf clear wipe, 51003 spinout squeal, 52703 big end, 51702 shrink end
+          if ((this.prevHeroInkedTimer > 1.2 && localKart.inkedTimer <= 1.2) ||
+              (this.prevHeroInkedTimer > 0 && this.prevHeroInkedTimer <= 1.2 && localKart.inkedTimer <= 0)) {
+            void this.audio.playSfx(52402, 0.78);
+          }
+          this.prevHeroInkedTimer = localKart.inkedTimer;
+
+          const isSpinoutNow = localKart.spinoutTimer > 0;
+          if (isSpinoutNow && !this.prevHeroSpinout) {
+            void this.audio.playSfx(51003, 0.58);
+          }
+          this.prevHeroSpinout = isSpinoutNow;
+
+          const isBigNow = localKart.scaleBigTimer > 0;
+          if (!isBigNow && this.prevHeroBig) {
+            void this.audio.playSfx(52703, 0.68);
+          }
+          this.prevHeroBig = isBigNow;
+
+          const isSmallNow = localKart.scaleSmallTimer > 0;
+          if (!isSmallNow && this.prevHeroSmall) {
+            void this.audio.playSfx(51702, 0.65);
+          }
+          this.prevHeroSmall = isSmallNow;
 
           // Hit scream + haptics + heavy impact shake
           const isStunned = localKart.spinoutTimer > 0 || localKart.launchTimer > 0 || localKart.scaleFlatTimer > 0;
@@ -4680,10 +4751,16 @@ export class GameEngine {
       }
       this.vfx?.spawnFinishConfetti(player.pos);
       if (player.rank <= 3) {
-        void this.audio.playSfx(60015, 0.9);
+        void this.audio.playSfx(60014, 0.9);
+        if (this.lastSavedNewRecord || player.rank === 1) {
+          window.setTimeout(() => {
+            if (this.isFinished) void this.audio.playSfx(60017, 0.78);
+          }, 420);
+        }
         this.audio.playVoice(player.character.id, 'success', player.character.voices);
       } else {
-        void this.audio.playSfx(60016, 0.9);
+        void this.audio.playSfx(60015, 0.85);
+        void this.audio.playSfx(60016, 0.68);
         this.audio.playVoice(player.character.id, 'fail', player.character.voices);
       }
     }
@@ -4716,10 +4793,16 @@ export class GameEngine {
     }
     const myRes = localKart ? results.find((r) => r.id === localKart.id) : results[0];
     if (myRes && myRes.rank <= 3) {
-      void this.audio.playSfx(60015, 0.9);
+      void this.audio.playSfx(60014, 0.9);
+      if (myRes.rank === 1) {
+        window.setTimeout(() => {
+          if (this.isFinished) void this.audio.playSfx(60017, 0.78);
+        }, 420);
+      }
       if (localKart) this.audio.playVoice(localKart.character.id, 'success', localKart.character.voices);
     } else {
-      void this.audio.playSfx(60016, 0.9);
+      void this.audio.playSfx(60015, 0.85);
+      void this.audio.playSfx(60016, 0.68);
       if (localKart) this.audio.playVoice(localKart.character.id, 'fail', localKart.character.voices);
     }
   }

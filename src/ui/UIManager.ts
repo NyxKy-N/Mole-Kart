@@ -3170,6 +3170,8 @@ export class UIManager {
     (document.getElementById('set-master-vol') as HTMLInputElement).value = String(s.masterVolume);
     (document.getElementById('set-bgm-vol') as HTMLInputElement).value = String(s.bgmVolume);
     (document.getElementById('set-sfx-vol') as HTMLInputElement).value = String(s.sfxVolume);
+    const styleSel = document.getElementById('set-audio-style') as HTMLSelectElement | null;
+    if (styleSel) styleSel.value = s.audioStyle === 'retro8bit' ? 'retro8bit' : 'original';
     (document.getElementById('set-muted') as HTMLInputElement).checked = s.muted;
     (document.getElementById('set-touch') as HTMLInputElement).checked = this.touchForceShow;
     (document.getElementById('set-swipe-steer') as HTMLInputElement).checked = prefs.swipeSteer;
@@ -3832,6 +3834,7 @@ export class UIManager {
     const masterIn = document.getElementById('set-master-vol') as HTMLInputElement;
     const bgmIn = document.getElementById('set-bgm-vol') as HTMLInputElement;
     const sfxIn = document.getElementById('set-sfx-vol') as HTMLInputElement;
+    const styleSel = document.getElementById('set-audio-style') as HTMLSelectElement | null;
     const muteIn = document.getElementById('set-muted') as HTMLInputElement;
     const touchIn = document.getElementById('set-touch') as HTMLInputElement;
     const cmSel = document.getElementById('set-control-mode') as HTMLSelectElement | null;
@@ -3850,6 +3853,11 @@ export class UIManager {
     masterIn.addEventListener('input', syncAudio);
     bgmIn.addEventListener('input', syncAudio);
     sfxIn.addEventListener('input', syncAudio);
+    styleSel?.addEventListener('change', () => {
+      const nextStyle = styleSel.value === 'retro8bit' ? 'retro8bit' : 'original';
+      this.engine.audio.setAudioStyle(nextStyle);
+      void this.engine.audio.playSfx(nextStyle === 'original' ? 40002 : 'ui-confirm', 0.65);
+    });
     muteIn.addEventListener('change', syncAudio);
     touchIn.addEventListener('change', () => {
       this.touchForceShow = touchIn.checked;

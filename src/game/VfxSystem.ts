@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { baseTrackKey, isGlacierTrack } from '../types';
 import type { AssembledKart, QualityLevel } from '../types';
-import { ExhaustTrail, createExhaustMaterial } from './ExhaustTrail';
+import { ExhaustTrail, createExhaustMaterial, getCharacterFlameTheme } from './ExhaustTrail';
 import { DriftChargeVfx, makeChargeGlow } from './DriftChargeVfx';
 import type { AssetLoader } from '../assets/AssetLoader';
 import type { KartEntity } from './KartPhysics';
@@ -164,6 +164,8 @@ export class VfxSystem {
   private readonly sparkGreenMat: THREE.MeshBasicMaterial;
   private readonly sparkCrimsonMat: THREE.MeshBasicMaterial;
   private readonly sparkYellowMat: THREE.MeshBasicMaterial;
+  private readonly glowSpriteTex: THREE.CanvasTexture;
+  private readonly charFlameMaterials = new Map<number, THREE.MeshBasicMaterial>();
   private readonly inkSplatMat: THREE.MeshBasicMaterial;
   private readonly shockArcMat: THREE.MeshBasicMaterial;
   private readonly dizzySpriteMat: THREE.SpriteMaterial;
@@ -260,6 +262,7 @@ export class VfxSystem {
     this.inkBurst = this.tintSprite(this.driftSmoke, 0x271644);
     const starTex = this.makeStarSpriteTex();
     const glowTex = this.makeGlowSpriteTex();
+    this.glowSpriteTex = glowTex;
     const inkTex = this.makeInkSplatTex();
     const shockTex = this.makeShockArcTex();
     this.comicFlashTex = this.makeComicFlashTex();
@@ -1353,13 +1356,36 @@ export class VfxSystem {
           v.flameL.scale.set(flickXY, flickXY, power * (1.07 + Math.sin(pulse) * 0.16));
           v.flameR.scale.set(flickXY, flickXY, power * (1.07 + Math.sin(pulse + 0.8) * 0.16));
 
+          const theme = getCharacterFlameTheme(k.character.key);
           const flameHex = k.invincibleTimer > 0
             ? 0xffe44d
             : k.autopilotTimer > 0
               ? 0xff7020
-              : v.flameColor ?? 0x33b5ff;
+              : v.flameColor ?? theme.core;
           (v.flameL.material as THREE.MeshBasicMaterial).color.setHex(flameHex);
           (v.flameR.material as THREE.MeshBasicMaterial).color.setHex(flameHex);
+          if (near && k.boostTimer > 0 && Math.random() < 1 - Math.exp(-15 * dt)) {
+            const sparkHex = v.flameColor ?? theme.spark;
+            let mat = this.charFlameMaterials.get(sparkHex);
+            if (!mat) {
+              mat = this.canvasSprite(this.glowSpriteTex, sparkHex, 0.92, true);
+              this.charFlameMaterials.set(sparkHex, mat);
+            }
+            const sinY = Math.sin(k.renderYaw);
+            const cosY = Math.cos(k.renderYaw);
+            const nozzle = Math.random() < 0.5 ? -0.26 : 0.26;
+            this.emitParticle(
+              k.renderPos.x - sinY * 1.15 + cosY * nozzle + (Math.random() - 0.5) * 0.14,
+              k.renderPos.y + 0.34 + Math.random() * 0.12,
+              k.renderPos.z - cosY * 1.15 - sinY * nozzle + (Math.random() - 0.5) * 0.14,
+              -sinY * 5.2 + (Math.random() - 0.5) * 1.6,
+              0.8 + Math.random() * 1.2,
+              -cosY * 5.2 + (Math.random() - 0.5) * 1.6,
+              0.24,
+              0.52,
+              mat,
+            );
+          }
         }
       }
 
@@ -1775,6 +1801,7 @@ export class VfxSystem {
     for (const tex of this.ownedEffectTextures) tex.dispose();
     this.ownedEffectTextures.length = 0;
     this.effectMaps.clear();
+    this.charFlameMaterials.clear();
     for (const material of this.sprites) material.dispose();
     for (const wave of this.waves) {
       wave.material.dispose();

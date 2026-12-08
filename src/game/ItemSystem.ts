@@ -165,7 +165,8 @@ export class ItemSystem {
     this.rouletteAudioRemaining = this.rouletteDuration();
     this.rouletteAudioSoundDuration = this.rouletteSoundDuration();
     this.rouletteAudioCue = this.crazyItems ? 'item-roulette-crazy' : 'item-roulette';
-    void this.audio.playSfx('item-box-pickup', 0.67);
+    const pickupSfx = this.audio.settings.audioStyle === 'original' ? 50003 : 'item-box-pickup';
+    void this.audio.playSfx(pickupSfx, 0.7);
   }
 
   pauseRouletteSound(): void {
@@ -1190,7 +1191,12 @@ export class ItemSystem {
             k.heldCount = this.initialCount(rolled);
             k.rouletteTimer = this.rouletteDuration();
             k.rouletteDisplayProp = ALL_ROULETTE_PROPS[Math.floor(Math.random() * ALL_ROULETTE_PROPS.length)];
-            if (k.isPlayer) this.queueRouletteSound();
+            if (k.isPlayer) {
+              this.queueRouletteSound();
+              if (rolled === 'TORTOISE_GREEN_THREE' || rolled === 'TORTOISE_RED_THREE') {
+                void this.audio.playSfx(51301, 0.52);
+              }
+            }
             this.onEffect?.({ kind: 'pickup_sfx', kartId: k.id, stage: 'roll' });
           }
           break;

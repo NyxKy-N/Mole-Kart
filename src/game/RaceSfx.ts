@@ -35,8 +35,6 @@ const cues: Record<string, Voice[]> = {
   '52702': [[0, .47, 91, 310, .43, .15], [.08, .37, 220, 465, .25]],
   '52801': [[0, .58, 64, 34, .5, .45], [.10, .45, 136, 50, .26, .65]],
   '52901': [[0, .21, 1360, 420, .33, .77], [.075, .31, 277, 125, .21, .35]],
-  '60003': [[0, .22, 440, 440, .43]],
-  '60004': [[0, .29, 870, 870, .45], [.07, .27, 1250, 1250, .16]],
   '60006': [[0, .17, 470, 560, .34], [.10, .22, 740, 975, .32]],
   '60007': [[0, .26, 520, 520, .32], [.13, .26, 665, 665, .29], [.25, .36, 790, 1050, .28]],
   '60015': [[0, .19, 385, 620, .35], [.11, .26, 770, 820, .24]],
@@ -48,8 +46,8 @@ const cues: Record<string, Voice[]> = {
   'ui-toggle': [[0, .067, 698, 698, .19], [.035, .064, 880, 880, .22]],
   'ui-locked': [[0, .15, 195, 175, .38, .3]],
   'ui-error': [[0, .13, 270, 245, .32], [.09, .13, 210, 170, .27]],
-  'race-count': [[0, .16, 565, 565, .42]],
-  'race-go': [[0, .22, 880, 1100, .37], [.065, .32, 1320, 1530, .26]],
+  'race-count': [[0, .24, 785, 785, .44], [.02, .16, 1570, 1570, .16]],
+  'race-go': [[0, .20, 1046.5, 1046.5, .40], [.05, .38, 1568, 1585, .32], [.10, .42, 2093, 2093, .18]],
   'race-lap': [[0, .13, 660, 770, .30], [.075, .17, 980, 1010, .27]],
   'race-final': [[0, .18, 660, 660, .34], [.09, .20, 880, 880, .31], [.18, .24, 1320, 1360, .26]],
   'race-podium': [[0, .25, 523, 523, .28], [.12, .25, 659, 659, .24], [.24, .38, 784, 1047, .27]],
@@ -82,6 +80,9 @@ export function makeRaceCue(context: BaseAudioContext, id: string, variant = 0):
   }
   if (id === 'item-roulette-crazy') {
     return make8BitRouletteCue(context, ROULETTE_SOUND_DURATION_CRAZY, true);
+  }
+  if (id === 'item-roulette-done') {
+    return make8BitRouletteDoneCue(context);
   }
   if (Object.hasOwn(uiCueSpecs, id)) {
     return make8BitUiCue(context, id as UiCueId, variant);
@@ -457,6 +458,53 @@ function make8BitRouletteCue(context: BaseAudioContext, durationSec: number, cra
   }
 
   return finalizeChipBuffer(context, buf, UI_RATE, crazy ? 0.12 : 0.1, 48, 0.014);
+}
+
+function make8BitRouletteDoneCue(context: BaseAudioContext): AudioBuffer {
+  const durationSec = 0.21;
+  const total = Math.max(1, Math.round(durationSec * UI_RATE));
+  const buf = new Float32Array(total);
+  const random = randomSeed(50002);
+  addChipVoice(buf, UI_RATE, {
+    delay: 0,
+    dur: 0.072,
+    hzStart: 1046.5,
+    hzEnd: 1046.5,
+    gain: 0.34,
+    wave: 'pulse',
+    duty: 0.25,
+    decayPower: 1.35,
+  }, random);
+  addChipVoice(buf, UI_RATE, {
+    delay: 0.056,
+    dur: 0.142,
+    hzStart: 1567.98,
+    hzEnd: 1567.98,
+    gain: 0.36,
+    wave: 'pulse',
+    duty: 0.125,
+    decayPower: 1.45,
+  }, random);
+  addChipVoice(buf, UI_RATE, {
+    delay: 0.056,
+    dur: 0.135,
+    hzStart: 783.99,
+    hzEnd: 783.99,
+    gain: 0.22,
+    wave: 'tri',
+    decayPower: 1.35,
+  }, random);
+  addChipVoice(buf, UI_RATE, {
+    delay: 0.098,
+    dur: 0.095,
+    hzStart: 2093.0,
+    hzEnd: 2093.0,
+    gain: 0.16,
+    wave: 'pulse',
+    duty: 0.125,
+    decayPower: 1.7,
+  }, random);
+  return finalizeChipBuffer(context, buf, UI_RATE, 0.14, 52, 0.012);
 }
 
 const continuousEffects = {

@@ -1148,6 +1148,23 @@ button:disabled {
   height: auto;
   filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.65));
 }
+.hud-countdown.cd-pop {
+  animation: hud-cd-pop 0.36s cubic-bezier(0.22, 1.35, 0.42, 1);
+}
+@keyframes hud-cd-pop {
+  0% {
+    opacity: 0.25;
+    transform: translate(-50%, -50%) scale(1.42);
+  }
+  58% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
 .hud-finish-countdown {
   position: absolute;
   left: 50%;

@@ -3,7 +3,16 @@ import type { CarInfo, CharacterInfo, GameEdition, RoleVoiceMap, SoundMetaEntry 
 import { makeEngineBand, makeRaceCue, makeTreadLoop } from './RaceSfx';
 
 const PRIORITY_CUES = new Set(['race-go', 'race-final', 'item-warning', '51204', '51202', '51602', '51701', '52801']);
-const FIXED_CUES = new Set(['race-count', 'race-go', 'item-roulette', 'item-roulette-crazy', '50001', '50002', '60004', '60007']);
+const FIXED_CUES = new Set(['race-count', 'race-go', 'item-roulette', 'item-roulette-crazy', 'item-roulette-done', '50001', '60004', '60007']);
+
+const MK_UI_RATES = [1.0, 1.045, 0.955, 1.08, 0.925] as const;
+
+const MK_COUNTDOWN_SLICES: Record<0 | 1 | 2 | 3, readonly [start: number, dur: number]> = {
+  3: [0.138, 0.88],
+  2: [1.638, 0.88],
+  1: [3.138, 0.88],
+  0: [4.66, 1.2],
+};
 
 export function engineTimbre(car: Pick<CarInfo, 'id' | 'key'>) {
   let hash = car.id >>> 0;
@@ -102,6 +111,9 @@ export class AudioManager {
   private selectVoiceGen = 0;
   private lastSelectCharId: number | null = null;
   private lastSelectVoiceMs = 0;
+  private uiTrimmedCache = new Map<string, AudioBuffer>();
+  private countdownSource: AudioBufferSourceNode | null = null;
+  private countdownGain: GainNode | null = null;
 
   public settings: AudioSettings = {
     masterVolume: 0.8,
@@ -223,7 +235,7 @@ export class AudioManager {
         }
       }
     }
-    for (const id of ['item-roulette', 'item-roulette-crazy']) {
+    for (const id of ['item-roulette', 'item-roulette-crazy', 'item-roulette-done']) {
       if (!this.bufferCache.has(id)) {
         const buf = makeRaceCue(ctx, id, 0);
         if (buf) this.bufferCache.set(id, buf);
@@ -248,6 +260,7 @@ export class AudioManager {
     this.sfxGain.gain.setTargetAtTime(this.settings.sfxVolume, now, 0.02);
     if (this.settings.muted) {
       this.stopSelectVoice(0.015);
+      this.stopCountdownCue();
     }
   }
 
@@ -310,6 +323,153 @@ export class AudioManager {
     const index = ((this.variants.get(id) ?? -1) + 1) % count;
     this.variants.set(id, index);
     return index;
+  }
+
+  private getTrimmedSample(id: string, startSec: number, durSec: number, fadeOutSec = 0.016): AudioBuffer | null {
+    if (!this.ctx) return null;
+    const cacheKey = `${id}:${startSec.toFixed(3)}:${durSec.toFixed(3)}`;
+    const existing = this.uiTrimmedCache.get(cacheKey);
+    if (existing) return existing;
+    const raw = this.bufferCache.get(id);
+    if (!raw) return null;
+    const rate = raw.sampleRate;
+    const startSample = Math.max(0, Math.min(raw.length - 1, Math.round(startSec * rate)));
+    const count = Math.max(1, Math.min(raw.length - startSample, Math.round(durSec * rate)));
+    const trimmed = this.ctx.createBuffer(raw.numberOfChannels, count, rate);
+    const attackSamples = Math.max(1, Math.round(0.002 * rate));
+    const fadeSamples = Math.min(count, Math.max(1, Math.round(fadeOutSec * rate)));
+    for (let ch = 0; ch < raw.numberOfChannels; ch++) {
+      const src = raw.getChannelData(ch);
+      const dst = trimmed.getChannelData(ch);
+      for (let i = 0; i < count; i++) {
+        let env = 1;
+        if (i < attackSamples) env = i / attackSamples;
+        const rem = count - 1 - i;
+        if (rem < fadeSamples) env *= rem / fadeSamples;
+        dst[i] = src[startSample + i] * env;
+      }
+    }
+    this.uiTrimmedCache.set(cacheKey, trimmed);
+    return trimmed;
+  }
+
+  private resolveUiSample(key: string): { buf: AudioBuffer; rate: number; gainScale: number } | null {
+    const v = this.nextVariant(key);
+    const rateVar = MK_UI_RATES[v % MK_UI_RATES.length];
+    switch (key) {
+      case 'ui-click': {
+        const useAlt = v % 2 === 1;
+        const buf = useAlt
+          ? this.getTrimmedSample('60025', 0.056, 0.135, 0.025) ?? this.getTrimmedSample('60003', 0.165, 0.085, 0.018)
+          : this.getTrimmedSample('60003', 0.165, 0.085, 0.018) ?? this.getTrimmedSample('60025', 0.056, 0.135, 0.025);
+        return buf ? { buf, rate: rateVar, gainScale: 1.05 } : null;
+      }
+      case 'ui-confirm': {
+        const buf = this.getTrimmedSample('60040', 0.052, 0.48, 0.045) ?? this.getTrimmedSample('60041', 0.054, 0.46, 0.045);
+        return buf ? { buf, rate: 0.97 + (v % 3) * 0.03, gainScale: 0.85 } : null;
+      }
+      case 'ui-toggle': {
+        const buf = this.getTrimmedSample('60025', 0.056, 0.125, 0.022);
+        return buf ? { buf, rate: 1.06 * rateVar, gainScale: 0.95 } : null;
+      }
+      case 'ui-back': {
+        const buf = this.getTrimmedSample('60003', 0.165, 0.09, 0.02);
+        return buf ? { buf, rate: 0.78 * rateVar, gainScale: 1.05 } : null;
+      }
+      case 'ui-cancel': {
+        const buf = this.getTrimmedSample('60025', 0.056, 0.125, 0.022);
+        return buf ? { buf, rate: 0.74 * rateVar, gainScale: 0.95 } : null;
+      }
+      default:
+        return null;
+    }
+  }
+
+  public preloadUiSamples(): void {
+    for (const id of ['60003', '60025', '60040', '60041']) {
+      void this.loadBuffer(id);
+    }
+  }
+
+  public async preloadCountdown(): Promise<void> {
+    await Promise.allSettled([
+      this.loadBuffer('60004'),
+      this.loadBuffer('60003'),
+    ]);
+  }
+
+  public stopCountdownCue(): void {
+    const oldSrc = this.countdownSource;
+    const oldGain = this.countdownGain;
+    this.countdownSource = null;
+    this.countdownGain = null;
+    if (!oldSrc) return;
+    if (this.ctx && oldGain) {
+      const now = this.ctx.currentTime;
+      try {
+        oldGain.gain.cancelScheduledValues(now);
+        oldGain.gain.setValueAtTime(oldGain.gain.value, now);
+        oldGain.gain.linearRampToValueAtTime(0, now + 0.02);
+        oldSrc.onended = () => {
+          try {
+            oldSrc.disconnect();
+            oldGain.disconnect();
+          } catch {
+            // ignore
+          }
+        };
+        this.stopSourceSafe(oldSrc, now + 0.025);
+        return;
+      } catch {
+        // fall through
+      }
+    }
+    this.stopSourceSafe(oldSrc);
+  }
+
+  public async playCountdownCue(phase: 0 | 1 | 2 | 3, volume = 0.92): Promise<void> {
+    if (this.settings.muted) return;
+    this.unlock();
+    if (!this.ctx) return;
+    if (this.ctx.state === 'suspended') await this.ctx.resume().catch(() => undefined);
+    if (!this.ctx || this.ctx.state !== 'running' || this.settings.muted) return;
+
+    this.stopCountdownCue();
+
+    if (!this.bufferCache.has('60004') && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+      await this.loadBuffer('60004');
+    }
+    const [startSec, durSec] = MK_COUNTDOWN_SLICES[phase];
+    const slice = this.getTrimmedSample('60004', startSec, durSec, phase === 0 ? 0.045 : 0.025);
+    const fallbackId = phase === 0 ? 'race-go' : 'race-count';
+    const buf = slice ?? (await this.cueBuffer(fallbackId));
+    if (!buf || !this.ctx || !this.sfxGain || (this.ctx.state as AudioContextState) !== 'running' || this.settings.muted) {
+      return;
+    }
+
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+
+    const g = this.ctx.createGain();
+    const metaGain = this.getNormalizedSfxMetaGain(fallbackId);
+    g.gain.value = Math.min(1.0, Math.max(0, (slice ? 0.78 : metaGain) * volume));
+
+    src.connect(g);
+    this.duckDriving(fallbackId, g.gain.value);
+    g.connect(this.cueMix ?? this.sfxGain);
+    this.countdownSource = src;
+    this.countdownGain = g;
+    src.onended = () => {
+      if (this.countdownSource === src) this.countdownSource = null;
+      if (this.countdownGain === g) this.countdownGain = null;
+      try {
+        src.disconnect();
+        g.disconnect();
+      } catch {
+        // ignore
+      }
+    };
+    src.start(0);
   }
 
   private async cueBuffer(id: string): Promise<AudioBuffer | null> {
@@ -452,6 +612,7 @@ export class AudioManager {
 
   dispose(): void {
     this.stopSelectVoice(0);
+    this.stopCountdownCue();
     this.stopBgm();
     this.stopEngine();
     if (typeof document !== 'undefined' && this.onVisibilityChange) {
@@ -459,6 +620,7 @@ export class AudioManager {
       this.onVisibilityChange = null;
     }
     this.bufferCache.clear();
+    this.uiTrimmedCache.clear();
     this.loadingPromises.clear();
     this.motorBands.clear();
     this.treadBuffers.clear();
@@ -662,17 +824,34 @@ export class AudioManager {
       if (this.ctx.currentTime - this.lastFinishTone < .22) return;
       this.lastFinishTone = this.ctx.currentTime;
     }
-    const buf = await this.cueBuffer(key);
+    let buf: AudioBuffer | null = null;
+    let effectiveRate = playbackRate;
+    let gainScale = 1.0;
+
+    if (!clip && key.startsWith('ui-')) {
+      const mkSample = this.resolveUiSample(key);
+      if (mkSample) {
+        buf = mkSample.buf;
+        effectiveRate = playbackRate * mkSample.rate;
+        gainScale = mkSample.gainScale;
+      }
+    }
+    if (!buf && !clip && key === '60003') {
+      buf = this.getTrimmedSample('60003', 0.165, 0.085, 0.018);
+    }
+    if (!buf) {
+      buf = await this.cueBuffer(key);
+    }
     if (!buf || !this.ctx || !this.sfxGain || (this.ctx.state as AudioContextState) === 'suspended' ||
       clip?.signal.aborted || (clip && clip.offset >= buf.duration)) return;
 
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
-    src.playbackRate.value = playbackRate;
+    src.playbackRate.value = effectiveRate;
 
     const g = this.ctx.createGain();
     const metaGain = this.getNormalizedSfxMetaGain(key === 'item-roulette' || key === 'item-roulette-crazy' ? '50001' : key);
-    g.gain.value = Math.min(1.0, Math.max(0, metaGain * volume));
+    g.gain.value = Math.min(1.0, Math.max(0, metaGain * volume * gainScale));
 
     src.connect(g);
     this.duckDriving(key, g.gain.value);
@@ -893,7 +1072,7 @@ export class AudioManager {
 
   startEngine(): void {
     this.unlock();
-    for (const id of ['40003', '40011', '40012', 'drift-boost-small', 'drift-boost-big', 'item-box-pickup', 'item-roulette', 'item-roulette-crazy', '50002']) {
+    for (const id of ['40003', '40011', '40012', 'drift-boost-small', 'drift-boost-big', 'item-box-pickup', 'item-roulette', 'item-roulette-crazy', 'item-roulette-done']) {
       void this.loadBuffer(id);
     }
     if (!this.ctx || !this.sfxGain || this.engineActive) return;

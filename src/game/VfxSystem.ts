@@ -39,6 +39,7 @@ export class VfxSystem {
   private dizzyGroups: THREE.Group[] = [];
   private starHues: number[] = [];
   private wasRainbow: boolean[] = [];
+  private prevThunderActive: boolean[] = [];
   private activeRainbowMats: (AssembledKart['matColors'] | null)[] = [];
   private tireTrails: { active: boolean; left: THREE.Vector3; right: THREE.Vector3 }[] = [];
   private trailLeft = new THREE.Vector3();
@@ -73,7 +74,30 @@ export class VfxSystem {
   private readonly speedStreak: THREE.MeshBasicMaterial;
   private readonly waves: { root: THREE.Object3D; material: THREE.MeshBasicMaterial; life: number }[] = [];
   private readonly impactGeometry = new THREE.RingGeometry(0.82, 1, 32).rotateX(-Math.PI / 2);
-  private readonly impacts: { mesh: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>; life: number }[] = [];
+  private readonly impacts: { mesh: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>; life: number; growth: number }[] = [];
+  private readonly blastDomes: {
+    group: THREE.Group;
+    outer: THREE.MeshBasicMaterial;
+    inner: THREE.MeshBasicMaterial;
+    life: number;
+    maxScale: number;
+  }[] = [];
+  private readonly lightningBoltGeo: THREE.BufferGeometry;
+  private readonly lightningBolts: {
+    group: THREE.Group;
+    mat: THREE.MeshBasicMaterial;
+    life: number;
+  }[] = [];
+  private readonly missileConeGeo: THREE.BufferGeometry;
+  private readonly missileConeMat = new THREE.MeshBasicMaterial({
+    color: 0xffb347,
+    transparent: true,
+    opacity: 0.34,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  private readonly missileCones: THREE.Mesh[] = [];
   private readonly fallbackSphereGeo = new THREE.SphereGeometry(1, 24, 12);
   private waveSource?: THREE.Group;
   private disposed = false;
@@ -168,7 +192,39 @@ export class VfxSystem {
   private tmpColor = new THREE.Color();
   private tmpEmissive = new THREE.Color();
 
+  private static buildLightningGeometry(): THREE.BufferGeometry {
+    const segs = 7;
+    const height = 18;
+    const offsets = [0, 0.9, -0.75, 1.05, -0.85, 0.65, -0.4, 0];
+    const zOffsets = [0, -0.55, 0.7, -0.5, 0.85, -0.45, 0.35, 0];
+    const verts: number[] = [];
+    for (let s = 0; s < segs; s++) {
+      const y0 = (s / segs) * height;
+      const y1 = ((s + 1) / segs) * height;
+      const w0 = 0.22 + (s / segs) * 0.28;
+      const w1 = 0.22 + ((s + 1) / segs) * 0.28;
+      const x0 = offsets[s], z0 = zOffsets[s];
+      const x1 = offsets[s + 1], z1 = zOffsets[s + 1];
+      // Crossed quad 1 (X plane)
+      verts.push(
+        x0 - w0, y0, z0, x0 + w0, y0, z0, x1 + w1, y1, z1,
+        x0 - w0, y0, z0, x1 + w1, y1, z1, x1 - w1, y1, z1,
+      );
+      // Crossed quad 2 (Z plane)
+      verts.push(
+        x0, y0, z0 - w0, x0, y0, z0 + w0, x1, y1, z1 + w1,
+        x0, y0, z0 - w0, x1, y1, z1 + w1, x1, y1, z1 - w1,
+      );
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+    return geo;
+  }
+
   constructor(scene: THREE.Scene, private readonly loader: AssetLoader, kartCount: number) {
+    this.lightningBoltGeo = VfxSystem.buildLightningGeometry();
+    this.missileConeGeo = new THREE.ConeGeometry(1.18, 2.35, 16, 1, true);
+    this.missileConeGeo.rotateX(Math.PI / 2);
     this.driftSmoke = this.sprite('drift', 0xdbcabd, 0.25);
     this.driftIce = this.tintSprite(this.driftSmoke, 0xc3ebff);
     this.driftDirt = this.tintSprite(this.driftSmoke, 0xca9964);
@@ -236,7 +292,12 @@ export class VfxSystem {
       this.dizzyGroups.push(dizzy);
       this.starHues.push(i * 0.15);
       this.wasRainbow.push(false);
+      this.prevThunderActive.push(false);
       this.activeRainbowMats.push(null);
+      const cone = new THREE.Mesh(this.missileConeGeo, this.missileConeMat);
+      cone.visible = false;
+      this.group.add(cone);
+      this.missileCones.push(cone);
       for (let wheel = 0; wheel < 2; wheel++) {
         this.tireTrails.push({ active: false, left: new THREE.Vector3(), right: new THREE.Vector3() });
       }
@@ -284,7 +345,45 @@ export class VfxSystem {
       }));
       mesh.visible = false;
       this.group.add(mesh);
-      this.impacts.push({ mesh, life: 0 });
+      this.impacts.push({ mesh, life: 0, growth: 7 });
+
+      const outerMat = new THREE.MeshBasicMaterial({
+        color: 0xff6a1a,
+        transparent: true,
+        opacity: 0.48,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const innerMat = new THREE.MeshBasicMaterial({
+        color: 0xfff3b8,
+        transparent: true,
+        opacity: 0.68,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const domeGroup = new THREE.Group();
+      const outerMesh = new THREE.Mesh(this.fallbackSphereGeo, outerMat);
+      const innerMesh = new THREE.Mesh(this.fallbackSphereGeo, innerMat);
+      innerMesh.scale.setScalar(0.58);
+      domeGroup.add(outerMesh, innerMesh);
+      domeGroup.visible = false;
+      this.group.add(domeGroup);
+      this.blastDomes.push({ group: domeGroup, outer: outerMat, inner: innerMat, life: 0, maxScale: 3.4 });
+
+      const boltMat = new THREE.MeshBasicMaterial({
+        color: 0x9bf4ff,
+        transparent: true,
+        opacity: 0.92,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const boltMesh = new THREE.Mesh(this.lightningBoltGeo, boltMat);
+      const boltGroup = new THREE.Group();
+      boltGroup.add(boltMesh);
+      boltGroup.visible = false;
+      this.group.add(boltGroup);
+      this.lightningBolts.push({ group: boltGroup, mat: boltMat, life: 0 });
     }
   }
 
@@ -360,6 +459,67 @@ export class VfxSystem {
     wave.material.opacity = 0.36;
     wave.root.visible = true;
     wave.life = 0.55;
+    this.spawnImpactRing(pos, 0xffaa33, 1.8, 12);
+    const debrisCount = this.activePoolLimit >= 96 ? 10 : 5;
+    for (let i = 0; i < debrisCount; i++) {
+      const a = (i / debrisCount) * Math.PI * 2;
+      const sp = 4 + Math.random() * 6;
+      this.emitParticle(pos.x, pos.y + 0.4, pos.z, Math.cos(a) * sp, 6 + Math.random() * 5, Math.sin(a) * sp,
+        0.55, 1.25, this.orangeMat, -12);
+    }
+  }
+
+  private spawnImpactRing(pos: THREE.Vector3, color: number, initialScale = 1.4, growth = 7): void {
+    let impact = this.impacts.find(entry => entry.life <= 0);
+    if (!impact && this.impacts.length < 8) {
+      const mesh = new THREE.Mesh(this.impactGeometry, new THREE.MeshBasicMaterial({
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      }));
+      this.group.add(mesh);
+      impact = { mesh, life: 0, growth };
+      this.impacts.push(impact);
+    }
+    if (impact) {
+      impact.life = 0.42;
+      impact.growth = growth;
+      impact.mesh.position.copy(pos);
+      impact.mesh.position.y += 0.16;
+      impact.mesh.scale.setScalar(initialScale);
+      impact.mesh.material.color.setHex(color);
+      impact.mesh.material.opacity = 0.78;
+      impact.mesh.visible = true;
+    }
+  }
+
+  public spawnLightningBolt(pos: THREE.Vector3): void {
+    const bolt = this.lightningBolts.find(entry => entry.life <= 0) ?? this.lightningBolts[0];
+    if (bolt) {
+      bolt.life = 0.40;
+      bolt.group.position.copy(pos);
+      bolt.group.rotation.y = Math.random() * Math.PI * 2;
+      bolt.mat.opacity = 0.95;
+      bolt.group.visible = true;
+    }
+    this.spawnImpactRing(pos, 0x7beeff, 1.1, 6);
+    const sparks = this.activePoolLimit >= 96 ? 12 : 6;
+    for (let i = 0; i < sparks; i++) {
+      const a = (i / sparks) * Math.PI * 2;
+      const sp = 4.5 + Math.random() * 5.5;
+      this.emitParticle(
+        pos.x,
+        pos.y + 0.75 + (i % 3) * 0.45,
+        pos.z,
+        Math.cos(a) * sp,
+        3.5 + Math.random() * 5,
+        Math.sin(a) * sp,
+        0.34,
+        1.1,
+        i % 2 === 0 ? this.blueMat : this.windMat,
+        -8,
+        false,
+        true,
+      );
+    }
   }
 
   public setVisible(visible: boolean): void {
@@ -467,25 +627,21 @@ export class VfxSystem {
   }
 
   spawnExplosion(pos: THREE.Vector3, color = 0xff5a1f): void {
-    const mat = color === 0x2a8cff ? this.blueMat : this.boomMat;
-    let impact = this.impacts.find(entry => entry.life <= 0);
-    if (!impact && this.impacts.length < 6) {
-      const mesh = new THREE.Mesh(this.impactGeometry, new THREE.MeshBasicMaterial({
-        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-      }));
-      this.group.add(mesh);
-      impact = { mesh, life: 0 };
-      this.impacts.push(impact);
+    const mat = color === 0x2a8cff ? this.blueMat : color === 0xffd838 ? this.boostMat : this.boomMat;
+    this.spawnImpactRing(pos, color, 1.4, color === 0x2a8cff ? 9 : 7);
+
+    const dome = this.blastDomes.find(entry => entry.life <= 0) ?? this.blastDomes[0];
+    if (dome) {
+      dome.life = 0.42;
+      dome.maxScale = color === 0x2a8cff ? 4.8 : color === 0xff5a1f ? 3.8 : 2.6;
+      dome.group.position.set(pos.x, pos.y + 0.35, pos.z);
+      dome.group.scale.setScalar(0.55);
+      dome.outer.color.setHex(color);
+      dome.outer.opacity = 0.46;
+      dome.inner.opacity = 0.72;
+      dome.group.visible = true;
     }
-    if (impact) {
-      impact.life = 0.42;
-      impact.mesh.position.copy(pos);
-      impact.mesh.position.y += 0.16;
-      impact.mesh.scale.setScalar(1.4);
-      impact.mesh.material.color.setHex(color);
-      impact.mesh.material.opacity = 0.72;
-      impact.mesh.visible = true;
-    }
+
     const sparks = this.activePoolLimit >= 96 ? 14 : 8;
     for (let i = 0; i < sparks; i++) {
       const a = Math.random() * Math.PI * 2;
@@ -518,6 +674,28 @@ export class VfxSystem {
 
   emitItemFeedback(pos: THREE.Vector3, kind: 'pickup' | 'boost' | 'star' | 'lightning' | 'ink' | 'trap' | 'block'): void {
     if (this.cameraPosition.distanceToSquared(pos) > 85 ** 2) return;
+    if (kind === 'pickup') {
+      this.spawnImpactRing(pos, 0xffe468, 0.9, 4.5);
+      const shards = this.activePoolLimit >= 96 ? 10 : 5;
+      for (let i = 0; i < shards; i++) {
+        const a = (i / shards) * Math.PI * 2;
+        const sp = 3.2 + (i % 3) * 1.1;
+        this.emitParticle(
+          pos.x + Math.cos(a) * 0.45,
+          pos.y + 0.5,
+          pos.z + Math.sin(a) * 0.45,
+          Math.cos(a) * sp,
+          3.4 + (i % 3) * 0.9,
+          Math.sin(a) * sp,
+          0.42,
+          1.1,
+          this.confettiMats[i % this.confettiMats.length],
+          -9.5,
+          true,
+        );
+      }
+      return;
+    }
     const material = kind === 'ink' ? this.inkBurst : kind === 'lightning' || kind === 'block' ? this.blueMat :
       kind === 'boost' ? this.orangeMat : this.boostMat;
     const count = this.activePoolLimit >= 96 ? 9 : 5;
@@ -695,9 +873,28 @@ export class VfxSystem {
       impact.life = Math.max(0, impact.life - dt);
       const { mesh } = impact;
       const progress = 1 - impact.life / 0.42;
-      mesh.scale.setScalar(1.4 + (1 - (1 - progress) ** 2) * 7);
-      mesh.material.opacity = (1 - progress) ** 2 * 0.72;
+      mesh.scale.setScalar(1.1 + (1 - (1 - progress) ** 2) * impact.growth);
+      mesh.material.opacity = (1 - progress) ** 2 * 0.78;
       mesh.visible = impact.life > 0;
+    }
+    for (const dome of this.blastDomes) {
+      if (dome.life <= 0) continue;
+      dome.life = Math.max(0, dome.life - dt);
+      const progress = 1 - dome.life / 0.42;
+      const ease = 1 - (1 - progress) ** 3;
+      dome.group.scale.setScalar(0.55 + ease * dome.maxScale);
+      dome.outer.opacity = (1 - progress) ** 1.7 * 0.46;
+      dome.inner.opacity = (1 - progress) ** 2.4 * 0.72;
+      dome.group.visible = dome.life > 0;
+    }
+    for (const bolt of this.lightningBolts) {
+      if (bolt.life <= 0) continue;
+      bolt.life = Math.max(0, bolt.life - dt);
+      const ratio = bolt.life / 0.40;
+      const flicker = 0.55 + 0.45 * Math.sin(elapsed * 75 + bolt.life * 40);
+      bolt.mat.opacity = ratio * Math.max(0.25, flicker);
+      bolt.group.rotation.y += dt * 11;
+      bolt.group.visible = bolt.life > 0;
     }
     for (const wave of this.waves) {
       if (wave.life <= 0) continue;
@@ -738,22 +935,45 @@ export class VfxSystem {
           v.missileMesh.rotation.z += dt * 5.2;
         }
       }
+      const cone = this.missileCones[i];
+      if (cone) {
+        cone.visible = isMissile;
+        if (isMissile) {
+          cone.position.set(
+            k.renderPos.x + Math.sin(k.renderYaw) * 0.45,
+            k.renderPos.y + 0.58,
+            k.renderPos.z + Math.cos(k.renderYaw) * 0.45,
+          );
+          cone.rotation.set(0, k.renderYaw, 0);
+          cone.scale.setScalar(1 + Math.sin(elapsed * 24) * 0.08);
+        }
+      }
 
       // 2) Thunder Cloud Overhead (real 3D prop_thundercloud mesh if available, else fallback sphere cloud)
+      const hasCloud = k.thunderCloudTimer > 0;
+      if (this.prevThunderActive[i] && !hasCloud && (k.spinoutTimer > 0.3 || k.scaleSmallTimer > 0.3)) {
+        this.spawnLightningBolt(k.renderPos);
+      }
+      this.prevThunderActive[i] = hasCloud;
+      const urgentCloud = hasCloud && k.thunderCloudTimer < 2.4;
       if (v.cloudMesh) {
-        v.cloudMesh.visible = k.thunderCloudTimer > 0;
-        if (v.cloudMesh.visible) {
-          v.cloudMesh.position.y = 1.95 + Math.sin(elapsed * 8) * 0.14;
-          v.cloudMesh.rotation.y = elapsed * 2.0;
+        v.cloudMesh.visible = hasCloud;
+        if (hasCloud) {
+          v.cloudMesh.position.y = 1.95 + Math.sin(elapsed * (urgentCloud ? 16 : 8)) * (urgentCloud ? 0.2 : 0.14);
+          v.cloudMesh.rotation.y = elapsed * (urgentCloud ? 4.2 : 2.0);
         }
         if (this.clouds[i]) this.clouds[i].visible = false;
       } else {
         const cl = this.clouds[i];
         if (cl) {
-          if (k.thunderCloudTimer > 0) {
+          if (hasCloud) {
             cl.visible = true;
-            cl.position.set(k.renderPos.x, k.renderPos.y + 2.6 + Math.sin(elapsed * 8) * 0.15, k.renderPos.z);
-            cl.rotation.y = elapsed * 2;
+            cl.position.set(
+              k.renderPos.x,
+              k.renderPos.y + 2.6 + Math.sin(elapsed * (urgentCloud ? 16 : 8)) * (urgentCloud ? 0.2 : 0.15),
+              k.renderPos.z,
+            );
+            cl.rotation.y = elapsed * (urgentCloud ? 4.2 : 2.0);
           } else {
             cl.visible = false;
           }
@@ -888,12 +1108,15 @@ export class VfxSystem {
             backZ * wake + rightZ * outward, burst ? 0.36 : 0.20, burst ? 1.13 : 0.78, mat, -6.5, false, true);
         }
       });
-      if (near && (k.invincibleTimer > 0 || k.thunderCloudTimer > 0) && Math.random() < 1 - Math.exp(-8 * dt)) {
+      if (near && (k.invincibleTimer > 0 || k.thunderCloudTimer > 0) && Math.random() < 1 - Math.exp(-(k.thunderCloudTimer > 0 && k.thunderCloudTimer < 2.4 ? 16 : 9) * dt)) {
         const electrical = k.thunderCloudTimer > 0;
         const side = Math.sin(elapsed * 8 + i) * 0.6;
+        const mat = electrical
+          ? this.blueMat
+          : this.confettiMats[Math.floor(elapsed * 12 + i) % this.confettiMats.length];
         this.emitParticle(k.renderPos.x + rightX * side, k.renderPos.y + (electrical ? 2.4 : 0.85),
-          k.renderPos.z + rightZ * side, backX * 2, electrical ? -4 : 1.2, backZ * 2,
-          0.27, 0.85, electrical ? this.blueMat : this.boostMat);
+          k.renderPos.z + rightZ * side, backX * 2, electrical ? -5 : 1.6, backZ * 2,
+          0.3, electrical ? 0.9 : 1.05, mat, electrical ? 0 : -4, !electrical, electrical);
       }
 
       // 8) Boost / Slipstream Particles
@@ -1047,6 +1270,20 @@ export class VfxSystem {
       impact.life = 0;
       impact.mesh.visible = false;
     }
+    for (const dome of this.blastDomes) {
+      dome.life = 0;
+      dome.group.visible = false;
+    }
+    for (const bolt of this.lightningBolts) {
+      bolt.life = 0;
+      bolt.group.visible = false;
+    }
+    for (const cone of this.missileCones) {
+      cone.visible = false;
+    }
+    for (let i = 0; i < this.prevThunderActive.length; i++) {
+      this.prevThunderActive[i] = false;
+    }
     for (let i = 0; i < this.particles.length; i++) {
       const p = this.particles[i];
       p.active = false;
@@ -1102,6 +1339,14 @@ export class VfxSystem {
     for (const charge of this.driftCharges) charge.dispose();
     this.impactGeometry.dispose();
     for (const impact of this.impacts) impact.mesh.material.dispose();
+    for (const dome of this.blastDomes) {
+      dome.outer.dispose();
+      dome.inner.dispose();
+    }
+    this.lightningBoltGeo.dispose();
+    for (const bolt of this.lightningBolts) bolt.mat.dispose();
+    this.missileConeGeo.dispose();
+    this.missileConeMat.dispose();
     for (const trail of this.exhaust) trail.dispose();
     this.exhaustMaterial.map?.dispose();
     this.exhaustMaterial.dispose();

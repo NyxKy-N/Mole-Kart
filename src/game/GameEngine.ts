@@ -2669,6 +2669,8 @@ export class GameEngine {
 
   private async prewarmBeforeRaceStart(hero: KartEntity | undefined, loadToken: number): Promise<void> {
     this.audio.prewarmRaceCues();
+    await this.audio.preloadCountdown();
+    if (loadToken !== this.raceLoadToken) return;
     if (this.activeTrack) {
       await this.preuploadTrackTextures(this.activeTrack, () => loadToken !== this.raceLoadToken, 8);
       if (loadToken !== this.raceLoadToken) return;
@@ -2792,7 +2794,6 @@ export class GameEngine {
     this.volcanoClock = volcanoClock;
     this.waitingForRaceGo = false;
     this.prevCountdownNum = 4;
-    void this.audio.playSfx(60004, 0.85);
   }
 
   public handlePlayerRejoin(newPeerId: string, slotIndex: number, oldPeerId: string): void {
@@ -3048,7 +3049,10 @@ export class GameEngine {
     } else if (effect.kind === 'lightning' || effect.kind === 'cuttlefish') {
       for (const id of effect.victimIds) {
         const kart = this.karts.find(candidate => candidate.id === id);
-        if (kart) vfx.emitItemFeedback(kart.pos, effect.kind === 'lightning' ? 'lightning' : 'ink');
+        if (kart) {
+          vfx.emitItemFeedback(kart.pos, effect.kind === 'lightning' ? 'lightning' : 'ink');
+          if (effect.kind === 'lightning') vfx.spawnLightningBolt(kart.pos);
+        }
       }
     } else if (effect.kind === 'pickup_sfx' || effect.kind === 'boost' || effect.kind === 'thunder_start' || effect.kind === 'sfx') {
       const kart = this.karts.find(candidate => candidate.id === effect.kartId);
@@ -3378,7 +3382,7 @@ export class GameEngine {
     this.isFinished = false;
     const localKart = this.getLocalKart();
     if (localKart) this.cameraCtrl.reset(localKart, this.camera);
-    void this.audio.playSfx(60004, 0.85);
+    this.audio.stopCountdownCue();
     if (this.currentTrackInfo) {
       void this.audio.playBgm(this.currentTrackInfo.bgmId);
     }
@@ -3419,6 +3423,7 @@ export class GameEngine {
     this.lastFinishWarnSec = 16;
     this.localFinishNotified = false;
     this.resetRaceTrackers();
+    this.audio.stopCountdownCue();
     this.audio.stopEngine();
     this.audio.setPowerBGM(null);
     this.audio.setBgmPlaybackRate(1.0);
@@ -3818,9 +3823,6 @@ export class GameEngine {
           canMove = false;
           cdPhase = -1;
           isIntroActive = true;
-          if (this.introTimer <= 0) {
-            void this.audio.playSfx(60004, 0.85);
-          }
         } else if (this.countdownTimer > 0) {
           const prev = this.countdownTimer;
           this.countdownTimer = Math.max(0, this.onlineStartAtLocalMs
@@ -3829,7 +3831,9 @@ export class GameEngine {
           const ceilNum = Math.ceil(this.countdownTimer - 0.35);
           isIntroActive = this.isOnline && this.countdownTimer > ONLINE_COUNTDOWN_SECONDS + .35;
           cdPhase = isIntroActive ? -1 : ceilNum >= 1 ? Math.min(3, ceilNum) : 0;
-          if (cdPhase > 0 && cdPhase !== this.prevCountdownNum && !this.isPaused) void this.audio.playSfx('race-count', 0.8);
+          if (cdPhase > 0 && cdPhase !== this.prevCountdownNum && !this.isPaused) {
+            void this.audio.playCountdownCue(cdPhase as 1 | 2 | 3, 0.9);
+          }
 
           const pinNow = this.isPaused ? { throttle: 0, steer: 0, drift: false, useItem: false } : this.readPlayerInput();
           if (this.countdownTimer > 0.35 && this.countdownTimer <= 1.15 && pinNow.throttle > 0.2) {
@@ -3837,7 +3841,7 @@ export class GameEngine {
           }
 
           if (cdPhase === 0 && prev > 0.35) {
-            if (!this.isPaused) void this.audio.playSfx('race-go', 0.92);
+            if (!this.isPaused) void this.audio.playCountdownCue(0, 0.95);
             if (this.currentTrackInfo) {
               void this.audio.playBgm(this.currentTrackInfo.bgmId);
             }
@@ -4609,6 +4613,7 @@ export class GameEngine {
   private finishRace(sorted: KartEntity[]): void {
     if (this.practice) return;
     this.isFinished = true;
+    this.audio.stopCountdownCue();
     this.audio.stopEngine();
     this.audio.setPowerBGM(null);
     const player = this.getLocalKart() ?? this.karts[0];
@@ -4651,6 +4656,7 @@ export class GameEngine {
   public finishFromRemote(results: RacerResult[]): void {
     if (this.isFinished) return;
     this.isFinished = true;
+    this.audio.stopCountdownCue();
     this.audio.stopEngine();
     this.audio.setPowerBGM(null);
     const localKart = this.getLocalKart();
@@ -4703,7 +4709,6 @@ export class GameEngine {
     this.introSkipped = true;
     if (this.isOnline) return;
     this.introTimer = 0;
-    void this.audio.playSfx(60004, 0.85);
   }
 
   public resize(): void {
@@ -4853,6 +4858,7 @@ export class GameEngine {
   private handleContextLost = (e: Event) => {
     e.preventDefault();
     this.contextLost = true;
+    this.audio.stopCountdownCue();
     this.audio.stopEngine();
   };
 

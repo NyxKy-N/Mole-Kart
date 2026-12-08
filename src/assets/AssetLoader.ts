@@ -89,6 +89,7 @@ export class AssetLoader {
   private trackLoads = new Map<string, Promise<LoadedTrack>>();
   private raceTrackSources = new Map<string, Promise<{ meta: TrackMeta; layout?: TrackPlacementLayout; digest: string }>>();
   private sharedItemBoxMaterials = new Map<string, THREE.MeshStandardMaterial>();
+  private sharedPropMaterials = new Map<THREE.Material, THREE.MeshStandardMaterial>();
   private textureCache = new Map<string, THREE.Texture>();
   private flameGeo: THREE.LatheGeometry | null = null;
   private maxAnisotropy = 4;
@@ -195,15 +196,15 @@ export class AssetLoader {
       : new THREE.MeshStandardMaterial({ color: 0xffd54f });
 
     cloned.transparent = true;
-    cloned.opacity = 0.86;
-    cloned.roughness = 0.14;
-    cloned.metalness = 0.22;
+    cloned.opacity = 0.88;
+    cloned.roughness = 0.1;
+    cloned.metalness = 0.28;
     if (cloned.map) {
       cloned.map.colorSpace = THREE.SRGBColorSpace;
       cloned.map.anisotropy = this.maxAnisotropy;
       cloned.emissive = new THREE.Color(0xffffff);
       cloned.emissiveMap = cloned.map;
-      cloned.emissiveIntensity = 0.28;
+      cloned.emissiveIntensity = 0.34;
     }
     cloned.needsUpdate = true;
     this.sharedItemBoxMaterials.set(cacheKey, cloned);
@@ -1194,16 +1195,56 @@ export class AssetLoader {
     track.skyboxTex?.dispose();
   }
 
+  private getEnhancedPropMaterial(propFile: string, sourceMat: THREE.Material): THREE.Material {
+    if (!(sourceMat instanceof THREE.MeshStandardMaterial)) return sourceMat;
+    let cached = this.sharedPropMaterials.get(sourceMat);
+    if (cached) return cached;
+
+    const cloned = sourceMat.clone();
+    if (cloned.map) {
+      cloned.map.colorSpace = THREE.SRGBColorSpace;
+      cloned.map.anisotropy = this.maxAnisotropy;
+    }
+    cloned.roughness = Math.min(cloned.roughness ?? 0.48, 0.32);
+    cloned.metalness = Math.max(cloned.metalness ?? 0.08, 0.14);
+
+    if (propFile === 'prop_blue_tortoise') {
+      cloned.emissive = new THREE.Color(0x2888ff);
+      cloned.emissiveIntensity = 0.26;
+    } else if (propFile === 'prop_red_tortoise') {
+      cloned.emissive = new THREE.Color(0xff4422);
+      cloned.emissiveIntensity = 0.2;
+    } else if (propFile === 'prop_green_tortoise') {
+      cloned.emissive = new THREE.Color(0x28c858);
+      cloned.emissiveIntensity = 0.16;
+    } else if (propFile === 'prop_banana') {
+      cloned.emissive = new THREE.Color(0xffcc22);
+      cloned.emissiveIntensity = 0.16;
+    } else if (propFile === 'prop_bomb') {
+      cloned.roughness = 0.24;
+      cloned.metalness = 0.42;
+    }
+    cloned.needsUpdate = true;
+    this.sharedPropMaterials.set(sourceMat, cloned);
+    return cloned;
+  }
+
   async loadPropClone(propFile: string): Promise<THREE.Group> {
     const gltf = await this.getPropGltf(propFile);
     const clone = gltf.scene.clone(true);
     const isItemBox = propFile === 'prop_box';
+    const isTrackProp = propFile === 'prop_green_tortoise' || propFile === 'prop_red_tortoise' ||
+      propFile === 'prop_blue_tortoise' || propFile === 'prop_banana' || propFile === 'prop_bomb';
     clone.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) {
         const mesh = obj as THREE.Mesh;
         if (isItemBox) {
           const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
           const shared = mats.map((mat) => this.getSharedItemBoxMaterial(mat));
+          mesh.material = Array.isArray(mesh.material) ? shared : shared[0];
+        } else if (isTrackProp) {
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          const shared = mats.map((mat) => this.getEnhancedPropMaterial(propFile, mat));
           mesh.material = Array.isArray(mesh.material) ? shared : shared[0];
         } else {
           const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
@@ -1283,6 +1324,8 @@ export class AssetLoader {
     this.textureCache.clear();
     this.sharedItemBoxMaterials.forEach((m) => m.dispose());
     this.sharedItemBoxMaterials.clear();
+    this.sharedPropMaterials.forEach((m) => m.dispose());
+    this.sharedPropMaterials.clear();
     this.flameGeo?.dispose();
     this.flameGeo = null;
   }

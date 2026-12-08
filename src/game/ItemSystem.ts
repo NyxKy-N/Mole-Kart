@@ -16,6 +16,7 @@ import type { VfxSystem } from './VfxSystem';
 export interface ItemBox {
   pos: THREE.Vector3;
   mesh: THREE.Group;
+  halo?: THREE.Sprite;
   active: boolean;
   respawnTimer: number;
   appear?: number;
@@ -27,6 +28,7 @@ interface WorldHazard {
   groundClearance: number;
   radius: number;
   settled: boolean;
+  bounceTimer?: number;
   ownerId: number;
   pos: THREE.Vector3;
   vel?: THREE.Vector3;
@@ -44,6 +46,8 @@ interface Projectile {
   pos: THREE.Vector3;
   vel: THREE.Vector3;
   mesh: THREE.Group;
+  ring?: THREE.Mesh;
+  fuseSpark?: THREE.Mesh;
   bouncesLeft: number;
   ttl: number;
   graceTimer: number;
@@ -85,6 +89,14 @@ export class ItemSystem {
   private pendingProjUids = new Set<number>();
   private dragVisuals = new Map<number, { kind: 'banana' | 'green_shell'; mesh: THREE.Group; ownerRoot: THREE.Object3D }>();
   private pendingDragKarts = new Set<number>();
+  private orbitVisuals = new Map<number, {
+    prop: PropType;
+    count: number;
+    group: THREE.Group;
+    items: THREE.Object3D[];
+    ownerRoot: THREE.Object3D;
+  }>();
+  private pendingOrbitKarts = new Set<number>();
   private rouletteAudioRemaining = 0;
   private rouletteAudioSoundDuration = ROULETTE_SOUND_DURATION_NORMAL;
   private rouletteAudioCue = 'item-roulette';
@@ -96,6 +108,18 @@ export class ItemSystem {
 
   private questionTex: THREE.CanvasTexture | null = null;
   private qMat: THREE.SpriteMaterial | null = null;
+  private boxHaloTex: THREE.CanvasTexture | null = null;
+  private boxHaloMat: THREE.SpriteMaterial | null = null;
+  private cheatQTex: THREE.CanvasTexture | null = null;
+  private cheatQMat: THREE.SpriteMaterial | null = null;
+  private readonly shellRingGeo = new THREE.TorusGeometry(0.74, 0.05, 6, 24).rotateX(Math.PI / 2);
+  private readonly greenRingMat = new THREE.MeshBasicMaterial({ color: 0x52ff88, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false });
+  private readonly redRingMat = new THREE.MeshBasicMaterial({ color: 0xff5a36, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false });
+  private readonly blueRingMat = new THREE.MeshBasicMaterial({ color: 0x4ad6ff, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false });
+  private readonly fuseGeo = new THREE.SphereGeometry(0.13, 8, 6);
+  private readonly fuseMat = new THREE.MeshBasicMaterial({ color: 0xffd24d, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false });
+  private readonly bananaShadowGeo = new THREE.CircleGeometry(0.68, 16).rotateX(-Math.PI / 2);
+  private readonly bananaShadowMat = new THREE.MeshBasicMaterial({ color: 0x0b1020, transparent: true, opacity: 0.34, depthWrite: false });
   private resetEpoch = 0;
   private readonly cheatBoxMaterials = new Map<THREE.Material, THREE.MeshStandardMaterial>();
   private readonly hazardMetrics = new Map<'banana' | 'cheat_box', {
@@ -152,7 +176,7 @@ export class ItemSystem {
   finishRouletteSound(): void {
     this.pauseRouletteSound();
     this.rouletteAudioRemaining = 0;
-    void this.audio.playSfx(50002, 0.75);
+    void this.audio.playSfx('item-roulette-done', 0.8);
   }
 
   private getQuestionTexture(): THREE.CanvasTexture {
@@ -183,6 +207,55 @@ export class ItemSystem {
     return tex;
   }
 
+  private getBoxHaloTexture(): THREE.CanvasTexture {
+    if (this.boxHaloTex) return this.boxHaloTex;
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d')!;
+    const grad = ctx.createRadialGradient(64, 64, 6, 64, 64, 62);
+    grad.addColorStop(0, 'rgba(255, 252, 205, 0.78)');
+    grad.addColorStop(0.4, 'rgba(130, 232, 255, 0.42)');
+    grad.addColorStop(0.72, 'rgba(255, 175, 70, 0.20)');
+    grad.addColorStop(1, 'rgba(255, 180, 0, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 128, 128);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    this.boxHaloTex = tex;
+    return tex;
+  }
+
+  private getCheatQuestionTexture(): THREE.CanvasTexture {
+    if (this.cheatQTex) return this.cheatQTex;
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d')!;
+    const grad = ctx.createRadialGradient(64, 64, 6, 64, 64, 56);
+    grad.addColorStop(0, 'rgba(255, 110, 120, 0.92)');
+    grad.addColorStop(0.6, 'rgba(200, 20, 45, 0.35)');
+    grad.addColorStop(1, 'rgba(180, 0, 30, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.save();
+    ctx.translate(64, 64);
+    ctx.rotate(Math.PI);
+    ctx.font = '900 78px "Segoe UI", "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = '#4c0010';
+    ctx.strokeText('?', 0, 4);
+    ctx.fillStyle = '#ffd0d8';
+    ctx.fillText('?', 0, 4);
+    ctx.restore();
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    this.cheatQTex = tex;
+    return tex;
+  }
+
   async spawnBoxes(positions: [number, number, number][], collision: TrackCollision, graph: RaceGraph, heightOffsets?: number[]): Promise<void> {
     if (this.disposed) return;
     if (!this.qMat) {
@@ -192,7 +265,17 @@ export class ItemSystem {
         depthWrite: false,
       });
     }
+    if (!this.boxHaloMat) {
+      this.boxHaloMat = new THREE.SpriteMaterial({
+        map: this.getBoxHaloTexture(),
+        transparent: true,
+        opacity: 0.72,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+    }
     const qMat = this.qMat;
+    const haloMat = this.boxHaloMat;
     const placements = ItemSystem.planBoxPlacements(positions, collision, graph, heightOffsets);
     if (!placements.some((p) => p.position)) return;
     const proto = await this.loader.loadPropClone('prop_box');
@@ -207,6 +290,9 @@ export class ItemSystem {
       const position = placement.position;
       const mesh = proto.clone(true);
 
+      const halo = new THREE.Sprite(haloMat);
+      halo.scale.set(1.75, 1.75, 1.75);
+      mesh.add(halo);
       const qSprite = new THREE.Sprite(qMat);
       qSprite.scale.set(0.95, 0.95, 0.95);
       mesh.add(qSprite);
@@ -219,6 +305,7 @@ export class ItemSystem {
       this.boxes.push({
         pos: position,
         mesh,
+        halo,
         active: true,
         respawnTimer: 0,
       });
@@ -336,6 +423,96 @@ export class ItemSystem {
     if (existing) {
       existing.ownerRoot.remove(existing.mesh);
       this.dragVisuals.delete(kart.id);
+    }
+  }
+
+  private clearOrbitVisual(kartId: number): void {
+    const existing = this.orbitVisuals.get(kartId);
+    if (existing) {
+      existing.ownerRoot.remove(existing.group);
+      this.orbitVisuals.delete(kartId);
+    }
+  }
+
+  private syncOrbitVisuals(kart: KartEntity, elapsed: number): void {
+    const p = kart.heldProp;
+    const isTriple = p === 'TORTOISE_GREEN_THREE' || p === 'TORTOISE_RED_THREE' || p === 'BANANA_THREE';
+    const active = isTriple &&
+      kart.rouletteTimer <= 0 &&
+      kart.heldCount > 0 &&
+      kart.draggingProp === null &&
+      kart.autopilotTimer <= 0 &&
+      !kart.finished;
+
+    if (!active) {
+      this.clearOrbitVisual(kart.id);
+      return;
+    }
+
+    const count = Math.min(3, kart.heldCount);
+    const existing = this.orbitVisuals.get(kart.id);
+    if (existing) {
+      if (existing.prop !== p || existing.count !== count || existing.ownerRoot !== kart.visual.root) {
+        this.clearOrbitVisual(kart.id);
+      } else {
+        this.positionOrbitItems(existing.prop, existing.items, elapsed);
+        return;
+      }
+    }
+
+    if (this.pendingOrbitKarts.has(kart.id)) return;
+    this.pendingOrbitKarts.add(kart.id);
+    const epoch = this.resetEpoch;
+    const file = p === 'BANANA_THREE'
+      ? 'prop_banana'
+      : p === 'TORTOISE_RED_THREE'
+        ? 'prop_red_tortoise'
+        : 'prop_green_tortoise';
+
+    void Promise.all(Array.from({ length: count }, () => this.loader.loadPropClone(file)))
+      .then((items) => {
+        if (
+          this.disposed ||
+          epoch !== this.resetEpoch ||
+          kart.heldProp !== p ||
+          Math.min(3, kart.heldCount) !== count ||
+          kart.draggingProp !== null ||
+          kart.autopilotTimer > 0 ||
+          kart.finished
+        ) {
+          return;
+        }
+        const group = new THREE.Group();
+        for (const item of items) {
+          item.scale.setScalar(p === 'BANANA_THREE' ? 0.72 : 0.78);
+          group.add(item);
+        }
+        this.positionOrbitItems(p, items, elapsed);
+        kart.visual.root.add(group);
+        this.orbitVisuals.set(kart.id, { prop: p, count, group, items, ownerRoot: kart.visual.root });
+      })
+      .catch(() => {
+        // Ignore transient prop load cancellation.
+      })
+      .finally(() => {
+        if (epoch === this.resetEpoch) this.pendingOrbitKarts.delete(kart.id);
+      });
+  }
+
+  private positionOrbitItems(prop: PropType, items: THREE.Object3D[], elapsed: number): void {
+    const count = items.length;
+    if (prop === 'BANANA_THREE') {
+      for (let i = 0; i < count; i++) {
+        items[i].position.set(0, 0.42 + Math.sin(elapsed * 5 + i) * 0.05, -1.55 - i * 0.88);
+        items[i].rotation.y = elapsed * 2.2 + i;
+      }
+      return;
+    }
+    const radius = 1.62;
+    for (let i = 0; i < count; i++) {
+      const ang = elapsed * 3.4 + (i / count) * Math.PI * 2;
+      items[i].position.set(Math.sin(ang) * radius, 0.48, Math.cos(ang) * radius);
+      items[i].rotation.y = -ang + elapsed * 4.5;
     }
   }
 
@@ -555,6 +732,7 @@ export class ItemSystem {
             other.scaleSmallTimer = 5.5;
             this.creditHit(kart.id, other, 'LIGHTNING');
             other.triggerSpinout(0.95);
+            this.vfx.spawnLightningBolt(other.pos);
             victimIds.push(other.id);
           }
         }
@@ -742,6 +920,16 @@ export class ItemSystem {
           m.material = tinted.length === 1 ? tinted[0] : tinted;
         }
       });
+      if (!this.cheatQMat) {
+        this.cheatQMat = new THREE.SpriteMaterial({
+          map: this.getCheatQuestionTexture(),
+          transparent: true,
+          depthWrite: false,
+        });
+      }
+      const cheatSprite = new THREE.Sprite(this.cheatQMat);
+      cheatSprite.scale.set(0.9, 0.9, 0.9);
+      model.add(cheatSprite);
     }
     let metrics = this.hazardMetrics.get(kind);
     if (!metrics) {
@@ -762,6 +950,11 @@ export class ItemSystem {
     model.position.z -= metrics.cz;
     const mesh = new THREE.Group();
     mesh.add(model);
+    if (kind === 'banana') {
+      const sh = new THREE.Mesh(this.bananaShadowGeo, this.bananaShadowMat);
+      sh.position.y = -metrics.groundClearance + 0.04;
+      mesh.add(sh);
+    }
     mesh.position.copy(pos);
     this.group.add(mesh);
     this.hazards.push({
@@ -808,6 +1001,18 @@ export class ItemSystem {
     if (this.disposed || epoch !== this.resetEpoch || !stillPending) return;
     mesh.position.copy(pos);
     mesh.scale.setScalar(kind === 'blue' ? 1.25 : 1.05);
+    let ring: THREE.Mesh | undefined;
+    let fuseSpark: THREE.Mesh | undefined;
+    if (kind === 'bomb') {
+      fuseSpark = new THREE.Mesh(this.fuseGeo, this.fuseMat);
+      fuseSpark.position.set(0, 0.78, -0.18);
+      mesh.add(fuseSpark);
+    } else {
+      const ringMat = kind === 'blue' ? this.blueRingMat : kind === 'red' ? this.redRingMat : this.greenRingMat;
+      ring = new THREE.Mesh(this.shellRingGeo, ringMat);
+      ring.position.y = 0.14;
+      mesh.add(ring);
+    }
     this.group.add(mesh);
     this.projectiles.push({
       uid,
@@ -817,6 +1022,8 @@ export class ItemSystem {
       pos: pos.clone(),
       vel: vel.clone(),
       mesh,
+      ring,
+      fuseSpark,
       bouncesLeft: kind === 'green' ? 5 : 0,
       ttl: kind === 'bomb' ? fuse ?? 1.7 : 9.0,
       graceTimer: 0.25,
@@ -832,6 +1039,10 @@ export class ItemSystem {
     }
     box.mesh.rotation.y = elapsed * 2.1 + box.pos.x * 0.15;
     box.mesh.position.y = box.pos.y + Math.sin(elapsed * 3.0 + box.pos.x) * 0.13;
+    if (box.halo) {
+      const pulse = 1.65 + Math.sin(elapsed * 4.5 + box.pos.z * 0.2) * 0.2;
+      box.halo.scale.set(pulse, pulse, pulse);
+    }
     if (box.appear) {
       box.appear = Math.max(0, box.appear - dt);
       box.mesh.scale.setScalar(0.96 * (1 - 0.19 * (box.appear / .22) ** 2));
@@ -892,6 +1103,7 @@ export class ItemSystem {
       }
       for (const k of karts) {
         this.syncDragVisual(k);
+        this.syncOrbitVisuals(k, elapsed);
         const dv = this.dragVisuals.get(k.id);
         if (dv && dv.kind === 'green_shell') {
           dv.mesh.rotation.y += 5 * dt;
@@ -989,6 +1201,7 @@ export class ItemSystem {
     // Tick roulette animations, trailing drag visuals & Golden Mushroom expiry
     for (const k of karts) {
       this.syncDragVisual(k);
+      this.syncOrbitVisuals(k, elapsed);
       const dv = this.dragVisuals.get(k.id);
       if (dv && dv.kind === 'green_shell') {
         dv.mesh.rotation.y += 5 * dt;
@@ -1035,13 +1248,25 @@ export class ItemSystem {
           else {
             h.pos.y = gh.y + h.groundClearance;
             h.settled = true;
+            if (h.vel) h.bounceTimer = 0.24;
             h.vel = undefined;
           }
         } else if (!h.vel || h.pos.y < collision.worldBounds.min.y) h.ttl = 0;
         h.mesh.position.copy(h.pos);
       }
+      if (h.bounceTimer && h.bounceTimer > 0) {
+        h.bounceTimer = Math.max(0, h.bounceTimer - dt);
+        const p = h.bounceTimer / 0.24;
+        const squash = 1 - 0.28 * Math.sin(p * Math.PI);
+        h.mesh.scale.set(1 + (1 - squash) * 0.5, squash, 1 + (1 - squash) * 0.5);
+      } else if (h.bounceTimer === 0) {
+        h.bounceTimer = undefined;
+        h.mesh.scale.set(1, 1, 1);
+      }
       if (h.kind === 'cheat_box') {
-        h.mesh.rotation.y += 2.2 * dt;
+        h.mesh.rotation.y += 2.6 * dt;
+        const p = 1 + Math.sin(elapsed * 6 + h.uid) * 0.06;
+        h.mesh.scale.setScalar(p);
       }
       let remove = h.ttl <= 0;
       if (!remove) {
@@ -1118,7 +1343,7 @@ export class ItemSystem {
                 z: h.pos.z,
               });
             }
-            this.vfx.spawnExplosion(h.pos);
+            this.vfx.spawnExplosion(h.pos, h.kind === 'banana' ? 0xffd838 : 0xff5a1f);
             remove = true;
             break;
           }
@@ -1148,9 +1373,13 @@ export class ItemSystem {
           pr.vel.x *= 0.76;
           pr.vel.z *= 0.76;
         }
-        if (pr.ttl < 0.65) {
-          const pulse = 1.05 + 0.22 * Math.abs(Math.sin(pr.ttl * 26));
+        if (pr.ttl < 0.72) {
+          const pulse = 1.05 + 0.26 * Math.abs(Math.sin(pr.ttl * 28));
           pr.mesh.scale.setScalar(pulse);
+        }
+        if (pr.fuseSpark) {
+          const flicker = 0.7 + 0.65 * Math.abs(Math.sin(elapsed * 42 + pr.uid));
+          pr.fuseSpark.scale.setScalar(flicker);
         }
       } else if (pr.kind === 'blue') {
         for (let step = 0; step < 2; step++) {
@@ -1184,6 +1413,11 @@ export class ItemSystem {
 
       pr.mesh.position.copy(pr.pos);
       pr.mesh.rotation.y += 9 * dt;
+      if (pr.ring) {
+        pr.ring.rotation.y -= 14 * dt;
+        const ringPulse = 0.95 + Math.sin(elapsed * 18 + pr.uid) * 0.12;
+        pr.ring.scale.setScalar(ringPulse);
+      }
       if (emitTrail) this.vfx.emitProjectileTrail(pr.pos, pr.vel, pr.kind);
       if (emitTrail) this.showWarning(pr, karts, collision, elapsed);
 
@@ -1502,6 +1736,11 @@ export class ItemSystem {
     }
     this.dragVisuals.clear();
     this.pendingDragKarts.clear();
+    for (const ov of this.orbitVisuals.values()) {
+      ov.ownerRoot.remove(ov.group);
+    }
+    this.orbitVisuals.clear();
+    this.pendingOrbitKarts.clear();
   }
 
   dispose(): void {
@@ -1515,6 +1754,22 @@ export class ItemSystem {
     this.qMat = null;
     this.questionTex?.dispose();
     this.questionTex = null;
+    this.boxHaloMat?.dispose();
+    this.boxHaloMat = null;
+    this.boxHaloTex?.dispose();
+    this.boxHaloTex = null;
+    this.cheatQMat?.dispose();
+    this.cheatQMat = null;
+    this.cheatQTex?.dispose();
+    this.cheatQTex = null;
+    this.shellRingGeo.dispose();
+    this.greenRingMat.dispose();
+    this.redRingMat.dispose();
+    this.blueRingMat.dispose();
+    this.fuseGeo.dispose();
+    this.fuseMat.dispose();
+    this.bananaShadowGeo.dispose();
+    this.bananaShadowMat.dispose();
     this.warningGeo.dispose();
     this.warningOrange.dispose();
     this.warningBlue.dispose();

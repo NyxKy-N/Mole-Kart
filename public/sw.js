@@ -11,6 +11,11 @@ const CORE_ASSETS = [
   './assets/data/chapters.json?v=3',
   './assets/audio/manifest.json?v=4',
   './assets/audio/40003.mp3',
+  './assets/audio/60003.mp3',
+  './assets/audio/60004.mp3',
+  './assets/audio/60025.mp3',
+  './assets/audio/60040.mp3',
+  './assets/audio/60041.mp3',
   './assets/audio/item-roulette.wav',
   './assets/ui/back_ipad.png',
   './assets/ui/uigamehome_hans.png',
@@ -52,6 +57,13 @@ function getProtectedUrls() {
  * props, audio, non-core UI, and visited editor/library assets) in FIFO order;
  * protected startup assets are never deleted.
  */
+let pruneChain = Promise.resolve();
+
+function queuePruneRuntimeCache(cache) {
+  pruneChain = pruneChain.then(() => pruneRuntimeCache(cache)).catch(() => undefined);
+  return pruneChain;
+}
+
 async function pruneRuntimeCache(cache) {
   const keys = await cache.keys();
   if (keys.length <= MAX_CACHE_ENTRIES) return;
@@ -158,7 +170,7 @@ self.addEventListener('fetch', (event) => {
             try {
               const c = await caches.open(CACHE_VERSION);
               await c.put(req, copy);
-              await pruneRuntimeCache(c);
+              await queuePruneRuntimeCache(c);
             } catch {
               // Ignore storage quota errors cleanly
             }
@@ -214,7 +226,7 @@ self.addEventListener('fetch', (event) => {
           event.waitUntil(
             caches.open(CACHE_VERSION).then(async (c) => {
               await c.put(req, copy);
-              await pruneRuntimeCache(c);
+              await queuePruneRuntimeCache(c);
             }).catch(() => undefined),
           );
         }

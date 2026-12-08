@@ -386,6 +386,8 @@ export class UIManager {
 
     const unlockOnce = () => {
       this.engine.audio.unlock();
+      this.engine.audio.preloadUiSamples();
+      void this.engine.audio.preloadCountdown();
       if (
         this.screens.title.classList.contains('active') ||
         this.screens.character.classList.contains('active') ||
@@ -4595,6 +4597,9 @@ export class UIManager {
       if (this.lastCdTarget !== target) {
         this.lastCdTarget = target;
         cdImg.src = target;
+        cdImg.classList.remove('cd-pop');
+        void cdImg.offsetWidth;
+        cdImg.classList.add('cd-pop');
       }
     } else {
       cdImg.classList.add('hidden');

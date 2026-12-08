@@ -1943,15 +1943,15 @@
       "id": "mk1_volcano",
       "levelId": 1105,
       "levelFile": "volcano_zh-Hans",
-      "name": "烈焰火山",
+      "name": "熔岩火山",
       "edition": "mk1",
       "difficulty": 3,
       "laps": 3,
       "totalTime": 360,
       "bgmId": 10501,
-      "thumb": "mk1/tracks/mk1_volcano.png",
+      "thumb": "mk1/tracks/volcano-course.webp",
       "assetRevision": "mk1v1",
-      "minimap": "mk1/minimaps/mk1_volcano.png",
+      "minimap": "mk1/minimaps/volcano-course.png",
       "waypoint": "waypoint_volcano",
       "medalTimes": {
         "gold": 115,
@@ -2179,8 +2179,8 @@
       "laps": 3,
       "totalTime": 480,
       "bgmId": 10501,
-      "thumb": "mk2/tracks/thumb_volcano.png",
-      "minimap": "mk2/minimaps/volcano.png",
+      "thumb": "mk2/tracks/volcano-course.webp",
+      "minimap": "mk2/minimaps/volcano-course.png",
       "waypoint": "waypoint_volcano",
       "assetRevision": "evo3",
       "placementLayouts": {
@@ -2188,7 +2188,7 @@
         "reverse": "volcano-reverse-layout.json"
       },
       "edition": "mk2",
-      "cover": "mk2/tracks/preview_volcano.png",
+      "cover": "mk2/tracks/volcano-course.webp",
       "medalTimes": {
         "gold": 115,
         "silver": 140,

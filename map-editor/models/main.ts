@@ -1,3 +1,4 @@
+import { GAME_CONFIG_PATH } from '../../src/assets/TrackDataVersion';
 import './library.css';
 import '../../src/styles/button-tokens.css';
 import '../editor-buttons.css';
@@ -182,7 +183,7 @@ for (const [button, step] of [[previous, -1], [next, 1]] as const) {
 }
 applyFilters();
 
-void fetch(new URL('assets/data/game_config.json?v=18', base)).then(response => {
+void fetch(new URL(GAME_CONFIG_PATH, base)).then(response => {
   if (!response.ok) return;
   return response.json() as Promise<GameConfig>;
 }).then(config => {

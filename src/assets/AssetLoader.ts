@@ -1,3 +1,4 @@
+import { GAME_CONFIG_PATH, TRACK_DATA_VERSION } from './TrackDataVersion';
 import { addVisibleMushroomCaps } from './MushroomCollision';
 import { alignFlatBoostPads, placeReversePads } from './ReversePads';
 import { paintVolcanoStrips, placeMushroomReverseLaunches, placeSkyReverseLaunches, ensureReverseTrackPassable, configureSkySmileyBalls, installFarmLogWalls, installFarmLogDeckWalls, installReverseFarmLogApproach, installFactoryContainerDeck, configureCourseJumps, settleReversePads, installLaunchBeacons } from './TrackGapPads';
@@ -117,7 +118,7 @@ export class AssetLoader {
 
   async init(): Promise<void> {
     const [config, audio, chapters] = await Promise.all([
-      fetchAsset<GameConfig>(this.asset('assets/data/game_config.json?v=18'), res => res.json(), 'no-cache'),
+      fetchAsset<GameConfig>(this.asset(GAME_CONFIG_PATH), res => res.json(), 'no-cache'),
       fetchAsset<Record<string, string>>(this.asset('assets/audio/manifest.json?v=4'), res => res.json()),
       fetchAsset<{ arcs?: ChapterArcConfig[]; chapters?: ChapterLevelConfig[] }>(
         this.asset('assets/data/chapters.json?v=3'), res => res.json(),
@@ -663,8 +664,8 @@ export class AssetLoader {
     const request = (async () => {
       if (file && !/^[\w-]+\.json$/.test(file)) throw new Error('Invalid approved layout file');
       const [metaText, layoutText] = await Promise.all([
-        fetchAsset<string>(this.asset(`assets/tracks/${trackId}/meta.json${query}`), res => res.text(), 'no-cache'),
-        file ? fetchAsset<string>(this.asset(`assets/tracks/${trackId}/${file}?layout=3`), res => res.text(), 'no-cache') : undefined,
+        fetchAsset<string>(this.asset(`assets/tracks/${trackId}/meta.json?track-data=${TRACK_DATA_VERSION}`), res => res.text(), 'no-cache'),
+        file ? fetchAsset<string>(this.asset(`assets/tracks/${trackId}/${file}?layout=${TRACK_DATA_VERSION}`), res => res.text(), 'no-cache') : undefined,
       ]);
       const meta = JSON.parse(metaText) as TrackMeta;
       const layout = layoutText !== undefined ? parseTrackPlacementLayout(JSON.parse(layoutText)) : undefined;
@@ -697,6 +698,13 @@ export class AssetLoader {
     if (!track) throw new Error('Unknown race track');
     const { digest } = await this.readRaceTrackSource(trackId, reversed, this.trackAssetQuery(track.assetRevision));
     return `${trackId}:${Number(reversed)}:${Number(mirrored)}:${digest}`;
+  }
+
+  async getApprovedTrackLayout(trackId: string, reversed: boolean): Promise<TrackPlacementLayout | undefined> {
+    const track = this.config.tracks.find(entry => entry.id === trackId);
+    if (!track?.placementLayouts?.[reversed ? 'reverse' : 'forward']) return undefined;
+    const { layout } = await this.readRaceTrackSource(trackId, reversed, this.trackAssetQuery(track.assetRevision));
+    return layout ? structuredClone(layout) : undefined;
   }
 
   private trackAssetQuery(revision?: string): string {
@@ -862,7 +870,7 @@ export class AssetLoader {
     const approved = !placements ? await this.readRaceTrackSource(trackId, reversed, query) : undefined;
     placements ??= approved?.layout;
     const rawMeta = approved ? structuredClone(approved.meta)
-      : await fetchAsset<TrackMeta>(this.asset(`assets/tracks/${trackId}/meta.json${query}`), res => res.json(), 'no-cache');
+      : await fetchAsset<TrackMeta>(this.asset(`assets/tracks/${trackId}/meta.json?track-data=${TRACK_DATA_VERSION}`), res => res.json(), 'no-cache');
     const meta = mirrored ? this.mirrorTrackMeta(rawMeta) : rawMeta;
     if (reversed) reverseTrackMeta(meta);
     const raceDirection = reversed ? 'reverse' : 'forward';

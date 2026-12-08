@@ -46,6 +46,22 @@ def main():
         assert all(key in keys for key in seed[3:]), keys
         release = page.evaluate("fetch('./release-info.json').then(r=>r.json())")
         assert len(release["build"]) == 12 and len(release["layouts"]["port"]["reverse"]) == 10
+        # Old stable URLs can still be cached when a new page starts under an older worker.
+        # Seed those URLs in an active cache to ensure the runtime resolves versioned data instead.
+        cache_upgrade = page.evaluate(r"""async build => {
+          const cache = await caches.open('mole-kart-dual-' + build);
+          const directory = 'assets/tracks/sky/';
+          const oldPaths = ['assets/data/game_config.json?v=18', directory + 'sky-forward-layout.json?layout=3'];
+          await Promise.all(oldPaths.map(path => cache.put(new URL(path, location.href), new Response('{}'))));
+          const loader = window.__kdcwEngine.loader;
+          const configFiles = (await cache.keys()).map(request => request.url);
+          const approved = await loader.getApprovedTrackLayout('sky', false);
+          return {
+            versionedConfig: configFiles.some(url => /game_config\.json\?v=[0-9a-f]{12}$/.test(url)),
+            boxes: approved?.parts.filter(part => part.kind === 'item').length,
+          };
+        }""", release["build"])
+        assert cache_upgrade == {"versionedConfig": True, "boxes": 16}, cache_upgrade
         assert page.evaluate(START, "prop") == [6, True]
         tiers = page.evaluate("""() => {
           const e = window.__kdcwEngine, u = e.ultraRenderer;
@@ -170,6 +186,15 @@ def main():
         editor.goto(f"{args.preview}/map-editor/", wait_until="domcontentloaded")
         editor.wait_for_function("document.querySelector('#status')?.dataset.error !== 'true' && document.querySelectorAll('select option').length > 8")
         editor.wait_for_function("!document.querySelector('#status')?.textContent?.includes('正在加载')")
+        editor.locator("#track").select_option("sky")
+        expect(editor.locator("#parts option")).to_have_count(34)
+        editor.locator("#reverse").check()
+        expect(editor.locator("#parts option")).to_have_count(42)
+        editor.once("dialog", lambda dialog: dialog.accept())
+        editor.locator("#blank-layout").click()
+        expect(editor.locator("#parts option")).to_have_count(0)
+        editor.locator("#undo").click()
+        expect(editor.locator("#parts option")).to_have_count(42)
         library = fresh.new_page()
         library.goto(f"{args.preview}/map-editor/models/", wait_until="domcontentloaded")
         library.wait_for_function("document.querySelector('#library-count')?.textContent?.trim().length > 0")

@@ -473,6 +473,9 @@ function refresh(save = false, record = true) {
   button('focus').disabled = !selection;
   button('export').disabled = !layout || !ground;
   button('trial-open').disabled = !layout || !ground;
+  const approvedFiles = loader.config?.tracks.find(entry => entry.id === layout?.trackId)?.placementLayouts;
+  button('load-approved').disabled = !ground || readOnly || !approvedFiles?.[layout?.reversed ? 'reverse' : 'forward'];
+  button('blank-layout').disabled = !ground || readOnly;
   byId('mirror-note').hidden = !readOnly;
   libraryButton.disabled = !ground;
   for (const { control } of commonModels) control.disabled = !ground || readOnly;
@@ -533,9 +536,9 @@ async function loadVariant(imported?: TrackPlacementLayout, returningFromLibrary
   };
   const saved = currentDraft(context);
   const legacy = readLegacyDrafts(context);
-  const next = trackPlacementView(imported ?? saved ?? (legacy.length === 1 ? legacy[0] : context), mirror.checked);
   const request = ++loadId;
-  const previousSelection = layout && sameDirection(layout, next) ? selectedId : undefined;
+  const mirrored = mirror.checked;
+  const previousSelection = layout && sameDirection(layout, context) ? selectedId : undefined;
   press = undefined;
   ground = undefined;
   updateStartPreview();
@@ -543,10 +546,16 @@ async function loadVariant(imported?: TrackPlacementLayout, returningFromLibrary
   if (startTool) startTool.disabled = true;
   button('export').disabled = true;
   button('trial-open').disabled = true;
+  button('load-approved').disabled = true;
+  button('blank-layout').disabled = true;
   libraryButton.disabled = true;
   for (const { control } of commonModels) control.disabled = true;
   message('正在加载赛道…');
   try {
+    const approved = !imported && !saved && !legacy.length
+      ? await loader.getApprovedTrackLayout(context.trackId, context.reversed) : undefined;
+    if (request !== loadId) return;
+    const next = trackPlacementView(imported ?? saved ?? (legacy.length === 1 ? legacy[0] : approved ?? context), mirrored);
     const loaded = await loader.loadTrack(next.trackId, progress => {
       if (request === loadId) message(`正在加载赛道 ${Math.round(progress * 100)}%`);
     }, next.mirrored, next.reversed, 'clean');
@@ -567,9 +576,11 @@ async function loadVariant(imported?: TrackPlacementLayout, returningFromLibrary
     selectedId = previousSelection;
     button('merge-legacy').hidden = legacy.length === 0;
     setTool('select');
-    message(imported ? '已导入草稿。可继续编辑并导出。' : '选择摆放工具，再点击赛道。');
+    message(imported ? '已载入草稿。可继续编辑并导出。' :
+      approved ? '已载入当前方向的正式布局。开始编辑后会保存为本机草稿。' :
+      saved ? '正在编辑本机草稿。可载入此方向的正式布局。' : '选择摆放工具，再点击赛道。');
     const history = historyFor(next);
-    history.present ??= canonicalTrackPlacement(saved ?? context);
+    history.present ??= canonicalTrackPlacement(saved ?? approved ?? context);
     if (returningFromLibrary) {
       history.present = canonicalTrackPlacement(next);
       inMemoryDrafts.set(draftKey(next), history.present);
@@ -1029,6 +1040,25 @@ function openDraft(draft: TrackPlacementLayout) {
   return loadVariant(draft);
 }
 
+button('load-approved').addEventListener('click', async () => {
+  if (!layout || !ground || layout.mirrored) return;
+  const view = layout;
+  try {
+    const approved = await loader.getApprovedTrackLayout(view.trackId, view.reversed);
+    if (!approved || layout !== view || !ground) return;
+    if ((view.parts.length || view.start) && !window.confirm('用正式布局替换当前草稿？可用撤回恢复。')) return;
+    await openDraft(approved);
+    message('已载入正式布局，可继续编辑。');
+  } catch {
+    message('无法读取正式布局，请联网后重试。', true);
+  }
+});
+button('blank-layout').addEventListener('click', () => {
+  if (!layout || !ground || layout.mirrored) return;
+  if ((layout.parts.length || layout.start) && !window.confirm('清空当前方向的摆件和自定义起点？可用撤回恢复。')) return;
+  void openDraft({ version: 2, trackId: layout.trackId, reversed: layout.reversed, mirrored: false, parts: [] });
+});
+
 replaceConflict.addEventListener('change', renderMerge);
 mergeDialog.addEventListener('close', () => {
   const merge = pendingMerge;
@@ -1151,7 +1181,7 @@ loader.init().then(() => {
     if (!section.tracks.length) continue;
     const group = document.createElement('optgroup');
     group.label = section.label;
-    group.append(...section.tracks.sort((a, b) => a.difficulty - b.difficulty).map(entry => new Option(entry.name, entry.id)));
+    group.append(...section.tracks.sort((a, b) => a.difficulty - b.difficulty).map(entry => new Option(entry.custom ? entry.name : `${entry.name}（${entry.edition === 'mk2' ? '二代' : '一代'}）`, entry.id)));
     trackSelect.append(group);
   }
   button('import').disabled = false;

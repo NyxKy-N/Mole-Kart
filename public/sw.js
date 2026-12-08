@@ -6,7 +6,7 @@ const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './assets/data/game_config.json?v=18',
+  './assets/data/game_config.json?v=track-data',
   './release-info.json',
   './assets/data/chapters.json?v=3',
   './assets/audio/manifest.json?v=4',

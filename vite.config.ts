@@ -4,14 +4,19 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import { readLayoutVersions } from './release-layout-versions';
 
+const layouts = readLayoutVersions();
+const config = readFileSync(new URL('./public/assets/data/game_config.json', import.meta.url));
+const trackDataVersion = createHash('sha256').update(config)
+  .update(JSON.stringify(layouts)).digest('hex').slice(0, 12);
+
 export default defineConfig({
+  define: { __TRACK_DATA_VERSION__: JSON.stringify(trackDataVersion) },
   base: './',
   plugins: [{
     name: 'kart-release-shell',
     apply: 'build',
     enforce: 'post',
     generateBundle(_, bundle) {
-      const layouts = readLayoutVersions();
       const startupFiles = new Set<string>();
       const entry = Object.values(bundle).find(
         (item): item is Extract<typeof item, { type: 'chunk' }> =>
@@ -50,7 +55,7 @@ export default defineConfig({
       const assets = [...startupFiles].sort();
       const source = readFileSync(new URL('./public/sw.js', import.meta.url), 'utf8');
       const notes = readFileSync(new URL('./release-notes.json', import.meta.url), 'utf8');
-      const version = createHash('sha256').update(source).update(JSON.stringify(assets)).update(JSON.stringify(layouts)).update(notes).digest('hex').slice(0, 12);
+      const version = createHash('sha256').update(source).update(JSON.stringify(assets)).update(trackDataVersion).update(notes).digest('hex').slice(0, 12);
       this.emitFile({
         type: 'asset', fileName: 'release-info.json',
         source: JSON.stringify({ build: version, layouts, notes: JSON.parse(notes) }),
@@ -58,7 +63,8 @@ export default defineConfig({
       this.emitFile({
         type: 'asset',
         fileName: 'sw.js',
-        source: source.replace('mole-kart-dual-build', `mole-kart-dual-${version}`)
+        source: source.replace('game_config.json?v=track-data', `game_config.json?v=${trackDataVersion}`)
+          .replace('mole-kart-dual-build', `mole-kart-dual-${version}`)
           .replace('const BUILD_ASSETS = [];', `const BUILD_ASSETS = ${JSON.stringify(assets.map(file => `./${file}`))};`),
       });
     },

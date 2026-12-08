@@ -1321,6 +1321,7 @@ export class ItemSystem {
             if (h.kind === 'banana') {
               k.triggerSpinout(1.1);
               if (k.isPlayer) void this.audio.playSfx(51002, 0.85);
+              this.vfx.spawnHitImpact(k.pos, 'banana');
               this.onEffect?.({
                 kind: 'hit_spinout',
                 kartId: k.id,
@@ -1333,6 +1334,7 @@ export class ItemSystem {
             } else {
               k.triggerSpinout(1.25);
               if (k.isPlayer) void this.audio.playSfx(52601, 0.85);
+              this.vfx.spawnHitImpact(k.pos, 'cheat_box');
               this.onEffect?.({
                 kind: 'hit_spinout',
                 kartId: k.id,
@@ -1343,7 +1345,7 @@ export class ItemSystem {
                 z: h.pos.z,
               });
             }
-            this.vfx.spawnExplosion(h.pos, h.kind === 'banana' ? 0xffd838 : 0xff5a1f);
+            this.vfx.spawnExplosion(h.pos, h.kind === 'banana' ? 0xffd838 : 0xff4538);
             remove = true;
             break;
           }
@@ -1474,7 +1476,9 @@ export class ItemSystem {
             this.creditHit(pr.ownerId, k, pr.kind === 'green' ? 'TORTOISE_GREEN' : 'TORTOISE_RED');
             k.triggerSpinout(1.25);
             if (k.isPlayer) void this.audio.playSfx(51202, 0.85);
-            this.vfx.spawnExplosion(pr.pos);
+            const hitColor = pr.kind === 'green' ? 0x44f06b : 0xff4526;
+            this.vfx.spawnHitImpact(k.pos, pr.kind === 'green' ? 'shell_green' : 'shell_red');
+            this.vfx.spawnExplosion(pr.pos, hitColor);
             this.onEffect?.({
               kind: 'hit_spinout',
               kartId: k.id,

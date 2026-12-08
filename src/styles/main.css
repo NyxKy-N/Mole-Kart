@@ -1140,13 +1140,21 @@ button:disabled {
 }
 
 .hud-countdown {
+  --cd-base-h: clamp(104px, 19vh, 156px);
+  --cd-vis-frac: 1;
+  --cd-cy-frac: 0.5;
+  --cd-height-mul: 1;
   position: absolute;
   left: 50%;
   top: 38%;
-  transform: translate(-50%, -50%);
-  width: clamp(130px, 20vw, 230px);
-  height: auto;
+  height: calc(var(--cd-base-h) * var(--cd-height-mul) / var(--cd-vis-frac));
+  width: auto;
+  max-width: 74vw;
+  object-fit: contain;
+  transform-origin: 50% calc(var(--cd-cy-frac) * 100%);
+  transform: translate(-50%, calc(var(--cd-cy-frac) * -100%));
   filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.65));
+  pointer-events: none;
 }
 .hud-countdown.cd-pop {
   animation: hud-cd-pop 0.36s cubic-bezier(0.22, 1.35, 0.42, 1);
@@ -1154,15 +1162,15 @@ button:disabled {
 @keyframes hud-cd-pop {
   0% {
     opacity: 0.25;
-    transform: translate(-50%, -50%) scale(1.42);
+    transform: translate(-50%, calc(var(--cd-cy-frac) * -100%)) scale(1.36);
   }
   58% {
     opacity: 1;
-    transform: translate(-50%, -50%) scale(0.95);
+    transform: translate(-50%, calc(var(--cd-cy-frac) * -100%)) scale(0.96);
   }
   100% {
     opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
+    transform: translate(-50%, calc(var(--cd-cy-frac) * -100%)) scale(1);
   }
 }
 .hud-finish-countdown {
@@ -1250,11 +1258,43 @@ button:disabled {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(circle at 26% 35%, rgba(26, 92, 32, 0.92) 0 14%, transparent 18%),
-    radial-gradient(circle at 68% 48%, rgba(36, 110, 40, 0.92) 0 18%, transparent 23%),
-    radial-gradient(circle at 46% 68%, rgba(22, 78, 28, 0.9) 0 16%, transparent 21%);
+    radial-gradient(ellipse 22% 20% at 22% 28%, rgba(16, 12, 34, 0.94) 0 68%, rgba(44, 24, 82, 0.65) 78%, transparent 100%),
+    radial-gradient(ellipse 24% 22% at 72% 36%, rgba(14, 10, 30, 0.95) 0 66%, rgba(42, 22, 78, 0.68) 78%, transparent 100%),
+    radial-gradient(ellipse 18% 16% at 44% 24%, rgba(20, 14, 42, 0.9) 0 62%, transparent 100%),
+    radial-gradient(ellipse 16% 18% at 26% 62%, rgba(18, 12, 36, 0.88) 0 58%, transparent 100%),
+    radial-gradient(ellipse 15% 20% at 76% 66%, rgba(18, 12, 36, 0.86) 0 58%, transparent 100%),
+    radial-gradient(circle 28px at 34% 45%, rgba(22, 14, 46, 0.88) 0 70%, transparent 100%),
+    radial-gradient(circle 22px at 61% 22%, rgba(26, 16, 52, 0.86) 0 70%, transparent 100%),
+    radial-gradient(circle 18px at 84% 48%, rgba(18, 12, 38, 0.85) 0 70%, transparent 100%);
   pointer-events: none;
   z-index: 6;
+  animation: hud-ink-splash 0.24s cubic-bezier(0.22, 1.35, 0.42, 1);
+}
+@keyframes hud-ink-splash {
+  0% { opacity: 0.2; transform: scale(1.14); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+.hud-hit-flash {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, transparent 48%, rgba(255, 84, 36, 0.88) 100%);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 29;
+}
+.hud-hit-flash[data-hit-kind='electric'] {
+  background: radial-gradient(ellipse at center, transparent 46%, rgba(110, 225, 255, 0.9) 78%, rgba(164, 110, 255, 0.92) 100%);
+}
+.hud-hit-flash[data-hit-kind='flat'] {
+  background: radial-gradient(ellipse at center, transparent 48%, rgba(255, 206, 86, 0.86) 100%);
+}
+.hud-hit-flash.active {
+  animation: hit-flash-anim 0.34s ease-out forwards;
+}
+@keyframes hit-flash-anim {
+  0% { opacity: 0.42; }
+  100% { opacity: 0; }
 }
 
 .hud-speed-lines {

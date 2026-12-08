@@ -603,6 +603,7 @@ export class GameEngine {
   public onLocalItemBoxPickup?: () => void;
   public onBanner?: (text: string, kind: 'rocket' | 'lap' | 'final') => void;
   public onLightningFlash?: () => void;
+  public onLocalHitFlash?: (kind: 'hit' | 'electric' | 'flat') => void;
   public onLocalBattleFeed?: (text: string, kind: 'hit' | 'overtake' | 'cup') => void;
   public onChapterFinish?: (res: ChapterCompletionResult) => void;
 
@@ -3021,17 +3022,42 @@ export class GameEngine {
       const attacker = this.karts.find(kart => kart.id === effect.attackerId);
       if (attacker) this.vfx?.spawnShockwave(attacker.pos);
       this.cameraCtrl.triggerShake(0.55, 0.45);
+      const localKart = this.getLocalKart();
+      if (localKart && effect.victimIds.includes(localKart.id)) {
+        this.onLocalHitFlash?.('hit');
+      }
       if (this.isOnlineHost && this.mp) {
         const atk = this.karts.find((k) => k.id === effect.attackerId);
         if (atk) this.mp.broadcastBattleFeed(`🌋 ${atk.nickname} 引发了地震石怪！`, 'hit');
       }
     } else if (effect.kind === 'hit_spinout' || effect.kind === 'hit_launch') {
+      const localKart = this.getLocalKart();
+      if (localKart && localKart.id === effect.kartId) {
+        this.onLocalHitFlash?.('hit');
+      }
       if (this.isOnlineHost && this.mp && this.battleFeedCooldown <= 0) {
         const victim = this.karts.find((k) => k.id === effect.kartId);
         if (victim) {
           this.battleFeedCooldown = 1.6;
           this.mp.broadcastBattleFeed(`💥 ${victim.nickname} 被道具击中！`, 'hit');
         }
+      }
+    } else if (effect.kind === 'hit_flat') {
+      const localKart = this.getLocalKart();
+      if (localKart && localKart.id === effect.kartId) {
+        this.onLocalHitFlash?.('flat');
+      }
+      const victim = this.karts.find((k) => k.id === effect.kartId);
+      if (victim) this.vfx?.spawnHitImpact(victim.pos, 'flat');
+    } else if (effect.kind === 'thunder_expired') {
+      const localKart = this.getLocalKart();
+      if (localKart && localKart.id === effect.kartId) {
+        this.onLocalHitFlash?.('electric');
+      }
+      const victim = this.karts.find((k) => k.id === effect.kartId);
+      if (victim) {
+        this.vfx?.spawnLightningBolt(victim.pos);
+        this.vfx?.spawnHitImpact(victim.pos, 'electric');
       }
     } else if (effect.kind === 'pickup_sfx' && effect.stage === 'done') {
       const localKart = this.getLocalKart();
@@ -3128,11 +3154,17 @@ export class GameEngine {
       }
 
       case 'thunder_expired': {
+        const k = this.karts.find((x) => x.id === effect.kartId);
+        if (k) {
+          this.vfx?.spawnLightningBolt(k.pos);
+          this.vfx?.spawnHitImpact(k.pos, 'electric');
+        }
         if (localKart?.id === effect.kartId) {
           const hadCloud = localKart.thunderCloudTimer > 0;
           localKart.thunderCloudTimer = 0;
           localKart.scaleSmallTimer = 4.5;
           localKart.triggerSpinout(1.0);
+          this.onLocalHitFlash?.('electric');
           if (hadCloud) void this.audio.playSfx(52901, 0.9);
         }
         break;
@@ -3179,6 +3211,7 @@ export class GameEngine {
           const v = this.karts.find((x) => x.id === vid);
           if (v && v.controlType === 'local') {
             v.triggerLaunch(1.2, 9.5);
+            this.onLocalHitFlash?.('hit');
           }
         }
         break;
@@ -3192,6 +3225,7 @@ export class GameEngine {
           } else {
             k.triggerSpinout(effect.duration);
           }
+          this.onLocalHitFlash?.('hit');
           void this.audio.playSfx(effect.sfxId, 0.85);
           this.cameraCtrl.triggerShake(0.35, 0.32);
         }
@@ -3200,6 +3234,7 @@ export class GameEngine {
           if (effect.soft) {
             this.vfx?.spawnStunSparks(pos);
           } else {
+            this.vfx?.spawnHitImpact(pos, effect.sfxId === 51002 ? 'banana' : effect.sfxId === 52601 ? 'cheat_box' : 'shell_red');
             this.vfx?.spawnExplosion(pos);
           }
           if (viewKart && (!k || k.id !== viewKart.id)) {
@@ -3211,8 +3246,10 @@ export class GameEngine {
 
       case 'hit_launch': {
         const k = this.karts.find((x) => x.id === effect.kartId);
+        if (k) this.vfx?.spawnHitImpact(k.pos, 'launch');
         if (k && k.controlType === 'local') {
           k.triggerLaunch(effect.duration, effect.vy);
+          this.onLocalHitFlash?.('hit');
           void this.audio.playSfx(effect.sfxId, 0.85);
           this.cameraCtrl.triggerShake(0.45, 0.4);
         }
@@ -3228,9 +3265,11 @@ export class GameEngine {
 
       case 'hit_flat': {
         const k = this.karts.find((x) => x.id === effect.kartId);
+        if (k) this.vfx?.spawnHitImpact(k.pos, 'flat');
         if (k && k.controlType === 'local') {
           k.scaleFlatTimer = effect.duration;
           k.forwardSpeed *= 0.4;
+          this.onLocalHitFlash?.('flat');
           void this.audio.playSfx(effect.sfxId, 0.85);
           this.cameraCtrl.triggerShake(0.35, 0.35);
         }

@@ -59,6 +59,21 @@ const BUTTON_LABELS: Record<TouchButtonId, string> = {
   'tc-lookback': '后视镜',
 };
 
+const COUNTDOWN_METRICS: Record<'mk1' | 'mk2', Record<0 | 1 | 2 | 3, { visHFrac: number; cyFrac: number; heightMul: number }>> = {
+  mk1: {
+    3: { visHFrac: 1.0, cyFrac: 0.4957, heightMul: 1.0 },
+    2: { visHFrac: 0.5893, cyFrac: 0.5893, heightMul: 1.0 },
+    1: { visHFrac: 0.8274, cyFrac: 0.5714, heightMul: 1.0 },
+    0: { visHFrac: 1.0, cyFrac: 0.497, heightMul: 1.05 },
+  },
+  mk2: {
+    3: { visHFrac: 0.9643, cyFrac: 0.4911, heightMul: 1.0 },
+    2: { visHFrac: 0.9588, cyFrac: 0.4941, heightMul: 1.0 },
+    1: { visHFrac: 0.9471, cyFrac: 0.4941, heightMul: 1.0 },
+    0: { visHFrac: 0.9792, cyFrac: 0.5026, heightMul: 1.05 },
+  },
+};
+
 const DEFAULT_TOUCH_LAYOUT: TouchLayoutConfig = {
   'tc-left': { x: 9, y: 82, scale: 1, opacity: 0.92 },
   'tc-right': { x: 20, y: 82, scale: 1, opacity: 0.92 },
@@ -382,6 +397,7 @@ export class UIManager {
     };
     this.engine.onBanner = (text, kind) => this.showHudBanner(text, kind);
     this.engine.onLightningFlash = () => this.triggerLightningFlash();
+    this.engine.onLocalHitFlash = (kind) => this.triggerHitFlash(kind);
     this.engine.onLocalBattleFeed = (text, kind) => this.pushBattleToast(text, kind);
 
     const unlockOnce = () => {
@@ -4187,6 +4203,27 @@ export class UIManager {
     }, dur);
   }
 
+  private lastHitFlash = -Infinity;
+
+  private triggerHitFlash(kind: 'hit' | 'electric' | 'flat'): void {
+    const el = document.getElementById('hud-hit-flash');
+    const now = performance.now();
+    if (!el || now - this.lastHitFlash < 280) return;
+    this.lastHitFlash = now;
+    el.dataset.hitKind = kind;
+    if (typeof el.animate === 'function') {
+      for (const anim of el.getAnimations?.() ?? []) anim.cancel();
+      el.animate([{ opacity: 0.42 }, { opacity: 0 }], {
+        duration: this.prefersReducedMotion ? 110 : 340,
+        easing: 'ease-out',
+        fill: 'forwards',
+      });
+    } else {
+      el.classList.remove('active');
+      requestAnimationFrame(() => el.classList.add('active'));
+    }
+  }
+
   private lastLightningFlash = -Infinity;
 
   private triggerLightningFlash(): void {
@@ -4596,6 +4633,14 @@ export class UIManager {
       const target = this.countdownIconPath(snap.countdownPhase, this.activeRaceEdition);
       if (this.lastCdTarget !== target) {
         this.lastCdTarget = target;
+        const spriteSet: 'mk1' | 'mk2' = !this.engine.isOnline && this.activeRaceEdition === 'mk1' ? 'mk1' : 'mk2';
+        const phaseKey = Math.max(0, Math.min(3, Math.round(snap.countdownPhase))) as 0 | 1 | 2 | 3;
+        const m = COUNTDOWN_METRICS[spriteSet][phaseKey];
+        cdImg.style.setProperty('--cd-vis-frac', String(m.visHFrac));
+        cdImg.style.setProperty('--cd-cy-frac', String(m.cyFrac));
+        cdImg.style.setProperty('--cd-height-mul', String(m.heightMul));
+        cdImg.dataset.cdPhase = String(phaseKey);
+        cdImg.dataset.cdTheme = spriteSet;
         cdImg.src = target;
         cdImg.classList.remove('cd-pop');
         void cdImg.offsetWidth;

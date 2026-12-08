@@ -1481,7 +1481,8 @@ export class KartEntity {
     if (this.scaleBigTimer > 0) {
       sx = sy = sz = 1.65;
     } else if (this.scaleFlatTimer > 0) {
-      sx = 1.35; sy = 0.28; sz = 1.25;
+      const thump = this.scaleFlatTimer > 2.75 ? Math.sin(((3.0 - this.scaleFlatTimer) / 0.25) * Math.PI) * 0.08 : 0;
+      sx = 1.35 + thump; sy = Math.max(0.22, 0.28 - thump * 0.5); sz = 1.25 + thump;
     } else if (this.scaleSmallTimer > 0) {
       sx = sy = sz = 0.62;
     }
@@ -1500,9 +1501,11 @@ export class KartEntity {
     this.lateralSlipVisual += (targetLatSlip - this.lateralSlipVisual) * (1 - Math.exp(-9 * dt));
     this.pitchVisual += (this.accelPitchTarget - this.pitchVisual) * (1 - Math.exp(-8 * dt));
 
-    // Chassis spinout / drift angle / lean
+    // Chassis spinout / launch tumble / drift angle / lean
     if (this.spinoutTimer > 0) {
       chassisGroup.rotation.y = wrapRad(chassisGroup.rotation.y + 14.0 * dt);
+    } else if (this.launchTimer > 0) {
+      chassisGroup.rotation.y = wrapRad(chassisGroup.rotation.y + 11.5 * dt);
     } else {
       const driftVisualAngle = this.driftBlend * 0.30 - this.lateralSlipVisual * 0.08;
       chassisGroup.rotation.y = wrapRad(
@@ -1510,10 +1513,12 @@ export class KartEntity {
       );
     }
     const targetRoll =
-      this.npcStunTimer > 0
-        ? Math.sin(this.spinoutTimer * 26) * 0.14
-        : (-this.steerVisual * 0.085 - this.driftBlend * 0.045 - this.lateralSlipVisual * 0.065) *
-          Math.min(1, Math.abs(this.forwardSpeed) / 20);
+      this.launchTimer > 0
+        ? Math.sin(this.launchTimer * 18) * 0.48
+        : this.npcStunTimer > 0
+          ? Math.sin(this.spinoutTimer * 26) * 0.14
+          : (-this.steerVisual * 0.085 - this.driftBlend * 0.045 - this.lateralSlipVisual * 0.065) *
+            Math.min(1, Math.abs(this.forwardSpeed) / 20);
     chassisGroup.rotation.z += (targetRoll - chassisGroup.rotation.z) * (1 - Math.exp(-10 * dt));
 
     if (this.clawFall) {
@@ -1521,6 +1526,8 @@ export class KartEntity {
     } else if (this.airTrickTimer > 0) {
       const p = 1 - Math.min(1, this.airTrickTimer / 0.55);
       chassisGroup.rotation.x = wrapRad(-p * Math.PI * 2);
+    } else if (this.launchTimer > 0) {
+      chassisGroup.rotation.x = wrapRad(chassisGroup.rotation.x - 10.5 * dt);
     } else {
       chassisGroup.rotation.x = wrapRad(
         chassisGroup.rotation.x + wrapRad(this.pitchVisual - chassisGroup.rotation.x) * (1 - Math.exp(-12 * dt)),

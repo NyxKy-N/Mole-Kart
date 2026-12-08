@@ -40,6 +40,9 @@ export class VfxSystem {
   private starHues: number[] = [];
   private wasRainbow: boolean[] = [];
   private prevThunderActive: boolean[] = [];
+  private prevFlatActive: boolean[] = [];
+  private prevLaunchActive: boolean[] = [];
+  private prevInkedActive: boolean[] = [];
   private activeRainbowMats: (AssembledKart['matColors'] | null)[] = [];
   private tireTrails: { active: boolean; left: THREE.Vector3; right: THREE.Vector3 }[] = [];
   private trailLeft = new THREE.Vector3();
@@ -144,6 +147,12 @@ export class VfxSystem {
     depthWrite: false,
   });
   private readonly inkBurst: THREE.MeshBasicMaterial;
+  private readonly inkDropMat = new THREE.MeshBasicMaterial({
+    color: 0x1a1030,
+    transparent: true,
+    opacity: 0.92,
+    depthWrite: false,
+  });
   private icePuffMat = new THREE.MeshBasicMaterial({
     color: 0xbfe9ff,
     transparent: true,
@@ -293,6 +302,9 @@ export class VfxSystem {
       this.starHues.push(i * 0.15);
       this.wasRainbow.push(false);
       this.prevThunderActive.push(false);
+      this.prevFlatActive.push(false);
+      this.prevLaunchActive.push(false);
+      this.prevInkedActive.push(false);
       this.activeRainbowMats.push(null);
       const cone = new THREE.Mesh(this.missileConeGeo, this.missileConeMat);
       cone.visible = false;
@@ -488,6 +500,107 @@ export class VfxSystem {
       impact.mesh.material.color.setHex(color);
       impact.mesh.material.opacity = 0.78;
       impact.mesh.visible = true;
+    }
+  }
+
+  public spawnHitImpact(
+    pos: THREE.Vector3,
+    style: 'banana' | 'shell_green' | 'shell_red' | 'cheat_box' | 'launch' | 'flat' | 'electric' | 'ink',
+  ): void {
+    if (this.cameraPosition.distanceToSquared(pos) > 90 ** 2) return;
+    const sparks = this.activePoolLimit >= 96 ? 12 : 6;
+    if (style === 'banana') {
+      this.spawnImpactRing(pos, 0xffe142, 1.2, 6.5);
+      for (let i = 0; i < sparks; i++) {
+        const a = (i / sparks) * Math.PI * 2;
+        const sp = 3.8 + (i % 3) * 1.4;
+        this.emitParticle(pos.x, pos.y + 0.55, pos.z, Math.cos(a) * sp, 3.2 + (i % 3) * 1.2, Math.sin(a) * sp,
+          0.42, 1.15, this.boostMat, -8.5, false, true);
+      }
+      for (let i = 0; this.terrainParticlesEnabled && i < 3; i++) {
+        this.emitParticle(pos.x + (Math.random() - 0.5) * 0.9, pos.y + 0.45, pos.z + (Math.random() - 0.5) * 0.9,
+          (Math.random() - 0.5) * 2.5, 1.6, (Math.random() - 0.5) * 2.5, 0.52, 1.65, this.driftSmoke);
+      }
+      return;
+    }
+    if (style === 'shell_green' || style === 'shell_red') {
+      const isGreen = style === 'shell_green';
+      this.spawnImpactRing(pos, isGreen ? 0x44f06b : 0xff4526, isGreen ? 1.3 : 1.4, isGreen ? 7.5 : 8.0);
+      const primary = isGreen ? this.greenShellGlow : this.boomMat;
+      for (let i = 0; i < sparks; i++) {
+        const a = (i / sparks) * Math.PI * 2;
+        const sp = 4.6 + Math.random() * 4.2;
+        this.emitParticle(pos.x, pos.y + 0.65, pos.z, Math.cos(a) * sp, 3.8 + Math.random() * 4.5, Math.sin(a) * sp,
+          0.42, 1.25, i % 3 === 0 ? this.boostMat : primary, -9.0, false, true);
+      }
+      if (this.terrainParticlesEnabled) {
+        for (let i = 0; i < 3; i++) {
+          this.emitParticle(pos.x + (Math.random() - 0.5) * 1.1, pos.y + 0.55, pos.z + (Math.random() - 0.5) * 1.1,
+            (Math.random() - 0.5) * 2.8, 1.8, (Math.random() - 0.5) * 2.8, 0.55, 1.85, this.driftSmoke);
+        }
+      }
+      return;
+    }
+    if (style === 'cheat_box') {
+      this.spawnImpactRing(pos, 0xff3864, 1.35, 7.5);
+      for (let i = 0; i < sparks; i++) {
+        const a = (i / sparks) * Math.PI * 2;
+        const sp = 4.2 + Math.random() * 4.0;
+        const flutter = i % 2 === 0;
+        this.emitParticle(pos.x, pos.y + 0.7, pos.z, Math.cos(a) * sp, 4.0 + Math.random() * 4.5, Math.sin(a) * sp,
+          0.48, 1.2, flutter ? this.confettiMats[i % this.confettiMats.length] : this.boomMat, -9.5, flutter, !flutter);
+      }
+      if (this.terrainParticlesEnabled) {
+        this.emitParticle(pos.x, pos.y + 0.6, pos.z, 0, 1.8, 0, 0.55, 2.0, this.driftSmoke);
+      }
+      return;
+    }
+    if (style === 'launch') {
+      this.spawnImpactRing(pos, 0xff7b1c, 1.6, 9.5);
+      for (let i = 0; i < sparks; i++) {
+        const a = (i / sparks) * Math.PI * 2;
+        const sp = 4.0 + Math.random() * 5.2;
+        this.emitParticle(pos.x, pos.y + 0.85, pos.z, Math.cos(a) * sp, 5.5 + Math.random() * 5.0, Math.sin(a) * sp,
+          0.48, 1.35, i % 2 === 0 ? this.orangeMat : this.boostMat, -9.0, false, true);
+      }
+      if (this.terrainParticlesEnabled) {
+        for (let i = 0; i < 4; i++) {
+          this.emitParticle(pos.x + (Math.random() - 0.5) * 1.4, pos.y + 0.7, pos.z + (Math.random() - 0.5) * 1.4,
+            (Math.random() - 0.5) * 2.5, 3.0 + Math.random() * 2.0, (Math.random() - 0.5) * 2.5,
+            0.78, 2.35, this.volcanoSmoke[2]);
+        }
+      }
+      return;
+    }
+    if (style === 'flat') {
+      this.spawnImpactRing(pos, 0xe8d4a0, 1.6, 8.5);
+      for (let i = 0; i < sparks; i++) {
+        const a = (i / sparks) * Math.PI * 2;
+        const sp = 3.8 + (i % 3) * 1.5;
+        this.emitParticle(pos.x + Math.cos(a) * 0.7, pos.y + 0.25, pos.z + Math.sin(a) * 0.7,
+          Math.cos(a) * sp, 1.3 + (i % 2) * 0.9, Math.sin(a) * sp,
+          0.52, 1.45, i % 3 === 0 ? this.boostMat : this.driftDirt, -4.5);
+      }
+      return;
+    }
+    if (style === 'electric') {
+      this.spawnImpactRing(pos, 0x7beeff, 1.2, 6.5);
+      for (let i = 0; i < sparks; i++) {
+        const a = (i / sparks) * Math.PI * 2;
+        const sp = 4.2 + Math.random() * 4.5;
+        this.emitParticle(pos.x, pos.y + 0.65, pos.z, Math.cos(a) * sp, 3.2 + Math.random() * 4.0, Math.sin(a) * sp,
+          0.32, 1.05, i % 2 === 0 ? this.blueMat : this.windMat, -7.5, false, true);
+      }
+      return;
+    }
+    // Ink burst
+    this.spawnImpactRing(pos, 0x2c1654, 1.1, 5.5);
+    for (let i = 0; i < sparks; i++) {
+      const a = (i / sparks) * Math.PI * 2;
+      const sp = 2.6 + Math.random() * 3.4;
+      this.emitParticle(pos.x + Math.cos(a) * 0.4, pos.y + 0.9, pos.z + Math.sin(a) * 0.4,
+        Math.cos(a) * sp, 3.2 + Math.random() * 2.8, Math.sin(a) * sp,
+        0.55, i % 3 === 0 ? 1.55 : 1.05, i % 3 === 0 ? this.inkBurst : this.inkDropMat, i % 3 === 0 ? 0 : -11.0);
     }
   }
 
@@ -1034,13 +1147,98 @@ export class VfxSystem {
         }
       }
 
-      // 5) Jump-Pad Air Trick 360° Flip
+      // 5) Jump-Pad Air Trick 360° Flip (rotations are driven by KartPhysics.updateVisual)
       const airTrickTimer = (k as { airTrickTimer?: number }).airTrickTimer ?? 0;
       if (airTrickTimer > 0) {
         const progress = 1 - Math.min(1, airTrickTimer / 0.55);
         v.chassisGroup.rotation.x = -progress * Math.PI * 2;
-      } else if (v.chassisGroup.rotation.x !== 0) {
-        v.chassisGroup.rotation.x = 0;
+      }
+
+      // 5b) Victim-side Hit State Transitions & Ongoing VFX (Squash, Launch Smoke, Spinout Dust, Shock Arcs, Ink Drips)
+      const isFlat = k.scaleFlatTimer > 0;
+      if (!this.prevFlatActive[i] && isFlat) {
+        this.spawnHitImpact(k.renderPos, 'flat');
+      }
+      this.prevFlatActive[i] = isFlat;
+
+      const isLaunched = k.launchTimer > 0;
+      if (!this.prevLaunchActive[i] && isLaunched) {
+        this.spawnHitImpact(k.renderPos, 'launch');
+      }
+      this.prevLaunchActive[i] = isLaunched;
+      if (near && isLaunched && Math.random() < 1 - Math.exp(-16 * dt)) {
+        this.emitParticle(
+          k.renderPos.x + (Math.random() - 0.5) * 0.7,
+          k.renderPos.y + 0.55,
+          k.renderPos.z + (Math.random() - 0.5) * 0.7,
+          (Math.random() - 0.5) * 1.8,
+          1.4 + Math.random() * 1.6,
+          (Math.random() - 0.5) * 1.8,
+          0.62,
+          1.65,
+          Math.random() < 0.25 ? this.orangeMat : this.volcanoSmoke[2],
+        );
+      }
+
+      if (near && k.spinoutTimer > 0 && k.grounded && Math.random() < 1 - Math.exp(-12 * dt)) {
+        const side = Math.random() * Math.PI * 2;
+        const isStar = Math.random() < 0.35;
+        this.emitParticle(
+          k.renderPos.x + Math.cos(side) * 0.75,
+          k.renderPos.y + (isStar ? 1.15 : 0.2),
+          k.renderPos.z + Math.sin(side) * 0.75,
+          Math.cos(side) * 2.2,
+          isStar ? 2.4 : 0.85,
+          Math.sin(side) * 2.2,
+          isStar ? 0.34 : 0.46,
+          isStar ? 0.95 : 1.15,
+          isStar ? this.boostMat : this.driftSmoke,
+          isStar ? -6 : 0,
+          false,
+          isStar,
+        );
+      }
+
+      if (near && k.scaleSmallTimer > 0) {
+        const shockRate = k.scaleSmallTimer > 2.5 ? 15 : 6;
+        if (Math.random() < 1 - Math.exp(-shockRate * dt)) {
+          const ang = Math.random() * Math.PI * 2;
+          this.emitParticle(
+            k.renderPos.x + Math.cos(ang) * 0.55,
+            k.renderPos.y + 0.55 + Math.random() * 0.45,
+            k.renderPos.z + Math.sin(ang) * 0.55,
+            Math.cos(ang) * 3.6,
+            2.2 + Math.random() * 2.4,
+            Math.sin(ang) * 3.6,
+            0.22,
+            0.85,
+            Math.random() < 0.5 ? this.blueMat : this.windMat,
+            -4,
+            false,
+            true,
+          );
+        }
+      }
+
+      const isInked = k.inkedTimer > 0;
+      if (!this.prevInkedActive[i] && isInked) {
+        this.spawnHitImpact(k.renderPos, 'ink');
+      }
+      this.prevInkedActive[i] = isInked;
+      if (near && isInked && Math.random() < 1 - Math.exp(-9 * dt)) {
+        const ang = Math.random() * Math.PI * 2;
+        this.emitParticle(
+          k.renderPos.x + Math.cos(ang) * 0.65,
+          k.renderPos.y + 1.15 + Math.random() * 0.45,
+          k.renderPos.z + Math.sin(ang) * 0.65,
+          (Math.random() - 0.5) * 1.4,
+          0.6 + Math.random() * 0.8,
+          (Math.random() - 0.5) * 1.4,
+          0.42,
+          0.85,
+          this.inkDropMat,
+          -10,
+        );
       }
 
       // 6) Orbiting Dizzy Stars on Spinout / NPC Stun
@@ -1283,6 +1481,9 @@ export class VfxSystem {
     }
     for (let i = 0; i < this.prevThunderActive.length; i++) {
       this.prevThunderActive[i] = false;
+      this.prevFlatActive[i] = false;
+      this.prevLaunchActive[i] = false;
+      this.prevInkedActive[i] = false;
     }
     for (let i = 0; i < this.particles.length; i++) {
       const p = this.particles[i];
@@ -1373,6 +1574,7 @@ export class VfxSystem {
     this.boostMat.dispose();
     this.boomMat.dispose();
     this.greenShellGlow.dispose();
+    this.inkDropMat.dispose();
     this.volcanoAshMat.dispose();
     this.icePuffMat.dispose();
     this.windMat.dispose();

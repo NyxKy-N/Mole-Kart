@@ -579,10 +579,11 @@ export function configureSkySmileyBalls(
   visual: THREE.Group,
   collision: THREE.Group,
   reversed: boolean,
+  addApproach: boolean,
 ): void {
   const mirrorX = visual.scale.x < 0 ? -1 : 1;
   const roadY = trackRoadSampler(collision);
-  const balls: Array<{ ctr: THREE.Vector3; radius: number; topY: number }> = [];
+  const balls: NonNullable<ReturnType<typeof fitSkyBalloonDome>>[] = [];
   visual.updateMatrixWorld(true);
   visual.traverse((obj) => {
     const mesh = obj as THREE.Mesh;
@@ -593,7 +594,7 @@ export function configureSkySmileyBalls(
     const fitted = fitSkyBalloonDome(mesh);
     if (!fitted) return;
     if (balls.some((b) => Math.hypot(b.ctr.x - fitted.ctr.x, b.ctr.z - fitted.ctr.z) < 4)) return;
-    balls.push({ ctr: fitted.ctr, radius: fitted.radius, topY: fitted.topY });
+    balls.push(fitted);
   });
   if (balls.length < 2) return;
 
@@ -603,6 +604,20 @@ export function configureSkySmileyBalls(
     if (/^road__sphere01(?:_\d+)?$/i.test(obj.name)) flatBallMeshes.push(obj);
   });
   for (const obj of flatBallMeshes) obj.removeFromParent();
+
+  // The climbable crown is available to the editor's road sampler and guided landings.
+  // The physics trigger below still handles the full side and basket pushout.
+  const worldToCollision = collision.matrixWorld.clone().invert();
+  const capMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+  for (const [index, ball] of balls.entries()) {
+    const cap = new THREE.SphereGeometry(ball.radius, 32, 12, 0, Math.PI * 2, 0, Math.PI * 0.31);
+    cap.translate(ball.ctr.x, ball.ctr.y, ball.ctr.z).applyMatrix4(worldToCollision);
+    const surface = new THREE.Mesh(cap, capMaterial);
+    surface.name = `road__sky_balloon_cap_${index}`;
+    surface.visible = false;
+    collision.add(surface);
+  }
+  collision.updateMatrixWorld(true);
 
   // Sort balls from southern entrance (higher z) to northern cliff exit (lower z)
   balls.sort((a, b) => b.ctr.z - a.ctr.z);
@@ -639,7 +654,13 @@ export function configureSkySmileyBalls(
     };
   };
 
-  if (!reversed) {
+  if (!addApproach) {
+    // Drafts own their takeoff ramps. The balloons remain part of the track itself.
+    meta.bouncePads.push(
+      makeBallTrigger(southBall, reversed ? southDeck : northLanding, reversed ? 44 : 42),
+      makeBallTrigger(northBall, reversed ? southLanding : northDeck, 42),
+    );
+  } else if (!reversed) {
     // South cliff edge -> South Smiley crown -> North Smiley crown -> North Upper Cliff
     const takeoffPos = new THREE.Vector3(124.5 * mirrorX, southDeckY, -69.5);
     takeoffPos.y = roadY(takeoffPos, 8) ?? southDeckY;

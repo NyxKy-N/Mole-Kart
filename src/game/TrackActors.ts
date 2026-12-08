@@ -399,6 +399,7 @@ const TOLLGATE_TRIGGER_DIST_SQ = 12 * 12;
 
 export class TrackActors {
   private creatures: BoundCreature[] = [];
+  readonly dragonMouths: THREE.Object3D[] = [];
   private tollgates: TollgateArm[] = [];
   private claws: FactoryClaw[] = [];
   private scenery: AnimatedScenery[] = [];
@@ -434,6 +435,9 @@ export class TrackActors {
     for (const [index, npc] of (this.meta.stunNpcs ?? []).entries()) {
       const node = this.visualScene.getObjectByName(`track-creature-${index}`);
       if (!node) continue;
+      if (npc.kind === 'pterosaur') {
+        this.dragonMouths.push(node.getObjectByName('Bip01_Head') ?? node.getObjectByName('Bip01 Head') ?? node);
+      }
 
       const clips = (node.userData.clips as THREE.AnimationClip[] | undefined) ?? [];
       const animRoot = (node.userData.animRoot as THREE.Object3D | undefined) ?? node;

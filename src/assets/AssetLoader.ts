@@ -890,6 +890,7 @@ export class AssetLoader {
     const baseKey = baseTrackKey(meta.id);
     const animatedMats: AnimatedUvMat[] = [];
     const mushroomPads = baseKey === 'mogu' ? meta.bouncePads : undefined;
+    const defaultDragon = baseKey === 'sky' ? meta.stunNpcs?.find(npc => npc.kind === 'pterosaur') : undefined;
     if (placements) stripLegacyTrackParts(meta, visGltf.scene, colGltf.scene);
     else {
       installSolidAlignedRamps(meta, visGltf.scene, colGltf.scene);
@@ -909,7 +910,7 @@ export class AssetLoader {
       alignFlatBoostPads(meta, visGltf.scene);
       if (reversed && baseKey === 'sky') placeSkyReverseLaunches(meta, visGltf.scene, colGltf.scene);
       else if (reversed) placeReversePads(meta, visGltf.scene, colGltf.scene);
-      if (baseKey === 'sky') configureSkySmileyBalls(meta, visGltf.scene, colGltf.scene, reversed);
+      if (baseKey === 'sky') configureSkySmileyBalls(meta, visGltf.scene, colGltf.scene, reversed, true);
       if (reversed && baseKey === 'mogu') placeMushroomReverseLaunches(meta, visGltf.scene, colGltf.scene);
       if (baseKey === 'volcano') paintVolcanoStrips(meta, visGltf.scene, colGltf.scene, reversed);
       else if (reversed && baseKey !== 'sky') alignFlatBoostPads(meta, visGltf.scene);
@@ -918,6 +919,7 @@ export class AssetLoader {
       if (reversed) settleReversePads(meta, visGltf.scene, colGltf.scene);
       installLaunchBeacons(meta, visGltf.scene, colGltf.scene);
     }
+    if (baseKey === 'sky' && placements) configureSkySmileyBalls(meta, visGltf.scene, colGltf.scene, reversed, false);
     if (placements && placements !== 'clean') {
       await applyTrackPlacementLayout(trackPlacementView(placements, mirrored), meta, visGltf.scene, colGltf.scene,
         asset => this.loadPlacementModel(asset));
@@ -925,7 +927,10 @@ export class AssetLoader {
         configureCourseJumps(meta, visGltf.scene, colGltf.scene, reversed);
       }
     }
-    if (placements !== 'clean') await installTrackCreatures(meta, visGltf.scene, colGltf.scene, url => this.loadGLTF(url));
+    if (defaultDragon && !meta.stunNpcs?.some(npc => npc.kind === 'pterosaur')) {
+      (meta.stunNpcs ??= []).push(defaultDragon);
+    }
+    if (placements !== 'clean' || defaultDragon) await installTrackCreatures(meta, visGltf.scene, colGltf.scene, url => this.loadGLTF(url));
 
     const seenMaps = new Set<THREE.Texture>();
     const convertedMatCache = new Map<string, THREE.MeshBasicMaterial>();

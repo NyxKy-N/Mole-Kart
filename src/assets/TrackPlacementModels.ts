@@ -9,7 +9,7 @@ import { PROP_LABELS, type GameConfig } from '../types';
 
 const creatureNames: Record<string, string> = {
   bear: '北极熊', cow: '奶牛', dog: '恶犬', ghost: '幽灵', horse: '马', mole: '地鼠',
-  octopus: '章鱼', pirate: '海盗', plant: '植物怪', pterosaur: '翼龙', qiqi: '蘑菇精灵',
+  octopus: '章鱼', pirate: '海盗', plant: '植物怪', pterosaur: '吐火翼龙', qiqi: '蘑菇精灵',
   remains_monster: '遗迹巨兽', robber: '强盗', robot: '机器人', rock: '石头怪',
   seal: '海豹', shark: '鲨鱼', stone_man: '石像',
 };

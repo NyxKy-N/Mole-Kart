@@ -46,7 +46,7 @@ type Field = 'yaw' | 'scale' | keyof typeof PLACEMENT_LIMITS | keyof typeof MODE
 const limits = { ...PLACEMENT_LIMITS, ...MODEL_TRANSFORM_LIMITS, ...BOOST_LIMITS, yaw: [0, 360], scale: MODEL_SCALE_LIMITS };
 const fieldLimits = (field: Field) => limits[field];
 const commonModels = ['scenery/farm-tree', 'scenery/cavern-boulder', 'scenery/wooden-crate',
-  'scenery/wooden-barrel', 'track-actors/cow', 'track-actors/horse'].map(asset => {
+  'scenery/wooden-barrel', 'track-actors/cow', 'track-actors/horse', 'track-actors/pterosaur'].map(asset => {
   const control = document.createElement('button');
   control.type = 'button';
   control.textContent = placementModelName(asset);
@@ -367,6 +367,12 @@ function refresh(save = false, record = true) {
   selectedBlocker = undefined;
   unavailable.clear();
   const allParts = layout?.parts ?? [];
+  const hasPlacedDragon = allParts.some(part => part.asset === 'track-actors/pterosaur');
+  track?.meta.stunNpcs?.forEach((npc, index) => {
+    if (npc.kind !== 'pterosaur') return;
+    const defaultDragon = track?.visualScene.getObjectByName(`track-creature-${index}`);
+    if (defaultDragon) defaultDragon.visible = !hasPlacedDragon;
+  });
   const list = allParts.filter(part => itemPreview.checked || part.kind !== 'item');
   const readOnly = Boolean(layout?.mirrored);
   let flightSummary: string | undefined;

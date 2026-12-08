@@ -84,6 +84,40 @@ async_matrix = r"""async () => {
     }
   }
 
+  for (const [id, reversed, mirrored] of [['sky', false, false], ['sky', true, true], ['mk1_sky', false, false]]) {
+    await engine.startRace(tracks.find(track => track.id === id), driver, 'timing', undefined, 1, 'normal', {
+      reverseTrack: reversed, mirrorTrack: mirrored,
+      draftTrial: { layout: { version: 2, trackId: id, reversed, mirrored: false, parts: [] } },
+    });
+    engine.setPaused(true);
+    const kart = engine.getLocalKart(), collision = engine.collision;
+    const balls = engine.activeTrack.meta.bouncePads.filter(pad => pad.sphereRadius);
+    const scenario = { id, reversed, mirrored };
+    if (engine.trackActors.dragonMouths.length !== 1 || !/head/i.test(engine.trackActors.dragonMouths[0].name)) {
+      failure.push({ ...scenario, issue: 'Expected one dragon with a head joint in the draft trial' });
+    }
+    if (id === 'sky' && balls.length !== 2) {
+      failure.push({ ...scenario, issue: 'Expected both balloons in the draft trial' });
+    }
+    for (const { pos: [x, y, z], sphereRadius: radius } of balls) {
+      const crown = collision.raycastRoadColumn(x, z, y + radius);
+      const side = new Vector3(x + radius - 0.1, y, z);
+      const inbound = new Vector3(-12, 0, 0);
+      if (!crown.hit || Math.abs(crown.y - (y + radius)) > 0.2 ||
+          !collision.resolveSphereBouncePushout(side, inbound) || inbound.x <= 0) {
+        failure.push({ ...scenario, issue: 'Balloon crown or side collision missing', x, z });
+      }
+      kart.reset(new Vector3(x, y + radius + 2, z), new Vector3(0, 0, -1));
+      kart.grounded = false;
+      kart.vel.y = -22;
+      const input = { throttle: 0, steer: 0, drift: false, useItem: false };
+      for (let frame = 0; frame < 18 && kart.vel.y <= 0; frame++) {
+        kart.update(dt, input, collision, engine.graph, 10, 1, engine.audio, true);
+      }
+      if (kart.vel.y < 15) failure.push({ ...scenario, issue: 'Balloon crown did not bounce the kart', x, z });
+    }
+  }
+
   for (const id of ['sky', 'factory', 'farm', 'pirate_ship']) {
     for (const mirror of [false, true]) {
       for (const difficulty of ['easy', 'normal', 'hard', 'master']) {

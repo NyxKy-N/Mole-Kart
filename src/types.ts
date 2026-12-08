@@ -740,6 +740,8 @@ export type NetItemEffectEvent =
   | { kind: 'driver_throw'; kartId: number; forward: boolean }
   | { kind: 'volcano_launch'; clock: number; from: [number, number, number]; to: [number, number, number]; duration: number }
   | { kind: 'volcano_impact'; at: [number, number, number] }
+  | { kind: 'dragon_fire_launch'; clock: number; from: [number, number, number]; direction: [number, number, number]; duration: number }
+  | { kind: 'dragon_fire_impact'; at: [number, number, number] }
   | { kind: 'kart_bump'; kartId: number; vx: number; vz: number; dx: number; dz: number }
   | { kind: 'pickup_sfx'; kartId: number; stage: 'roll' | 'done' }
   | { kind: 'boost'; kartId: number; duration: number; speedBonus: number; sfxId: number; goldenSec?: number; autopilotSec?: number; invincibleSec?: number; bigSec?: number }

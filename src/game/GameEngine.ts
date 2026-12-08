@@ -60,6 +60,7 @@ import { applyCarAccessories, KartEntity, resolveKartCollisions, type KartInput 
 import { RaceGraph } from './RaceGraph';
 import { TrackActors } from './TrackActors';
 import { VolcanoEruption } from './VolcanoEruption';
+import { DragonFire } from './DragonFire';
 import { PirateCannons } from './PirateCannons';
 import { TrackCollision } from './TrackCollision';
 import { addPracticeJumpMarkers, getPracticeStops, resolvePracticeCheckpoint, stagedApproach, type PracticeCheckpoint, type PracticeStop } from './PracticeTrackTools';
@@ -495,6 +496,7 @@ export class GameEngine {
   private lastSavedNewRecord = false;
   private volcanoClock = 0;
   private volcanoEruption: VolcanoEruption | null = null;
+  private dragonFire: DragonFire | null = null;
   private trackAmbientAudio: TrackAmbientAudio | null = null;
   private trackSurfaceAudio: TrackSurfaceAudio | null = null;
   private drivingFeedback = new DrivingFeedback();
@@ -1555,6 +1557,13 @@ export class GameEngine {
     walk(visualScene, false);
   }
 
+  private initTrackActors(loaded: LoadedTrack, collision: TrackCollision, graph: RaceGraph): void {
+    this.trackActors = new TrackActors(loaded.visualScene, loaded.meta, collision, graph);
+    if (this.trackActors.dragonMouths.length) {
+      this.dragonFire = new DragonFire(this.scene, this.trackActors.dragonMouths, collision);
+    }
+  }
+
   private initVolcanoTraps(visualScene: THREE.Group): void {
     this.volcanoEruption?.dispose();
     this.volcanoEruption = null;
@@ -1946,7 +1955,7 @@ export class GameEngine {
       this.setupAiCourseLaunches();
       this.collision = new TrackCollision(loaded.collisionScene, loaded.meta, this.graph);
       this.landingGuide = new LandingGuide(this.scene, loaded.meta, this.graph, this.collision);
-      this.trackActors = new TrackActors(loaded.visualScene, loaded.meta, this.collision, this.graph);
+      this.initTrackActors(loaded, this.collision, this.graph);
       this.initIceCrushers(loaded);
       if (!trial) this.initVolcanoTraps(loaded.visualScene);
       this.freezeStaticTrackMatrices(loaded.visualScene);
@@ -2169,7 +2178,7 @@ export class GameEngine {
       this.setupAiCourseLaunches();
       this.collision = new TrackCollision(loaded.collisionScene, loaded.meta, this.graph);
       this.landingGuide = new LandingGuide(this.scene, loaded.meta, this.graph, this.collision);
-      this.trackActors = new TrackActors(loaded.visualScene, loaded.meta, this.collision, this.graph);
+      this.initTrackActors(loaded, this.collision, this.graph);
       this.initIceCrushers(loaded);
       this.initVolcanoTraps(loaded.visualScene);
       this.freezeStaticTrackMatrices(loaded.visualScene);
@@ -2395,7 +2404,7 @@ export class GameEngine {
       this.setupAiCourseLaunches();
       this.collision = new TrackCollision(loaded.collisionScene, loaded.meta, this.graph);
       this.landingGuide = new LandingGuide(this.scene, loaded.meta, this.graph, this.collision);
-      this.trackActors = new TrackActors(loaded.visualScene, loaded.meta, this.collision, this.graph);
+      this.initTrackActors(loaded, this.collision, this.graph);
       this.initIceCrushers(loaded);
       this.initVolcanoTraps(loaded.visualScene);
       this.freezeStaticTrackMatrices(loaded.visualScene);
@@ -2584,7 +2593,7 @@ export class GameEngine {
       this.setupAiCourseLaunches();
       this.collision = new TrackCollision(loaded.collisionScene, loaded.meta, this.graph);
       this.landingGuide = new LandingGuide(this.scene, loaded.meta, this.graph, this.collision);
-      this.trackActors = new TrackActors(loaded.visualScene, loaded.meta, this.collision, this.graph);
+      this.initTrackActors(loaded, this.collision, this.graph);
       this.initIceCrushers(loaded);
       this.initVolcanoTraps(loaded.visualScene);
       this.freezeStaticTrackMatrices(loaded.visualScene);
@@ -3120,6 +3129,11 @@ export class GameEngine {
         this.karts.find(kart => kart.id === effect.kartId)?.visual.driverAnimator.throwItem(effect.forward);
         break;
 
+      case 'dragon_fire_launch':
+      case 'dragon_fire_impact':
+        this.dragonFire?.receive(effect, this.volcanoClock, this.vfx);
+        break;
+
       case 'volcano_launch':
       case 'volcano_impact':
         this.volcanoEruption?.receive(effect, this.vfx);
@@ -3381,6 +3395,7 @@ export class GameEngine {
       ai.reset();
     }
     this.trackActors?.reset();
+    this.dragonFire?.reset();
     this.funMaker?.reset(this.karts);
     this.itemSystem?.reset();
     this.vfx?.reset(this.karts);
@@ -3493,6 +3508,8 @@ export class GameEngine {
     this.karts = [];
     this.aiControllers.clear();
 
+    this.dragonFire?.dispose();
+    this.dragonFire = null;
     this.trackActors?.dispose();
     this.trackActors = null;
 
@@ -3981,6 +3998,10 @@ export class GameEngine {
         const fixedDt = 1 / 60;
         this.physicsAccum += rawDt;
         const authoritative = !this.isOnline || this.isOnlineHost;
+        this.dragonFire?.update(this.volcanoClock, rawDt, canMove && !this.isFinished,
+          authoritative, this.karts, this.vfx,
+          effect => this.mp?.broadcastItemEffect(effect),
+          kart => this.applyTrackStun(kart, 1.05, 51002));
         this.volcanoEruption?.update(this.volcanoClock, this.raceElapsed, canMove && !this.isFinished,
           authoritative, this.karts, trapCameraTarget, this.vfx,
           effect => { this.playEruptionCue(effect); this.mp?.broadcastItemEffect(effect); },

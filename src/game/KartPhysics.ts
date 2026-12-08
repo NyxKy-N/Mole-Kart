@@ -726,6 +726,10 @@ export class KartEntity {
         this.vel.z *= 0.2;
         this.forwardSpeed *= 0.2;
         this.triggerSpinout(0.65);
+      } else if (progress < 1 && collision.resolveSphereBouncePushout(this.pos, this.vel, 0.7)) {
+        const contactLift = this.vel.y;
+        this.interruptRampFlight();
+        this.vel.y = contactLift;
       } else if (progress === 1) {
         this.guidedJump = undefined;
         const road = collision.raycastRoadColumn(this.pos.x, this.pos.z, this.pos.y, this.scratchGroundHit);

@@ -39,7 +39,12 @@
         <span class="sig-prefix">By</span>
         <span class="sig-name">NyxKy</span>
       </div>
-      <button id="btn-fs-title" class="btn-mole-pill btn-fs title-fs-btn" type="button">全屏</button>
+      <div class="title-tools" role="group" aria-label="游戏工具">
+        <button id="btn-open-settings-title" class="btn-mole-pill" type="button">设置</button>
+        <button id="btn-title-help" class="btn-mole-pill" type="button">操作说明</button>
+        <button id="btn-release-info" class="btn-mole-pill" type="button">版本与更新</button>
+        <button id="btn-fs-title" class="btn-mole-pill btn-fs" type="button">全屏</button>
+      </div>
       <div class="title-content">
         <div id="edition-switcher" class="edition-switcher" role="group" aria-label="选择游戏版本">
           <button id="btn-edition-mk1" class="edition-pill-btn" data-edition="mk1" type="button" aria-pressed="false">
@@ -52,8 +57,7 @@
         <div class="title-hero-slot">
           <img id="title-hero-img" class="title-hero" src="assets/ui/mk2/logo_evo.png" alt="摩尔卡丁车" />
         </div>
-        <p id="title-subtitle-text" class="title-subtitle">进化版3D竞速 · 5槽位改装配件 · 70关进化剧情 · P2P联机</p>
-        <div class="title-actions">
+        <div class="title-actions" id="title-mode-actions">
           <button id="btn-mode-prop" class="mode-tile" type="button" aria-label="道具竞速赛">
             <span class="mode-tile-art">
               <img class="tile-normal" src="assets/ui/metal-v1/item-empty.png" alt="" />
@@ -68,33 +72,31 @@
             <span class="mode-tile-footer">计时赛</span>
           </button>
 
-          <button id="btn-open-settings-title" class="mode-tile" type="button" aria-label="游戏设置">
+          <button id="btn-open-chapters-title" class="mode-tile" type="button">
             <span class="mode-tile-art">
-              <img class="tile-normal" src="assets/ui/metal-v1/settings.png" alt="" />
+              <img class="tile-normal" src="assets/ui/metal-v1/trophy.png" alt="" />
             </span>
-            <span class="mode-tile-footer">设置</span>
+            <span class="mode-tile-footer">进化剧情</span>
           </button>
         </div>
         <button id="btn-mode-online" class="online-portal-btn" type="button" aria-label="在线联机">
           <strong>在线联机</strong>
-          <small>独立 P2P 跨版本对战 · 创建房间或输入房间码加入</small>
+          <small>创建房间，或加入好友的比赛</small>
         </button>
-        <div class="title-extra-actions">
-          <button id="btn-mode-race" class="btn-mole-pill" type="button">普通竞速</button>
+        <div class="title-extra-actions" id="title-secondary-actions">
+          <button id="btn-mode-race" class="btn-mole-pill" type="button">
+            <span class="mode-tile-art"><img class="tile-normal" src="assets/ui/metal-v1/flag.png" alt="" /></span>
+            <span class="mode-tile-footer">普通竞速</span>
+          </button>
           <button id="btn-mode-practice" class="btn-mole-pill" type="button">自由练习</button>
-          <button id="btn-open-chapters-title" class="btn-mole-pill btn-mole-pill-evo" type="button">进化剧情</button>
           <button id="btn-open-records-title" class="btn-mole-pill" type="button">赛道纪录</button>
           <button id="btn-open-career-title" class="btn-mole-pill" type="button">个人生涯</button>
-          <button id="btn-release-info" class="btn-mole-pill" type="button">版本与更新</button>
           <span id="title-evo-badge" class="evo-progress-pill" aria-label="剧情星级进度">0/210</span>
         </div>
         <div class="controls-pill">
-          <span>W/A/S/D 或 方向键：驾驶</span>
-          <span>Shift / K：漂移喷火</span>
-          <span>空格 / J：使用道具（长按拖尾）</span>
-          <span>C：后视镜</span>
-          <span>R：复位</span>
-          <span>Esc：暂停</span>
+          <span>方向键 / WASD 驾驶</span>
+          <span>Shift 漂移</span>
+          <span>空格 使用道具</span>
         </div>
       </div>
     </section>
@@ -126,9 +128,10 @@
           <div class="char-next-col">
             <div class="char-mini-identity">
               <img id="char-detail-portrait" src="assets/ui/icons/char_molele.png" alt="" />
-              <div>
+              <div class="char-selection">
                 <h3 id="char-detail-name">乐乐</h3>
                 <p id="char-detail-car">乐乐卡丁车</p>
+                <span id="char-race-tier" class="selection-tag">经典车型</span>
               </div>
             </div>
             <div id="char-kart-picker" class="char-kart-picker">
@@ -151,10 +154,10 @@
               </details>
             </div>
             <div class="stat-bars" aria-label="座驾性能参数">
-              <div class="stat-row"><span>极速</span><div class="bar"><i id="stat-speed"></i></div></div>
-              <div class="stat-row"><span>加速</span><div class="bar"><i id="stat-accel"></i></div></div>
-              <div class="stat-row"><span>漂移</span><div class="bar"><i id="stat-drift"></i></div></div>
-              <div class="stat-row"><span>重量</span><div class="bar"><i id="stat-mass"></i></div></div>
+              <div class="stat-row"><span>极速</span><div class="bar" aria-hidden="true"><i id="stat-speed"></i></div><output id="stat-speed-value"></output></div>
+              <div class="stat-row"><span>加速</span><div class="bar" aria-hidden="true"><i id="stat-accel"></i></div><output id="stat-accel-value"></output></div>
+              <div class="stat-row"><span>漂移</span><div class="bar" aria-hidden="true"><i id="stat-drift"></i></div><output id="stat-drift-value"></output></div>
+              <div class="stat-row"><span>重量</span><div class="bar" aria-hidden="true"><i id="stat-mass"></i></div><output id="stat-mass-value"></output></div>
             </div>
             <details id="kart-compare" class="results-laps">
               <summary>车辆与改装对比</summary>
@@ -177,8 +180,8 @@
               <button id="btn-paint-reset" class="btn-ghost btn-xs" type="button">恢复</button>
               <span id="paint-status" role="status"></span>
             </details>
-            <button id="btn-char-next" class="btn-primary char-next-btn" type="button" aria-label="下一步：选择赛道">选择赛道</button>
           </div>
+          <div class="char-confirm"><button id="btn-char-next" class="btn-primary char-next-btn" type="button" aria-label="下一步：选择赛道">选择赛道</button></div>
         </div>
       </div>
     </section>
@@ -249,8 +252,11 @@
         <div class="track-actions">
           <button id="btn-track-random" class="btn-mole-pill btn-rule-action" type="button">随机赛道</button>
           <button id="btn-ghost-share" class="btn-mole-pill btn-rule-action hidden" type="button">分享影子车</button>
-          <button id="btn-item-audit" class="btn-mole-pill btn-rule-action" type="button">道具箱巡检</button>
           <button id="btn-open-records-track" class="btn-mole-pill btn-rule-action" type="button">纪录榜</button>
+          <details class="track-tools">
+            <summary>赛道工具</summary>
+            <button id="btn-item-audit" class="btn-mole-pill btn-rule-action" type="button">道具箱巡检</button>
+          </details>
         </div>
       </div>
       <div class="track-workspace">
@@ -258,7 +264,7 @@
 
         <aside class="track-preview-panel mole-panel" id="track-preview-panel">
           <div class="track-preview-frame">
-            <img id="track-preview-img" src="assets/ui/mk2/tracks/preview_novice.png" alt="赛道预览" />
+            <img id="track-preview-img" src="assets/ui/mk2/tracks/thumb_novice.png" alt="赛道预览" />
             <span id="track-mystery-cover" class="mystery-track" role="img" aria-label="待抽取赛道" hidden>?</span>
             <img id="track-preview-medal" class="track-preview-medal" src="assets/ui/sliced/medal_silver.png" alt="" />
           </div>
@@ -267,7 +273,9 @@
               <h3 id="track-preview-name">摩尔小镇</h3>
               <div id="track-preview-stars" class="track-stars-row"></div>
             </div>
-            <p id="track-preview-record" class="track-preview-record">3 圈 · 尚无个人纪录</p>
+            <p id="track-preview-rules" class="race-rule-readout" role="status"></p>
+            <p id="track-preview-record" class="track-preview-record"></p>
+            <p id="track-record-scope" class="track-record-scope"></p>
           </div>
           <button id="btn-track-start" class="btn-primary btn-lg" type="button">开始比赛</button>
         </aside>
@@ -307,20 +315,22 @@
             <div class="lobby-card mole-panel">
               <h3>加入房间</h3>
               <p>输入 6 位房间码加入好友对局。</p>
-              <div class="lobby-join-row">
-                <input
+              <form id="lobby-join-form" class="lobby-join-row">
+                <div class="lobby-code-field">
+                  <input
                   id="lobby-room-input"
                   class="lobby-input lobby-code-input"
                   type="text"
                   maxlength="6"
                   placeholder="ABC123"
+                  aria-label="6 位房间码"
+                  aria-describedby="lobby-entry-status"
                   autocomplete="off"
-                />
-                <div class="lobby-join-actions">
-                  <button id="btn-paste-room" class="btn-ghost btn-xs" type="button">粘贴房间码</button>
-                  <button id="btn-join-room" class="btn-secondary btn-lg" type="button">进入房间</button>
+                  />
+                  <button id="btn-paste-room" class="btn-ghost btn-xs" type="button">粘贴</button>
                 </div>
-              </div>
+                <button id="btn-join-room" class="btn-primary btn-lg" type="submit">进入房间</button>
+              </form>
             </div>
           </div>
 
@@ -355,6 +365,7 @@
                 <select id="lobby-kart-select" class="lobby-select lobby-kart-select" aria-label="选择我的座驾"></select>
               </div>
               <div id="lobby-evo-tiers" class="evo-tier-bar evo-tier-bar-lobby hidden" role="group" aria-label="座驾等级"></div>
+              <p id="lobby-kart-configuration" class="kart-growth"></p>
               <div id="lobby-char-strip" class="lobby-char-strip"></div>
           </section>
 
@@ -376,6 +387,7 @@
                 <select id="lobby-track-select" class="lobby-select"></select>
               </div>
             </div>
+            <p id="lobby-rule-readout" class="race-rule-readout"></p>
 
             <div class="lobby-settings-grid">
               <div class="lobby-setting-row2">
@@ -442,17 +454,22 @@
 
           </section>
           <footer class="lobby-room-footer mole-panel">
-            <div id="lobby-emote-bar" class="lobby-emote-bar" role="group" aria-label="快捷消息">
+            <div class="lobby-quick-chat">
+              <span id="lobby-emote-label">快捷消息</span>
+              <div id="lobby-emote-bar" class="lobby-emote-bar" role="group" aria-labelledby="lobby-emote-label">
               <button type="button" class="btn-emote" data-emote="准备好了!">准备好了!</button>
               <button type="button" class="btn-emote" data-emote="快发车!">快发车!</button>
               <button type="button" class="btn-emote" data-emote="换张图!">换张图!</button>
               <button type="button" class="btn-emote" data-emote="再来一局!">再来一局!</button>
+              </div>
             </div>
-            <p id="lobby-wait-hint" class="lobby-wait-hint" role="status">等待好友准备...</p>
-            <div class="lobby-room-actions">
-              <button id="btn-lobby-ready" class="btn-secondary btn-lg hidden" type="button"><span id="lobby-ready-text">点击准备</span></button>
-              <button id="btn-lobby-start" class="btn-primary btn-lg hidden" type="button"><span>开始比赛</span><span class="lobby-start-chevron" aria-hidden="true">›</span></button>
-              <button id="btn-lobby-leave" class="btn-ghost" type="button">离开房间</button>
+            <div class="lobby-action-group">
+              <p id="lobby-wait-hint" class="lobby-wait-hint" role="status">等待好友准备...</p>
+              <div class="lobby-room-actions">
+                <button id="btn-lobby-ready" class="btn-primary btn-lg hidden" type="button" aria-describedby="lobby-wait-hint"><span id="lobby-ready-text">准备比赛</span></button>
+                <button id="btn-lobby-start" class="btn-primary btn-lg hidden" type="button" aria-describedby="lobby-wait-hint"><span>开始比赛</span><span class="lobby-start-chevron" aria-hidden="true">›</span></button>
+                <button id="btn-lobby-leave" class="btn-ghost" type="button">离开房间</button>
+              </div>
             </div>
           </footer>
         </div>
@@ -845,6 +862,7 @@
         </label>
         <details class="control-guide">
           <summary>查看操作示意图</summary>
+          <p id="title-help-keys">完整键位可在下方查看和修改。</p>
           <div class="control-guide-cards">
             <figure>
               <img id="guide-img-1" src="assets/ui/mk2/hud/tutorial_1.png" loading="lazy" alt="自动漂移与基本操作图" />

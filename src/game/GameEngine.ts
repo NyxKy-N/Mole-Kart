@@ -149,6 +149,8 @@ export class GameEngine {
   private showcaseDisc: THREE.Mesh | null = null;
   private showcaseContactShadow?: { geometry: THREE.PlaneGeometry; material: THREE.MeshBasicMaterial; map: THREE.CanvasTexture };
   private showcaseAngle = 0;
+  private showcaseFitRadius = 2.1;
+  private showcaseFitHeight = 1.8;
   private showcaseDragging = false;
   private showcaseDragX = 0;
   private showcaseAutoResumeMs = 0;
@@ -735,10 +737,12 @@ export class GameEngine {
     const key = `${char.key}:${resolvedCar.key}:${livery ?? ''}`;
     if (this.isShowcase && this.showcaseKey === key && this.showcaseViewport === viewport) return;
     const resetFacing = this.showcaseKey !== key;
-    this.cleanupRace();
+    if (!this.isShowcase) this.cleanupRace();
     this.hideShowcase();
     this.isShowcase = true;
     this.showcaseKey = key;
+    this.showcaseFitRadius = 2.1;
+    this.showcaseFitHeight = 1.8;
     this.setShowcaseViewport(viewport);
     this.showcaseDragging = false;
     if (resetFacing) {
@@ -796,7 +800,16 @@ export class GameEngine {
     this.showcaseGroup.updateMatrixWorld(true);
     const feet = new THREE.Box3().setFromObject(assembled.driverGroup, true).min.y;
     if (Number.isFinite(feet)) assembled.driverGroup.position.y = -0.025 - feet;
-
+    const subjects = new THREE.Box3().setFromObject(assembled.root);
+    subjects.union(new THREE.Box3().setFromObject(assembled.driverGroup));
+    if (!subjects.isEmpty()) {
+      const x = Math.max(Math.abs(subjects.min.x), Math.abs(subjects.max.x));
+      const z = Math.max(Math.abs(subjects.min.z), Math.abs(subjects.max.z));
+      this.showcaseFitRadius = Math.max(1.6, Math.hypot(x, z));
+      this.showcaseFitHeight = Math.max(1.5, subjects.max.y);
+    }
+    this.frameShowcaseCamera();
+    this.camera.updateProjectionMatrix();
   }
 
   private addShowcaseContactShadows(): void {
@@ -4026,16 +4039,22 @@ export class GameEngine {
     this.handleResize();
   }
 
+  private frameShowcaseCamera(): void {
+    this.camera.fov = 46;
+    const halfHeightAtUnit = Math.tan(THREE.MathUtils.degToRad(this.camera.fov * .5));
+    const aimY = this.showcaseFitHeight * .22;
+    const horizontalFit = this.showcaseFitRadius * .84 / (halfHeightAtUnit * this.camera.aspect);
+    const verticalFit = this.showcaseFitHeight * .73 / halfHeightAtUnit;
+    const distance = Math.max(3.65, horizontalFit, verticalFit) + this.showcaseFitRadius * .18;
+    this.camera.position.set(.9, aimY + distance * .32, distance);
+    this.camera.lookAt(0, aimY, 0);
+  }
+
   private handleResize = () => {
     const w = this.showcaseViewport?.clientWidth || window.innerWidth;
     const h = this.showcaseViewport?.clientHeight || window.innerHeight;
     this.camera.aspect = w / h;
-    if (this.isShowcase) {
-      const zoom = Math.max(1, 1.22 / this.camera.aspect);
-      this.camera.fov = 46;
-      this.camera.position.set(1.05, 0.58 + 1.65 * zoom, 4.65 * zoom);
-      this.camera.lookAt(0, 0.58, 0);
-    }
+    if (this.isShowcase) this.frameShowcaseCamera();
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h, false);
     this.ultraRenderer.resize(w, h);

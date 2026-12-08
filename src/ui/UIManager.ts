@@ -474,8 +474,9 @@ export class UIManager {
   }
 
   private trackCoverPath(track: TrackInfo): string {
-    const cover = track.thumb.startsWith('mk2/tracks/thumb_') ? track.thumb.replace('/thumb_', '/') : track.cover ?? track.thumb;
-    return `assets/ui/${cover}`;
+    const cover = track.cover;
+    const angled = cover?.startsWith('mk2/tracks/preview_');
+    return `assets/ui/${angled ? track.thumb : cover ?? track.thumb}`;
   }
 
   private rankIconPath(rank: number, ed: GameEdition): string {
@@ -521,17 +522,14 @@ export class UIManager {
     if (hero) {
       hero.src = edition === 'mk2' ? 'assets/ui/mk2/logo_evo.png' : 'assets/ui/uigamehome_hans.png';
     }
-    const sub = document.getElementById('title-subtitle-text');
-    if (sub) {
-      sub.textContent = edition === 'mk2'
-        ? '进化版3D竞速 · 5槽位改装配件 · 70关进化剧情 · P2P联机'
-        : '经典1代3D竞速 · 原版9赛道 · 经典角色与座驾 · P2P联机';
-    }
-
-    const chBtn = document.getElementById('btn-open-chapters-title');
-    if (chBtn) {
-      chBtn.textContent = edition === 'mk1' ? '1代奖章巡回' : '2代进化剧情';
-    }
+    const chapters = document.getElementById('btn-open-chapters-title')!;
+    const race = document.getElementById('btn-mode-race')!;
+    chapters.querySelector('.mode-tile-footer')!.textContent = edition === 'mk1' ? '奖章巡回' : '进化剧情';
+    const [mainMode, secondaryMode] = edition === 'mk1' ? [race, chapters] : [chapters, race];
+    mainMode.className = 'mode-tile';
+    secondaryMode.className = 'btn-mole-pill';
+    document.getElementById('title-mode-actions')!.append(mainMode);
+    document.getElementById('title-secondary-actions')!.prepend(secondaryMode);
 
     const g1 = document.getElementById('guide-img-1') as HTMLImageElement | null;
     const g2 = document.getElementById('guide-img-2') as HTMLImageElement | null;
@@ -627,6 +625,12 @@ export class UIManager {
     document.getElementById('btn-open-settings-title')!.addEventListener('click', () => {
       this.openSettings();
     });
+    document.getElementById('btn-title-help')!.addEventListener('click', () => {
+      this.openSettings();
+      const guide = this.settingsDialog.querySelector<HTMLDetailsElement>('.control-guide')!;
+      guide.open = true;
+      guide.querySelector('summary')?.focus();
+    });
     document.getElementById('btn-open-records-title')?.addEventListener('click', () => {
       this.openRecordsModal();
     });
@@ -662,6 +666,7 @@ export class UIManager {
       spDiff.addEventListener('change', () => {
         this.aiDifficulty = (spDiff.value as AiDifficulty) || 'normal';
         this.saveRaceRules();
+        this.updateTrackPreview(this.selectedTrack);
       });
     }
     const reverse = document.getElementById('sp-reverse-toggle') as HTMLInputElement;
@@ -681,8 +686,10 @@ export class UIManager {
       spCrazy.checked = this.crazyItems;
       spCrazy.addEventListener('change', () => {
         this.crazyItems = spCrazy.checked;
+        this.updateTrackPreview(this.selectedTrack);
       });
     }
+    document.getElementById('sp-weather')?.addEventListener('change', () => this.updateTrackPreview(this.selectedTrack));
 
     for (const [id, cat] of [
       ['btn-tracks-mk1', 'mk1'],
@@ -837,8 +844,8 @@ export class UIManager {
     }, 5500);
   }
 
-  private showLobbyCopyValue(label: string, value: string): void {
-    this.showLobbyNotice(label);
+  private showLobbyCopyValue(label: string, value: string, returnTo: string): void {
+    this.showLobbyNotice(`${label} · 请手动复制`);
     if (this.noticeTimer !== null) window.clearTimeout(this.noticeTimer);
     const notice = document.getElementById('lobby-notice')!;
     const field = document.createElement('input');
@@ -849,7 +856,8 @@ export class UIManager {
     field.addEventListener('keydown', event => {
       if (event.key === 'Escape') {
         notice.classList.add('hidden');
-        document.getElementById('btn-copy-link')?.focus();
+        event.stopPropagation();
+        document.getElementById(returnTo)?.focus();
       }
     });
     notice.append(field);
@@ -987,12 +995,17 @@ export class UIManager {
     const roomIn = document.getElementById('lobby-room-input') as HTMLInputElement;
     roomIn.addEventListener('input', () => {
       roomIn.value = normalizeRoomCode(roomIn.value);
+      if (roomIn.hasAttribute('aria-invalid')) {
+        roomIn.removeAttribute('aria-invalid');
+        document.getElementById('lobby-entry-status')!.textContent = '';
+      }
     });
     const fillCode = (value: string) => {
       let raw = value.trim();
       try { raw = new URL(raw, window.location.href).searchParams.get('room') ?? raw; } catch { /* use the typed code */ }
       if (!/^[a-z0-9]{6}$/i.test(raw)) return false;
       roomIn.value = normalizeRoomCode(raw);
+      roomIn.removeAttribute('aria-invalid');
       roomIn.focus();
       return true;
     };
@@ -1021,11 +1034,9 @@ export class UIManager {
     document.getElementById('btn-create-room')!.addEventListener('click', () => {
       void this.handleCreateRoom();
     });
-    document.getElementById('btn-join-room')!.addEventListener('click', () => {
+    document.getElementById('lobby-join-form')!.addEventListener('submit', event => {
+      event.preventDefault();
       void this.handleJoinRoom();
-    });
-    roomIn.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') void this.handleJoinRoom();
     });
 
     document.getElementById('btn-copy-code')!.addEventListener('click', async () => {
@@ -1035,7 +1046,7 @@ export class UIManager {
         await navigator.clipboard.writeText(code);
         this.showLobbyNotice(`已复制房间码：${code}`);
       } catch {
-        this.showLobbyNotice(`房间码：${code}`);
+        this.showLobbyCopyValue('房间码', code, 'btn-copy-code');
       }
     });
 
@@ -1046,7 +1057,7 @@ export class UIManager {
         await navigator.clipboard.writeText(url);
         this.showLobbyNotice('已复制邀请链接，好友打开即可加入');
       } catch {
-        this.showLobbyCopyValue('邀请链接', url);
+        this.showLobbyCopyValue('邀请链接', url, 'btn-copy-link');
       }
     });
 
@@ -1178,6 +1189,10 @@ export class UIManager {
   private async startOnlineHostRaceFromLobby(st: LobbyState, trackId: string, cupRaceIndex?: number): Promise<void> {
     if (this.checkingHostTrack) return;
     this.checkingHostTrack = true;
+    const startButton = document.getElementById('btn-lobby-start') as HTMLButtonElement;
+    startButton.disabled = true;
+    startButton.setAttribute('aria-busy', 'true');
+    document.getElementById('lobby-wait-hint')!.textContent = '正在核对赛道版本…';
     const reverse = !!st.reverseTrack, mirror = !!st.mirrorTrack;
     const difficulty = st.randomRace ? drawDifficulty() : st.aiDifficulty || this.aiDifficulty;
     const laps = st.randomRace || cupRaceIndex !== undefined ? drawLaps(trackId) : raceLaps(trackId, st.laps || this.customLaps);
@@ -1190,6 +1205,10 @@ export class UIManager {
       return;
     } finally {
       this.checkingHostTrack = false;
+      startButton.removeAttribute('aria-busy');
+      if (this.mp.lobbyState && this.screens.lobby.classList.contains('active')) {
+        this.renderLobbyState(this.mp.lobbyState);
+      }
     }
     if (!this.mp.isHost || this.mp.roomCode !== st.roomCode) return;
     const slots: NetRaceSlot[] = [];
@@ -1291,10 +1310,12 @@ export class UIManager {
   private async handleJoinRoom(): Promise<void> {
     if (this.lobbyEntryPending) return;
     const statusEl = document.getElementById('lobby-entry-status')!;
-    const code = normalizeRoomCode((document.getElementById('lobby-room-input') as HTMLInputElement).value);
+    const roomInput = document.getElementById('lobby-room-input') as HTMLInputElement;
+    const code = normalizeRoomCode(roomInput.value);
     if (code.length !== 6) {
-      statusEl.textContent = '请输入完整的 6 位房间码';
-      document.getElementById('lobby-room-input')!.focus();
+      statusEl.textContent = code ? '请输入完整的 6 位房间码' : '请输入房间码';
+      roomInput.setAttribute('aria-invalid', 'true');
+      roomInput.focus();
       return;
     }
     const nick = ((document.getElementById('lobby-nickname') as HTMLInputElement).value || this.nickname).trim();
@@ -1322,6 +1343,10 @@ export class UIManager {
   private bindMultiplayerEvents(): void {
     this.mp.onStatusChange = (text) => {
       document.getElementById('lobby-entry-status')!.textContent = text;
+      if (!this.mp.isConnected && this.screens.lobby.classList.contains('active') &&
+        !document.getElementById('lobby-room')!.classList.contains('hidden')) {
+        document.getElementById('lobby-status-badge')!.textContent = '正在连接房间';
+      }
     };
     this.mp.onError = (reason) => {
       this.showLobbyNotice(reason, true);
@@ -1351,15 +1376,18 @@ export class UIManager {
       this.engine.handlePlayerRejoin(newPeerId, slotIndex, oldPeerId);
     };
     this.mp.onLobbyUpdate = (state) => {
-      document.getElementById('lobby-entry')!.classList.add('hidden');
+      const entry = document.getElementById('lobby-entry')!;
+      if (!entry.classList.contains('hidden')) {
+        const notice = document.getElementById('lobby-notice')!;
+        if (notice.classList.contains('warn')) notice.classList.add('hidden');
+      }
+      entry.classList.add('hidden');
       document.getElementById('lobby-room')!.classList.remove('hidden');
       this.renderLobbyState(state);
     };
     this.mp.onPingUpdate = (ms) => {
       const badge = document.getElementById('lobby-status-badge');
-      if (badge && !this.mp.isHost && this.mp.isConnected) {
-        badge.textContent = `延迟 ${ms} ms`;
-      }
+      if (badge && !this.mp.isHost && this.mp.isConnected) badge.title = `延迟 ${ms} ms`;
     };
     this.mp.getLiveRaceSnapshot = () => this.engine.getLiveRaceSnapshot();
     this.mp.onRacePrepare = (payload) => {
@@ -1445,8 +1473,8 @@ export class UIManager {
     const ready = state.players.filter(player => !player.spectating && (player.ready || player.isHost)).length;
     const seats = state.fillWithAi ? Math.max(0, capacity - racers) : 0;
     document.getElementById('lobby-room-summary')!.textContent =
-      `真人就绪 ${ready}/${racers} · AI 补位 ${seats} · 观战 ${state.players.length - racers}`;
-    badge.textContent = this.mp.isHost ? `房主 · ${racers}/${capacity} 人` : `${racers}/${capacity} 人 · 延迟 ${this.mp.localPingMs || '--'} ms`;
+      `车位 ${racers}/${capacity} · 真人就绪 ${ready}/${racers} · AI 补位 ${seats} · 观战 ${state.players.length - racers}`;
+    badge.textContent = this.mp.isHost ? '房主 · 已连接' : '已连接';
 
     const list = document.getElementById('lobby-player-list')!;
     if (!list.dataset.delegated) {
@@ -1477,7 +1505,8 @@ export class UIManager {
           const car = cars.find((x) => x.id === p.carId) ?? cars.find((x) => x.id === c.carId) ?? cars[0];
           const isMe = p.peerId === this.mp.localPeerId;
           row.className = `lobby-player-row${isMe ? ' is-me' : ''}${p.spectating ? ' spectator' : ''}`;
-          const roleTag = p.isHost ? '<span class="lp-tag host">房主</span>' : '';
+          const roleTag = p.isHost ? '<span class="lp-tag host">房主</span>' :
+            p.spectating ? '' : '<span class="lp-tag">真人</span>';
           const emoteHtml = p.quickEmote
             ? `<span class="lp-emote-bubble">${escapeHtml(p.quickEmote.text)}</span>`
             : '';
@@ -1541,6 +1570,8 @@ export class UIManager {
     });
 
     const meCar = (me?.carId ? cars.find(candidate => candidate.id === me.carId) : undefined) ?? this.selectedCar;
+    document.getElementById('lobby-kart-configuration')!.textContent =
+      `${this.carBaseName(meCar)} · ${meCar.evo ? `出赛阶段 Lv.${meCar.tier ?? 1} · ` : ''}养成 Lv.${me?.carLevel ?? this.kartLevel(meCar)}`;
     const lobbyKartSelect = document.getElementById('lobby-kart-select') as HTMLSelectElement | null;
     if (lobbyKartSelect) {
       const gk = this.carGroupKey(meCar);
@@ -1563,6 +1594,17 @@ export class UIManager {
     this.selectedTrack = track;
     this.selectedMode = state.mode;
     const mystery = !state.inRace && (!!state.randomRace || !!state.cupRaces);
+    const difficulty = state.randomRace ? 'AI 难度抽签' : `AI ${AI_DIFFICULTY_LABELS[state.aiDifficulty || 'normal']}`;
+    const mode = { prop: '道具赛', race: '普通竞速', timing: '计时赛' }[state.mode];
+    document.getElementById('lobby-rule-readout')!.textContent = state.inRace ? `${track.name} · 比赛进行中` : [
+      mode,
+      state.cupRaces ? `${state.cupRaces} 站杯赛` : '单场',
+      mystery ? '开赛时抽取赛道与圈数' : `${track.name} · 本场 ${raceLaps(track.id, state.laps || 3)} 圈`,
+      difficulty,
+      state.reverseTrack ? '反向' : '正向',
+      state.mirrorTrack ? '镜像' : '',
+      state.mode === 'prop' && state.crazyItems ? '疯狂道具' : '',
+    ].filter(Boolean).join(' · ');
     const trackSelect = document.getElementById('lobby-track-select') as HTMLSelectElement;
     if (this.lobbyDisplayedTrackId !== track.id) {
       this.lobbyDisplayedTrackId = track.id;
@@ -1583,6 +1625,7 @@ export class UIManager {
     if (!mystery) {
       const source = this.trackCoverPath(track);
       if (trackThumb.getAttribute('src') !== source) trackThumb.src = source;
+      trackThumb.toggleAttribute('data-framed', source.startsWith('assets/ui/mk2/tracks/thumb_'));
     }
     trackThumb.alt = track.name;
     trackThumb.hidden = mystery;
@@ -1650,24 +1693,22 @@ export class UIManager {
       startBtn.classList.remove('hidden');
       const guests = state.players.filter((p) => !p.isHost && !p.spectating);
       const allReady = guests.every((g) => g.ready);
-      startBtn.disabled = !allReady;
+      startBtn.disabled = !allReady || this.checkingHostTrack;
       hint.textContent =
-        guests.length === 0
+        this.checkingHostTrack ? '正在核对赛道版本…' : guests.length === 0
           ? state.fillWithAi ? '可直接开始（将由 AI 陪跑），或复制房间码邀请好友加入' : '可直接开始单人比赛，或复制房间码邀请好友加入'
           : allReady
             ? `所有 ${racers} 名玩家均已就绪，可以发车！`
-            : '还有好友未点击“准备”...';
+            : `等待 ${guests.filter(guest => !guest.ready).length} 名车手准备后即可发车`;
     } else {
       startBtn.classList.add('hidden');
       readyBtn.classList.toggle('hidden', !!me?.spectating);
       const isReady = !!me?.ready;
       readyBtn.setAttribute('aria-pressed', String(isReady));
       const readyText = document.getElementById('lobby-ready-text');
-      const readyLabel = isReady ? '已准备（点击取消）' : '点击准备';
+      const readyLabel = isReady ? '取消准备' : '准备比赛';
       if (readyText) readyText.textContent = readyLabel;
       else readyBtn.textContent = readyLabel;
-      readyBtn.classList.toggle('btn-primary', isReady);
-      readyBtn.classList.toggle('btn-secondary', !isReady);
       hint.textContent = me?.spectating ? '观赛席 · 有空位时可加入下一场' : isReady ? '已就绪，等待房主点击开始比赛...' : '请选择车手与座驾并点击准备';
     }
   }
@@ -2005,19 +2046,25 @@ export class UIManager {
     const tiers = grp?.tiers ?? [];
     const availableLevel = this.kartLevel(car);
     const selectable = tiers.length > 1;
+    const renderKey = `${car.id}:${availableLevel}`;
+    if (container.dataset.renderKey === renderKey) return;
+    container.dataset.renderKey = renderKey;
+    const focusedTier = document.activeElement instanceof HTMLElement && container.contains(document.activeElement)
+      ? document.activeElement.dataset.tier : undefined;
     const displayTiers = selectable ? tiers.map(item => ({ item, level: item.tier ?? 1 }))
       : KART_LEVEL_XP.map((_, index) => ({ item: car, level: index + 1 }));
     container.classList.remove('hidden');
     container.innerHTML = '';
     const lbl = document.createElement('span');
     lbl.className = 'evo-tier-label';
-    lbl.textContent = '等级';
+    lbl.textContent = selectable ? '出赛阶段' : '养成等级';
     container.appendChild(lbl);
     for (const { item, level: tierNum } of displayTiers) {
       const locked = tierNum > availableLevel;
       const active = (selectable ? car.tier ?? 1 : availableLevel) === tierNum;
       const chip = document.createElement(selectable ? 'button' : 'span');
       chip.className = `evo-tier-btn${active ? ' active' : ''}${locked ? ' locked' : ''}`;
+      chip.dataset.tier = String(tierNum);
       chip.innerHTML = `${locked ? LOCK_MARK : ''}Lv.${tierNum}`;
       chip.title = locked ? `需要 ${KART_LEVEL_XP[tierNum - 1]} 经验` : `${this.carBaseName(item)} Lv.${tierNum}`;
       if (active) chip.setAttribute('aria-current', 'true');
@@ -2025,11 +2072,13 @@ export class UIManager {
       if (chip instanceof HTMLButtonElement) {
         chip.type = 'button';
         chip.disabled = locked;
+        chip.setAttribute('aria-pressed', String(active));
         chip.addEventListener('click', () => {
           onPick(item);
         });
       }
       container.appendChild(chip);
+      if (chip.dataset.tier === focusedTier) chip.focus({ preventScroll: true });
     }
   }
 
@@ -2062,7 +2111,9 @@ export class UIManager {
     const grid = document.getElementById('mk2-accessories-grid');
     if (!wrap || !grid) return;
     wrap.classList.remove('hidden');
-    grid.innerHTML = '';
+    const focusedPart = document.activeElement instanceof HTMLElement && grid.contains(document.activeElement)
+      ? document.activeElement.dataset.part : undefined;
+    grid.replaceChildren();
     for (const s of ACCESSORY_SLOTS) {
       const curLvl = this.selectedAccessories[s.key] ?? 0;
       const row = document.createElement('div');
@@ -2079,6 +2130,8 @@ export class UIManager {
         btn.className = `acc-lvl-btn${curLvl === lvl ? ' active' : ''}${locked ? ' locked' : ''}`;
         btn.title = lvl === 0 ? `${s.label} 原厂` : `${s.label} ${lvl}阶${locked ? ' · 从道具箱解锁' : ''}`;
         btn.disabled = locked;
+        btn.dataset.part = `${s.key}:${lvl}`;
+        btn.setAttribute('aria-pressed', String(curLvl === lvl));
         if (lvl === 0) {
           btn.textContent = '原厂';
         } else {
@@ -2092,7 +2145,6 @@ export class UIManager {
           this.selectedAccessories = { ...this.selectedAccessories, [s.key]: lvl };
           this.storage.updatePreferences({ accessories: this.selectedAccessories });
           this.mp.updateLocalPlayer({ accessories: this.selectedAccessories });
-          this.renderKartAccessories();
           this.updateCharacterPanelAndShowcase();
         });
         btns.appendChild(btn);
@@ -2101,6 +2153,7 @@ export class UIManager {
       row.appendChild(btns);
       grid.appendChild(row);
     }
+    if (focusedPart) grid.querySelector<HTMLElement>(`[data-part="${focusedPart}"]`)?.focus({ preventScroll: true });
   }
 
   private initCharacterAndKartControls(): void {
@@ -2242,9 +2295,8 @@ export class UIManager {
     }
     (document.getElementById('char-detail-portrait') as HTMLImageElement).src = this.charIconPath(c);
     document.getElementById('char-detail-name')!.textContent = c.name;
-    document.getElementById('char-detail-car')!.textContent = car.evo
-      ? `${this.carBaseName(car)} Lv.${car.tier ?? 1}`
-      : car.name;
+    document.getElementById('char-detail-car')!.textContent = this.carBaseName(car);
+    document.getElementById('char-race-tier')!.textContent = car.evo ? `出赛阶段 Lv.${car.tier ?? 1}` : '经典车型';
 
     const carEd: GameEdition = car.edition ?? (car.evo ? 'mk2' : 'mk1');
     if (this.kartTabEdition !== carEd) {
@@ -2266,18 +2318,24 @@ export class UIManager {
     const level = this.kartLevel(car);
     const nextXp = KART_LEVEL_XP[level];
     document.getElementById('char-kart-growth')!.textContent =
-      nextXp ? `Lv.${level} · ${xp} / ${nextXp} 经验` : `Lv.${level} · ${xp} 经验 · 已满级`;
+      nextXp ? `养成等级 Lv.${level} · ${xp} / ${nextXp} 经验` : `养成等级 Lv.${level} · ${xp} 经验 · 已满级`;
 
     const effectiveCar = applyCarAccessories(car, this.selectedAccessories, level);
     const st = effectiveCar.stats;
-    const speedPct = Math.min(100, Math.max(40, ((st.maxSpeed - 27) / 10) * 100));
-    const accelPct = Math.min(100, Math.max(40, ((st.motorForward[0]?.[0] || 1100) / 1600) * 100));
-    const driftPct = Math.min(100, Math.max(45, ((st.shiftBoostSpeed1 - 34) / 7) * 100));
-    const massPct = Math.min(100, Math.max(30, (st.mass / 4000) * 100));
-    (document.getElementById('stat-speed') as HTMLElement).style.width = `${speedPct}%`;
-    (document.getElementById('stat-accel') as HTMLElement).style.width = `${accelPct}%`;
-    (document.getElementById('stat-drift') as HTMLElement).style.width = `${driftPct}%`;
-    (document.getElementById('stat-mass') as HTMLElement).style.width = `${massPct}%`;
+    const comparison = getKartComparison(effectiveCar);
+    const torque = st.motorForward[0]?.[0] ?? 0;
+    for (const [id, value, scale, label, description] of [
+      ['speed', st.maxSpeed, 44, comparison.speed.toFixed(1), '极速 km/h'],
+      ['accel', torque, 2000, String(torque), '起步扭矩'],
+      ['drift', st.shiftBoostSpeed1, 50, comparison.driftSpeed.toFixed(1), '大喷速度 km/h'],
+      ['mass', st.mass, 6000, String(st.mass), '车辆重量参数'],
+    ] as const) {
+      document.getElementById(`stat-${id}`)!.style.width = `${Math.min(100, Math.max(0, value / scale * 100))}%`;
+      const readout = document.getElementById(`stat-${id}-value`)!;
+      readout.textContent = label;
+      readout.title = `${description} ${label}`;
+      readout.setAttribute('aria-label', readout.title);
+    }
     this.renderKartComparison();
 
     if (this.screens.character.classList.contains('active')) {
@@ -2423,16 +2481,38 @@ export class UIManager {
     status.classList.remove('hidden');
   }
 
+  private selectedOfflineCup(): UIManager['offlineCupTier'] {
+    const value = (document.getElementById('sp-cup') as HTMLSelectElement).value;
+    return this.selectedMode === 'prop' && (value === 'bronze' || value === 'silver' || value === 'gold') ? value : null;
+  }
+
+  private offlineDifficulty(tier: UIManager['offlineCupTier']): AiDifficulty {
+    return tier === 'gold' ? 'hard' : tier === 'silver' ? 'normal' : tier === 'bronze' ? 'easy' : this.aiDifficulty;
+  }
+
   private updateTrackPreview(t: TrackInfo): void {
     this.selectedTrack = t;
-    const cupDraw = this.selectedMode === 'prop' && (document.getElementById('sp-cup') as HTMLSelectElement).value !== 'off';
+    const cup = this.selectedOfflineCup();
+    const cupDraw = cup !== null;
     const mystery = this.randomRace || cupDraw;
+    const mode = this.practiceSelected ? '自由练习' : { prop: '道具赛', race: '普通竞速', timing: '计时赛' }[this.selectedMode];
+    const effectiveDifficulty = this.offlineDifficulty(cup);
+    document.getElementById('track-preview-rules')!.textContent = [
+      cup ? `${{ bronze: '青铜杯', silver: '白银杯', gold: '黄金杯' }[cup]} · ${cup === 'gold' ? 4 : 3} 站` : mode,
+      mystery ? '开赛时抽取赛道与圈数' : `本场 ${raceLaps(t.id, this.customLaps)} 圈`,
+      this.selectedMode === 'timing' || this.practiceSelected ? '' :
+        this.randomRace ? 'AI 难度抽签' : `AI ${AI_DIFFICULTY_LABELS[effectiveDifficulty]}`,
+      this.reverseTrack ? '反向' : '正向',
+      this.mirrorTrack ? '镜像' : '',
+      this.selectedMode === 'prop' && this.crazyItems ? '疯狂道具' : '',
+      this.selectedMode === 'prop' && (document.getElementById('sp-weather') as HTMLInputElement).checked ? '随机天气' : '',
+    ].filter(Boolean).join(' · ');
     const laps = document.getElementById('sp-laps-select') as HTMLSelectElement;
     const difficulty = document.getElementById('sp-ai-diff-select') as HTMLSelectElement;
     this.showDrawValue(laps, String(raceLaps(t.id, this.customLaps)), mystery);
-    this.showDrawValue(difficulty, this.aiDifficulty, this.randomRace);
+    this.showDrawValue(difficulty, effectiveDifficulty, this.randomRace);
     laps.disabled = mystery || t.id === 'abyss';
-    difficulty.disabled = this.randomRace;
+    difficulty.disabled = mystery;
     document.getElementById('btn-track-random')!.setAttribute('aria-pressed', String(this.randomRace));
     document.getElementById('track-mystery-cover')!.hidden = !mystery;
     document.getElementById('track-preview-img')!.hidden = mystery;
@@ -2441,7 +2521,8 @@ export class UIManager {
       document.getElementById('track-preview-name')!.textContent = cupDraw ? '杯赛随机赛道' : '完全随机';
       document.getElementById('track-preview-stars')!.replaceChildren();
       document.getElementById('track-preview-record')!.textContent = this.randomRace
-        ? '开赛时抽取地图、圈数和 AI 难度' : '每站从一代、二代和自定义地图中抽取';
+        ? '' : '候选赛道含一代、二代和自定义地图';
+      document.getElementById('track-record-scope')!.textContent = '';
       document.getElementById('btn-ghost-share')!.classList.add('hidden');
       document.getElementById('track-ghost-status')!.classList.add('hidden');
       document.querySelectorAll('.track-card.selected').forEach(card => {
@@ -2464,12 +2545,12 @@ export class UIManager {
       tel.setAttribute('aria-pressed', String(selected));
     });
     const recordId = trackRecordId(t.id, this.reverseTrack);
-    const recStr = this.trackRecordLabel(t);
+    const record = this.trackRecord(t);
     const imgEl = document.getElementById('track-preview-img') as HTMLImageElement | null;
     if (imgEl) {
       const source = this.trackCoverPath(t);
       if (imgEl.getAttribute('src') !== source) imgEl.src = source;
-      imgEl.toggleAttribute('data-framed', t.thumb.startsWith('mk2/tracks/thumb_'));
+      imgEl.toggleAttribute('data-framed', source.startsWith('assets/ui/mk2/tracks/thumb_'));
       imgEl.alt = t.name;
     }
     const medalTier = this.storage.getBestMedalForTrack(recordId, t.medalTimes);
@@ -2482,21 +2563,23 @@ export class UIManager {
     if (nameEl) nameEl.innerHTML = this.renderTrackTitle(t);
     const starsEl = document.getElementById('track-preview-stars');
     if (starsEl) starsEl.innerHTML = this.renderStarsHtml(t.difficulty, 'mk1');
-    const recEl = document.getElementById('track-preview-record');
-    if (recEl) recEl.textContent = `${raceLaps(t.id, this.customLaps)} 圈 · ${recStr}`;
+    document.getElementById('track-preview-record')!.textContent = record.label;
+    document.getElementById('track-record-scope')!.textContent = record.scope;
   }
 
-  private trackRecordLabel(track: TrackInfo): string {
+  private trackRecord(track: TrackInfo): { label: string; scope: string } {
     const laps = raceLaps(track.id, this.customLaps);
     const id = trackRecordId(track.id, this.reverseTrack);
+    if (this.practiceSelected) return { label: '自由练习不计比赛纪录', scope: '' };
     const ghost = this.selectedMode === 'timing' && GhostSystem.loadGhost(id, this.mirrorTrack, laps);
-    if (ghost) return `最佳 ${this.formatTime(ghost.totalTime)}`;
-    if (this.mirrorTrack) return this.selectedMode === 'timing' ? '尚无此镜像圈数纪录' : '此模式未单独保存镜像纪录';
+    if (ghost) return { label: `本配置最佳 ${laps} 圈 · ${this.formatTime(ghost.totalTime)}`, scope: '同圈数、方向与镜像状态的影子车纪录' };
     const best = this.storage.getRecord(id, this.selectedMode);
-    if (!best) return '尚无此模式纪录';
-    return best.laps === laps
-      ? `最佳 ${this.formatTime(best.time)}`
-      : `${best.laps} 圈纪录 ${this.formatTime(best.time)}`;
+    if (!best) return { label: '尚无此模式纪录', scope: '' };
+    const sameLaps = best.laps === laps;
+    return {
+      label: `${sameLaps ? '最佳纪录' : '历史纪录'} ${best.laps} 圈 · ${this.formatTime(best.time)}`,
+      scope: '同模式、同方向。旧纪录合并镜像和特殊规则。',
+    };
   }
 
   private refreshTrackRecords(): void {
@@ -2504,7 +2587,7 @@ export class UIManager {
     document.querySelectorAll<HTMLButtonElement>('#track-grid .track-card').forEach(button => {
       const track = tracks.find(candidate => candidate.id === button.dataset.trackId);
       const label = button.querySelector('.track-record');
-      if (track && label) label.textContent = this.trackRecordLabel(track);
+      if (track && label) label.textContent = this.trackRecord(track).label;
     });
     if (this.selectedTrack) this.updateTrackPreview(this.selectedTrack);
   }
@@ -2650,7 +2733,7 @@ export class UIManager {
   private renderLobbyTrackChoices(selectedId?: string): void {
     const select = document.getElementById('lobby-track-select') as HTMLSelectElement;
     const tracks = this.trackChoices(this.lobbyTrackCategory);
-    const options = tracks.map(track => new Option(`${track.name} (${track.laps}圈)`, track.id));
+    const options = tracks.map(track => new Option(track.name, track.id));
     const state = this.mp.lobbyState;
     const mystery = state && !state.inRace && (state.randomRace || state.cupRaces);
     if (mystery || selectedId && !tracks.some(track => track.id === selectedId)) {
@@ -2691,7 +2774,7 @@ export class UIManager {
       btn.type = 'button';
       btn.className = `track-card${t.id === this.selectedTrack.id ? ' selected' : ''}`;
       btn.dataset.trackId = t.id;
-      const recStr = this.trackRecordLabel(t);
+      const recStr = this.trackRecord(t).label;
       const cardThumb = t.thumb;
       btn.innerHTML = `
         <img class="track-card-thumb" src="assets/ui/${cardThumb}" alt="" />
@@ -2735,8 +2818,8 @@ export class UIManager {
       this.offlineCupTier = null;
       this.offlineRacePlan = undefined;
       this.cupPointsAwardedForRace = -1;
-      const selection = (document.getElementById('sp-cup') as HTMLSelectElement).value;
-      if (this.selectedMode === 'prop' && (selection === 'bronze' || selection === 'silver' || selection === 'gold')) {
+      const selection = this.selectedOfflineCup();
+      if (selection) {
         this.offlineCupTier = selection;
         const totalRaces = selection === 'gold' ? 4 : 3;
         const selected = drawCupTracks(this.engine.loader.config.tracks, totalRaces);
@@ -2752,8 +2835,7 @@ export class UIManager {
       this.offlineRacePlan = {
         id: track.id,
         laps: this.randomRace || this.cupState ? drawLaps(track.id) : raceLaps(track.id, this.customLaps),
-        difficulty: this.randomRace ? drawDifficulty() : this.offlineCupTier === 'gold' ? 'hard'
-          : this.offlineCupTier === 'silver' ? 'normal' : this.offlineCupTier === 'bronze' ? 'easy' : this.aiDifficulty,
+        difficulty: this.randomRace ? drawDifficulty() : this.offlineDifficulty(this.offlineCupTier),
       };
     }
     const plan = this.offlineRacePlan;
@@ -3360,14 +3442,12 @@ export class UIManager {
     if (!pill) return;
     const kb = this.keyBindings;
     const lines = [
-      `${this.formatKeyCode(kb.gas)}/${this.formatKeyCode(kb.left)}/${this.formatKeyCode(kb.right)} 或 方向键：加速转向`,
-      `${this.formatKeyCode(kb.brake)} / ↓：减速刹车`,
-      `${this.formatKeyCode(kb.drift)}：漂移喷火`,
-      `${this.formatKeyCode(kb.item)}：道具（长按拖尾）`,
-      `${this.formatKeyCode(kb.lookBack)}：后视镜`,
-      `${this.formatKeyCode(kb.reset)}：复位`,
-      'Esc：暂停',
+      `${this.formatKeyCode(kb.gas)}/${this.formatKeyCode(kb.brake)}/${this.formatKeyCode(kb.left)}/${this.formatKeyCode(kb.right)} 或方向键 驾驶`,
+      `${this.formatKeyCode(kb.drift)} 漂移`,
+      `${this.formatKeyCode(kb.item)} 使用道具`,
     ];
+    document.getElementById('title-help-keys')!.textContent =
+      `${lines.join('、')}（长按拖尾）、${this.formatKeyCode(kb.lookBack)} 后视镜、${this.formatKeyCode(kb.reset)} 复位、Esc 暂停。键位可在下方修改。`;
     pill.replaceChildren(...lines.map(text => {
       const span = document.createElement('span');
       span.textContent = text;

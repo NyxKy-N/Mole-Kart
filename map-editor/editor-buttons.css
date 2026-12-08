@@ -13,15 +13,14 @@
   border-color: transparent;
 }
 .editor-surface button[aria-pressed="true"] { border-image-source: var(--skin-selected); color: #fff; }
-.editor-surface .danger { border-image-source: var(--skin-wide-gold); }
-.editor-surface :where(#model-previous, #model-next, #library-back, #trial-open, #trial-restart, button[data-tool='boost']) {
+.editor-surface :is(.danger, #trial-open) { border-image-source: var(--skin-wide-gold); }
+.editor-surface :where(#model-previous, #model-next, #library-back, #trial-restart, button[data-tool='boost']) {
   border-image: none;
   background: var(--button-silhouette) center / 100% 100% no-repeat;
   padding-inline: 1.25em;
 }
 .editor-surface :is(#model-previous, #library-back) { --button-silhouette: var(--skin-nav-back); }
 .editor-surface #model-next { --button-silhouette: var(--skin-nav-next); }
-.editor-surface #trial-open { --button-silhouette: var(--skin-start); }
 .editor-surface #trial-restart { --button-silhouette: var(--skin-retry); }
 .editor-surface button[data-tool='boost'] { --button-silhouette: var(--skin-boost); padding-inline: .2em; }
 .editor-surface button[data-tool='boost'][aria-pressed="true"] {

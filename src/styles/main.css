@@ -503,7 +503,8 @@ button:disabled {
   gap: 0.22rem;
 }
 .stat-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) minmax(4ch, max-content);
   align-items: center;
   gap: 0.4rem;
   font-size: 0.7rem;
@@ -511,11 +512,15 @@ button:disabled {
   color: var(--text-muted);
 }
 .stat-row span {
-  width: 28px;
-  flex-shrink: 0;
+  white-space: nowrap;
+}
+.stat-row output {
+  color: #ffe6af;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
 }
 .stat-row .bar {
-  flex: 1;
+  min-width: 0;
   height: 7px;
   background: rgba(8, 17, 40, 0.85);
   border-radius: 999px;
@@ -2130,8 +2135,9 @@ dialog h1 {
   color: var(--text-muted);
 }
 .keybind-btn {
-  min-width: 72px;
-  padding: 0.25rem 0.5rem;
+  min-inline-size: 5.5rem;
+  min-block-size: 2rem;
+  padding: .3rem .85rem;
   border-radius: 8px;
   background: rgba(14, 28, 62, 0.88);
   color: #fff;
@@ -4438,56 +4444,6 @@ body[data-race-edition='mk2'] .btn-hud-pause {
   color: #ffffff;
 }
 
-.track-workspace:has(.track-grid-mk2) {
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-}
-@media (max-width: 780px) {
-  .track-workspace:has(.track-grid-mk2) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-.track-grid.track-grid-mk2 {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 0.65rem;
-  align-content: start;
-  padding: 0.25rem;
-}
-.track-grid.track-grid-mk2 .track-card {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  min-width: 0;
-  min-height: auto;
-  padding: 0.32rem;
-  gap: 0;
-  color: #eaf4ff;
-  overflow: hidden;
-  text-align: left;
-}
-.track-grid.track-grid-mk2 .track-card-thumb {
-  width: 100%;
-  height: auto;
-  aspect-ratio: 176 / 102;
-  object-fit: cover;
-  border-radius: 9px;
-  border: 0;
-  box-shadow: none;
-}
-.track-grid.track-grid-mk2 .track-card-body {
-  display: flex;
-  flex-direction: column;
-  gap: 0.22rem;
-  padding: 0.45rem 0.35rem 0.28rem;
-}
-.track-preview-panel.track-preview-mk2 .track-preview-frame {
-  border-radius: 12px;
-  padding: 0.25rem;
-}
-.track-preview-panel.track-preview-mk2 #track-preview-img {
-  border-radius: 9px;
-  object-fit: contain;
-}
 
 @media (pointer: coarse) {
   .hud-spectator,

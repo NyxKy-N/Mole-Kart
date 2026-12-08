@@ -1,7 +1,9 @@
 """Verify the deployed shell, cache migration, and local WebRTC race startup."""
 
 import argparse
-from playwright.sync_api import sync_playwright
+import os
+from pathlib import Path
+from playwright.sync_api import expect, sync_playwright
 
 
 START = """async mode => {
@@ -368,7 +370,7 @@ def main():
         assert not load_errors, load_errors
         load_ctx.close()
 
-        peer = browser.new_context(service_workers="block", viewport={"width": 900, "height": 520})
+        peer = browser.new_context(service_workers="block", viewport={"width": 1920, "height": 1080})
         def client():
             tab = peer.new_page()
             def expose(route):
@@ -377,32 +379,117 @@ def main():
             tab.route("**/src/main.ts*", expose)
             tab.goto(args.dev, wait_until="domcontentloaded")
             tab.wait_for_function("window.kartUi && window.__kdcwEngine?.loader?.config?.tracks?.length")
+            tab.evaluate("""() => {
+              const e = window.__kdcwEngine, mp = window.kartUi.mp;
+              e.setQuality('low'); e.introMode = 'off';
+              mp.openPeerJsHost = async () => { throw Error('Use local WebRTC'); };
+              const join = mp.connectToHostAndJoin.bind(mp);
+              mp.connectToHostAndJoin = (a,b,c,d) => join(a,b,c,d,true);
+            }""")
+            tab.locator("#btn-mode-online").click()
             return tab
 
         host, guest = client(), client()
-        code = host.evaluate("""async () => {
-          const e = window.__kdcwEngine, ui = window.kartUi, mp = ui.mp;
-          const driver = e.loader.config.characters.find(c => c.edition === 'mk2');
-          e.setQuality('low'); e.introMode = 'off'; ui.openLobby();
-          mp.openPeerJsHost = async () => { throw Error('Use local WebRTC'); };
-          return mp.createRoom('Host', driver.id, 'port', 'prop', false, 1, 'normal', driver.carId, { raceCapacity: 6 });
+        room_input = guest.locator("#lobby-room-input")
+        room_input.press("Enter")
+        expect(guest.locator("#lobby-entry-status")).to_have_text("请输入房间码")
+        room_input.fill("ABC")
+        room_input.press("Enter")
+        expect(guest.locator("#lobby-entry-status")).to_have_text("请输入完整的 6 位房间码")
+        guest.evaluate("""() => {
+          const mp = kartUi.mp, join = mp.joinRoom.bind(mp);
+          mp.joinRoom = async (...args) => { mp.joinRoom = join; throw Error('测试：连接超时'); };
         }""")
-        guest.evaluate("""async code => {
-          const e = window.__kdcwEngine, ui = window.kartUi, mp = ui.mp;
-          const driver = e.loader.config.characters.find(c => c.edition === 'mk2');
-          e.setQuality('low'); e.introMode = 'off'; ui.openLobby();
-          const join = mp.connectToHostAndJoin.bind(mp);
-          mp.connectToHostAndJoin = (a,b,c,d) => join(a,b,c,d,true);
-          await mp.joinRoom(code, 'Guest', driver.id, driver.carId);
-          mp.updateLocalPlayer({ ready: true });
-        }""", code)
-        host.wait_for_function("kartUi.mp.lobbyState.players.length === 2 && kartUi.mp.lobbyState.players.every(p => p.ready)")
-        host.evaluate("kartUi.startOnlineHostRaceFromLobby(kartUi.mp.lobbyState, 'port')")
+        room_input.fill("ABC123")
+        room_input.press("Enter")
+        expect(guest.locator("#lobby-entry-status")).to_have_text("测试：连接超时")
+        expect(guest.locator("#btn-join-room")).to_be_enabled()
+        host.locator("#lobby-nickname").fill("Host")
+        host.locator("#btn-create-room").click()
+        expect(host.locator("#lobby-room")).to_be_visible(timeout=15000)
+        code = host.locator("#lobby-code-display").inner_text()
+        host.evaluate("""() => Object.defineProperty(navigator.clipboard, 'writeText', {
+          configurable:true, value: () => Promise.reject(new Error('Clipboard denied for test'))
+        })""")
+        host.locator("#btn-copy-code").click()
+        expect(host.locator("#lobby-notice input")).to_have_value(code)
+        host.keyboard.press("Escape")
+        expect(host.locator("#btn-copy-code")).to_be_focused()
+        guest.locator("#lobby-nickname").fill("Guest")
+        room_input.fill(code)
+        room_input.press("Enter")
+        expect(guest.locator("#lobby-room")).to_be_visible(timeout=15000)
+        expect(guest.locator("#lobby-notice")).to_be_hidden()
+        expect(host.locator("#btn-lobby-start")).to_be_disabled()
+        expect(host.locator("#lobby-wait-hint")).to_contain_text("等待 1 名车手准备")
+        expect(guest.locator("#lobby-track-select")).to_be_disabled()
+        expect(guest.locator("#lobby-laps-select")).to_be_disabled()
+        expect(guest.locator("#btn-lobby-start")).to_be_hidden()
+
+        host.locator("#btn-lobby-tracks-mk2").click()
+        host.locator("#lobby-track-select").select_option("novice")
+        host.locator("#lobby-laps-select").select_option("1")
+        host.locator("#lobby-mode-select").select_option("race")
+        host.locator("#lobby-mirror-toggle").check()
+        expect(guest.locator("#lobby-track-select option:checked")).to_have_text("摩尔小镇")
+        for tab in [host, guest]:
+            cover = tab.locator("#lobby-track-thumb")
+            expect(cover).to_have_attribute("src", "assets/ui/mk2/tracks/thumb_novice.png")
+            tab.wait_for_function("document.querySelector('#lobby-track-thumb').naturalWidth > 0")
+        assert "wide-gold.png" in host.locator("#btn-lobby-start").evaluate(
+            "(button) => getComputedStyle(button, '::after').borderImageSource"
+        )
+        expect(guest.locator("#lobby-rule-readout")).to_contain_text("本场 1 圈")
+        expect(guest.locator("#lobby-rule-readout")).to_contain_text("镜像")
+        expect(guest.locator("#lobby-mode-select")).to_have_value("race")
+        host.locator("#lobby-cup-select").select_option("3")
+        expect(guest.locator("#lobby-rule-readout")).to_contain_text("3 站杯赛")
+        expect(guest.locator("#lobby-rule-readout")).to_contain_text("开赛时抽取赛道与圈数")
+        host.locator("#lobby-cup-select").select_option("0")
+        host.locator("#btn-lobby-random").click()
+        expect(guest.locator("#lobby-rule-readout")).to_contain_text("AI 难度抽签")
+        host.locator("#btn-lobby-random").click()
+        expect(guest.locator("#lobby-rule-readout")).to_contain_text("本场 1 圈")
+
+        ready = guest.locator("#btn-lobby-ready")
+        ready.click()
+        expect(host.locator("#btn-lobby-start")).to_be_enabled()
+        expect(ready).to_have_text("取消准备")
+        screenshot_dir = os.environ.get("KART_UI_SCREENSHOTS")
+        if screenshot_dir:
+            host.screenshot(path=str(Path(screenshot_dir) / "webrtc-ready.png"))
+        ready.click()
+        expect(host.locator("#btn-lobby-start")).to_be_disabled()
+
+        if screenshot_dir:
+            shots = Path(screenshot_dir)
+            host.screenshot(path=str(shots / "webrtc-host.png"))
+            guest.screenshot(path=str(shots / "webrtc-guest.png"))
+
+        guest.locator("#btn-lobby-leave").click()
+        expect(guest.locator("#lobby-entry")).to_be_visible()
+        expect(guest.locator("#lobby-notice")).to_contain_text("已离开")
+        expect(host.locator("#lobby-room-summary")).to_contain_text("车位 1/")
+        room_input.fill(code)
+        room_input.press("Enter")
+        expect(host.locator("#lobby-room-summary")).to_contain_text("车位 2/", timeout=15000)
+        host.locator("#lobby-player-list button[data-transfer]").click()
+        expect(guest.locator("#btn-lobby-start")).to_be_visible(timeout=20000)
+        expect(guest.locator("#lobby-notice")).to_contain_text("新房主")
+        expect(host.locator("#btn-lobby-ready")).to_be_visible(timeout=20000)
+        expect(host.locator("#lobby-rule-readout")).to_contain_text("本场 1 圈")
+        host.locator("#btn-lobby-ready").click()
+        expect(guest.locator("#btn-lobby-start")).to_be_enabled()
+        guest.locator("#btn-lobby-start").click()
         for tab in [host, guest]:
             tab.wait_for_function("window.__kdcwEngine.raceElapsed > .05", timeout=60000)
+            assert tab.evaluate("""() => {
+              const e = window.__kdcwEngine;
+              return e.currentTrackInfo.id === 'novice' && e.raceTotalLaps === 1 && e.isMirroredTrack;
+            }""")
 
         # Verify early race_go buffering & snapshot waitingForRaceGo failsafe
-        early_go_check = guest.evaluate("""async () => {
+        early_go_check = host.evaluate("""async () => {
           const e = window.__kdcwEngine, ui = window.kartUi;
           const driver = e.loader.config.characters.find(c => c.edition === 'mk2');
           e.cleanupRace();

@@ -84,60 +84,23 @@
   color: #f4e6b8;
 }
 
-/* MK1 HUD & Controls */
-body[data-race-theme='mk1'] .hud-rank-lap,
-body[data-race-theme='mk1'] .hud-timer-box,
-body[data-race-theme='mk1'] .speedo {
+/* Shared classic HUD and results. */
+body[data-race-theme] .hud-rank-lap,
+body[data-race-theme] .hud-timer-box,
+body[data-race-theme] .speedo,
+body[data-race-theme] .hud-item-slot {
   background: rgba(14, 28, 58, 0.84);
   border: 2px solid rgba(216, 170, 68, 0.78);
 }
 
-body[data-race-theme='mk1'] .hud-minimap-box {
+body[data-race-theme] .hud-minimap-box {
   background: rgba(14, 28, 58, 0.76);
   border: 2px solid rgba(216, 170, 68, 0.75);
 }
 
-body[data-race-theme='mk1'] .results-card {
+body[data-race-theme] .results-card {
   background: rgba(12, 26, 56, 0.94);
   border: 2px solid rgba(216, 170, 68, 0.72);
-}
-
-/* MK2 HUD & Controls */
-body[data-race-theme='mk2'] .hud-rank-lap,
-body[data-race-theme='mk2'] .hud-timer-box,
-body[data-race-theme='mk2'] .speedo,
-body[data-race-theme='mk2'] .hud-item-slot {
-  background: rgba(18, 42, 82, 0.86);
-  border: 2px solid #0b1424;
-  outline: 1px solid rgba(132, 186, 238, 0.35);
-}
-
-body[data-race-theme='mk2'] .hud-minimap-box {
-  background: rgba(15, 34, 68, 0.78);
-  border: 2px solid #0b1424;
-  outline: 1px solid rgba(132, 186, 238, 0.35);
-}
-
-body[data-race-theme='mk2'] .results-card {
-  background: rgba(15, 34, 68, 0.95);
-  border: 2px solid #0b1424;
-  outline: 1px solid rgba(132, 186, 238, 0.38);
-}
-
-/* Online HUD & Controls (Minimalist Slate) */
-body[data-race-theme='online'] .hud-rank-lap,
-body[data-race-theme='online'] .hud-timer-box,
-body[data-race-theme='online'] .speedo,
-body[data-race-theme='online'] .hud-item-slot,
-body[data-race-theme='online'] .hud-minimap-box {
-  background: rgba(22, 35, 56, 0.8);
-  border: 1.5px solid #49668c;
-  box-shadow: 0 3px 10px rgba(4, 10, 22, 0.32);
-}
-
-body[data-race-theme='online'] .results-card {
-  background: #1b2d47;
-  border: 1.5px solid #3c587c;
 }
 
 /* Touch Control Buttons: clean icon badges without conflicting arcade borders */

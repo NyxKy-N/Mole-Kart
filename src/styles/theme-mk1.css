@@ -1,97 +1,97 @@
 /* ============================================================
    Theme 1: Mole Kart 1 (Classic Royal Navy & Brushed Gold)
    ============================================================ */
-body[data-theme='mk1'] .title-bg {
+body[data-theme] .title-bg {
   background-image:
     radial-gradient(circle at 50% 35%, rgba(28, 62, 124, 0.42), rgba(10, 20, 44, 0.88)),
-    url('/assets/ui/back_ipad.png');
+    var(--title-backdrop, url('/assets/ui/back_ipad.png'));
   background-size: cover;
   background-position: center;
 }
 
-body[data-theme='mk1'] .title-hero-slot {
+body[data-theme] .title-hero-slot {
   height: clamp(112px, 21vh, 168px);
 }
 
-body[data-theme='mk1'] .title-subtitle {
+body[data-theme] .title-subtitle {
   background: rgba(12, 26, 56, 0.88);
   border: 1.5px solid rgba(226, 178, 72, 0.65);
   color: #f6df98;
   box-shadow: 0 3px 10px rgba(4, 10, 24, 0.35);
 }
 
-body[data-theme='mk1'] .mode-tile {
+body[data-theme] .mode-tile {
   background: linear-gradient(180deg, rgba(18, 40, 86, 0.9), rgba(11, 24, 54, 0.94));
   border: 2px solid rgba(222, 174, 68, 0.68);
   box-shadow: 0 6px 16px rgba(4, 10, 24, 0.42);
 }
 
-body[data-theme='mk1'] .mode-tile:hover,
-body[data-theme='mk1'] .mode-tile:focus-visible {
+body[data-theme] .mode-tile:hover,
+body[data-theme] .mode-tile:focus-visible {
   border-color: #f0ca6b;
   box-shadow: 0 8px 20px rgba(4, 10, 24, 0.55);
 }
 
-body[data-theme='mk1'] .online-portal-btn {
+body[data-theme] .online-portal-btn {
   background: rgba(16, 35, 72, 0.92);
   border: 1.5px solid rgba(212, 168, 76, 0.52);
   box-shadow: 0 5px 14px rgba(4, 10, 24, 0.38);
 }
 
-body[data-theme='mk1'] .online-portal-btn:hover,
-body[data-theme='mk1'] .online-portal-btn:focus-visible {
+body[data-theme] .online-portal-btn:hover,
+body[data-theme] .online-portal-btn:focus-visible {
   border-color: #ecc86e;
   box-shadow: 0 6px 18px rgba(4, 10, 24, 0.5);
 }
 
 /* Edition & Category Tabs under MK1 Theme */
-body[data-theme='mk1'] .edition-tab-btn[aria-pressed='false'],
-body[data-theme='mk1'] .track-categories button[aria-pressed='false'] {
+body[data-theme] .edition-tab-btn[aria-pressed='false'],
+body[data-theme] .track-categories button[aria-pressed='false'] {
   background: rgba(13, 27, 56, 0.84);
   border: 1.5px solid rgba(118, 148, 194, 0.34);
   color: #b4c6e2;
   opacity: 0.88;
 }
 
-body[data-theme='mk1'] .edition-tab-btn[aria-pressed='true'],
-body[data-theme='mk1'] .track-categories button[aria-pressed='true'] {
+body[data-theme] .edition-tab-btn[aria-pressed='true'],
+body[data-theme] .track-categories button[aria-pressed='true'] {
   background: linear-gradient(180deg, #e09e34, #b67216);
   border: 1.5px solid #f7dc8d;
   color: #ffffff;
   opacity: 1;
 }
 
-/* Character Select (MK1) */
-body[data-theme='mk1'] .char-grid {
+/* Shared character-select surfaces. */
+body[data-theme] .char-grid {
   background: rgba(12, 26, 56, 0.9);
   border: 1.5px solid rgba(212, 170, 78, 0.52);
   border-radius: 14px;
 }
 
-body[data-theme='mk1'] .char-card {
+body[data-theme] .char-card {
   background: rgba(18, 36, 74, 0.72);
   border: 1.5px solid rgba(124, 156, 206, 0.25);
   color: #f3dfa2;
 }
 
-body[data-theme='mk1'] .char-card:hover {
+body[data-theme] .char-card:hover {
   border-color: #e6ba58;
   background: rgba(28, 52, 102, 0.86);
 }
 
-body[data-theme='mk1'] .char-card.selected {
+body[data-theme] .char-card.selected {
   background: linear-gradient(180deg, #3c5c9c, #243c70);
   border: 2px solid #f2c962;
   color: #ffffff;
   box-shadow: 0 4px 12px rgba(4, 10, 24, 0.45);
 }
 
-body[data-theme='mk1'] .char-info-panel {
+body[data-theme] .char-info-panel {
   background: rgba(12, 26, 56, 0.92);
   border: 1.5px solid rgba(212, 170, 78, 0.56);
 }
 
-/* Track Select (MK1 classic gold plates) */
+/* Classic gold track plates. */
 .screen-track .track-card {
   background: url('/assets/ui/sliced/track_plate_normal.png') center / 100% 100% no-repeat;
   color: #3d1800;

@@ -1,30 +1,30 @@
 /* ============================================================
-   Theme 3: Online Arena (Minimalist Slate Midpoint, Zero Neon)
+   Classic room layout
    ============================================================ */
 body[data-theme='online'] #screen-lobby {
-  background: #142236;
+  background: var(--classic-blue);
 }
 
 body[data-theme='online'] #screen-lobby .lobby-bg-layer {
-  background: linear-gradient(180deg, #16263d 0%, #111d30 100%);
+  background: var(--classic-raised);
   opacity: 1;
 }
 
 body[data-theme='online'] #screen-lobby .top-bar {
-  background: #1a2c46;
-  border-bottom: 1.5px solid #355075;
+  background: var(--classic-blue);
+  border-bottom: 1.5px solid var(--classic-metal);
   box-shadow: 0 3px 10px rgba(4, 10, 20, 0.32);
 }
 
 body[data-theme='online'] #screen-lobby .top-bar-heading {
-  color: #edf3fb;
+  color: var(--classic-gold);
   font-weight: 800;
-  text-shadow: none;
+  text-shadow: 0 2px 2px #091528;
 }
 
 body[data-theme='online'] #screen-lobby .mole-panel {
-  background: #1b2d47;
-  border: 1.5px solid #385276;
+  background: var(--classic-blue);
+  border: 1.5px solid var(--classic-metal);
   border-radius: 14px;
   box-shadow: 0 6px 18px rgba(4, 10, 22, 0.32);
 }
@@ -46,7 +46,7 @@ body[data-theme='online'] #screen-lobby .lobby-card {
 }
 
 body[data-theme='online'] #screen-lobby .lobby-card h3 {
-  color: #f0f5fc;
+  color: var(--classic-gold);
   font-size: 1.08rem;
   font-weight: 800;
 }
@@ -64,7 +64,7 @@ body[data-theme='online'] .lobby-room-col {
 
 body[data-theme='online'] .lobby-char-chip {
   background: rgba(18, 30, 50, 0.75);
-  border: 1.5px solid #354f73;
+  border: 1.5px solid #9a8d69;
   color: #dbe8f8;
 }
 
@@ -84,53 +84,4 @@ body[data-theme='online'] .lp-tag.host {
   background: #876322;
   border-color: #d6ad56;
   color: #ffffff;
-}
-
-body[data-theme='online'] .btn-primary {
-  background: #c78b2a;
-  border: 1.5px solid #e4ba62;
-  color: #ffffff;
-  box-shadow: none;
-}
-
-body[data-theme='online'] .btn-primary:hover {
-  background: #d39634;
-}
-
-body[data-theme='online'] .btn-secondary {
-  background: #2a558c;
-  border: 1.5px solid #6b96cc;
-  color: #ffffff;
-  box-shadow: none;
-}
-
-body[data-theme='online'] .btn-ghost,
-body[data-theme='online'] .btn-emote,
-body[data-theme='online'] .btn-mole-pill {
-  background: #223756;
-  border: 1.5px solid #44628c;
-  color: #dce8f8;
-  box-shadow: none;
-}
-
-body[data-theme='online'] .edition-tab-btn[aria-pressed='false'],
-body[data-theme='online'] #lobby-track-cats button[aria-pressed='false'] {
-  background: #17273e;
-  border: 1.5px solid #334c6e;
-  color: #9bb1cf;
-  opacity: 0.85;
-}
-
-body[data-theme='online'] .edition-tab-btn[aria-pressed='true'],
-body[data-theme='online'] #lobby-track-cats button[aria-pressed='true'] {
-  background: #2d5c96;
-  border: 1.5px solid #96bde8;
-  color: #ffffff;
-  opacity: 1;
-}
-
-body[data-theme='online'] #btn-lobby-ed-mk1[aria-pressed='true'],
-body[data-theme='online'] #btn-lobby-tracks-mk1[aria-pressed='true'] {
-  background: #b87e24;
-  border-color: #e4bc66;
 }

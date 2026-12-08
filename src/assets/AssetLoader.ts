@@ -10,6 +10,7 @@ import { DriverAnimator } from '../game/DriverAnimator';
 import { reverseTrackMeta } from '../game/RaceGraph';
 import * as THREE from 'three';
 import { MeshBVH, acceleratedRaycast } from 'three-mesh-bvh';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
 import {
@@ -43,6 +44,7 @@ export interface LoadedTrack {
   animatedMats: AnimatedUvMat[];
   mirrored?: boolean;
   transient?: boolean;
+  bvhReady?: boolean;
 }
 
 const MAX_CACHED_TRACKS = 2;
@@ -695,12 +697,125 @@ export class AssetLoader {
     return revision ? `?v=${encodeURIComponent(revision)}&opt=6` : '?opt=6';
   }
 
+  private mergeStaticTrackMeshes(visualScene: THREE.Group): void {
+    let totalMeshes = 0;
+    const geomRefs = new Map<THREE.BufferGeometry, number>();
+    visualScene.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) {
+        totalMeshes++;
+        const geom = (obj as THREE.Mesh).geometry;
+        geomRefs.set(geom, (geomRefs.get(geom) ?? 0) + 1);
+      }
+    });
+    if (totalMeshes < 140) return;
+
+    const excludeRe = /(?:_mov|mov_|claw|crusher|trap_int|foun|waterup|waterwr|sphere02|cloud_mov|smoke|paotai|pirate_boat|pirate_flag|shark|npc|creature|trigger|boost|speed-speed|accelerater|forward__|reverse__|race-podium)/i;
+    const preserveRe = /sky(?:box|sphere|dome|[-_ ]?star)|(?:^|\s)(?:portsky|sky-sky01|sky-standard_21)(?:\s|$)|water|river|glass|smoke|cloud|sunflare|speed.?speed|star_\d|shadow|halo|banner|decal|checker|marking|guide|sign|flag|(?:^|_)ui_/i;
+    const structureRe = /wall|building|hous|tower|arch|castle|pillar|bridge|rock|mountain|guard|fence|container|log|rail|truss|tree|trap_int|massif|cave|gate|door|totem|statue|stel|pirate_boat|pirate_flag|paotai|mast|mush\d|cedar|fern|woodr|woody|skybri|skybir|skyrock|hulan|pirate_box|pirate_props|pirate_paotai|pirate_guide|fortjump/i;
+
+    visualScene.updateMatrixWorld(true);
+    const invRoot = visualScene.matrixWorld.clone().invert();
+    const buckets = new Map<string, {
+      mat: THREE.Material;
+      attrKeys: string[];
+      sampleName: string;
+      sampleHint: string;
+      meshes: THREE.Mesh[];
+    }>();
+
+    visualScene.traverse((obj) => {
+      if (!(obj as THREE.Mesh).isMesh) return;
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.visible || mesh instanceof THREE.SkinnedMesh || mesh.children.length > 0) return;
+      if (Array.isArray(mesh.material) || !mesh.material) return;
+      const mat = mesh.material;
+      if (mat.transparent || mat.blending === THREE.AdditiveBlending || mat.userData?.shader) return;
+      const posAttr = mesh.geometry?.attributes?.position;
+      if (!posAttr || posAttr.count < 3) return;
+
+      let ancestor: THREE.Object3D | null = mesh;
+      let skip = false;
+      while (ancestor) {
+        if (!ancestor.visible) { skip = true; break; }
+        const aname = `${ancestor.name} ${ancestor.userData?.name ?? ''}`;
+        if (excludeRe.test(aname)) { skip = true; break; }
+        if (ancestor === visualScene) break;
+        ancestor = ancestor.parent;
+      }
+      if (skip || excludeRe.test(mat.name || '')) return;
+
+      const label = `${mesh.name} ${mesh.parent?.name ?? ''} ${mesh.userData?.name ?? ''} ${mat.name}`.toLowerCase();
+      const isPreserve = preserveRe.test(label);
+      const isStructure = structureRe.test(label) && !isPreserve;
+      const attrKeys = Object.keys(mesh.geometry.attributes).sort();
+      const bucketKey = `${mat.uuid}|${Number(isStructure)}|${Number(isPreserve)}|${attrKeys.join(',')}`;
+      let entry = buckets.get(bucketKey);
+      if (!entry) {
+        entry = {
+          mat,
+          attrKeys,
+          sampleName: mesh.name || mat.name || 'merged_static',
+          sampleHint: `${mesh.parent?.name ?? ''} ${mesh.userData?.name ?? ''}`.trim(),
+          meshes: [],
+        };
+        buckets.set(bucketKey, entry);
+      }
+      entry.meshes.push(mesh);
+    });
+
+    const relMatrix = new THREE.Matrix4();
+    const trashGeoms = new Set<THREE.BufferGeometry>();
+    for (const bucket of buckets.values()) {
+      if (bucket.meshes.length < 4) continue;
+      const clones: THREE.BufferGeometry[] = [];
+      let failed = false;
+      for (const mesh of bucket.meshes) {
+        const src = mesh.geometry;
+        const g = src.index ? src.toNonIndexed() : src.clone();
+        for (const attr of Object.keys(g.attributes)) {
+          if (!bucket.attrKeys.includes(attr)) g.deleteAttribute(attr);
+        }
+        relMatrix.multiplyMatrices(invRoot, mesh.matrixWorld);
+        g.applyMatrix4(relMatrix);
+        if (!g.attributes.position || g.attributes.position.count < 3) {
+          g.dispose();
+          failed = true;
+          break;
+        }
+        clones.push(g);
+      }
+      if (failed || clones.length < 4) {
+        for (const g of clones) g.dispose();
+        continue;
+      }
+      const merged = mergeGeometries(clones, false);
+      for (const g of clones) g.dispose();
+      if (!merged) continue;
+      const mergedMesh = new THREE.Mesh(merged, bucket.mat);
+      mergedMesh.name = bucket.sampleName;
+      if (bucket.sampleHint) mergedMesh.userData.name = bucket.sampleHint;
+      visualScene.add(mergedMesh);
+      for (const oldMesh of bucket.meshes) {
+        oldMesh.removeFromParent();
+        const prev = geomRefs.get(oldMesh.geometry) ?? 0;
+        if (prev <= 1) {
+          geomRefs.delete(oldMesh.geometry);
+          trashGeoms.add(oldMesh.geometry);
+        } else {
+          geomRefs.set(oldMesh.geometry, prev - 1);
+        }
+      }
+    }
+    for (const g of trashGeoms) g.dispose();
+  }
+
   async loadTrack(
     trackId: string,
     onProgress?: (p: number) => void,
     mirrored = false,
     reversed = false,
     placements?: 'clean' | TrackPlacementLayout,
+    options?: { skipCollisionBvh?: boolean },
   ): Promise<LoadedTrack> {
     if (placements && placements !== 'clean' &&
       (placements.trackId !== trackId || placements.reversed !== reversed)) {
@@ -713,6 +828,10 @@ export class AssetLoader {
       // Refresh LRU recency
       this.trackCache.delete(cacheKey);
       this.trackCache.set(cacheKey, cached);
+      if (!options?.skipCollisionBvh && cached.bvhReady === false) {
+        await this.attachCollisionBvhAsync(cached.collisionScene);
+        cached.bvhReady = true;
+      }
       onProgress?.(1.0);
       return cached;
     }
@@ -720,6 +839,10 @@ export class AssetLoader {
       const existingLoad = this.trackLoads.get(cacheKey);
       if (existingLoad) {
         const result = await existingLoad;
+        if (!options?.skipCollisionBvh && result.bvhReady === false) {
+          await this.attachCollisionBvhAsync(result.collisionScene);
+          result.bvhReady = true;
+        }
         onProgress?.(1.0);
         return result;
       }
@@ -754,7 +877,10 @@ export class AssetLoader {
     }
     visGltf.scene.updateMatrixWorld(true);
     colGltf.scene.updateMatrixWorld(true);
-    await this.attachCollisionBvhAsync(colGltf.scene);
+    const skipCollisionBvh = Boolean(options?.skipCollisionBvh);
+    if (!skipCollisionBvh) {
+      await this.attachCollisionBvhAsync(colGltf.scene);
+    }
     const baseKey = baseTrackKey(meta.id);
     const animatedMats: AnimatedUvMat[] = [];
     const mushroomPads = baseKey === 'mogu' ? meta.bouncePads : undefined;
@@ -992,6 +1118,7 @@ export class AssetLoader {
       });
       for (const m of replacedSourceMats) m.dispose();
     }
+    this.mergeStaticTrackMeshes(visGltf.scene);
 
     // Load Skybox if present
     let skyboxTex: THREE.CubeTexture | null = null;
@@ -1022,6 +1149,7 @@ export class AssetLoader {
       animatedMats,
       mirrored,
       transient: !useCache,
+      bvhReady: !skipCollisionBvh,
     };
 
     if (!useCache) { onProgress?.(1); return loaded; }

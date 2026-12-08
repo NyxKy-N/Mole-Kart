@@ -31,7 +31,7 @@ export const DEFAULT_ULTRA_OPTIONS: UltraOptions = {
 
 const PRESERVE = /sky(?:box|sphere|dome|[-_ ]?star)|(?:^|\s)(?:portsky|sky-sky01|sky-standard_21)(?:\s|$)|water|river|glass|smoke|cloud|sunflare|speed.?speed|star_\d|shadow|halo|banner|decal|checker|marking|guide|sign|flag|(?:^|_)ui_/i;
 const EMITTER = /magma|lava|coral|crystal|lamp|aqua-shortcuts|vent|brake-lights/i;
-const STRUCTURE = /wall|building|hous|tower|arch|castle|pillar|bridge|rock|mountain|guard|fence|container|log|rail|truss|tree|trap_int|massif|cave|gate|door|totem|statue|stel|pirate_boat|pirate_flag|paotai|mast/i;
+const STRUCTURE = /wall|building|hous|tower|arch|castle|pillar|bridge|rock|mountain|guard|fence|container|log|rail|truss|tree|trap_int|massif|cave|gate|door|totem|statue|stel|pirate_boat|pirate_flag|paotai|mast|mush\d|cedar|fern|woodr|woody|skybri|skybir|skyrock|hulan|pirate_box|pirate_props|pirate_paotai|pirate_guide|fortjump/i;
 const DETAIL: Readonly<Record<MaterialDetail, readonly [roughness: number, metal: number, bump: number]>> = {
   stone: [.85, .04, .050], wood: [.84, .02, .066], metal: [.54, .24, .032],
   ice: [.38, .08, .022], water: [.30, .08, .012], earth: [.94, .01, .065],
@@ -629,6 +629,25 @@ export class UltraRaceRenderer {
     }
     try {
       this.renderer.compile(this.scene, camera);
+    } catch {
+      // Ignore WebGL compile prewarm failures on constrained headless contexts.
+    }
+  }
+
+  public async prewarmAsync(camera: THREE.PerspectiveCamera, karts: readonly KartEntity[], hero: KartEntity | undefined,
+    _collision: TrackCollision, graph?: RaceGraph): Promise<void> {
+    if (!this.track) return;
+    this.updateLights(camera, hero, graph, false, performance.now());
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    if (!this.track) return;
+    this.ensureStaticSceneReflection();
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    if (!this.track) return;
+    if (this.options.shadows) {
+      this.kartShadows.prewarm(karts);
+    }
+    try {
+      await this.renderer.compileAsync(this.scene, camera);
     } catch {
       // Ignore WebGL compile prewarm failures on constrained headless contexts.
     }

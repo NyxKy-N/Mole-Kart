@@ -145,6 +145,7 @@ export class GameEngine {
   private showcaseAssembled: AssembledKart | null = null;
   private showcaseViewport?: HTMLElement;
   private showcaseWorldMode = false;
+  private showcaseFullScreen = false;
   private showcaseBackdropReady = false;
   private showcaseTrack: LoadedTrack | null = null;
   private showcaseTrackId: string | null = null;
@@ -776,7 +777,7 @@ export class GameEngine {
     return new Promise((resolve) => requestAnimationFrame(() => resolve()));
   }
 
-  private async preuploadShowcaseTextures(loaded: LoadedTrack, token: number, budgetMs = 6): Promise<boolean> {
+  private async preuploadTrackTextures(loaded: LoadedTrack, isAborted: () => boolean, budgetMs = 6): Promise<boolean> {
     const textures = new Set<THREE.Texture>();
     if (loaded.skyboxTex) textures.add(loaded.skyboxTex);
     loaded.visualScene.traverse((obj) => {
@@ -798,11 +799,19 @@ export class GameEngine {
       this.renderer.initTexture(list[i]);
       if (i + 1 < list.length && performance.now() - sliceStart >= budgetMs) {
         await this.nextAnimationFrame();
-        if (token !== this.showcaseTrackToken || !this.isShowcase || !this.showcaseWorldMode) return false;
+        if (isAborted()) return false;
         sliceStart = performance.now();
       }
     }
     return true;
+  }
+
+  private async preuploadShowcaseTextures(loaded: LoadedTrack, token: number, budgetMs = 6): Promise<boolean> {
+    return this.preuploadTrackTextures(
+      loaded,
+      () => token !== this.showcaseTrackToken || !this.isShowcase || !this.showcaseWorldMode,
+      budgetMs,
+    );
   }
 
   private resolveShowcaseStageTransformFromScene(
@@ -981,7 +990,7 @@ export class GameEngine {
 
   private async loadShowcaseBackdropTrack(track: TrackInfo, token: number): Promise<void> {
     try {
-      const loaded = await this.loader.loadTrack(track.id, undefined, false, false);
+      const loaded = await this.loader.loadTrack(track.id, undefined, false, false, undefined, { skipCollisionBvh: true });
       const isStale = () => token !== this.showcaseTrackToken || !this.isShowcase || !this.showcaseWorldMode;
       const cleanupLoaded = () => {
         if (loaded.transient) this.loader.disposeTrackData(loaded);
@@ -1071,21 +1080,29 @@ export class GameEngine {
     car?: CarInfo,
     livery?: string,
     viewport?: HTMLElement,
-    options?: { worldBackdrop?: boolean; refreshBackdrop?: boolean },
+    options?: { worldBackdrop?: boolean; fullScreen?: boolean; refreshBackdrop?: boolean },
   ): Promise<void> {
     const worldMode = Boolean(options?.worldBackdrop);
+    const fullScreen = options?.fullScreen ?? worldMode;
     const resolvedCar = this.resolveCarInfo(char, car);
     const key = `${char.key}:${resolvedCar.key}:${livery ?? ''}`;
     if (
       this.isShowcase &&
       this.showcaseWorldMode === worldMode &&
+      this.showcaseFullScreen === fullScreen &&
       !options?.refreshBackdrop &&
       this.showcaseKey === key &&
       this.showcaseViewport === viewport
     ) {
       return;
     }
-    const keepWorld = this.isShowcase && this.showcaseWorldMode && worldMode && !options?.refreshBackdrop;
+    const keepWorld =
+      this.isShowcase &&
+      this.showcaseWorldMode &&
+      worldMode &&
+      this.showcaseFullScreen === fullScreen &&
+      this.showcaseViewport === viewport &&
+      !options?.refreshBackdrop;
     const resetFacing = this.showcaseKey !== key;
 
     if (!keepWorld) {
@@ -1093,6 +1110,7 @@ export class GameEngine {
       this.hideShowcase();
       this.isShowcase = true;
       this.showcaseWorldMode = worldMode;
+      this.showcaseFullScreen = Boolean(viewport && fullScreen);
       this.showcaseMaxCameraDistance = 14;
       this.setupDefaultLights();
       this.scene.background = new THREE.Color(worldMode ? 0x10213d : 0x162646);
@@ -1105,7 +1123,7 @@ export class GameEngine {
 
       this.showcaseGroup = new THREE.Group();
       this.showcaseStageRoot.add(this.showcaseGroup);
-      this.setShowcaseViewport(viewport, worldMode);
+      this.setShowcaseViewport(viewport, fullScreen);
 
       if (!worldMode) {
         const discGeo = new THREE.CylinderGeometry(2.8, 2.95, 0.25, 40);
@@ -1248,6 +1266,7 @@ export class GameEngine {
     this.showcaseCharToken++;
     this.isShowcase = false;
     this.showcaseWorldMode = false;
+    this.showcaseFullScreen = false;
     this.showcaseBackdropReady = false;
     this.showcaseKey = '';
     this.showcaseTrackId = null;
@@ -1290,9 +1309,9 @@ export class GameEngine {
     this.handleResize();
   }
 
-  setShowcaseViewport(viewport?: HTMLElement, worldMode = this.showcaseWorldMode): void {
+  setShowcaseViewport(viewport?: HTMLElement, fullScreen = this.showcaseFullScreen): void {
     const oldViewport = this.showcaseViewport;
-    if (oldViewport && (oldViewport !== viewport || !viewport || !worldMode)) {
+    if (oldViewport && (oldViewport !== viewport || !viewport || !fullScreen)) {
       oldViewport.removeEventListener('pointerdown', this.handleCanvasPointerDown);
     }
     if (oldViewport && oldViewport !== viewport) {
@@ -1302,21 +1321,22 @@ export class GameEngine {
       delete oldViewport.dataset.showcaseReady;
       oldViewport.removeAttribute('aria-busy');
     }
-    if (!viewport || !worldMode || oldViewport !== viewport) {
+    if (!viewport || !fullScreen || oldViewport !== viewport) {
       this.showcaseScrollHost?.removeEventListener('scroll', this.onShowcaseViewportScroll);
       this.showcaseScrollHost = null;
     }
-    this.showcaseWorldMode = Boolean(viewport && worldMode);
+    this.showcaseFullScreen = Boolean(viewport && fullScreen);
     if (viewport) {
       if (typeof ResizeObserver !== 'undefined') {
         this.showcaseResizeObserver ??= new ResizeObserver(() => this.handleResize());
         this.showcaseResizeObserver.observe(viewport);
       }
-      if (worldMode) {
+      if (this.showcaseTrackId) viewport.dataset.showcaseTrack = this.showcaseTrackId;
+      if (this.showcaseBackdropReady) viewport.dataset.showcaseReady = 'true';
+      if (fullScreen) {
         if (this.canvas.parentElement !== document.body) document.body.prepend(this.canvas);
         viewport.removeEventListener('pointerdown', this.handleCanvasPointerDown);
         viewport.addEventListener('pointerdown', this.handleCanvasPointerDown);
-        if (this.showcaseTrackId) viewport.dataset.showcaseTrack = this.showcaseTrackId;
         const scrollHost = viewport.closest('.screen') as HTMLElement | null;
         if (scrollHost && scrollHost !== this.showcaseScrollHost) {
           scrollHost.addEventListener('scroll', this.onShowcaseViewportScroll, { passive: true });
@@ -1910,7 +1930,8 @@ export class GameEngine {
       this.camera.clearViewOffset();
     this.isPaused = false;
       this.isFinished = false;
-      this.prewarmBeforeRaceStart(this.karts[0]);
+      await this.prewarmBeforeRaceStart(this.karts[0], loadToken);
+      if (loadToken !== this.raceLoadToken) return;
       this.isRacing = true;
 
       this.audio.startEngine();
@@ -2089,7 +2110,8 @@ export class GameEngine {
       this.camera.clearViewOffset();
     this.isPaused = false;
       this.isFinished = false;
-      this.prewarmBeforeRaceStart(this.karts[0]);
+      await this.prewarmBeforeRaceStart(this.karts[0], loadToken);
+      if (loadToken !== this.raceLoadToken) return;
       this.isRacing = true;
       this.audio.startEngine();
     } catch (err) {
@@ -2343,7 +2365,8 @@ export class GameEngine {
       this.camera.clearViewOffset();
     this.isPaused = false;
       this.isFinished = false;
-      this.prewarmBeforeRaceStart(localKart);
+      await this.prewarmBeforeRaceStart(localKart, loadToken);
+      if (loadToken !== this.raceLoadToken) return;
       this.isRacing = true;
       this.audio.startEngine();
       if (isRejoin) {
@@ -2486,7 +2509,8 @@ export class GameEngine {
       this.camera.clearViewOffset();
     this.isPaused = false;
       this.isFinished = false;
-      this.prewarmBeforeRaceStart(firstKart);
+      await this.prewarmBeforeRaceStart(firstKart, loadToken);
+      if (loadToken !== this.raceLoadToken) return;
       this.isRacing = true;
       void this.audio.playBgm(track.bgmId);
     } catch (err) {
@@ -2495,14 +2519,18 @@ export class GameEngine {
     }
   }
 
-  private prewarmBeforeRaceStart(hero?: KartEntity): void {
+  private async prewarmBeforeRaceStart(hero: KartEntity | undefined, loadToken: number): Promise<void> {
     this.audio.prewarmRaceCues();
+    if (this.activeTrack) {
+      await this.preuploadTrackTextures(this.activeTrack, () => loadToken !== this.raceLoadToken, 8);
+      if (loadToken !== this.raceLoadToken) return;
+    }
     if (this.qualityLevel === 'ultra' && this.collision) {
-      this.ultraRenderer.prewarm(this.camera, this.karts, hero, this.collision, this.graph ?? undefined);
+      await this.ultraRenderer.prewarmAsync(this.camera, this.karts, hero, this.collision, this.graph ?? undefined);
       return;
     }
     try {
-      this.renderer.compile(this.scene, this.camera);
+      await this.renderer.compileAsync(this.scene, this.camera);
     } catch {
       // Ignore WebGL compile prewarm failures on constrained headless contexts.
     }
@@ -4012,7 +4040,14 @@ export class GameEngine {
           if (authoritative) {
             if (!this.isFinished) {
               const firstFin = sorted.find((k) => k.finished);
-              if (firstFin && this.finishCountdown < 0) {
+              const allFinished = sorted.length > 0 && sorted.every((k) => k.finished);
+              if (allFinished) {
+                if (firstFin && this.finishCountdown < 0) {
+                  this.firstFinisherName = firstFin.nickname;
+                  void this.audio.playSfx(60007, 0.85);
+                }
+                this.finishCountdown = 0;
+              } else if (firstFin && this.finishCountdown < 0) {
                 this.finishCountdown = 15.0;
                 this.firstFinisherName = firstFin.nickname;
                 this.lastFinishWarnSec = 16;
@@ -4540,6 +4575,26 @@ export class GameEngine {
       return;
     }
 
+    if (!this.showcaseFullScreen) {
+      this.camera.clearViewOffset();
+      const aimY = this.showcaseFitHeight * 0.34;
+      const aspect = Math.max(0.4, this.camera.aspect);
+      const horizontalFit = (this.showcaseFitRadius * 0.88) / (halfHeightAtUnit * aspect);
+      const verticalFit = (this.showcaseFitHeight * 0.85) / halfHeightAtUnit;
+      const desiredDistance = Math.max(3.8, horizontalFit, verticalFit) + this.showcaseFitRadius * 0.14;
+      const distance = Math.min(desiredDistance, this.showcaseMaxCameraDistance);
+      this.tmpShowcaseCamLocal.set(0.45, aimY + distance * 0.25, distance);
+      this.tmpShowcaseLookLocal.set(0, aimY, 0);
+      this.showcaseStageRoot.updateMatrixWorld(true);
+      this.tmpShowcaseCamWorld.copy(this.tmpShowcaseCamLocal);
+      this.tmpShowcaseLookWorld.copy(this.tmpShowcaseLookLocal);
+      this.showcaseStageRoot.localToWorld(this.tmpShowcaseCamWorld);
+      this.showcaseStageRoot.localToWorld(this.tmpShowcaseLookWorld);
+      this.camera.position.copy(this.tmpShowcaseCamWorld);
+      this.camera.lookAt(this.tmpShowcaseLookWorld);
+      return;
+    }
+
     const fullW = window.innerWidth || 1;
     const fullH = window.innerHeight || 1;
     const aspect = fullW / fullH;
@@ -4578,7 +4633,7 @@ export class GameEngine {
   }
 
   private handleResize = () => {
-    const useBox = Boolean(this.showcaseViewport && !this.showcaseWorldMode);
+    const useBox = Boolean(this.showcaseViewport && !this.showcaseFullScreen);
     const w = useBox ? (this.showcaseViewport?.clientWidth || window.innerWidth) : window.innerWidth;
     const h = useBox ? (this.showcaseViewport?.clientHeight || window.innerHeight) : window.innerHeight;
     this.camera.aspect = w / h;

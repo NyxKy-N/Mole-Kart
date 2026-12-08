@@ -1587,7 +1587,10 @@ export class UIManager {
     if (me && !this.engine.isRacing && this.screens.lobby.classList.contains('active')) {
       const driver = chars.find(char => char.id === me.charId) ?? this.selectedChar;
       const viewport = document.getElementById('lobby-driver-preview')!;
-      void this.engine.showShowcaseCharacter(driver, meCar, me.livery, viewport);
+      void this.engine.showShowcaseCharacter(driver, meCar, me.livery, viewport, {
+        worldBackdrop: true,
+        fullScreen: false,
+      });
     }
 
     const track = this.engine.loader.config.tracks.find((t) => t.id === state.trackId) ?? this.engine.loader.config.tracks[0];
@@ -2341,6 +2344,7 @@ export class UIManager {
     if (this.screens.character.classList.contains('active')) {
       void this.engine.showShowcaseCharacter(c, car, this.storage.getPreferences().livery, this.characterShowcaseViewport(), {
         worldBackdrop: true,
+        fullScreen: true,
       });
     }
   }

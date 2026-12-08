@@ -284,10 +284,11 @@ body #dialog-pause .dialog-stack :is([value='resume'], [value='restart'])::after
     width: calc(100% - var(--screen-gutter) * 2);
     max-width: 46rem;
     margin: .45rem auto 0;
-    border: 1px solid #98bbfc52;
-    border-radius: .7rem;
-    overflow: hidden;
-    background: #162646;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    overflow: visible;
+    background: transparent;
   }
   .screen-character .char-layout { flex: none; flex-direction: column; align-items: stretch; margin: 0 auto; width: min(100%, 46rem); }
   .screen-character :is(.char-grid, .char-grid.char-grid-mk2) {

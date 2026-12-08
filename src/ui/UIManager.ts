@@ -2339,7 +2339,9 @@ export class UIManager {
     this.renderKartComparison();
 
     if (this.screens.character.classList.contains('active')) {
-      void this.engine.showShowcaseCharacter(c, car, this.storage.getPreferences().livery, this.characterShowcaseViewport());
+      void this.engine.showShowcaseCharacter(c, car, this.storage.getPreferences().livery, this.characterShowcaseViewport(), {
+        worldBackdrop: true,
+      });
     }
   }
 
@@ -4139,7 +4141,7 @@ export class UIManager {
       this.updateTouchVisibility();
       this.updateOrientationLock();
       if (this.engine.isShowcase && this.screens.character.classList.contains('active')) {
-        this.engine.setShowcaseViewport(this.characterShowcaseViewport());
+        this.engine.setShowcaseViewport(this.characterShowcaseViewport(), true);
       } else {
         this.engine.resize();
       }

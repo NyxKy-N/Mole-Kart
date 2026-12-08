@@ -139,8 +139,11 @@ interface AnimatedScenery {
   spinVec?: THREE.Vector3;
   canScale?: boolean;
   isSubtle?: boolean;
-  origGeom?: THREE.BufferGeometry;
-  repivotedGeom?: THREE.BufferGeometry;
+  pivot?: {
+    originalGeometry: THREE.BufferGeometry;
+    originalPosition: THREE.Vector3;
+    temporaryGeometry: THREE.BufferGeometry;
+  };
   emissiveMats?: Array<{ mat: THREE.MeshStandardMaterial | THREE.MeshBasicMaterial; baseOpacity: number }>;
 }
 
@@ -1260,8 +1263,7 @@ export class TrackActors {
         return;
       }
 
-      let origGeom: THREE.BufferGeometry | undefined;
-      let repivotedGeom: THREE.BufferGeometry | undefined;
+      let pivot: AnimatedScenery['pivot'];
       let spinAxis: 'x' | 'y' | 'z' | undefined;
       let spinVec: THREE.Vector3 | undefined;
       let maxSpan = 0;
@@ -1274,28 +1276,25 @@ export class TrackActors {
           maxSpan = Math.max(size.x, size.y, size.z);
           if (motion === 'tree' && maxSpan >= 45) return;
 
-          const pirateCluster = pirateMeshToCluster.get(obj);
-          if (pirateCluster && obj.position.lengthSq() <= 0.01) {
-            const p = pirateCluster.pivot;
-            const srcGeom = obj.geometry;
-            const repGeom = srcGeom.clone();
-            repGeom.translate(-p.x, -p.y, -p.z);
-            obj.geometry = repGeom;
-            origGeom = srcGeom;
-            repivotedGeom = repGeom;
-            obj.position.copy(p);
-          } else if (obj.position.lengthSq() <= 0.01 && maxSpan > 0.05 && maxSpan < 65) {
-            box.getCenter(center);
-            const anchorY = (motion === 'tree' || motion === 'flag' || motion === 'tent' || motion === 'flame' || motion === 'bounce' || motion === 'crowd' || motion === 'mascot' || motion === 'tentacle')
-              ? box.min.y
-              : center.y;
-            const srcGeom = obj.geometry;
-            const repGeom = srcGeom.clone();
-            repGeom.translate(-center.x, -anchorY, -center.z);
-            obj.geometry = repGeom;
-            origGeom = srcGeom;
-            repivotedGeom = repGeom;
-            obj.position.set(center.x, anchorY, center.z);
+          if (obj.position.lengthSq() <= 0.01) {
+            let anchor = pirateMeshToCluster.get(obj)?.pivot;
+            if (!anchor && maxSpan > 0.05 && maxSpan < 65) {
+              box.getCenter(center);
+              if (motion === 'tree' || motion === 'flag' || motion === 'tent' || motion === 'flame' ||
+                motion === 'bounce' || motion === 'crowd' || motion === 'mascot' || motion === 'tentacle') {
+                center.y = box.min.y;
+              }
+              anchor = center;
+            }
+            if (anchor) {
+              pivot = {
+                originalGeometry: obj.geometry,
+                originalPosition: obj.position.clone(),
+                temporaryGeometry: obj.geometry.clone().translate(-anchor.x, -anchor.y, -anchor.z),
+              };
+              obj.geometry = pivot.temporaryGeometry;
+              obj.position.copy(anchor);
+            }
           }
           if (motion === 'windmill') {
             if (matchedTower) {
@@ -1345,8 +1344,7 @@ export class TrackActors {
         spinVec,
         canScale,
         isSubtle,
-        origGeom,
-        repivotedGeom,
+        pivot,
         emissiveMats: emissiveMats.length ? emissiveMats : undefined,
       });
     });
@@ -2092,14 +2090,17 @@ export class TrackActors {
     }
     this.claws.length = 0;
     for (const s of this.scenery) {
-      s.obj.position.copy(s.restPos);
+      // Geometry and position both change when a world-space mesh gets a
+      // temporary local pivot. Restore the pair before the track is reused.
+      s.obj.position.copy(s.pivot?.originalPosition ?? s.restPos);
       s.obj.rotation.copy(s.restRot);
       s.obj.quaternion.copy(s.restQuat);
       s.obj.scale.copy(s.restScale);
-      if (s.origGeom && s.obj instanceof THREE.Mesh) {
-        s.obj.geometry = s.origGeom;
+      if (s.pivot && s.obj instanceof THREE.Mesh) {
+        s.obj.geometry = s.pivot.originalGeometry;
+        s.pivot.temporaryGeometry.dispose();
       }
-      s.repivotedGeom?.dispose();
+      s.obj.updateMatrix();
       if (s.emissiveMats) {
         for (const em of s.emissiveMats) em.mat.opacity = em.baseOpacity;
       }

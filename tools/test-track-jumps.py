@@ -21,9 +21,9 @@ async_matrix = r"""async () => {
   const failure = [], widths = [], laps = [];
   let crossings = 0;
   const dt = 1 / 60;
-  const load = async (id, car, mirrorTrack) => {
+  const load = async (id, car, mirrorTrack, reverseTrack = true) => {
     await engine.startRace(tracks.find(track => track.id === id), driver, 'timing', undefined, 1, 'normal',
-      { playerCar: car, reverseTrack: true, mirrorTrack });
+      { playerCar: car, reverseTrack, mirrorTrack });
     engine.setPaused(true);
     const kart = engine.getLocalKart();
     kart.isPlayer = false;
@@ -137,8 +137,32 @@ async_matrix = r"""async () => {
       }
     }
   }
+  const sceneryCenters = () => new Map(engine.trackActors.scenery
+    .filter(({ motion }) => motion === 'tree' || motion === 'tent')
+    .map(({ obj }) => [obj.name, new Box3().setFromObject(obj).getCenter(new Vector3())]));
+  let sceneryReloads = 0;
+  for (const [id, reverse, mirror] of [['manor', false, false], ['manor', true, true], ['mk1_manor', false, false]]) {
+    await load(id, vehicles[0].car, mirror, reverse);
+    const cached = engine.activeTrack, centers = sceneryCenters();
+    engine.trackActors.update(9.2, [], dt, true);
+    engine.cleanupRace();
+    await load(id, vehicles[0].car, mirror, reverse);
+    const reloaded = sceneryCenters();
+    if (engine.activeTrack !== cached || !centers.size || !centers.has('tents_7_mov_world') ||
+        centers.size !== reloaded.size) {
+      failure.push({ id, reverse, mirror, issue: 'Expected cached track with trees and tent' });
+    } else {
+      for (const [name, before] of centers) {
+        const after = reloaded.get(name);
+        if (!after || before.distanceTo(after) > 0.001) {
+          failure.push({ id, reverse, mirror, name, issue: 'Scenery moved after cached track reload' });
+        }
+      }
+    }
+    sceneryReloads++;
+  }
   engine.cleanupRace();
-  return { crossings, vehicles: vehicles.map(({car, width}) => [car.id, width]), laps, failure };
+  return { crossings, vehicles: vehicles.map(({car, width}) => [car.id, width]), laps, sceneryReloads, failure };
 }"""
 
 

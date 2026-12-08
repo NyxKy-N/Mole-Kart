@@ -143,9 +143,11 @@ export class GameEngine {
   private showcaseGroup = new THREE.Group();
   private showcaseAssembled: AssembledKart | null = null;
   private showcaseViewport?: HTMLElement;
+  private showcaseResizeObserver?: ResizeObserver;
+  private readonly showcaseMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   private showcaseKey = '';
-  private readonly showcaseSize = new THREE.Vector2();
   private showcaseDisc: THREE.Mesh | null = null;
+  private showcaseContactShadow?: { geometry: THREE.PlaneGeometry; material: THREE.MeshBasicMaterial; map: THREE.CanvasTexture };
   private showcaseAngle = 0;
   private showcaseDragging = false;
   private showcaseDragX = 0;
@@ -757,24 +759,70 @@ export class GameEngine {
     disc.position.y = -0.15;
     this.showcaseDisc = disc;
     this.showcaseGroup.add(disc);
+    this.addShowcaseContactShadows();
 
     const showcase = this.showcaseGroup;
-    const assembled = await this.loader.createAssembledKart(char.key, resolvedCar.key);
+    if (viewport) {
+      viewport.dataset.previewState = 'loading';
+      viewport.setAttribute('aria-busy', 'true');
+    }
+    let assembled: AssembledKart;
+    try {
+      assembled = await this.loader.createAssembledKart(char.key, resolvedCar.key);
+    } catch (error) {
+      if (this.isShowcase && this.showcaseGroup === showcase && viewport) {
+        viewport.dataset.previewState = 'error';
+        viewport.removeAttribute('aria-busy');
+        this.showcaseKey = '';
+      }
+      console.warn('Unable to load the kart showcase', error);
+      return;
+    }
     if (!this.isShowcase || this.showcaseGroup !== showcase) {
       this.disposeAssembledKart(assembled);
       return;
     }
     this.loader.applyKartLivery(assembled, livery);
+    if (viewport) {
+      delete viewport.dataset.previewState;
+      viewport.removeAttribute('aria-busy');
+    }
     this.showcaseAssembled = assembled;
     this.showcaseGroup.add(assembled.root, assembled.driverGroup);
-    assembled.root.position.x = 0.66;
+    assembled.root.position.x = 0.62;
     assembled.driverGroup.rotation.set(0, -0.07, 0);
-    assembled.driverGroup.position.set(-1.55, 0, 0.34);
+    assembled.driverGroup.position.set(-1.3, 0, 0.34);
     assembled.driverAnimator.startPreview(true);
     this.showcaseGroup.updateMatrixWorld(true);
     const feet = new THREE.Box3().setFromObject(assembled.driverGroup, true).min.y;
     if (Number.isFinite(feet)) assembled.driverGroup.position.y = -0.025 - feet;
 
+  }
+
+  private addShowcaseContactShadows(): void {
+    if (!this.showcaseContactShadow) {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      const gradient = ctx.createRadialGradient(32, 32, 4, 32, 32, 32);
+      gradient.addColorStop(0, '#081224b0');
+      gradient.addColorStop(1, '#08122400');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, 64, 64);
+      const map = new THREE.CanvasTexture(canvas);
+      map.colorSpace = THREE.SRGBColorSpace;
+      const geometry = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+      const material = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false });
+      this.showcaseContactShadow = { geometry, material, map };
+    }
+    const { geometry, material } = this.showcaseContactShadow;
+    for (const [x, z, width, length] of [[.62, 0, 2.8, 3.4], [-1.3, .34, 1.2, 1.2]]) {
+      const patch = new THREE.Mesh(geometry, material);
+      patch.position.set(x, -.02, z);
+      patch.scale.set(width, 1, length);
+      this.showcaseGroup.add(patch);
+    }
   }
 
   hideShowcase(): void {
@@ -799,6 +847,17 @@ export class GameEngine {
   }
 
   setShowcaseViewport(viewport?: HTMLElement): void {
+    if (viewport !== this.showcaseViewport) {
+      this.showcaseResizeObserver?.disconnect();
+      if (this.showcaseViewport) {
+        delete this.showcaseViewport.dataset.previewState;
+        this.showcaseViewport.removeAttribute('aria-busy');
+      }
+      if (viewport && typeof ResizeObserver !== 'undefined') {
+        this.showcaseResizeObserver ??= new ResizeObserver(() => this.handleResize());
+        this.showcaseResizeObserver.observe(viewport);
+      }
+    }
     if (viewport && this.canvas.parentElement !== viewport) viewport.appendChild(this.canvas);
     if (!viewport && this.showcaseViewport) document.body.prepend(this.canvas);
     this.showcaseViewport = viewport;
@@ -3039,10 +3098,8 @@ export class GameEngine {
       }
 
       if (this.isShowcase) {
-        if (this.showcaseViewport && (this.showcaseViewport.clientWidth !== this.showcaseSize.x ||
-          this.showcaseViewport.clientHeight !== this.showcaseSize.y)) this.handleResize();
-        if (!this.showcaseDragging && performance.now() >= this.showcaseAutoResumeMs) {
-          this.showcaseAngle += rawDt * 0.75;
+        if (!this.showcaseMotion.matches && !this.showcaseDragging && performance.now() >= this.showcaseAutoResumeMs) {
+          this.showcaseAngle += rawDt * 0.46;
         }
         this.showcaseGroup.rotation.y = this.showcaseAngle;
         this.showcaseAssembled?.driverAnimator.updatePreview(rawDt);
@@ -3460,8 +3517,7 @@ export class GameEngine {
                 this.firstFinisherName = firstFin.nickname;
                 this.lastFinishWarnSec = 16;
                 void this.audio.playSfx(60007, 0.85);
-              }
-              if (this.finishCountdown >= 0) {
+              } else if (this.finishCountdown >= 0) {
                 this.finishCountdown = Math.max(0, this.finishCountdown - fixedDt);
                 const secCeil = Math.ceil(this.finishCountdown);
                 if (secCeil >= 1 && secCeil <= 5 && secCeil < this.lastFinishWarnSec) {
@@ -3470,8 +3526,6 @@ export class GameEngine {
                 }
               }
 
-              const humanKarts = this.karts.filter((k) => k.controlType === 'local' || k.controlType === 'remote');
-              const allHumansFinished = humanKarts.length > 0 && humanKarts.every((k) => k.finished);
               if (this.activeChapter && localKart && localKart.rank === 1 && !localKart.finished && canMove) {
                 this.chapterLeadSec += fixedDt;
               }
@@ -3479,7 +3533,7 @@ export class GameEngine {
                 this.activeChapter &&
                 this.activeChapter.timeLimitSec > 0 &&
                 this.raceElapsed >= this.activeChapter.timeLimitSec;
-              if ((this.finishCountdown >= 0 && (this.finishCountdown <= 0 || allHumansFinished)) || chapterTimedOut) {
+              if (this.finishCountdown === 0 || (chapterTimedOut && !localKart?.finished)) {
                 this.finishRace(sorted);
               } else if (this.isOnlineHost && this.mp) {
                 let changed = false;
@@ -3975,14 +4029,12 @@ export class GameEngine {
   private handleResize = () => {
     const w = this.showcaseViewport?.clientWidth || window.innerWidth;
     const h = this.showcaseViewport?.clientHeight || window.innerHeight;
-    this.showcaseSize.set(w, h);
     this.camera.aspect = w / h;
     if (this.isShowcase) {
-      const zoom = Math.max(1, 1.12 / this.camera.aspect);
+      const zoom = Math.max(1, 1.22 / this.camera.aspect);
       this.camera.fov = 46;
-      this.camera.position.set(1.05, (this.showcaseViewport ? 1.47 : 1.85) * zoom,
-        (this.showcaseViewport ? 3.85 : 4.85) * zoom);
-      this.camera.lookAt(0, this.showcaseViewport ? 0.72 : 0.76, 0);
+      this.camera.position.set(1.05, 0.58 + 1.65 * zoom, 4.65 * zoom);
+      this.camera.lookAt(0, 0.58, 0);
     }
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h, false);
@@ -3992,6 +4044,7 @@ export class GameEngine {
 
   private handleCanvasPointerDown = (e: PointerEvent) => {
     if (this.isShowcase) {
+      if (!e.isPrimary || e.button !== 0) return;
       this.showcaseDragging = true;
       this.showcaseDragX = e.clientX;
       this.showcaseAutoResumeMs = Infinity;
@@ -4001,7 +4054,7 @@ export class GameEngine {
   };
 
   private handleCanvasPointerMove = (e: PointerEvent) => {
-    if (!this.isShowcase || !this.showcaseDragging) return;
+    if (!this.isShowcase || !this.showcaseDragging || !e.isPrimary) return;
     const dx = e.clientX - this.showcaseDragX;
     this.showcaseDragX = e.clientX;
     this.showcaseAngle += dx * 0.012;
@@ -4057,6 +4110,10 @@ export class GameEngine {
 
   dispose(): void {
     cancelAnimationFrame(this.rafId);
+    this.showcaseResizeObserver?.disconnect();
+    this.showcaseContactShadow?.geometry.dispose();
+    this.showcaseContactShadow?.material.dispose();
+    this.showcaseContactShadow?.map.dispose();
     window.removeEventListener('resize', this.handleResize);
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);

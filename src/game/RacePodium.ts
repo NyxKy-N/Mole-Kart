@@ -5,6 +5,9 @@ import { DriverAnimator } from './DriverAnimator';
 import type { RaceGraph } from './RaceGraph';
 import type { TrackCollision } from './TrackCollision';
 
+const PODIUM_BASE_RADIUS = 6.2;
+const PODIUM_ROAD_CLEARANCE = 0.18;
+
 export interface PodiumStageContext {
   scene: THREE.Scene;
   graph?: RaceGraph | null;
@@ -24,7 +27,7 @@ export class RacePodium {
   private readonly plinthGeo = new THREE.BoxGeometry(3.36, 0.36, 3.56);
   private readonly capGeo = new THREE.BoxGeometry(3.16, 0.14, 3.36);
   private readonly plateGeo = new THREE.PlaneGeometry(1.08, 0.78);
-  private readonly baseGeo = new THREE.CylinderGeometry(6.2, 6.6, 0.56, 48);
+  private readonly baseGeo = new THREE.CylinderGeometry(PODIUM_BASE_RADIUS, 6.6, 0.56, 48);
   private readonly ringGeo = new THREE.RingGeometry(4.55, 4.85, 48).rotateX(-Math.PI / 2);
   private readonly materials: THREE.Material[] = [];
   private readonly entries: { kart: THREE.Object3D; height: number; driver?: DriverAnimator }[] = [];
@@ -66,7 +69,7 @@ export class RacePodium {
   }
 
   private resolveStageTransform(graph?: RaceGraph | null, collision?: TrackCollision | null): void {
-    const fallbackOrigin = new THREE.Vector3(0, 0.02, 0);
+    const fallbackOrigin = new THREE.Vector3(0, PODIUM_ROAD_CLEARANCE, 0);
     const fallbackDir = new THREE.Vector3(0, 0, 1);
     if (!graph || graph.lapLength <= 0) {
       this.root.position.copy(fallbackOrigin);
@@ -95,17 +98,35 @@ export class RacePodium {
           flatScore = ground.normal.y >= 0.85 ? 2 : ground.normal.y >= 0.7 ? 0.5 : -2;
         }
       }
+      let highestRoadY = y;
+      if (collision) {
+        for (const radius of [PODIUM_BASE_RADIUS / 2, PODIUM_BASE_RADIUS]) {
+          for (let i = 0; i < 8; i++) {
+            const angle = i * Math.PI / 4;
+            const road = collision.raycastRoadColumn(
+              routePt.pos.x + Math.cos(angle) * radius,
+              routePt.pos.z + Math.sin(angle) * radius,
+              y,
+            );
+            // Ignore vertically separated decks and steep faces beside the road.
+            if (road.hit && road.normal.y >= 0.7 && Math.abs(road.y - y) <= 0.8) {
+              highestRoadY = Math.max(highestRoadY, road.y);
+            }
+          }
+        }
+      }
+      const stageY = highestRoadY + PODIUM_ROAD_CLEARANCE;
       // Prefer placing the camera behind the start line (-tangent) so the podium faces down the track ahead.
       for (const sign of [-1, 1] as const) {
         dirCheck.set(routePt.tangentX * sign, 0, routePt.tangentZ * sign).normalize();
-        originCheck.set(routePt.pos.x, y + 3.4, routePt.pos.z);
+        originCheck.set(routePt.pos.x, stageY + 3.4, routePt.pos.z);
         const clearance = collision ? collision.raycastCameraObstacles(originCheck, dirCheck, 18) : 18;
         const forwardBias = sign === -1 ? 1.5 : 0;
         const startBias = offsetS === 0 ? 1.2 : 0;
         const score = Math.min(clearance, 16) + flatScore * 3 + forwardBias + startBias;
         if (score > bestScore) {
           bestScore = score;
-          bestPos.set(routePt.pos.x, y + 0.02, routePt.pos.z);
+          bestPos.set(routePt.pos.x, stageY, routePt.pos.z);
           bestCamDir.copy(dirCheck);
           bestClearance = clearance;
         }

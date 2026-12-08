@@ -1,0 +1,396 @@
+/* Scale a centered game stage with the viewport, while keeping the track visible. */
+:is(.screen-character, .screen-track).active { overflow-y: auto; overscroll-behavior: contain; }
+:is(.screen-character, .screen-track, .screen-lobby) > .top-bar {
+  min-block-size: clamp(3.2rem, 5.5svh, 5.2rem);
+  flex: none;
+}
+
+.screen-title .title-content {
+  max-inline-size: min(100%, 73rem);
+  inline-size: min(100%, 73rem);
+  gap: clamp(.52rem, 1.4svh, 1.35rem);
+}
+body[data-theme] .screen-title .title-hero-slot {
+  height: clamp(7rem, min(25svh, 32vw), 22rem);
+}
+body[data-theme] .screen-title .title-hero {
+  max-width: min(100%, 42rem);
+  max-height: 100%;
+}
+.screen-title .title-actions {
+  grid-template-columns: repeat(3, minmax(0, clamp(8rem, 13vw, 16rem)));
+  gap: var(--classic-gap);
+}
+.title-actions .mode-tile { padding: clamp(.35rem, .6vw, .75rem); }
+.title-actions .mode-tile-footer {
+  min-height: var(--classic-target);
+  font-size: var(--classic-body);
+}
+.title-content .online-portal-btn { width: min(100%, clamp(22rem, 37vw, 46rem)); }
+.title-content .online-portal-btn strong { font-size: var(--classic-heading); }
+.title-content .online-portal-btn small,
+.title-content .controls-pill,
+.title-content .title-subtitle { font-size: var(--classic-small); }
+.title-content .controls-pill { max-width: 100%; text-align: center; }
+
+.screen-character .char-layout {
+  pointer-events: auto;
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(16rem, .94fr) minmax(0, 1.55fr) minmax(17rem, 1fr);
+  gap: var(--classic-gap);
+  width: min(100%, var(--classic-stage));
+  margin-inline: auto;
+  padding: var(--classic-gap) var(--classic-screen-pad);
+  flex: 1 0 auto;
+  min-height: 0;
+}
+.screen-character .char-grid-wrap,
+.screen-character .char-info-panel { width: 100%; max-width: none; min-width: 0; }
+.screen-character .char-info-panel { max-height: none; padding: var(--classic-pad); }
+.screen-character .char-grid-wrap { align-self: center; }
+.screen-character .char-grid,
+body[data-theme] .screen-character .char-grid.char-grid-mk2 {
+  width: 100%;
+  max-height: min(60svh, 39rem);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .45rem;
+  padding: .55rem;
+}
+body[data-theme] .screen-character .char-grid .char-card {
+  min-width: 0;
+  min-height: 3.8rem;
+  padding: .38rem .28rem;
+  border-radius: .35rem;
+}
+body[data-theme] .screen-character .char-grid .char-card img {
+  width: min(100%, 6.4rem);
+  height: clamp(2.35rem, 4.25vw, 5rem);
+  object-fit: contain;
+}
+body[data-theme] .screen-character .char-grid .char-card span { font-size: var(--classic-small); }
+.screen-character .char-showcase { position: relative; align-self: center; min-width: 0; }
+.screen-character .char-driver-preview,
+.screen-lobby .lobby-driver-preview {
+  position: relative;
+  display: block;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  overflow: hidden;
+  border-radius: .35rem;
+  border: 1px solid var(--classic-metal);
+  background: #162646;
+  box-shadow: 0 0 0 2px #081630, 0 4px 14px #050e22a8;
+}
+:is(.char-driver-preview, .lobby-driver-preview)[data-preview-state]::after {
+  content: '座驾加载中…';
+  position: absolute;
+  inset: auto .5rem 2.4rem;
+  width: fit-content;
+  margin-inline: auto;
+  padding: .3rem .6rem;
+  background: #0e1e3be8;
+  color: var(--classic-gold);
+  font-size: var(--classic-small);
+  pointer-events: none;
+}
+:is(.char-driver-preview, .lobby-driver-preview)[data-preview-state='error']::after {
+  content: '座驾预览加载失败';
+  color: var(--classic-danger);
+}
+.screen-character .char-driver-preview { height: clamp(19rem, 62svh, 57rem); }
+.screen-character .char-drag-hint {
+  position: absolute;
+  inset: auto .4rem .8rem;
+  width: fit-content;
+  margin: 0 auto;
+  font-size: var(--classic-small);
+  pointer-events: none;
+}
+.char-info-panel :is(.stat-row, .kart-growth, summary, .char-mini-identity p) { font-size: var(--classic-small); }
+.char-info-panel .char-mini-identity h3 { font-size: var(--classic-heading); }
+.char-info-panel .char-next-col { width: 100%; min-width: 0; }
+.char-info-panel .stat-bars { width: 100%; }
+.char-info-panel .bar { min-block-size: .55rem; }
+.char-info-panel #kart-search { width: 100%; }
+body .screen-character #btn-char-next { width: 100%; min-height: var(--classic-target); }
+body .screen-character #btn-char-next::after { border-image-source: var(--skin-wide-gold); }
+
+.screen-track :is(.track-toolbar, .track-rules-bar, .track-workspace) {
+  width: min(calc(100% - var(--classic-screen-pad) * 2), var(--classic-stage));
+  max-width: none;
+}
+.screen-track .track-workspace {
+  gap: var(--classic-gap);
+  grid-template-columns: minmax(0, 1.52fr) minmax(0, 1fr);
+  min-height: min-content;
+  padding-bottom: var(--classic-gap);
+}
+.screen-track .track-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(.44rem, .7vw, .95rem);
+  max-height: min(75svh, 75rem);
+  scrollbar-width: thin;
+  scrollbar-color: #698ab0 #102445;
+}
+.screen-track .track-grid::-webkit-scrollbar { width: .42rem; }
+.screen-track .track-grid::-webkit-scrollbar-thumb { background: #698ab0; border-radius: .18rem; }
+body[data-theme] .screen-track .track-grid .track-card {
+  min-height: clamp(4.15rem, min(5.1vw, 9.5svh), 7.6rem);
+  gap: clamp(.45rem, .7vw, .95rem);
+  padding: clamp(.33rem, .55vw, .75rem) clamp(.55rem, .8vw, 1.1rem);
+}
+body[data-theme] .screen-track .track-grid .track-card:not(.selected, :hover, :focus-visible) {
+  filter: brightness(.94) drop-shadow(0 3px 6px #060f2980);
+}
+.screen-track .track-grid .track-card-thumb {
+  width: clamp(3.75rem, min(6.5vw, 11svh), 9.2rem);
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+  background: #102748;
+}
+.screen-track .track-card .track-record,
+.screen-track .track-preview-record { font-size: var(--classic-small); }
+.screen-track .track-card-title,
+.screen-track #track-preview-name { font-size: var(--classic-heading); }
+body[data-theme] .screen-track .track-card-title .track-title-lettering {
+  max-width: 100%;
+  transform: none;
+  --letter-stroke: 1.8px;
+}
+.screen-track .track-card-title img { max-height: clamp(1.25rem, 1.7vw, 2.45rem); }
+.screen-track .track-preview-panel { padding: var(--classic-pad); gap: var(--classic-gap); }
+.screen-track .track-rules-bar .rule-select { min-block-size: 1.95rem; }
+.screen-track .track-preview-frame > img#track-preview-img {
+  width: 100%;
+  max-height: min(44svh, 38rem);
+  object-fit: contain;
+}
+.screen-track .track-preview-frame:has(> img[data-framed]) { border-color: transparent; padding: 0; }
+.screen-track .track-preview-frame > img[data-framed] { border-radius: 0; }
+.screen-track #btn-track-start {
+  width: clamp(9.5rem, 40%, 16rem);
+  min-height: clamp(3.2rem, 6.8svh, 6rem);
+  font-size: var(--classic-body);
+}
+
+body[data-theme='online'] #screen-lobby .lobby-bg-layer {
+  background: linear-gradient(108deg, #10213ccf, #152e53a6 52%, #0a162bd9),
+    url('/assets/ui/back_ipad.png') center / cover no-repeat;
+}
+body[data-theme='online'] #screen-lobby .top-bar {
+  background: var(--classic-raised);
+  border-bottom-color: var(--classic-metal);
+}
+body[data-theme='online'] #screen-lobby .mole-panel {
+  min-width: 0;
+  background: var(--classic-raised);
+  border: 1px solid #9a8d69;
+  border-radius: .45rem;
+  box-shadow: inset 0 0 0 2px #0a172ea6, inset 0 3px 0 #b5c8e42b, 0 5px 13px #040e257d;
+}
+body[data-theme='online'] #screen-lobby .lobby-entry {
+  width: min(100%, 64rem);
+  max-width: none;
+  margin-block: auto;
+}
+#screen-lobby .lobby-shell {
+  justify-content: flex-start;
+  padding: var(--classic-gap) var(--classic-screen-pad) max(var(--classic-gap), env(safe-area-inset-bottom));
+  overscroll-behavior: contain;
+}
+.screen-lobby .lobby-room {
+  width: min(100%, var(--classic-stage));
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.14fr) minmax(0, .98fr);
+  grid-template-areas: 'header header header' 'players garage rules' 'footer footer footer';
+  align-items: stretch;
+  gap: var(--classic-gap);
+}
+.screen-lobby .lobby-code-bar {
+  grid-area: header;
+  padding: .65rem var(--classic-pad);
+  gap: .5rem var(--classic-gap);
+}
+.screen-lobby .lobby-code-val { font-size: clamp(1.4rem, 1.9vw, 2.3rem); }
+.screen-lobby .lobby-code-label,
+.screen-lobby .lobby-room-summary { font-size: var(--classic-small); }
+.screen-lobby .lobby-room-summary { flex: 1; text-align: center; }
+.screen-lobby .lobby-room-left { grid-area: players; }
+.screen-lobby .lobby-char-picker { grid-area: garage; }
+.screen-lobby .lobby-room-right { grid-area: rules; }
+body[data-theme='online'] .lobby-room-col { padding: var(--classic-pad); gap: .7rem; }
+.screen-lobby .lobby-driver-preview { height: clamp(12rem, 27svh, 30rem); }
+.screen-lobby .lobby-char-head { flex-wrap: wrap; }
+.screen-lobby #lobby-kart-select { flex: 1 1 9rem; }
+.screen-lobby .lobby-char-strip,
+.screen-lobby .lobby-char-strip.lobby-char-strip-mk2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(3.75rem, 1fr));
+  gap: .35rem;
+}
+.screen-lobby .lobby-char-strip .lobby-char-chip { min-width: 0; min-height: var(--classic-target); }
+.screen-lobby .lobby-char-chip img { max-width: 100%; object-fit: contain; }
+.screen-lobby .lobby-player-list { max-height: 35rem; overflow: auto; padding: 2px; }
+.screen-lobby .lobby-player-row { padding: .47rem; gap: .48rem; border-radius: .34rem; min-width: 0; }
+.screen-lobby .lobby-player-row .lp-portrait {
+  width: clamp(2.75rem, 3.3vw, 4.4rem);
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+.screen-lobby .lp-name { flex-wrap: wrap; font-size: var(--classic-body); overflow-wrap: anywhere; }
+.screen-lobby .lp-sub,
+.screen-lobby .lp-ready { font-size: var(--classic-small); }
+.screen-lobby .lp-ready, .screen-lobby .lp-tag { border-radius: .25rem; }
+.screen-lobby .lp-meta { flex-wrap: wrap; gap: .27rem; justify-content: end; max-width: 46%; }
+.screen-lobby .lp-act-btn { min-height: 1.65rem; min-width: 2.65rem; }
+.screen-lobby .lobby-player-row.empty {
+  padding-block: .2rem;
+  color: var(--classic-muted);
+  opacity: 1;
+  background: #0c193380;
+  border-color: #657f9d56;
+}
+.screen-lobby .lobby-player-row.empty .lp-name { font-size: var(--classic-small); font-weight: 600; }
+.screen-lobby .lobby-player-row.empty .lp-empty-dot { width: 1.7rem; height: 1.7rem; }
+.screen-lobby .lobby-player-row.spectator { border-style: dashed; }
+.screen-lobby .lobby-track-preview { flex-direction: column; align-items: stretch; gap: .5rem; }
+.screen-lobby .lobby-track-preview :is(#lobby-track-thumb, #lobby-mystery-cover) {
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  height: auto;
+  max-height: 27svh;
+}
+.screen-lobby .lobby-track-preview #lobby-track-thumb {
+  border: 0;
+  border-radius: .25rem;
+}
+.screen-lobby .lobby-settings-grid { gap: .45rem; }
+.screen-lobby .lobby-setting-compact { display: grid; gap: .2rem; }
+body[data-theme='online'] #screen-lobby .lobby-setting-compact .lobby-select { width: 100%; min-width: 0; }
+.screen-lobby .lobby-ai-toggle .lobby-select { flex: 1; width: auto; }
+.screen-lobby .lobby-ai-toggle span { white-space: normal; }
+.screen-lobby .lobby-setting-compact span,
+.screen-lobby .lobby-ai-toggle,
+.screen-lobby .lobby-track-meta label { font-size: var(--classic-small); }
+.screen-lobby .lobby-toggles-row {
+  flex-wrap: wrap;
+  gap: .15rem .65rem;
+  border-block: 1px solid #91a5bc42;
+  padding-block: .28rem;
+}
+.screen-lobby .lobby-room-footer {
+  grid-area: footer;
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, .7fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--classic-gap);
+  padding: .65rem var(--classic-pad);
+}
+.screen-lobby .lobby-room-footer:not(.hidden) {
+  position: sticky;
+  z-index: var(--classic-layer-actions);
+  bottom: 0;
+}
+.screen-lobby .lobby-room-footer .lobby-emote-bar {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.screen-lobby .lobby-room-footer .btn-emote {
+  min-height: var(--classic-target);
+  font-size: var(--classic-small);
+  padding-inline: .33rem;
+}
+.screen-lobby .lobby-wait-hint { font-size: var(--classic-small); text-align: center; }
+body #screen-lobby .lobby-room-actions > button { min-height: var(--classic-target); }
+body #screen-lobby .lobby-room-actions #btn-lobby-start::after {
+  background: none;
+  border-image: var(--skin-wide-gold) 32 58 fill / 38% min(26%, 1.06em) stretch;
+}
+.screen-lobby .lobby-notice {
+  position: fixed;
+  z-index: var(--classic-layer-notice);
+  inset: auto var(--classic-screen-pad) max(1rem, env(safe-area-inset-bottom)) auto;
+  width: fit-content;
+  max-width: min(38rem, calc(100% - var(--classic-screen-pad) * 2));
+  border-color: var(--classic-metal);
+  border-radius: .4rem;
+  box-shadow: 0 5px 18px #030c24a9;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.screen-lobby .lobby-notice:has(input) { pointer-events: auto; }
+.screen-lobby .lobby-notice input { display: block; width: min(30rem, 72vw); margin-top: .35rem; }
+body[data-theme='online'] #screen-lobby .lobby-card :is(h3, p) { font-size: var(--classic-body); }
+
+:is(.mole-dialog, .screen-results .results-card) {
+  font-size: var(--classic-body);
+  border-radius: .55rem;
+}
+body .mole-dialog:modal {
+  max-width: calc(100dvw - var(--classic-screen-pad) * 2);
+}
+.mole-dialog h2 { font-size: var(--classic-heading); }
+.screen-results .results-card :is(.result-name, .result-time) { font-size: var(--classic-body); }
+.screen-loading .loading-card { width: min(calc(100% - 1.5rem), clamp(26rem, 36vw, 48rem)); }
+.screen-loading .loading-bar-wrap { border: 1px solid var(--classic-metal); border-radius: .26rem; }
+
+@media (max-width: 1120px) {
+  .screen-lobby .lobby-room {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: 'header header' 'players rules' 'garage rules' 'footer footer';
+  }
+  .screen-lobby .lobby-room-footer { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .screen-lobby .lobby-wait-hint { grid-column: 1 / -1; grid-row: 2; }
+  .screen-character .char-layout {
+    grid-template-columns: minmax(12rem, 1fr) minmax(0, 1.25fr) minmax(14rem, 1fr);
+  }
+}
+@media (max-width: 850px) {
+  .screen-character .char-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    align-items: start;
+  }
+  .screen-character .char-showcase { grid-column: 1 / -1; grid-row: 1; width: 100%; }
+  .screen-character .char-driver-preview { height: clamp(10rem, 34svh, 25rem); }
+  .screen-character .char-grid-wrap { align-self: start; }
+}
+@media (max-width: 700px) {
+  .screen-lobby .lobby-room {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'header' 'players' 'garage' 'rules' 'footer';
+  }
+  .screen-lobby .lobby-room-summary { flex-basis: 100%; order: 2; text-align: left; }
+  .screen-lobby .lobby-room-footer { grid-template-columns: minmax(0, 1fr); }
+  .screen-lobby .lobby-wait-hint { grid-row: auto; }
+  .screen-track .track-workspace { grid-template-columns: minmax(0, 1fr); }
+  .screen-track .track-grid { max-height: 35svh; }
+  .screen-track .track-grid .track-card-thumb { width: clamp(2.25rem, 12vw, 4.5rem); }
+  .screen-track .track-card-title { font-size: var(--classic-small); }
+  .screen-track .track-card-title img { max-height: 1.3rem; }
+}
+@media (min-width: 1121px) and (max-height: 820px) {
+  .screen-lobby .lobby-track-preview :is(#lobby-track-thumb, #lobby-mystery-cover) { max-height: 16svh; }
+  .screen-lobby .lobby-setting-compact {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: .35rem;
+  }
+}
+@media (max-width: 530px) and (min-height: 521px) {
+  .screen-character .char-layout { grid-template-columns: minmax(0, 1fr); }
+  .screen-character .char-grid,
+  body[data-theme] .screen-character .char-grid.char-grid-mk2 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    max-height: 13rem;
+  }
+  .screen-title .title-actions { width: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-height: 520px) {
+  body[data-theme] .screen-title .title-hero-slot { height: min(20svh, 6.5rem); }
+  .screen-title .title-content { width: min(100%, 41rem); gap: .35rem; }
+  .screen-title .title-actions { grid-template-columns: repeat(3, minmax(0, 7.5rem)); }
+  .screen-track .track-preview-frame > img#track-preview-img { max-height: 31svh; }
+  .screen-lobby .lobby-player-list { max-height: 68svh; }
+  .screen-lobby .lobby-room-footer { padding-block: .35rem; gap: .28rem .55rem; }
+}

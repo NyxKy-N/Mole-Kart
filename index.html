@@ -85,7 +85,7 @@
           <button id="btn-open-chapters-title" class="btn-mole-pill btn-mole-pill-evo" type="button">进化剧情</button>
           <button id="btn-open-records-title" class="btn-mole-pill" type="button">赛道纪录</button>
           <button id="btn-open-career-title" class="btn-mole-pill" type="button">个人生涯</button>
-          <button id="btn-release-info" class="btn-mole-pill" type="button">版本与更新 · <span id="release-build">本地开发</span></button>
+          <button id="btn-release-info" class="btn-mole-pill" type="button">版本与更新</button>
           <span id="title-evo-badge" class="evo-progress-pill" aria-label="剧情星级进度">0/210</span>
         </div>
         <div class="controls-pill">
@@ -107,9 +107,6 @@
         <span class="mode-badge" id="char-mode-badge">道具赛</span>
       </header>
 
-      <div class="char-drag-hint">拖动展示台可旋转视角</div>
-      <div id="char-driver-preview" class="char-driver-preview" role="img" aria-label="车手与座驾 3D 预览"></div>
-
       <div class="char-layout">
         <div class="char-grid-wrap">
           <div id="char-edition-tabs" class="edition-tabs-row" role="tablist" aria-label="人物版本">
@@ -117,6 +114,11 @@
             <button id="btn-chars-mk2" class="btn-xs edition-tab-btn" type="button" aria-pressed="true">摩尔卡丁车 2</button>
           </div>
           <div class="char-grid mole-panel" id="char-grid"></div>
+        </div>
+
+        <div class="char-showcase">
+          <div id="char-driver-preview" class="char-driver-preview" role="img" aria-label="车手与座驾 3D 预览"></div>
+          <span class="char-drag-hint">拖动展示台旋转视角</span>
         </div>
 
         <div class="char-info-panel mole-panel">
@@ -135,6 +137,7 @@
                 <button id="btn-karts-mk1" class="btn-xs edition-tab-btn" type="button" aria-pressed="false">1代经典车</button>
                 <button id="btn-karts-mk2" class="btn-xs edition-tab-btn" type="button" aria-pressed="true">2代进化车</button>
               </div>
+              <input id="kart-search" class="lobby-input" type="search" aria-label="按名称筛选座驾" placeholder="筛选座驾" autocomplete="off" />
               <div class="kart-picker-row">
                 <button id="btn-kart-prev" class="btn-kart-step" type="button" aria-label="上一辆座驾"><span aria-hidden="true">&lt;</span></button>
                 <select id="select-kart-override" class="lobby-select char-kart-select" aria-label="选择座驾"></select>
@@ -265,7 +268,6 @@
               <div id="track-preview-stars" class="track-stars-row"></div>
             </div>
             <p id="track-preview-record" class="track-preview-record">3 圈 · 尚无个人纪录</p>
-            <p id="track-preview-layout" class="release-version" hidden></p>
           </div>
           <button id="btn-track-start" class="btn-primary btn-lg" type="button">开始比赛</button>
         </aside>
@@ -281,7 +283,7 @@
         <div class="top-bar-right">
           <span id="lobby-ice-badge" class="ice-badge hidden" title="WebRTC 连接通道状态">ICE --</span>
           <button id="btn-fs-lobby" class="btn-mole-pill btn-fs btn-fs-sm" type="button">全屏</button>
-          <span class="mode-badge" id="lobby-status-badge">P2P 联机</span>
+          <span class="mode-badge" id="lobby-status-badge">等待连接</span>
         </div>
       </header>
 
@@ -322,29 +324,31 @@
             </div>
           </div>
 
-          <p id="lobby-entry-status" class="lobby-entry-status"></p>
+          <p id="lobby-entry-status" class="lobby-entry-status" role="status"></p>
         </div>
 
         <!-- Room View: Connected Players & Settings -->
         <div id="lobby-room" class="lobby-room hidden">
-          <div class="lobby-room-col lobby-room-left mole-panel">
-            <div class="lobby-code-bar">
+          <header class="lobby-code-bar mole-panel">
               <div>
                 <span class="lobby-code-label">房间码</span>
                 <strong id="lobby-code-display" class="lobby-code-val">------</strong>
               </div>
+              <p id="lobby-room-summary" class="lobby-room-summary"></p>
               <div class="lobby-code-btns">
                 <button id="btn-copy-code" class="btn-ghost btn-xs" type="button">复制房间码</button>
                 <button id="btn-copy-link" class="btn-secondary btn-xs" type="button">复制分享链接</button>
               </div>
-            </div>
-
+          </header>
+          <section class="lobby-room-col lobby-room-left mole-panel" aria-labelledby="lobby-racers-heading">
+            <h3 id="lobby-racers-heading" class="classic-section-title">参赛车手</h3>
             <div id="lobby-player-list" class="lobby-player-list"></div>
-
-            <div class="lobby-char-picker">
+          </section>
+          <section class="lobby-room-col lobby-char-picker mole-panel" aria-labelledby="lobby-garage-heading">
+              <h3 id="lobby-garage-heading" class="classic-section-title">车手与座驾</h3>
+              <div id="lobby-driver-preview" class="lobby-driver-preview" role="img" aria-label="车手与座驾 3D 预览"></div>
               <div class="lobby-char-head">
-                <span class="lobby-section-label">选择车手与座驾</span>
-                <div id="lobby-char-ed-tabs" class="edition-tabs-row edition-tabs-mini" role="tablist" aria-label="联机车手版本">
+                <div id="lobby-char-ed-tabs" class="edition-tabs-row edition-tabs-mini" role="group" aria-label="联机车手版本">
                   <button id="btn-lobby-ed-mk1" class="btn-xs edition-tab-btn" type="button" aria-pressed="false">1代</button>
                   <button id="btn-lobby-ed-mk2" class="btn-xs edition-tab-btn" type="button" aria-pressed="true">2代</button>
                 </div>
@@ -352,20 +356,12 @@
               </div>
               <div id="lobby-evo-tiers" class="evo-tier-bar evo-tier-bar-lobby hidden" role="group" aria-label="座驾等级"></div>
               <div id="lobby-char-strip" class="lobby-char-strip"></div>
-              <div id="lobby-driver-preview" class="lobby-driver-preview" role="img" aria-label="车手与座驾 3D 预览"></div>
-            </div>
+          </section>
 
-            <div id="lobby-emote-bar" class="lobby-emote-bar">
-              <button type="button" class="btn-emote" data-emote="准备好了!">准备好了!</button>
-              <button type="button" class="btn-emote" data-emote="快发车!">快发车!</button>
-              <button type="button" class="btn-emote" data-emote="换张图!">换张图!</button>
-              <button type="button" class="btn-emote" data-emote="再来一局!">再来一局!</button>
-            </div>
-          </div>
-
-          <div class="lobby-room-col lobby-room-right mole-panel">
+          <section class="lobby-room-col lobby-room-right mole-panel" aria-labelledby="lobby-rules-heading">
+            <h3 id="lobby-rules-heading" class="classic-section-title">赛道与规则</h3>
             <div class="lobby-track-preview">
-              <img id="lobby-track-thumb" src="" alt="" />
+              <img id="lobby-track-thumb" alt="" />
               <span id="lobby-mystery-cover" class="mystery-track" role="img" aria-label="待抽取赛道" hidden>?</span>
               <div class="lobby-track-meta">
                 <div class="lobby-track-head-row">
@@ -444,16 +440,21 @@
               </label>
             </div>
 
-            <p id="lobby-room-summary" class="lobby-room-summary"></p>
-            <p id="lobby-layout-version" class="release-version" hidden></p>
-            <p id="lobby-wait-hint" class="lobby-wait-hint">等待好友准备...</p>
-
+          </section>
+          <footer class="lobby-room-footer mole-panel">
+            <div id="lobby-emote-bar" class="lobby-emote-bar" role="group" aria-label="快捷消息">
+              <button type="button" class="btn-emote" data-emote="准备好了!">准备好了!</button>
+              <button type="button" class="btn-emote" data-emote="快发车!">快发车!</button>
+              <button type="button" class="btn-emote" data-emote="换张图!">换张图!</button>
+              <button type="button" class="btn-emote" data-emote="再来一局!">再来一局!</button>
+            </div>
+            <p id="lobby-wait-hint" class="lobby-wait-hint" role="status">等待好友准备...</p>
             <div class="lobby-room-actions">
               <button id="btn-lobby-ready" class="btn-secondary btn-lg hidden" type="button"><span id="lobby-ready-text">点击准备</span></button>
               <button id="btn-lobby-start" class="btn-primary btn-lg hidden" type="button"><span>开始比赛</span><span class="lobby-start-chevron" aria-hidden="true">›</span></button>
               <button id="btn-lobby-leave" class="btn-ghost" type="button">离开房间</button>
             </div>
-          </div>
+          </footer>
         </div>
       </div>
     </section>
@@ -464,7 +465,7 @@
       <div class="loading-card mole-panel">
         <img id="loading-logo-img" class="loading-logo" src="assets/ui/mk2/logo_evo.png" alt="摩尔卡丁车" />
         <h3 id="loading-track-name">正在进入赛道...</h3>
-        <div class="loading-bar-wrap">
+        <div id="loading-progress" class="loading-bar-wrap" role="progressbar" aria-labelledby="loading-track-name" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
           <div class="loading-bar-fill" id="loading-bar-fill"></div>
         </div>
         <div class="loading-foot">

@@ -1,0 +1,43 @@
+/* The editor shares the game's palette and button atlas while keeping a working canvas. */
+:root:has(.editor-surface) {
+  --accent: var(--classic-gold);
+  --edge: #687e9c;
+  --line: #657f9d70;
+  --panel: #132945;
+  --surface: #152f53;
+  --muted: var(--classic-muted);
+  background: #101e34;
+}
+.editor-surface { font-size: var(--classic-body); }
+.editor-surface :is(.top, .track-bar, .stage-buttons, #status, dialog) {
+  background: var(--classic-raised);
+  border-color: #9a8d69;
+}
+.editor-surface :is(.top h1, .library-header h1) {
+  font-family: 'Smiley Sans', system-ui, sans-serif;
+  font-size: var(--classic-heading);
+  font-weight: 400;
+  text-shadow: 0 2px 2px #091528;
+}
+.editor-surface .panel-block :is(h2, h3) { color: var(--classic-gold); font-size: var(--classic-body); }
+.editor-surface .panel-block :is(label, p) { font-size: var(--classic-small); }
+.editor-surface :is(.track-bar select, .panel-block select, .panel-block input[type='number'], #model-search, .model-refinements select) {
+  background: var(--classic-inset);
+  border-radius: .28rem;
+  color: #eef6ff;
+}
+.editor-surface :is(.files, .stage-buttons, .tools, .trial-bar, .trial-controls) button { min-height: max(2.2rem, var(--classic-target)); }
+.editor-surface #library-back { min-height: var(--classic-target); align-content: center; }
+.editor-surface #model-pages button { min-height: var(--classic-target); }
+.editor-surface .library-header {
+  border-block-end: 1px solid var(--classic-metal);
+  padding-block-end: .7rem;
+}
+.editor-surface main:has(.library-header) { max-width: var(--classic-stage); }
+.editor-surface :is(.model-grid, aside) { scrollbar-color: #698ab0 #102445; }
+@media (min-width: 1000px) and (min-height: 521px) {
+  .editor-surface main:has(.stage) { grid-template-columns: minmax(0, 1fr) clamp(21rem, 24vw, 29rem); }
+}
+@media (max-height: 520px) {
+  .editor-surface :is(.files, .stage-buttons, .tools, .trial-bar, .trial-controls) button { min-height: 2rem; }
+}

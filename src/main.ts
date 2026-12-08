@@ -10,6 +10,8 @@ import './styles/button-skins.css';
 import './styles/arcade-lettering.css';
 import './styles/responsive.css';
 import './styles/scrollbars.css';
+import './styles/classic-ui.css';
+import './styles/remastered-layout.css';
 import { GameEngine } from './game/GameEngine';
 import { UIManager } from './ui/UIManager';
 import { bindInterfaceSounds } from './ui/InterfaceSounds';

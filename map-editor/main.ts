@@ -3,6 +3,8 @@ import '../src/styles/button-tokens.css';
 import './editor-buttons.css';
 import '../src/styles/arcade-lettering.css';
 import '../src/styles/scrollbars.css';
+import '../src/styles/classic-ui.css';
+import './workspace-ui.css';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';

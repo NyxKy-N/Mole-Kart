@@ -4428,19 +4428,17 @@ export class GameEngine {
             }
           }
 
-          // Original RealtimeRankUIController 60007..60012 rank change chime + overtake happy voice
-          if (this.raceElapsed > 1.5 && this.prevHeroRank > 0 && localKart.rank !== this.prevHeroRank && !localKart.finished) {
+          // Bright rank-up chime + overtake happy voice (avoid sub-300 Hz rank drops mid-race)
+          if (this.raceElapsed > 1.5 && this.prevHeroRank > 0 && localKart.rank < this.prevHeroRank && !localKart.finished) {
             if (this.rankChimeCooldown <= 0) {
               this.rankChimeCooldown = 1.25;
-              const rankSfx = localKart.rank <= 1 ? 60007 : localKart.rank === 2 ? 60008 : localKart.rank === 3 ? 60009 : localKart.rank === 4 ? 60010 : localKart.rank === 5 ? 60011 : 60012;
+              const rankSfx = localKart.rank === 1 ? 60006 : localKart.rank <= 3 ? 60008 : 60010;
               void this.audio.playSfx(rankSfx, 0.56);
             }
-            if (localKart.rank < this.prevHeroRank) {
-              this.audio.playVoice(localKart.character.id, 'happy', localKart.character.voices);
-              if (!this.isOnline && this.battleFeedCooldown <= 0) {
-                this.battleFeedCooldown = 2.2;
-                this.onLocalBattleFeed?.(`🚀 你超越到了第 ${localKart.rank} 名！`, 'overtake');
-              }
+            this.audio.playVoice(localKart.character.id, 'happy', localKart.character.voices);
+            if (!this.isOnline && this.battleFeedCooldown <= 0) {
+              this.battleFeedCooldown = 2.2;
+              this.onLocalBattleFeed?.(`🚀 你超越到了第 ${localKart.rank} 名！`, 'overtake');
             }
           }
           this.prevHeroRank = localKart.rank;

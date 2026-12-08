@@ -295,9 +295,6 @@ body :is(.keybind-btn, #btn-track-start, #btn-lobby-start)::after {
 }
 .track-record-scope { text-align: left; font-size: var(--classic-small); color: var(--classic-muted); }
 .track-record-scope:empty, .track-preview-record:empty { display: none; }
-.track-tools { font-size: var(--classic-small); }
-.track-tools summary { padding: .45rem; color: var(--classic-muted); cursor: pointer; }
-.track-tools[open] { background: var(--classic-inset); }
 
 body[data-theme='online'] #screen-lobby .lobby-bg-layer {
   background: linear-gradient(108deg, #10213ccf, #152e53a6 52%, #0a162bd9),

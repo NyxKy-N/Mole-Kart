@@ -84,6 +84,9 @@ export function makeRaceCue(context: BaseAudioContext, id: string, variant = 0):
   if (id === 'item-roulette-done') {
     return make8BitRouletteDoneCue(context);
   }
+  if (id === 'item-box-pickup') {
+    return make8BitItemBoxPickupCue(context, variant);
+  }
   if (Object.hasOwn(uiCueSpecs, id)) {
     return make8BitUiCue(context, id as UiCueId, variant);
   }
@@ -505,6 +508,57 @@ function make8BitRouletteDoneCue(context: BaseAudioContext): AudioBuffer {
     decayPower: 1.7,
   }, random);
   return finalizeChipBuffer(context, buf, UI_RATE, 0.14, 52, 0.012);
+}
+
+const ITEM_PICKUP_SEMITONES = [0, 1, -1] as const;
+
+function make8BitItemBoxPickupCue(context: BaseAudioContext, variant: number): AudioBuffer {
+  const durationSec = 0.17;
+  const total = Math.max(1, Math.round(durationSec * UI_RATE));
+  const buf = new Float32Array(total);
+  const v = ((variant % ITEM_PICKUP_SEMITONES.length) + ITEM_PICKUP_SEMITONES.length) % ITEM_PICKUP_SEMITONES.length;
+  const mul = semitoneRatio(ITEM_PICKUP_SEMITONES[v]);
+  const random = randomSeed(50001 + v * 37);
+  addChipVoice(buf, UI_RATE, {
+    delay: 0,
+    dur: 0.055,
+    hzStart: 880 * mul,
+    hzEnd: 880 * mul,
+    gain: 0.34,
+    wave: 'pulse',
+    duty: 0.25,
+    decayPower: 1.35,
+  }, random);
+  addChipVoice(buf, UI_RATE, {
+    delay: 0.044,
+    dur: 0.065,
+    hzStart: 1318.51 * mul,
+    hzEnd: 1318.51 * mul,
+    gain: 0.34,
+    wave: 'pulse',
+    duty: 0.125,
+    decayPower: 1.35,
+  }, random);
+  addChipVoice(buf, UI_RATE, {
+    delay: 0.084,
+    dur: 0.082,
+    hzStart: 1760.0 * mul,
+    hzEnd: 1760.0 * mul,
+    gain: 0.30,
+    wave: 'pulse',
+    duty: 0.125,
+    decayPower: 1.5,
+  }, random);
+  addChipVoice(buf, UI_RATE, {
+    delay: 0.044,
+    dur: 0.12,
+    hzStart: 880 * mul,
+    hzEnd: 1318.51 * mul,
+    gain: 0.16,
+    wave: 'tri',
+    decayPower: 1.4,
+  }, random);
+  return finalizeChipBuffer(context, buf, UI_RATE, 0.12, 52, 0.01);
 }
 
 const continuousEffects = {

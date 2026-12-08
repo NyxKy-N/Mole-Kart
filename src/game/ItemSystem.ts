@@ -396,8 +396,13 @@ export class ItemSystem {
   ): THREE.Vector3 | undefined {
     const candidate = new THREE.Vector3();
     const ray = new THREE.Vector3();
-    const directions = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
-    const tryPoint = (px: number, pz: number, maxHeightDiff: number) => {
+    const D = Math.SQRT1_2;
+    const wallDirections = [
+      [1, 0], [-1, 0], [0, 1], [0, -1],
+      [D, D], [-D, D], [D, -D], [-D, -D],
+    ] as const;
+    const edgeDirections = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
+    const tryPoint = (px: number, pz: number, maxHeightDiff: number, minWallClearance = 2.25) => {
       const road = collision.raycastRoadColumn(px, pz, y - 1.45);
       if (!road.hit || road.normal.y < 0.65 || Math.abs(road.y - y + 1.45) > maxHeightDiff) return undefined;
       const floor = collision.raycastGround(px, road.y + 0.3, pz, 4);
@@ -405,21 +410,32 @@ export class ItemSystem {
           Math.abs(floor.y - road.y) > 0.35) return undefined;
       candidate.set(px, road.y + 1.3, pz);
       if (reserved.some(box => box.distanceToSquared(candidate) < 4)) return undefined;
-      for (const [dx, dz] of directions) {
+      for (const [dx, dz] of wallDirections) {
         ray.set(dx, 0, dz);
-        if (collision.raycastWall(candidate, ray, 1.6) < 1.55) return undefined;
+        if (collision.raycastWall(candidate, ray, minWallClearance + 0.05) < minWallClearance) return undefined;
+      }
+      for (const [dx, dz] of edgeDirections) {
         const edge = collision.raycastGround(px + 1.05 * dx, road.y + 0.4, pz + 1.05 * dz, 4);
         if (!edge.hit || (edge.surface !== 'road' && edge.surface !== 'boost') || Math.abs(edge.y - road.y) > 1) return undefined;
       }
       return candidate.clone();
     };
 
-    let point = tryPoint(x, z, 3.5);
+    let point = tryPoint(x, z, 3.5, 2.25);
+    if (point) return point;
+    for (const radius of [1.2, 2.4, 4, 6]) {
+      for (let lane = 0; lane < 12; lane++) {
+        const angle = lane * Math.PI / 6;
+        point = tryPoint(x + Math.cos(angle) * radius, z + Math.sin(angle) * radius, 4.5, 2.25);
+        if (point) return point;
+      }
+    }
+    point = tryPoint(x, z, 3.5, 1.55);
     if (point) return point;
     for (const radius of [2, 4, 6, 9, 13, 18]) {
       for (let lane = 0; lane < 12; lane++) {
         const angle = lane * Math.PI / 6;
-        point = tryPoint(x + Math.cos(angle) * radius, z + Math.sin(angle) * radius, 6);
+        point = tryPoint(x + Math.cos(angle) * radius, z + Math.sin(angle) * radius, 6, 1.55);
         if (point) return point;
       }
     }
@@ -430,7 +446,7 @@ export class ItemSystem {
     for (const distance of offsets) {
       graph.getMainLoopPointAtS(route.s + distance, sample);
       for (const lane of [0, -2.6, 2.6, -5, 5]) {
-        point = tryPoint(sample.pos.x + lane * sample.tangentZ, sample.pos.z - lane * sample.tangentX, graph.hasElevation ? 6 : Infinity);
+        point = tryPoint(sample.pos.x + lane * sample.tangentZ, sample.pos.z - lane * sample.tangentX, graph.hasElevation ? 6 : Infinity, 1.55);
         if (point) return point;
       }
     }
@@ -1250,9 +1266,6 @@ export class ItemSystem {
             k.rouletteDisplayProp = ALL_ROULETTE_PROPS[Math.floor(Math.random() * ALL_ROULETTE_PROPS.length)];
             if (k.isPlayer) {
               this.queueRouletteSound();
-              if (rolled === 'TORTOISE_GREEN_THREE' || rolled === 'TORTOISE_RED_THREE') {
-                void this.audio.playSfx(51301, 0.52);
-              }
             }
             this.onEffect?.({ kind: 'pickup_sfx', kartId: k.id, stage: 'roll' });
           }
@@ -1277,7 +1290,12 @@ export class ItemSystem {
         if (k.rouletteTimer <= 0) {
           k.rouletteTimer = 0;
           k.rouletteDisplayProp = k.heldProp;
-          if (k.isPlayer) this.finishRouletteSound();
+          if (k.isPlayer) {
+            this.finishRouletteSound();
+            if (k.heldProp === 'TORTOISE_GREEN_THREE' || k.heldProp === 'TORTOISE_RED_THREE') {
+              void this.audio.playSfx(51301, 0.52);
+            }
+          }
           this.onEffect?.({ kind: 'pickup_sfx', kartId: k.id, stage: 'done' });
         }
       }

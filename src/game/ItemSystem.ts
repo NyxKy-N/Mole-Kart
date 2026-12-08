@@ -199,7 +199,12 @@ export class ItemSystem {
     surface: 'air',
     normal: new THREE.Vector3(0, 1, 0),
   };
+  private quakeAftershockTimer = 0;
   private disposed = false;
+
+  public scheduleQuakeAftershock(delay = 0.34): void {
+    this.quakeAftershockTimer = Math.max(this.quakeAftershockTimer, delay);
+  }
 
   constructor(
     private scene: THREE.Scene,
@@ -840,6 +845,13 @@ export class ItemSystem {
             victimIds.push(other.id);
           }
         }
+        if (victimIds.length > 0) {
+          const hitLocal = victimIds.some(id => allKarts.find(k => k.id === id)?.isPlayer);
+          if (kart.isPlayer || hitLocal) {
+            void this.audio.playSfx(52802, 0.85);
+            this.scheduleQuakeAftershock();
+          }
+        }
         this.onEffect?.({ kind: 'quake', attackerId: kart.id, victimIds });
         consume();
         break;
@@ -1156,6 +1168,12 @@ export class ItemSystem {
   }
 
   update(dt: number, elapsed: number, karts: KartEntity[], collision: TrackCollision, graph: RaceGraph): void {
+    if (this.quakeAftershockTimer > 0) {
+      this.quakeAftershockTimer = Math.max(0, this.quakeAftershockTimer - dt);
+      if (this.quakeAftershockTimer === 0) {
+        void this.audio.playSfx(52803, 0.78);
+      }
+    }
     if (this.rouletteAudioRemaining > 0) {
       this.rouletteAudioRemaining = Math.max(0, this.rouletteAudioRemaining - dt);
       if (!this.rouletteAudio && this.rouletteAudioRemaining <= this.rouletteAudioSoundDuration && this.rouletteAudioRemaining > 0) {
@@ -1202,7 +1220,7 @@ export class ItemSystem {
         if (pr.kind === 'bomb') {
           pr.vel.y -= 22 * dt;
           pr.pos.addScaledVector(pr.vel, dt);
-          const gh = collision.raycastGround(pr.pos.x, pr.pos.y + 0.6, pr.pos.z, 12);
+          const gh = collision.raycastGround(pr.pos.x, pr.pos.y + 0.6, pr.pos.z, 12, 1.65, this.scratchGroundHit);
           if (gh.hit && pr.pos.y <= gh.y + 0.42) {
             pr.pos.y = gh.y + 0.42;
             pr.vel.y = Math.abs(pr.vel.y) * 0.48;
@@ -1449,7 +1467,7 @@ export class ItemSystem {
         pr.vel.y -= 22 * dt;
         pr.pos.addScaledVector(pr.vel, dt);
         collision.resolveWalls(pr.pos, pr.vel, 0.75);
-        const gh = collision.raycastGround(pr.pos.x, pr.pos.y + 0.6, pr.pos.z, 12);
+        const gh = collision.raycastGround(pr.pos.x, pr.pos.y + 0.6, pr.pos.z, 12, 1.65, this.scratchGroundHit);
         if (gh.hit && pr.pos.y <= gh.y + 0.42) {
           pr.pos.y = gh.y + 0.42;
           pr.vel.y = Math.abs(pr.vel.y) * 0.48;
@@ -1469,7 +1487,7 @@ export class ItemSystem {
           const hdt = dt * 0.5;
           this.guideShell(pr, karts, graph, collision, hdt);
           pr.pos.addScaledVector(pr.vel, hdt);
-          const gh = collision.raycastGround(pr.pos.x, pr.pos.y + 2.5, pr.pos.z, 16);
+          const gh = collision.raycastGround(pr.pos.x, pr.pos.y + 2.5, pr.pos.z, 16, 1.65, this.scratchGroundHit);
           if (gh.hit) pr.pos.y = gh.y + 1.3;
         }
       } else {
@@ -1477,7 +1495,7 @@ export class ItemSystem {
           const hdt = dt * 0.5;
           if (pr.kind === 'red') this.guideShell(pr, karts, graph, collision, hdt);
           pr.pos.addScaledVector(pr.vel, hdt);
-          const gh = collision.raycastGround(pr.pos.x, pr.pos.y + 1.6, pr.pos.z, 10);
+          const gh = collision.raycastGround(pr.pos.x, pr.pos.y + 1.6, pr.pos.z, 10, 1.65, this.scratchGroundHit);
           if (gh.hit) pr.pos.y = gh.y + 0.45;
           const bounced = collision.resolveWalls(pr.pos, pr.vel, 0.6);
           if (bounced) {
@@ -1791,6 +1809,7 @@ export class ItemSystem {
   }
 
   public reset(): void {
+    this.quakeAftershockTimer = 0;
     this.pauseRouletteSound();
     this.rouletteAudioRemaining = 0;
     this.resetEpoch += 1;

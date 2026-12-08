@@ -58,6 +58,7 @@ export class TrackSurfaceAudio {
   private readonly contactBySurface = new Map<TireSurface, TireContact>();
   private readonly wheel = new THREE.Vector3();
   private readonly zeroContacts: TireContact[] = [];
+  private readonly ownedBvhGeometries: (THREE.BufferGeometry & { boundsTree?: MeshBVH })[] = [];
 
   constructor(root: THREE.Group, private readonly trackId: string) {
     root.updateMatrixWorld(true);
@@ -74,6 +75,7 @@ export class TrackSurfaceAudio {
       if (!geom.boundsTree) {
         try {
           geom.boundsTree = new MeshBVH(geom);
+          this.ownedBvhGeometries.push(geom);
         } catch {
           // keep standard raycast fallback for non-indexed/degenerate geometry
         }
@@ -170,5 +172,18 @@ export class TrackSurfaceAudio {
     if (/^(?:mk1_|apk_)?manor$/.test(this.trackId)) return 'sand';
     if (this.trackId === 'novice' || this.trackId === 'abyss' || /maple$/.test(this.trackId)) return 'asphalt';
     return 'stone';
+  }
+
+  public dispose(): void {
+    for (let i = 0; i < this.ownedBvhGeometries.length; i++) {
+      const geom = this.ownedBvhGeometries[i];
+      geom.boundsTree = undefined;
+      delete geom.boundsTree;
+    }
+    this.ownedBvhGeometries.length = 0;
+    this.groundMeshes.length = 0;
+    this.hits.length = 0;
+    this.contacts.length = 0;
+    this.contactBySurface.clear();
   }
 }

@@ -1,4 +1,4 @@
-import { CHAPTER_CONFIG_PATH, GAME_CONFIG_PATH, TRACK_DATA_VERSION } from './TrackDataVersion';
+import { CHAPTER_CONFIG_PATH, GAME_CONFIG_PATH, TRACK_DATA_VERSION, TRACK_LAYOUT_VERSIONS } from './TrackDataVersion';
 import { addVisibleMushroomCaps } from './MushroomCollision';
 import { alignFlatBoostPads, placeReversePads } from './ReversePads';
 import { paintVolcanoStrips, placeMushroomReverseLaunches, placeSkyReverseLaunches, ensureReverseTrackPassable, configureSkySmileyBalls, installFarmLogWalls, installFarmLogDeckWalls, installReverseFarmLogApproach, installFactoryContainerDeck, configureCourseJumps, restoreCourseCannons, guidePirateDeckBoost, settleReversePads, installLaunchBeacons } from './TrackGapPads';
@@ -47,6 +47,7 @@ export interface LoadedTrack {
   mirrored?: boolean;
   transient?: boolean;
   bvhReady?: boolean;
+  layoutDigest?: string;
 }
 
 const MAX_CACHED_TRACKS = 2;
@@ -1173,6 +1174,7 @@ export class AssetLoader {
       }
     }
 
+    const layoutDigest = TRACK_LAYOUT_VERSIONS[trackId]?.[reversed ? 'reverse' : 'forward'] ?? '';
     const loaded: LoadedTrack = {
       meta,
       visualScene: visGltf.scene,
@@ -1182,6 +1184,7 @@ export class AssetLoader {
       mirrored,
       transient: !useCache,
       bvhReady: !skipCollisionBvh,
+      layoutDigest,
     };
 
     if (!useCache) { onProgress?.(1); return loaded; }

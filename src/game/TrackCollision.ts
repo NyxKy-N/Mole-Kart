@@ -107,6 +107,9 @@ export class TrackCollision {
   private tmpTriNormal = new THREE.Vector3();
   private tmpRayDir = new THREE.Vector3();
   private readonly tmpPushAccum = new THREE.Vector3();
+  private readonly tmpHitNormal = new THREE.Vector3(0, 1, 0);
+  private readonly tmpSweepNormal = new THREE.Vector3(0, 1, 0);
+  private readonly tmpRoadNormal = new THREE.Vector3(0, 1, 0);
 
   public worldBounds = new THREE.Box3(
     new THREE.Vector3(-400, -100, -400),
@@ -312,7 +315,11 @@ export class TrackCollision {
     return group;
   }
 
-  sweepMushroomLanding(from: THREE.Vector3, to: THREE.Vector3): (GroundHit & { point: THREE.Vector3 }) | null {
+  sweepMushroomLanding(
+    from: THREE.Vector3,
+    to: THREE.Vector3,
+    output?: GroundHit & { point: THREE.Vector3 },
+  ): (GroundHit & { point: THREE.Vector3 }) | null {
     if (!this.mushroomMesh || to.y >= from.y) return null;
     this.tmpRayDir.subVectors(to, from);
     const length = this.tmpRayDir.length();
@@ -324,9 +331,22 @@ export class TrackCollision {
     const hit = this.raycaster.intersectObject(this.mushroomMesh, false, this.groundIntersections)[0];
     this.groundIntersections.length = 0;
     if (!hit) return null;
+    if (output) {
+      output.hit = true;
+      output.y = hit.point.y;
+      output.surface = 'road';
+      if (hit.face) {
+        output.normal.copy(hit.face.normal);
+        if (output.normal.y < 0) output.normal.negate();
+      } else {
+        output.normal.set(0, 1, 0);
+      }
+      output.point.copy(hit.point);
+      return output;
+    }
     const normal = hit.face?.normal.clone() ?? new THREE.Vector3(0, 1, 0);
     if (normal.y < 0) normal.negate();
-    return { hit: true, y: hit.point.y, normal, surface: 'road', point: hit.point };
+    return { hit: true, y: hit.point.y, normal, surface: 'road', point: hit.point.clone() };
   }
 
   private mushroomTopAt(pos: THREE.Vector3): number | undefined {
@@ -497,7 +517,7 @@ export class TrackCollision {
     return bestPriority;
   }
 
-  raycastRoadOnly(x: number, y: number, z: number, maxDist = 40): GroundHit {
+  raycastRoadOnly(x: number, y: number, z: number, maxDist = 40, output?: GroundHit): GroundHit {
     const startY = y + 3.0;
     this.tmpOrigin.set(x, startY, z);
     this.raycaster.set(this.tmpOrigin, this.tmpDown);
@@ -506,7 +526,7 @@ export class TrackCollision {
     (this.raycaster as THREE.Raycaster & { firstHitOnly: boolean }).firstHitOnly = true;
 
     let bestY = -Infinity;
-    let bestNormal = new THREE.Vector3(0, 1, 0);
+    const bestNormal = output ? output.normal.set(0, 1, 0) : this.tmpRoadNormal.set(0, 1, 0);
     let bestSurface: SurfaceType = 'air';
 
     const testMesh = (mesh: THREE.Mesh | null, surface: SurfaceType) => {
@@ -529,9 +549,23 @@ export class TrackCollision {
     testMesh(this.boostMesh, 'boost');
 
     if (bestSurface === 'air') {
+      if (output) {
+        output.hit = false;
+        output.y = -999;
+        output.normal.set(0, 1, 0);
+        output.surface = 'air';
+        return output;
+      }
       return { hit: false, y: -999, normal: new THREE.Vector3(0, 1, 0), surface: 'air' };
     }
-    return { hit: true, y: bestY, normal: bestNormal.normalize(), surface: bestSurface };
+    if (output) {
+      output.hit = true;
+      output.y = bestY;
+      output.normal.normalize();
+      output.surface = bestSurface;
+      return output;
+    }
+    return { hit: true, y: bestY, normal: bestNormal.clone().normalize(), surface: bestSurface };
   }
 
   public raycastRoadColumn(x: number, z: number, preferredY?: number, output?: GroundHit): GroundHit {
@@ -547,7 +581,7 @@ export class TrackCollision {
     let bestHit = false;
     let bestY = -Infinity;
     let bestScore = Infinity;
-    const bestNormal = output ? output.normal.set(0, 1, 0) : new THREE.Vector3(0, 1, 0);
+    const bestNormal = output ? output.normal.set(0, 1, 0) : this.tmpHitNormal.set(0, 1, 0);
     let bestSurface: SurfaceType = 'air';
 
     const testMesh = (mesh: THREE.Mesh | null, surface: SurfaceType) => {
@@ -586,7 +620,7 @@ export class TrackCollision {
         output.surface = 'air';
         return output;
       }
-      return { hit: false, y: -999, normal: bestNormal.set(0, 1, 0), surface: 'air' };
+      return { hit: false, y: -999, normal: new THREE.Vector3(0, 1, 0), surface: 'air' };
     }
     if (output) {
       output.hit = true;
@@ -595,7 +629,7 @@ export class TrackCollision {
       output.surface = bestSurface;
       return output;
     }
-    return { hit: true, y: bestY, normal: bestNormal.normalize(), surface: bestSurface };
+    return { hit: true, y: bestY, normal: bestNormal.clone().normalize(), surface: bestSurface };
   }
 
   public isClearOfPlacedModels(pos: THREE.Vector3, end = pos): boolean {
@@ -618,7 +652,7 @@ export class TrackCollision {
     return false;
   }
 
-  public sweepGroundLanding(from: THREE.Vector3, to: THREE.Vector3): GroundHit | null {
+  public sweepGroundLanding(from: THREE.Vector3, to: THREE.Vector3, output?: GroundHit): GroundHit | null {
     if (to.y >= from.y) return null;
     this.tmpOrigin.set(from.x, from.y + 0.3, from.z);
     this.tmpRayDir.set(to.x - from.x, (to.y - 0.25) - (from.y + 0.3), to.z - from.z);
@@ -630,7 +664,7 @@ export class TrackCollision {
     (this.raycaster as THREE.Raycaster & { firstHitOnly: boolean }).firstHitOnly = true;
 
     let bestY = -Infinity;
-    const bestNormal = new THREE.Vector3(0, 1, 0);
+    const bestNormal = output ? output.normal.set(0, 1, 0) : this.tmpSweepNormal.set(0, 1, 0);
     let bestSurface: SurfaceType = 'air';
     const test = (mesh: THREE.Mesh | null, surface: SurfaceType) => {
       if (!mesh) return;
@@ -652,7 +686,14 @@ export class TrackCollision {
     test(this.offroadMesh, 'offroad');
     test(this.placedTopMesh, 'offroad');
     if (bestSurface === 'air') return null;
-    return { hit: true, y: bestY, normal: bestNormal.normalize(), surface: bestSurface };
+    if (output) {
+      output.hit = true;
+      output.y = bestY;
+      output.normal.normalize();
+      output.surface = bestSurface;
+      return output;
+    }
+    return { hit: true, y: bestY, normal: bestNormal.clone().normalize(), surface: bestSurface };
   }
 
   public sweepWallSegment(from: THREE.Vector3, to: THREE.Vector3, vel: THREE.Vector3, radius: number): boolean {

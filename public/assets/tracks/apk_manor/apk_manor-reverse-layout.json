@@ -1,0 +1,378 @@
+{
+  "version": 2,
+  "trackId": "apk_manor",
+  "reversed": true,
+  "mirrored": false,
+  "parts": [
+    {
+      "id": "apk_manor-reverse-boost-001",
+      "kind": "boost",
+      "anchor": [
+        131.13447189331055,
+        1.1920927533992653e-07,
+        26.359582901000977
+      ],
+      "yaw": 136.36,
+      "width": 6,
+      "length": 6,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0
+    },
+    {
+      "id": "apk_manor-reverse-boost-002",
+      "kind": "boost",
+      "anchor": [
+        157.37710189819336,
+        1.1920926290542866e-07,
+        83.09356498718262
+      ],
+      "yaw": 204.25,
+      "width": 6,
+      "length": 6,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0
+    },
+    {
+      "id": "apk_manor-reverse-ramp-001",
+      "kind": "ramp",
+      "anchor": [
+        127.87721892180205,
+        1.1920927533992653e-07,
+        29.100220595066943
+      ],
+      "yaw": 125.67,
+      "width": 10,
+      "length": 7.5,
+      "rise": 1.6,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0
+    },
+    {
+      "id": "apk_manor-reverse-ramp-002",
+      "kind": "ramp",
+      "anchor": [
+        159.01313354685476,
+        1.1920926112907182e-07,
+        87.19032265891231
+      ],
+      "yaw": 204.25,
+      "width": 10,
+      "length": 7.5,
+      "rise": 1.6,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0
+    },
+    {
+      "id": "apk_manor-reverse-item-001",
+      "kind": "item",
+      "anchor": [
+        -73.27618,
+        0.6973975311250871,
+        -52.29271
+      ],
+      "yaw": 91.33,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_manor-reverse-item-002",
+      "kind": "item",
+      "anchor": [
+        -73.27618,
+        0.6926530659939103,
+        -56.3679
+      ],
+      "yaw": 91.33,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_manor-reverse-item-003",
+      "kind": "item",
+      "anchor": [
+        -73.27618,
+        0.6880164436394134,
+        -60.35046
+      ],
+      "yaw": 91.33,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_manor-reverse-item-004",
+      "kind": "item",
+      "anchor": [
+        -73.27618,
+        0.7058315722510584,
+        -44.32758
+      ],
+      "yaw": 91.33,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_manor-reverse-item-005",
+      "kind": "item",
+      "anchor": [
+        -73.27618,
+        0.7021419846139478,
+        -48.21753
+      ],
+      "yaw": 91.33,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_manor-reverse-item-006",
+      "kind": "item",
+      "anchor": [
+        -107.7765,
+        14.49999478764488,
+        -232.5552
+      ],
+      "yaw": 256.15,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_manor-reverse-item-007",
+      "kind": "item",
+      "anchor": [
+        -53.55545,
+        14.49999448280343,
+        -232.5552
+      ],
+      "yaw": 278,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_manor-reverse-item-008",
+      "kind": "item",
+      "anchor": [
+        0.7007179,
+        14.499996591684898,
+        -232.5552
+      ],
+      "yaw": 290.9,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_manor-reverse-item-009",
+      "kind": "item",
+      "anchor": [
+        52.2294,
+        14.499999479649146,
+        -232.5552
+      ],
+      "yaw": 253.08,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_manor-reverse-item-010",
+      "kind": "item",
+      "anchor": [
+        2.154743,
+        14.500011999238856,
+        -198.3441
+      ],
+      "yaw": 312.31,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_manor-reverse-item-011",
+      "kind": "item",
+      "anchor": [
+        2.154743,
+        14.500010048002508,
+        -203.5536
+      ],
+      "yaw": 312.31,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_manor-reverse-item-012",
+      "kind": "item",
+      "anchor": [
+        2.154743,
+        14.499988917376747,
+        -255.5911
+      ],
+      "yaw": 261.59,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_manor-reverse-item-013",
+      "kind": "item",
+      "anchor": [
+        2.154743,
+        14.499987807873458,
+        -260.8006
+      ],
+      "yaw": 261.59,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_manor-reverse-item-014",
+      "kind": "item",
+      "anchor": [
+        142.1526,
+        9.5227693730493e-08,
+        -30.19612
+      ],
+      "yaw": 224.58,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_manor-reverse-item-015",
+      "kind": "item",
+      "anchor": [
+        147.2847,
+        9.55360790477755e-08,
+        -29.99454
+      ],
+      "yaw": 134.48,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_manor-reverse-item-016",
+      "kind": "item",
+      "anchor": [
+        136.4503,
+        9.489568686404937e-08,
+        -30.41314
+      ],
+      "yaw": 224.58,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_manor-reverse-item-017",
+      "kind": "item",
+      "anchor": [
+        152.4169,
+        9.51999576948026e-08,
+        -30.21425
+      ],
+      "yaw": 134.48,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_manor-reverse-item-018",
+      "kind": "item",
+      "anchor": [
+        157.549,
+        9.513738685740236e-08,
+        -30.25515
+      ],
+      "yaw": 134.48,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    }
+  ]
+}

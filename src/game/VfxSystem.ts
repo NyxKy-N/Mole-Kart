@@ -82,7 +82,11 @@ export class VfxSystem {
     group: THREE.Group;
     outer: THREE.MeshBasicMaterial;
     inner: THREE.MeshBasicMaterial;
+    ringMat: THREE.MeshBasicMaterial;
+    baseMat: THREE.MeshBasicMaterial;
+    ringMesh: THREE.Mesh;
     life: number;
+    duration: number;
     maxScale: number;
   }[] = [];
   private readonly lightningBoltGeo: THREE.BufferGeometry;
@@ -107,6 +111,9 @@ export class VfxSystem {
   });
   private readonly missileCones: THREE.Mesh[] = [];
   private readonly fallbackSphereGeo = new THREE.SphereGeometry(1, 24, 12);
+  private readonly blastOuterGeo = new THREE.IcosahedronGeometry(1, 2);
+  private readonly blastRingGeo = new THREE.TorusGeometry(1.08, 0.085, 8, 28).rotateX(Math.PI / 2);
+  private readonly blastBaseGeo = new THREE.RingGeometry(0.35, 1.15, 24).rotateX(-Math.PI / 2);
   private waveSource?: THREE.Group;
   private disposed = false;
 
@@ -407,18 +414,47 @@ export class VfxSystem {
       const innerMat = new THREE.MeshBasicMaterial({
         color: 0xfff3b8,
         transparent: true,
-        opacity: 0.68,
+        opacity: 0.72,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       });
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: 0xffb347,
+        transparent: true,
+        opacity: 0.85,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const baseMat = new THREE.MeshBasicMaterial({
+        color: 0xff7020,
+        transparent: true,
+        opacity: 0.56,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
       const domeGroup = new THREE.Group();
-      const outerMesh = new THREE.Mesh(this.fallbackSphereGeo, outerMat);
+      const outerMesh = new THREE.Mesh(this.blastOuterGeo, outerMat);
       const innerMesh = new THREE.Mesh(this.fallbackSphereGeo, innerMat);
-      innerMesh.scale.setScalar(0.58);
-      domeGroup.add(outerMesh, innerMesh);
+      innerMesh.scale.setScalar(0.56);
+      const ringMesh = new THREE.Mesh(this.blastRingGeo, ringMat);
+      ringMesh.rotation.z = 0.14;
+      const baseMesh = new THREE.Mesh(this.blastBaseGeo, baseMat);
+      baseMesh.position.y = -0.28;
+      domeGroup.add(outerMesh, innerMesh, ringMesh, baseMesh);
       domeGroup.visible = false;
       this.group.add(domeGroup);
-      this.blastDomes.push({ group: domeGroup, outer: outerMat, inner: innerMat, life: 0, maxScale: 3.4 });
+      this.blastDomes.push({
+        group: domeGroup,
+        outer: outerMat,
+        inner: innerMat,
+        ringMat,
+        baseMat,
+        ringMesh,
+        life: 0,
+        duration: 0.48,
+        maxScale: 4.3,
+      });
 
       const boltMat = new THREE.MeshBasicMaterial({
         color: 0x9bf4ff,
@@ -952,13 +988,23 @@ export class VfxSystem {
 
     const dome = this.blastDomes.find(entry => entry.life <= 0) ?? this.blastDomes[0];
     if (dome) {
-      dome.life = 0.42;
-      dome.maxScale = color === 0x2a8cff ? 4.8 : color === 0xff5a1f ? 3.8 : 2.6;
+      const isBlue = color === 0x2a8cff;
+      const isBomb = color === 0xff5a1f;
+      dome.duration = isBlue ? 0.56 : isBomb ? 0.48 : 0.42;
+      dome.life = dome.duration;
+      dome.maxScale = isBlue ? 5.4 : isBomb ? 4.3 : 2.8;
       dome.group.position.set(pos.x, pos.y + 0.35, pos.z);
       dome.group.scale.setScalar(0.55);
       dome.outer.color.setHex(color);
-      dome.outer.opacity = 0.46;
-      dome.inner.opacity = 0.72;
+      dome.outer.opacity = isBlue ? 0.54 : 0.48;
+      dome.inner.color.setHex(isBlue ? 0xd9f7ff : 0xfff3b8);
+      dome.inner.opacity = 0.78;
+      dome.ringMat.color.setHex(isBlue ? 0x6ce2ff : color === 0xffd838 ? 0xffe468 : 0xff9a38);
+      dome.ringMat.opacity = 0.88;
+      dome.baseMat.color.setHex(isBlue ? 0x2a8cff : color);
+      dome.baseMat.opacity = 0.55;
+      dome.ringMesh.scale.setScalar(1);
+      dome.ringMesh.rotation.y = 0;
       dome.group.visible = true;
     }
 
@@ -1201,11 +1247,15 @@ export class VfxSystem {
     for (const dome of this.blastDomes) {
       if (dome.life <= 0) continue;
       dome.life = Math.max(0, dome.life - dt);
-      const progress = 1 - dome.life / 0.42;
+      const progress = 1 - dome.life / Math.max(0.1, dome.duration);
       const ease = 1 - (1 - progress) ** 3;
       dome.group.scale.setScalar(0.55 + ease * dome.maxScale);
-      dome.outer.opacity = (1 - progress) ** 1.7 * 0.46;
-      dome.inner.opacity = (1 - progress) ** 2.4 * 0.72;
+      dome.ringMesh.scale.setScalar(0.9 + ease * 0.45);
+      dome.ringMesh.rotation.y += dt * 4.8;
+      dome.outer.opacity = (1 - progress) ** 1.6 * 0.52;
+      dome.inner.opacity = (1 - progress) ** 2.3 * 0.78;
+      dome.ringMat.opacity = (1 - progress) ** 1.4 * 0.88;
+      dome.baseMat.opacity = (1 - progress) ** 1.8 * 0.55;
       dome.group.visible = dome.life > 0;
     }
     for (const bolt of this.lightningBolts) {
@@ -1788,7 +1838,12 @@ export class VfxSystem {
     for (const dome of this.blastDomes) {
       dome.outer.dispose();
       dome.inner.dispose();
+      dome.ringMat.dispose();
+      dome.baseMat.dispose();
     }
+    this.blastOuterGeo.dispose();
+    this.blastRingGeo.dispose();
+    this.blastBaseGeo.dispose();
     this.lightningBoltGeo.dispose();
     for (const bolt of this.lightningBolts) bolt.mat.dispose();
     for (const flash of this.hitFlashes) flash.mesh.material.dispose();

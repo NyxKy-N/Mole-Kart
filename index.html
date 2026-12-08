@@ -757,7 +757,9 @@
           </table></div>
         </details>
         <div id="results-cup-standings" class="results-cup-standings hidden"></div>
+        <p id="results-leaderboard-status" class="results-lb-status hidden" role="status"></p>
         <div id="results-actions" class="results-actions">
+          <button id="btn-results-upload-record" class="btn-secondary hidden" type="button">上传至在线榜</button>
           <button id="btn-item-replay" class="btn-ghost hidden" type="button">比赛事件回放</button>
           <button id="btn-results-next-chapter" class="btn-primary btn-lg hidden" type="button">下一关卡</button>
           <button id="btn-cup-next" class="btn-primary btn-lg hidden" type="button">下一场杯赛</button>
@@ -796,6 +798,10 @@
     <dialog id="dialog-records" class="mole-dialog mole-dialog-wide" aria-labelledby="records-title">
       <div class="chapters-header">
         <h1 id="records-title">全赛道纪录榜</h1>
+        <div id="records-scope-tabs" class="edition-tabs-row edition-tabs-compact" role="tablist" aria-label="榜单来源">
+          <button id="btn-records-scope-local" class="btn-xs edition-tab-btn" type="button" aria-pressed="true">本地纪录</button>
+          <button id="btn-records-scope-online" class="btn-xs edition-tab-btn" type="button" aria-pressed="false">在线排行榜</button>
+        </div>
         <div id="records-edition-tabs" class="edition-tabs-row edition-tabs-compact" role="tablist" aria-label="纪录版本">
           <button id="btn-records-mk1" class="btn-xs edition-tab-btn" type="button" aria-pressed="false">摩尔卡丁车 1</button>
           <button id="btn-records-mk2" class="btn-xs edition-tab-btn" type="button" aria-pressed="true">摩尔卡丁车 2</button>
@@ -803,6 +809,22 @@
         </div>
       </div>
       <div id="records-list" class="records-list"></div>
+      <div id="records-online-panel" class="records-online-panel hidden">
+        <div class="lb-toolbar">
+          <div class="edition-tabs-row edition-tabs-compact" role="tablist" aria-label="榜单周期">
+            <button id="btn-lb-period-daily" class="btn-xs edition-tab-btn" type="button" aria-pressed="false">今日</button>
+            <button id="btn-lb-period-weekly" class="btn-xs edition-tab-btn" type="button" aria-pressed="false">本周</button>
+            <button id="btn-lb-period-all" class="btn-xs edition-tab-btn" type="button" aria-pressed="true">总榜</button>
+          </div>
+          <label class="lb-filter">赛道 <select id="lb-track-select" class="lobby-select"></select></label>
+          <label class="lb-filter">方向 <select id="lb-dir-select" class="lobby-select"><option value="forward">正向</option><option value="reverse">反向</option></select></label>
+          <label class="lb-filter lb-check"><input id="lb-mirror-check" type="checkbox" /> 镜像</label>
+          <label class="lb-filter">圈数 <select id="lb-laps-select" class="lobby-select"><option value="1">1 圈</option><option value="2">2 圈</option><option value="3" selected>3 圈</option><option value="4">4 圈</option><option value="5">5 圈</option></select></label>
+          <button id="btn-lb-refresh" class="btn-ghost btn-xs" type="button">刷新</button>
+        </div>
+        <p id="lb-online-status" class="lb-online-status" role="status"></p>
+        <div id="lb-online-list" class="records-list"></div>
+      </div>
       <form method="dialog" class="dialog-footer">
         <button value="close" class="btn-primary" autofocus>关闭</button>
       </form>

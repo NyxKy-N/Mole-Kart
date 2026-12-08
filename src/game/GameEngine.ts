@@ -3,12 +3,10 @@ import { drawAiRoster, raceLaps } from './RaceDraw';
 import { HitReplay } from './HitReplay';
 import * as THREE from 'three';
 import { AssetLoader, type AnimatedUvMat, type LoadedTrack } from '../assets/AssetLoader';
-import { fitSkyBalloonDome } from '../assets/TrackGapPads';
 import type { TrackPlacementLayout } from '../assets/TrackPlacementLayout';
 import type { MultiplayerManager } from '../net/MultiplayerManager';
 import {
   baseTrackKey,
-  isGlacierTrack,
   trackRecordId,
   DEFAULT_KEY_BINDINGS,
   type AiDifficulty,
@@ -43,15 +41,12 @@ import { AudioManager } from './AudioManager';
 import { TrackAmbientAudio } from './TrackAmbientAudio';
 import { TrackSurfaceAudio } from './TrackSurfaceAudio';
 import { DrivingFeedback } from './DrivingFeedback';
-import { IceCrushers } from './IceCrushers';
-import { ColdFountains } from './ColdFountains';
 import { CameraController } from './CameraController';
 import { ONLINE_COUNTDOWN_SECONDS, ONLINE_INTRO_SECONDS, RaceIntro, type RaceIntroMode } from './RaceIntro';
 import { DEFAULT_ULTRA_OPTIONS, UltraRaceRenderer } from './UltraRaceRenderer';
 import { FunMaker } from './FunMaker';
 import { RacePodium } from './RacePodium';
 import { RaceWeather } from './RaceWeather';
-import { CourseHazards } from './CourseHazards';
 import { RaceTelemetry } from './RaceTelemetry';
 import { GhostSystem, type GhostRecord } from './GhostSystem';
 import { ItemSystem } from './ItemSystem';
@@ -60,12 +55,23 @@ import { LandingGuide, type LandingCue } from './LandingGuide';
 import { applyCarAccessories, KartEntity, resolveKartCollisions, type KartInput } from './KartPhysics';
 import { RaceGraph } from './RaceGraph';
 import { TrackActors, tentacleHitsKart } from './TrackActors';
-import { VolcanoEruption } from './VolcanoEruption';
-import { DragonFire } from './DragonFire';
-import { PirateCannons } from './PirateCannons';
+import { TrackHazardController } from './TrackHazardController';
 import { TrackCollision } from './TrackCollision';
 import { addPracticeJumpMarkers, getPracticeStops, resolvePracticeCheckpoint, stagedApproach, type PracticeCheckpoint, type PracticeStop } from './PracticeTrackTools';
 import { VfxSystem } from './VfxSystem';
+
+export interface CompletedTimingRun {
+  runId: string;
+  trackId: string;
+  reversed: boolean;
+  mirrored: boolean;
+  laps: number;
+  finishTime: number;
+  charKey: string;
+  carKey: string;
+  layoutVersion: string;
+  ghostRecord: GhostRecord | null;
+}
 
 export interface HudBuffInfo {
   label: string;
@@ -257,6 +263,12 @@ export class GameEngine {
     });
   }
   private challengeGhost?: GhostRecord;
+  private lastCompletedTimingRun: CompletedTimingRun | null = null;
+  private raceRunCounter = 0;
+
+  public getLastCompletedTimingRun(): CompletedTimingRun | null {
+    return this.lastCompletedTimingRun;
+  }
   private practice = false;
   private practiceCombo = 0;
   private practiceScore = 0;
@@ -424,29 +436,7 @@ export class GameEngine {
   private karts: KartEntity[] = [];
   private aiControllers = new Map<number, KartAI>();
   private animatedMats: AnimatedUvMat[] = [];
-  private volcanoShadowGeometry?: THREE.PlaneGeometry;
-  private volcanoShadowMaterial?: THREE.MeshBasicMaterial;
-  private volcanoTraps: {
-    obj: THREE.Object3D;
-    shadow?: THREE.Mesh;
-    center: THREE.Vector3;
-    groundY: number;
-    axisX: THREE.Vector2;
-    axisZ: THREE.Vector2;
-    halfX: number;
-    halfZ: number;
-    baseY: number;
-    phase: number;
-    lift: number;
-    prevLift: number;
-  }[] = [];
-  private skyBalls: {
-    obj: THREE.Object3D;
-    baseScale: THREE.Vector3;
-    center: THREE.Vector3;
-    radius: number;
-    squish: number;
-  }[] = [];
+  private readonly hazards = new TrackHazardController();
 
   private keys = new Set<string>();
   public touchInput: {
@@ -509,15 +499,10 @@ export class GameEngine {
   private sortedKarts: KartEntity[] = [];
   private lastSavedNewRecord = false;
   private volcanoClock = 0;
-  private volcanoEruption: VolcanoEruption | null = null;
-  private dragonFire: DragonFire | null = null;
   private trackAmbientAudio: TrackAmbientAudio | null = null;
   private trackSurfaceAudio: TrackSurfaceAudio | null = null;
   private drivingFeedback = new DrivingFeedback();
   private nextCollisionFx = 0;
-  private iceCrushers: IceCrushers | null = null;
-  private coldFountains: ColdFountains | null = null;
-  private pirateCannons: PirateCannons | null = null;
   private activeChapter: ChapterLevelConfig | null = null;
   private chapterLeadSec = 0;
   private chapterCollisionCount = 0;
@@ -569,7 +554,6 @@ export class GameEngine {
   private podium?: RacePodium;
   private readonly tmpPodiumCenter = new THREE.Vector3();
   private raceWeather?: RaceWeather;
-  private courseHazards?: CourseHazards;
 
   public showResultsPodium(results: RacerResult[]): void {
     this.podium?.dispose();
@@ -696,7 +680,7 @@ export class GameEngine {
     this.loader.setMaxAnisotropy(Math.min(targetAniso, maxAniso));
     this.vfx?.setQuality(level);
     this.raceWeather?.setQuality(level);
-    this.courseHazards?.setLowQuality(level === 'low');
+    this.hazards.setLowQuality(level === 'low');
     const showcaseMode = this.isShowcase && this.showcaseWorldMode;
     this.ultraRenderer.configure(this.activeTrack ?? this.showcaseTrack, level === 'ultra', options, showcaseMode);
     if (showcaseMode && this.showcaseAssembled) {
@@ -1215,9 +1199,7 @@ export class GameEngine {
       const rs = loaded.meta.renderSettings;
       this.scene.background = loaded.skyboxTex ??
         (rs.backgroundColor ? new THREE.Color(...rs.backgroundColor) : new THREE.Color(0x6ec3f8));
-      if (/^(?:(?:mk1|apk)_)?(?:manor|port)$/.test(loaded.meta.id)) {
-        this.coldFountains = new ColdFountains(loaded.visualScene, this.scene);
-      }
+      this.hazards.initFountains(loaded.meta.id, loaded.visualScene, this.scene);
       this.freezeStaticTrackMatrices(loaded.visualScene);
       this.scene.add(loaded.visualScene);
       if (this.showcaseAssembled && useUltra && this.ultraOptions.shadows) {
@@ -1437,8 +1419,8 @@ export class GameEngine {
     this.camera.clearViewOffset();
     this.showcaseDragging = false;
     this.ultraRenderer.detach();
-    this.coldFountains?.dispose();
-    this.coldFountains = null;
+    this.hazards.disposeColdFountains();
+    this.trackSurfaceAudio?.dispose();
     this.trackSurfaceAudio = null;
     this.animatedMats = [];
     if (this.showcaseTrack) {
@@ -1515,21 +1497,12 @@ export class GameEngine {
     this.handleResize();
   }
 
-  private disposeVolcanoShadows(): void {
-    for (const trap of this.volcanoTraps) trap.shadow?.removeFromParent();
-    this.volcanoShadowGeometry?.dispose();
-    this.volcanoShadowMaterial?.map?.dispose();
-    this.volcanoShadowMaterial?.dispose();
-    this.volcanoShadowGeometry = undefined;
-    this.volcanoShadowMaterial = undefined;
-  }
-
-  private applyTrackStun(
+  private applyTrackStun = (
     kart: KartEntity,
     duration: number,
     sfxId: number,
     impactStyle: 'banana' | 'electric' = 'banana',
-  ): void {
+  ): void => {
     kart.triggerNpcStun(duration);
     this.vfx?.spawnHitImpact(kart.pos, impactStyle);
     this.vfx?.spawnStunSparks(kart.pos);
@@ -1542,16 +1515,16 @@ export class GameEngine {
       const { x, y, z } = kart.pos;
       this.mp?.broadcastItemEffect({ kind: 'hit_spinout', kartId: kart.id, duration, sfxId, x, y, z, soft: true });
     }
-  }
+  };
 
-  private playEruptionCue(effect: Extract<NetItemEffectEvent, { kind: 'volcano_launch' | 'volcano_impact' }>): void {
+  private playEruptionCue = (effect: Extract<NetItemEffectEvent, { kind: 'volcano_launch' | 'volcano_impact' }>): void => {
     const observer = this.getCameraTargetKart();
     if (!observer || this.isPaused) return;
     const point = effect.kind === 'volcano_launch' ? effect.from : effect.at;
     const right = this.tmpListenerRight.setFromMatrixColumn(this.camera.matrixWorld, 0).normalize();
     void this.audio.playSpatialSfx(effect.kind === 'volcano_launch' ? 52301 : 51602,
       this.tmpWorldPos.set(...point), observer.pos, right, 0.82, 105);
-  }
+  };
 
   private freezeStaticTrackMatrices(visualScene: THREE.Group): void {
     visualScene.updateMatrixWorld(true);
@@ -1559,11 +1532,7 @@ export class GameEngine {
     if (this.trackActors) {
       for (const n of this.trackActors.getDynamicNodes()) dynamicRoots.add(n);
     }
-    if (this.iceCrushers) {
-      for (const n of this.iceCrushers.getDynamicNodes()) dynamicRoots.add(n);
-    }
-    for (const trap of this.volcanoTraps) dynamicRoots.add(trap.obj);
-    for (const ball of this.skyBalls) dynamicRoots.add(ball.obj);
+    this.hazards.collectDynamicNodes(dynamicRoots);
 
     const walk = (obj: THREE.Object3D, underDynamic: boolean) => {
       const isDyn = underDynamic || dynamicRoots.has(obj) || obj instanceof THREE.SkinnedMesh || obj instanceof THREE.Bone;
@@ -1573,153 +1542,27 @@ export class GameEngine {
     walk(visualScene, false);
   }
 
-  private initTrackActors(loaded: LoadedTrack, collision: TrackCollision, graph: RaceGraph): void {
+  private initRaceCourseSystems(loaded: LoadedTrack, collision: TrackCollision, graph: RaceGraph, trial = false): void {
     this.trackActors = new TrackActors(loaded.visualScene, loaded.meta, collision, graph);
-    this.courseHazards = CourseHazards.create(this.scene, loaded.meta.id, this.isMirroredTrack, collision);
-    this.courseHazards?.setLowQuality(this.qualityLevel === 'low');
-    this.courseHazards?.resize(this.renderer.domElement.clientHeight || 760);
-    if (this.trackActors.dragonMouths.length) {
-      this.dragonFire = new DragonFire(this.scene, this.trackActors.dragonMouths, collision,
-        (index, x, z, lockTime) => this.trackActors?.playDragonAttack(index, x, z, lockTime));
-    }
+    this.hazards.initRaceHazards({
+      trackId: loaded.meta.id,
+      visualScene: loaded.visualScene,
+      scene: this.scene,
+      collision,
+      graph,
+      loader: this.loader,
+      actors: this.trackActors,
+      mirrored: this.isMirroredTrack,
+      lowQuality: this.qualityLevel === 'low',
+      viewportHeight: this.renderer.domElement.clientHeight || 760,
+      trial,
+    });
   }
 
   private initRaceWeather(trackId: string, seed?: number): void {
     this.raceWeather = RaceWeather.create(this.scene, trackId, this.loader, seed);
     this.raceWeather.setQuality(this.qualityLevel);
     this.raceWeather.resize(this.renderer.domElement.clientHeight || 760);
-  }
-
-  private initVolcanoTraps(visualScene: THREE.Group): void {
-    this.volcanoEruption?.dispose();
-    this.volcanoEruption = null;
-    this.disposeVolcanoShadows();
-    for (const trap of this.volcanoTraps) trap.obj.position.y = trap.baseY;
-    this.volcanoTraps = [];
-    for (const ball of this.skyBalls) ball.obj.scale.copy(ball.baseScale);
-    this.skyBalls = [];
-    const trackKey = baseTrackKey(this.activeTrack?.meta.id ?? '');
-    if (!this.collision || !this.graph) return;
-    if (trackKey === 'sky') {
-      visualScene.updateMatrixWorld(true);
-      visualScene.traverse((obj) => {
-        const nm = obj.name.toLowerCase();
-        let hasCloudMat = false;
-        if ((obj as THREE.Mesh).isMesh) {
-          const mats = Array.isArray((obj as THREE.Mesh).material)
-            ? ((obj as THREE.Mesh).material as THREE.Material[])
-            : [(obj as THREE.Mesh).material as THREE.Material];
-          hasCloudMat = mats.some((m) => m?.name?.toLowerCase().includes('cloud_mov'));
-        }
-        if (!nm.startsWith('sphere02') && !hasCloudMat) return;
-        const fitted = fitSkyBalloonDome(obj as THREE.Mesh);
-        if (!fitted) return;
-        if (this.skyBalls.some((b) => Math.hypot(b.center.x - fitted.ctr.x, b.center.z - fitted.ctr.z) < 4)) return;
-        this.skyBalls.push({
-          obj,
-          baseScale: obj.scale.clone(),
-          center: fitted.ctr,
-          radius: fitted.radius,
-          squish: 0,
-        });
-      });
-    }
-    const volcanic = trackKey === 'volcano' || trackKey === 'apk_volcano';
-    if (!volcanic) return;
-    this.volcanoEruption = new VolcanoEruption(this.scene, visualScene, this.collision, this.graph);
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 64;
-    const ctx = canvas.getContext('2d')!;
-    const fade = ctx.createRadialGradient(32, 32, 2, 32, 32, 32);
-    fade.addColorStop(0, '#241a30bb');
-    fade.addColorStop(0.55, '#241a3070');
-    fade.addColorStop(1, '#241a3000');
-    ctx.fillStyle = fade;
-    ctx.fillRect(0, 0, 64, 64);
-    this.volcanoShadowGeometry = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-    this.volcanoShadowMaterial = new THREE.MeshBasicMaterial({
-      map: new THREE.CanvasTexture(canvas), transparent: true, depthWrite: false,
-      polygonOffset: true, polygonOffsetFactor: -2,
-    });
-    visualScene.updateMatrixWorld(true);
-    let trapIdx = 0;
-    const vTmp = new THREE.Vector3();
-    visualScene.traverse((obj) => {
-      const nm = obj.name.toLowerCase();
-      const parentNm = obj.parent?.name.toLowerCase() ?? '';
-      if (nm.startsWith('trap_int') && !parentNm.startsWith('trap_int')) {
-        let moveObj: THREE.Object3D = obj;
-        for (const ch of obj.children) {
-          if (ch.name.toLowerCase() === 'trap_int') {
-            moveObj = ch;
-            break;
-          }
-        }
-        obj.traverse(child => {
-          if (/^shadow/i.test(child.name)) child.visible = false;
-        });
-          const box = new THREE.Box3().setFromObject(moveObj);
-          if (!box.isEmpty()) {
-            const center = new THREE.Vector3();
-            box.getCenter(center);
-            const road = this.collision?.raycastRoadColumn(center.x, center.z, box.min.y);
-            const groundY = road?.hit && Math.abs(road.y - box.min.y) < 12 ? road.y : box.min.y;
-            center.y = groundY;
-            const groundedBaseY = moveObj.position.y - (box.min.y - groundY);
-
-            const e = obj.matrixWorld.elements;
-            const axisX = new THREE.Vector2(e[0], e[2]);
-            if (axisX.lengthSq() < 1e-6) axisX.set(1, 0);
-            else axisX.normalize();
-            const axisZ = new THREE.Vector2(-axisX.y, axisX.x);
-
-            let maxAbsX = 0;
-            let maxAbsZ = 0;
-            moveObj.traverse((sub) => {
-              const mesh = sub as THREE.Mesh;
-              if (!mesh.isMesh || !mesh.geometry) return;
-              const posAttr = mesh.geometry.getAttribute('position');
-              if (!posAttr) return;
-              for (let i = 0; i < posAttr.count; i++) {
-                vTmp.fromBufferAttribute(posAttr, i).applyMatrix4(mesh.matrixWorld);
-                const dx = vTmp.x - center.x;
-                const dz = vTmp.z - center.z;
-                maxAbsX = Math.max(maxAbsX, Math.abs(dx * axisX.x + dz * axisX.y));
-                maxAbsZ = Math.max(maxAbsZ, Math.abs(dx * axisZ.x + dz * axisZ.y));
-              }
-            });
-
-            let shadow: THREE.Mesh | undefined;
-            if (road?.hit && Math.abs(road.y - groundY) < 7 && this.volcanoShadowGeometry && this.volcanoShadowMaterial) {
-              shadow = new THREE.Mesh(this.volcanoShadowGeometry, this.volcanoShadowMaterial);
-              shadow.position.set(center.x, road.y + 0.06, center.z);
-              shadow.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), road.normal);
-              shadow.scale.set(Math.max(4, maxAbsX * 2.4), 1, Math.max(4, maxAbsZ * 2.4));
-              this.scene.add(shadow);
-            }
-            this.volcanoTraps.push({
-              obj: moveObj,
-              shadow,
-              center,
-              groundY,
-              axisX,
-              axisZ,
-              halfX: Math.max(1.6, maxAbsX),
-              halfZ: Math.max(1.6, maxAbsZ),
-              baseY: groundedBaseY,
-              phase: (trapIdx % 2) * 2.0 + Math.floor(trapIdx / 2) * 0.45,
-              lift: 7.5,
-              prevLift: 7.5,
-            });
-            trapIdx += 1;
-          }
-      }
-    });
-  }
-
-  private initIceCrushers(loaded: LoadedTrack): void {
-    if (this.collision && isGlacierTrack(loaded.meta.id) && loaded.meta.id !== 'apk_ice')
-      this.iceCrushers = new IceCrushers(loaded.visualScene, this.scene, this.collision);
   }
 
   private applyTrackFog(loaded: LoadedTrack): void {
@@ -1741,12 +1584,12 @@ export class GameEngine {
 
   private applyTrackEnvironment(loaded: LoadedTrack, options?: { forShowcase?: boolean }): void {
     if (!options?.forShowcase) {
+      this.trackSurfaceAudio?.dispose();
       this.trackSurfaceAudio = new TrackSurfaceAudio(loaded.visualScene, loaded.meta.id);
+      this.trackAmbientAudio?.dispose();
       this.trackAmbientAudio = new TrackAmbientAudio(loaded.meta.id, loaded.visualScene);
     }
-    if (/^(?:(?:mk1|apk)_)?(?:manor|port)$/.test(loaded.meta.id)) {
-      this.coldFountains = new ColdFountains(loaded.visualScene, this.scene);
-    }
+    this.hazards.initFountains(loaded.meta.id, loaded.visualScene, this.scene);
     const rs = loaded.meta.renderSettings;
     this.scene.background = loaded.skyboxTex ??
       (rs.backgroundColor ? new THREE.Color(...rs.backgroundColor) : new THREE.Color(0x6ec3f8));
@@ -1978,13 +1821,8 @@ export class GameEngine {
       this.setupAiCourseLaunches();
       this.collision = new TrackCollision(loaded.collisionScene, loaded.meta, this.graph);
       this.landingGuide = new LandingGuide(this.scene, loaded.meta, this.graph, this.collision);
-      this.initTrackActors(loaded, this.collision, this.graph);
-      this.initIceCrushers(loaded);
-      this.initVolcanoTraps(loaded.visualScene);
+      this.initRaceCourseSystems(loaded, this.collision, this.graph, Boolean(trial));
       this.freezeStaticTrackMatrices(loaded.visualScene);
-      this.pirateCannons = !trial && loaded.meta.id === 'pirate_ship'
-        ? new PirateCannons(this.scene, this.loader, this.collision, this.graph)
-        : null;
 
       // Choose racers: 1 player + 5 AI (prop mode), or 1 player (timing mode)
       const cars = this.loader.getCars();
@@ -2201,13 +2039,8 @@ export class GameEngine {
       this.setupAiCourseLaunches();
       this.collision = new TrackCollision(loaded.collisionScene, loaded.meta, this.graph);
       this.landingGuide = new LandingGuide(this.scene, loaded.meta, this.graph, this.collision);
-      this.initTrackActors(loaded, this.collision, this.graph);
-      this.initIceCrushers(loaded);
-      this.initVolcanoTraps(loaded.visualScene);
+      this.initRaceCourseSystems(loaded, this.collision, this.graph);
       this.freezeStaticTrackMatrices(loaded.visualScene);
-      this.pirateCannons = loaded.meta.id === 'pirate_ship'
-        ? new PirateCannons(this.scene, this.loader, this.collision, this.graph)
-        : null;
 
       const npcSpecs = [...chapter.hostileNpcs, ...chapter.neutralNpcs].slice(0, 5);
       const roster: Array<{ char: CharacterInfo; car: CarInfo }> = [{ char: playerChar, car: playerCar }];
@@ -2428,13 +2261,8 @@ export class GameEngine {
       this.setupAiCourseLaunches();
       this.collision = new TrackCollision(loaded.collisionScene, loaded.meta, this.graph);
       this.landingGuide = new LandingGuide(this.scene, loaded.meta, this.graph, this.collision);
-      this.initTrackActors(loaded, this.collision, this.graph);
-      this.initIceCrushers(loaded);
-      this.initVolcanoTraps(loaded.visualScene);
+      this.initRaceCourseSystems(loaded, this.collision, this.graph);
       this.freezeStaticTrackMatrices(loaded.visualScene);
-      this.pirateCannons = loaded.meta.id === 'pirate_ship'
-        ? new PirateCannons(this.scene, this.loader, this.collision, this.graph)
-        : null;
 
       this.vfx = new VfxSystem(this.scene, this.loader, payload.slots.length);
       this.vfx.setQuality(this.qualityLevel);
@@ -2618,13 +2446,8 @@ export class GameEngine {
       this.setupAiCourseLaunches();
       this.collision = new TrackCollision(loaded.collisionScene, loaded.meta, this.graph);
       this.landingGuide = new LandingGuide(this.scene, loaded.meta, this.graph, this.collision);
-      this.initTrackActors(loaded, this.collision, this.graph);
-      this.initIceCrushers(loaded);
-      this.initVolcanoTraps(loaded.visualScene);
+      this.initRaceCourseSystems(loaded, this.collision, this.graph);
       this.freezeStaticTrackMatrices(loaded.visualScene);
-      this.pirateCannons = loaded.meta.id === 'pirate_ship'
-        ? new PirateCannons(this.scene, this.loader, this.collision, this.graph)
-        : null;
 
       this.vfx = new VfxSystem(this.scene, this.loader, payload.slots.length);
       this.vfx.setQuality(this.qualityLevel);
@@ -3156,7 +2979,7 @@ export class GameEngine {
 
       case 'dragon_fire_launch':
       case 'dragon_fire_impact':
-        this.dragonFire?.receive(effect, this.volcanoClock, this.vfx);
+        this.hazards.receiveDragonFire(effect, this.volcanoClock, this.vfx);
         break;
       case 'shark_leap':
         this.trackActors?.receiveSharkLeap(effect.clock, effect.direction);
@@ -3164,7 +2987,7 @@ export class GameEngine {
 
       case 'volcano_launch':
       case 'volcano_impact':
-        this.volcanoEruption?.receive(effect, this.vfx);
+        this.hazards.receiveVolcanoEruption(effect, this.vfx);
         this.playEruptionCue(effect);
         break;
 
@@ -3267,12 +3090,18 @@ export class GameEngine {
         if (attacker) this.vfx?.spawnShockwave(attacker.pos);
         void this.audio.playSfx(52801, 0.85);
         this.cameraCtrl.triggerShake(0.55, 0.45);
+        let hitAny = effect.victimIds.length > 0;
         for (const vid of effect.victimIds) {
           const v = this.karts.find((x) => x.id === vid);
           if (v && v.controlType === 'local') {
             v.triggerLaunch(1.2, 9.5);
             this.onLocalHitFlash?.('hit');
+            hitAny = true;
           }
+        }
+        if (hitAny && !this.isOnlineHost) {
+          void this.audio.playSfx(52802, 0.82);
+          this.itemSystem?.scheduleQuakeAftershock();
         }
         break;
       }
@@ -3423,27 +3252,13 @@ export class GameEngine {
       ai.reset();
     }
     this.trackActors?.reset();
-    this.dragonFire?.reset();
     this.funMaker?.reset(this.karts);
     this.itemSystem?.reset();
     this.vfx?.reset(this.karts);
-    this.volcanoEruption?.reset();
-    this.iceCrushers?.reset();
-    this.courseHazards?.reset();
-    this.pirateCannons?.reset();
     this.chapterLeadSec = 0;
     this.chapterCollisionCount = 0;
     this.volcanoClock = 0;
-    for (const trap of this.volcanoTraps) {
-      const lift = this.computeVolcanoTrapLift(0, trap.phase);
-      trap.obj.position.y = trap.baseY + lift;
-      trap.lift = lift;
-      trap.prevLift = lift;
-    }
-    for (const ball of this.skyBalls) {
-      ball.squish = 0;
-      ball.obj.scale.copy(ball.baseScale);
-    }
+    this.hazards.reset();
     this.localDragHoldGuardUntil = 0;
     if (!this.activeChapter && !this.practice && this.raceMode === 'timing' && this.currentTrackInfo && this.currentCharInfo && this.currentCarInfo) {
       if (!this.ghostSystem) {
@@ -3460,7 +3275,8 @@ export class GameEngine {
         this.lastSavedNewRecord = false;
         void this.ghostSystem.spawnPlayback(trackRecordId(this.currentTrackInfo.id, this.isReversedTrack), this.isMirroredTrack, this.raceTotalLaps, this.challengeGhost);
       } else {
-        this.ghostSystem.resetPlayback();
+    this.lastCompletedTimingRun = null;
+    this.ghostSystem?.resetPlayback();
       }
     }
     this.raceIntro = undefined;
@@ -3537,13 +3353,8 @@ export class GameEngine {
     this.karts = [];
     this.aiControllers.clear();
 
-    this.dragonFire?.dispose();
-    this.dragonFire = null;
     this.trackActors?.dispose();
     this.trackActors = null;
-
-    this.pirateCannons?.dispose();
-    this.pirateCannons = null;
 
     this.activeChapter = null;
     this.chapterLeadSec = 0;
@@ -3552,12 +3363,11 @@ export class GameEngine {
     this.ghostSystem?.dispose();
     this.ghostSystem = null;
     this.challengeGhost = undefined;
+    this.lastCompletedTimingRun = null;
     this.podium?.dispose();
     this.podium = undefined;
     this.raceWeather?.dispose();
     this.raceWeather = undefined;
-    this.courseHazards?.dispose();
-    this.courseHazards = undefined;
     this.practice = false;
     this.practiceStops = [];
     this.practiceTarget = undefined;
@@ -3590,10 +3400,7 @@ export class GameEngine {
     this.vfx?.dispose();
     this.vfx = null;
 
-    this.iceCrushers?.dispose();
-    this.iceCrushers = null;
-    this.coldFountains?.dispose();
-    this.coldFountains = null;
+    this.hazards.dispose();
     // AssetLoader owns the 2-track LRU cache and disposes tracks only on eviction!
     if (this.activeTrack) {
       this.scene.remove(this.activeTrack.visualScene);
@@ -3603,19 +3410,12 @@ export class GameEngine {
 
     this.collision?.dispose();
     this.collision = null;
+    this.trackAmbientAudio?.dispose();
     this.trackAmbientAudio = null;
+    this.trackSurfaceAudio?.dispose();
     this.trackSurfaceAudio = null;
     this.graph = null;
     this.animatedMats = [];
-    this.disposeVolcanoShadows();
-    this.volcanoEruption?.dispose();
-    this.volcanoEruption = null;
-    for (const trap of this.volcanoTraps) {
-      trap.obj.position.y = trap.baseY;
-    }
-    this.volcanoTraps = [];
-    for (const ball of this.skyBalls) ball.obj.scale.copy(ball.baseScale);
-    this.skyBalls = [];
     this.scene.background = new THREE.Color(0x0e1a36);
     this.scene.fog = null;
   }
@@ -3846,7 +3646,7 @@ export class GameEngine {
           am.map.offset.y = (am.map.offset.y + am.speedY * rawDt) % 1;
         }
         this.podium.getWorldCenter(this.tmpPodiumCenter);
-        this.coldFountains?.update(this.totalElapsed, this.tmpPodiumCenter, this.qualityLevel === 'low');
+        this.hazards.updateFountains(this.totalElapsed, this.tmpPodiumCenter, this.qualityLevel === 'low');
         this.raceWeather?.update(this.tmpPodiumCenter, this.volcanoClock);
         if (this.podium.update(rawDt)) {
           if (this.qualityLevel === 'ultra' && this.activeTrack && this.collision) {
@@ -3872,7 +3672,7 @@ export class GameEngine {
             am.map.offset.x = (am.map.offset.x + am.speedX * rawDt) % 1;
             am.map.offset.y = (am.map.offset.y + am.speedY * rawDt) % 1;
           }
-          this.coldFountains?.update(this.totalElapsed, this.showcaseStageRoot.position, this.qualityLevel === 'low');
+          this.hazards.updateFountains(this.totalElapsed, this.showcaseStageRoot.position, this.qualityLevel === 'low');
         }
         if (!this.showcaseMotion.matches && !this.showcaseDragging && performance.now() >= this.showcaseAutoResumeMs) {
           this.showcaseAngle += rawDt * 0.46;
@@ -4006,73 +3806,28 @@ export class GameEngine {
           }
         }
 
-        for (let bi = 0; bi < this.skyBalls.length; bi++) {
-          const ball = this.skyBalls[bi];
-          for (const k of this.karts) {
-            if (k.vel.y > 8 && k.pos.distanceTo(ball.center) < ball.radius + 2.8) {
-              ball.squish = Math.max(ball.squish, 1.0);
-            }
-          }
-          if (ball.squish > 0.001) {
-            ball.squish = Math.max(0, ball.squish - rawDt * 2.2);
-            const wave = Math.sin((1 - ball.squish) * Math.PI * 3.5) * ball.squish * 0.16;
-            const sxz = 1 + wave;
-            const sy = 1 / Math.max(0.72, sxz * sxz * 0.85 + 0.15);
-            ball.obj.scale.set(
-              ball.baseScale.x * sxz,
-              ball.baseScale.y * sy,
-              ball.baseScale.z * sxz,
-            );
-          } else {
-            const breathe = 1 + Math.sin(this.totalElapsed * 1.8 + bi * 1.9) * 0.012;
-            ball.obj.scale.set(
-              ball.baseScale.x * breathe,
-              ball.baseScale.y / Math.sqrt(breathe),
-              ball.baseScale.z * breathe,
-            );
-          }
-        }
-
         const trapCameraTarget = this.getCameraTargetKart();
         const fixedDt = 1 / 60;
         this.physicsAccum += rawDt;
-        this.courseHazards?.update(this.volcanoClock, canMove && !this.isFinished, this.karts, authoritative,
-          (kart, fire) => this.applyTrackStun(kart, fire ? 1.05 : 0.65, fire ? 51002 : 20702));
-        this.dragonFire?.update(this.volcanoClock, rawDt, canMove && !this.isFinished,
-          authoritative, this.karts, this.vfx,
-          effect => this.mp?.broadcastItemEffect(effect),
-          kart => this.applyTrackStun(kart, 1.05, 51002));
-        this.volcanoEruption?.update(this.volcanoClock, this.raceElapsed, canMove && !this.isFinished,
-          authoritative, this.karts, trapCameraTarget, this.vfx,
-          effect => { this.playEruptionCue(effect); this.mp?.broadcastItemEffect(effect); },
-          kart => this.applyTrackStun(kart, 1.25, 51002));
-        this.pirateCannons?.update(this.volcanoClock, this.raceElapsed, canMove && !this.isFinished,
-          authoritative, this.karts, trapCameraTarget, this.vfx, this.audio,
-          kart => this.applyTrackStun(kart, 1.0, 52301));
+        this.hazards.updateFrame({
+          volcanoClock: this.volcanoClock,
+          totalElapsed: this.totalElapsed,
+          raceElapsed: this.raceElapsed,
+          rawDt,
+          canMove,
+          finished: this.isFinished,
+          authoritative,
+          karts: this.karts,
+          observer: trapCameraTarget,
+          audio: this.audio,
+          vfx: this.vfx,
+          playEruptionCue: this.playEruptionCue,
+          broadcastEffect: effect => this.mp?.broadcastItemEffect(effect),
+          onStun: this.applyTrackStun,
+        });
         while (this.physicsAccum >= fixedDt) {
           this.physicsAccum -= fixedDt;
           const stepClock = this.volcanoClock - this.physicsAccum;
-          for (const trap of this.volcanoTraps) {
-            trap.prevLift = trap.lift;
-            const lift = this.computeVolcanoTrapLift(stepClock, trap.phase);
-            trap.obj.position.y = trap.baseY + lift;
-            trap.lift = lift;
-            if (trap.prevLift > 0.2 && lift <= 0.2) {
-              this.vfx?.spawnVolcanoImpactSmoke(trap.center);
-              if (trapCameraTarget && trapCameraTarget.pos.distanceToSquared(trap.center) < 36 * 36) {
-                this.cameraCtrl.triggerShake(0.22, 0.18);
-              }
-              if (trapCameraTarget && trapCameraTarget.pos.distanceToSquared(trap.center) < 65 * 65) {
-                const right = this.tmpListenerRight.setFromMatrixColumn(this.camera.matrixWorld, 0).normalize();
-                void this.audio.playSpatialSfx(20502, trap.center, trapCameraTarget.pos, right, 0.65, 70);
-              }
-            }
-          }
-          this.iceCrushers?.update(stepClock, canMove ? this.karts : [], authoritative,
-            point => {
-              this.vfx?.spawnIceSlamPuff(point);
-              if (trapCameraTarget && trapCameraTarget.pos.distanceToSquared(point) < 30 ** 2) this.cameraCtrl.triggerShake(0.2, 0.26);
-            }, kart => this.applyTrackStun(kart, 1.15, 51202));
           if (canMove && (!this.isFinished || (this.isOnlineHost && this.karts.some((k) => !k.finished)))) {
             this.raceElapsed += fixedDt;
           }
@@ -4214,86 +3969,20 @@ export class GameEngine {
             if (localKart && !this.practice && !localKart.finished) this.hitReplay.recordDriving(this.totalElapsed, localKart);
             this.itemSystem?.update(fixedDt, this.totalElapsed - this.physicsAccum, this.karts, this.collision, this.graph);
 
-            for (const trap of this.volcanoTraps) {
-              if (trap.lift >= 2.6) continue;
-              const kartR = 1.05;
-              const ex = trap.halfX + kartR;
-              const ez = trap.halfZ + kartR;
-              for (const k of this.karts) {
-                if (k.pos.y < trap.groundY - 1.5 || k.pos.y > trap.groundY + 4.5) continue;
-                const dx = k.pos.x - trap.center.x;
-                const dz = k.pos.z - trap.center.z;
-                const lx = dx * trap.axisX.x + dz * trap.axisX.y;
-                const lz = dx * trap.axisZ.x + dz * trap.axisZ.y;
-
-                if (
-                  authoritative &&
-                  trap.lift < 1.8 &&
-                  trap.prevLift >= 0.25 &&
-                  Math.abs(lx) < trap.halfX + 0.45 &&
-                  Math.abs(lz) < trap.halfZ + 0.45 &&
-                  k.scaleFlatTimer <= 0 &&
-                  k.invincibleTimer <= 0 &&
-                  k.scaleBigTimer <= 0
-                ) {
-                  k.scaleFlatTimer = 2.2;
-                  k.forwardSpeed *= 0.35;
-                  if (k.isPlayer) {
-                    void this.audio.playSfx(51202, 0.85);
-                    this.cameraCtrl.triggerShake(0.35, 0.35);
-                  }
-                  if (this.isOnlineHost && this.mp && k.controlType === 'remote') {
-                    this.mp.broadcastItemEffect({ kind: 'hit_flat', kartId: k.id, duration: 2.2, sfxId: 51202 });
-                  }
-                }
-
-                if (k.controlType !== 'remote' && Math.abs(lx) < ex && Math.abs(lz) < ez) {
-                  const penX = ex - Math.abs(lx);
-                  const penZ = ez - Math.abs(lz);
-                  let nx = 0;
-                  let nz = 0;
-                  let pen = 0;
-                  if (penX < penZ) {
-                    const s = lx >= 0 ? 1 : -1;
-                    nx = s * trap.axisX.x;
-                    nz = s * trap.axisX.y;
-                    pen = penX;
-                  } else {
-                    const s = lz >= 0 ? 1 : -1;
-                    nx = s * trap.axisZ.x;
-                    nz = s * trap.axisZ.y;
-                    pen = penZ;
-                  }
-                  k.pos.x += nx * pen;
-                  k.pos.z += nz * pen;
-                  const vn = k.vel.x * nx + k.vel.z * nz;
-                  if (vn < 0) {
-                    k.vel.x -= 1.35 * vn * nx;
-                    k.vel.z -= 1.35 * vn * nz;
-                    k.vel.x *= 0.72;
-                    k.vel.z *= 0.72;
-                    const speedProj = k.vel.x * Math.sin(k.yaw) + k.vel.z * Math.cos(k.yaw);
-                    k.forwardSpeed = Math.max(0, Math.min(k.forwardSpeed, speedProj));
-                    if (
-                      trap.lift < 0.9 &&
-                      vn < -12 &&
-                      k.invincibleTimer <= 0 &&
-                      k.scaleBigTimer <= 0 &&
-                      k.scaleFlatTimer <= 0 &&
-                      k.spinoutTimer <= 0
-                    ) {
-                      k.spinoutTimer = 0.75;
-                      k.forwardSpeed = -Math.min(9, Math.abs(k.forwardSpeed) * 0.35);
-                      this.vfx?.spawnStunSparks(k.pos);
-                      if (k.isPlayer) {
-                        void this.audio.playSfx(51202, 0.72);
-                        this.cameraCtrl.triggerShake(0.28, 0.25);
-                      }
-                    }
-                  }
-                }
-              }
-            }
+            this.hazards.updateFixed({
+              stepClock,
+              canMove,
+              authoritative,
+              karts: this.karts,
+              observer: trapCameraTarget,
+              audio: this.audio,
+              camera: this.camera,
+              vfx: this.vfx,
+              triggerShake: (dur, mag) => this.cameraCtrl.triggerShake(dur, mag),
+              broadcastEffect: effect => this.mp?.broadcastItemEffect(effect),
+              onStun: this.applyTrackStun,
+              listenerRight: this.tmpListenerRight,
+            });
 
             const stunNpcs = this.activeTrack?.meta.stunNpcs;
             if (authoritative && stunNpcs && stunNpcs.length > 0) {
@@ -4464,7 +4153,7 @@ export class GameEngine {
           (best, hit) => !best || hit.weight > best.weight ? hit : best, undefined);
         this.vfx?.update(this.karts, rawDt, this.totalElapsed, this.camera, this.currentTrackInfo?.id,
           primaryTire && localKart ? { kart: localKart, material: primaryTire.material } : undefined);
-        this.coldFountains?.update(this.totalElapsed, this.camera.position, this.qualityLevel === 'low');
+        this.hazards.updateFountains(this.totalElapsed, this.camera.position, this.qualityLevel === 'low');
         const weatherKart = this.getCameraTargetKart();
         if (weatherKart) this.raceWeather?.update(weatherKart.renderPos, this.volcanoClock);
         if (canMove && this.raceMode === 'timing') {
@@ -4840,8 +4529,21 @@ export class GameEngine {
           this.bestLocalLapSec = this.bestLocalLapSec === null ? finalLap : Math.min(this.bestLocalLapSec, finalLap);
         }
       }
-      if (this.raceMode === 'timing' && player.finished) {
+      if (this.raceMode === 'timing' && player.finished && this.currentTrackInfo) {
         this.lastSavedNewRecord = !!this.ghostSystem?.finishRecording(player.finishTime, player, this.raceTelemetry.sectorCheckpoints);
+        this.raceRunCounter += 1;
+        this.lastCompletedTimingRun = {
+          runId: `run_${Date.now().toString(36)}_${this.raceRunCounter}_${Math.random().toString(36).slice(2, 8)}`,
+          trackId: this.currentTrackInfo.id,
+          reversed: this.isReversedTrack,
+          mirrored: this.isMirroredTrack,
+          laps: this.raceTotalLaps,
+          finishTime: Math.round(player.finishTime * 1000) / 1000,
+          charKey: player.character.key,
+          carKey: this.currentCarInfo?.key ?? player.character.carKey,
+          layoutVersion: this.activeTrack?.layoutDigest ?? '',
+          ghostRecord: this.ghostSystem?.getLastFinishedRecord() ?? null,
+        };
       }
       this.vfx?.spawnFinishConfetti(player.pos);
       if (player.rank <= 3) {
@@ -4899,22 +4601,6 @@ export class GameEngine {
       void this.audio.playSfx(60016, 0.68);
       if (localKart) this.audio.playVoice(localKart.character.id, 'fail', localKart.character.voices);
     }
-  }
-
-  private computeVolcanoTrapLift(clock: number, phase: number): number {
-    const cycle = 4.0;
-    const u = ((clock + phase) % cycle) / cycle;
-    if (u < 0.46) {
-      let lift = 7.5 + Math.sin(u * 16) * 0.12;
-      if (u >= 0.38) lift += Math.sin(clock * 42 + phase) * 0.24;
-      return lift;
-    }
-    if (u < 0.56) {
-      const p = (u - 0.46) / 0.10;
-      return 7.5 * (1 - p * p * p);
-    }
-    if (u < 0.78) return 0;
-    return 7.5 * ((u - 0.78) / 0.22);
   }
 
   private getIntroElapsed(): number {
@@ -5028,7 +4714,7 @@ export class GameEngine {
     this.renderer.setSize(w, h, false);
     this.ultraRenderer.resize(w, h);
     this.raceWeather?.resize(h);
-    this.courseHazards?.resize(h);
+    this.hazards.resize(h);
   };
 
   private handleCanvasPointerDown = (e: PointerEvent) => {

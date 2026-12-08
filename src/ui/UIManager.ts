@@ -14,8 +14,6 @@ import {
   trackRecordId,
   normalizeLivery,
   AI_DIFFICULTY_LABELS,
-  DEFAULT_KEY_BINDINGS,
-  TOUCH_BUTTON_IDS,
   PROP_LABELS,
   type AiDifficulty,
   type CarAccessoriesConfig,
@@ -23,22 +21,17 @@ import {
   type ChapterCompletionResult,
   type ChapterLevelConfig,
   type CharacterInfo,
-  type ControlMode,
   type CupState,
   type GameEdition,
   type GameScreen,
   type IceConnectionStatus,
-  type KeyBindings,
   type LobbyState,
   type NetMessage,
   type NetRacePreparePayload,
   type NetRaceSlot,
   type PropType,
-  type QualityLevel,
   type RaceMode,
   type RacerResult,
-  type TouchButtonId,
-  type TouchLayoutConfig,
   type TrackCategory,
   type TrackInfo,
 } from '../types';
@@ -49,15 +42,11 @@ import { drawAiRoster, drawCupTracks, drawDifficulty, drawLaps, drawTrack, raceL
 import { ACCESSORY_SLOTS, KART_LEVEL_XP, KartProgress } from './KartProgress';
 import { HudControlsView } from './HudControlsView';
 import { getPropIconPath, ThemeManager, type VisualTheme } from './ThemeManager';
-
-const BUTTON_LABELS: Record<TouchButtonId, string> = {
-  'tc-left': '左转',
-  'tc-right': '右转',
-  'tc-reset': '复位',
-  'tc-item': '道具',
-  'tc-drift': '漂移/减速',
-  'tc-lookback': '后视镜',
-};
+import { SettingsDialogController } from './SettingsDialogController';
+import { ChaptersDialogController } from './ChaptersDialogController';
+import { RecordsDialogController } from './RecordsDialogController';
+import { ResultsScreenController } from './ResultsScreenController';
+import { escapeHtml } from './uiFormat';
 
 const COUNTDOWN_CROP_BOXES: Record<'mk1' | 'mk2', Record<0 | 1 | 2 | 3, { minX: number; minY: number; visW: number; visH: number }>> = {
   mk1: {
@@ -74,36 +63,6 @@ const COUNTDOWN_CROP_BOXES: Record<'mk1' | 'mk2', Record<0 | 1 | 2 | 3, { minX: 
   },
 };
 
-const DEFAULT_TOUCH_LAYOUT: TouchLayoutConfig = {
-  'tc-left': { x: 9, y: 82, scale: 1, opacity: 0.92 },
-  'tc-right': { x: 20, y: 82, scale: 1, opacity: 0.92 },
-  'tc-reset': { x: 80, y: 60, scale: 1, opacity: 0.9 },
-  'tc-item': { x: 91, y: 60, scale: 1, opacity: 0.94 },
-  'tc-drift': { x: 89, y: 82, scale: 1.05, opacity: 0.94 },
-  'tc-lookback': { x: 9, y: 61, scale: 1, opacity: 0.9 },
-};
-
-const MIRROR_TOUCH_LAYOUT: TouchLayoutConfig = {
-  'tc-left': { x: 80, y: 82, scale: 1, opacity: 0.92 },
-  'tc-right': { x: 91, y: 82, scale: 1, opacity: 0.92 },
-  'tc-reset': { x: 20, y: 60, scale: 1, opacity: 0.9 },
-  'tc-item': { x: 9, y: 60, scale: 1, opacity: 0.94 },
-  'tc-drift': { x: 11, y: 82, scale: 1.05, opacity: 0.94 },
-  'tc-lookback': { x: 91, y: 61, scale: 1, opacity: 0.9 },
-};
-
-const KEYBIND_ACTIONS: { key: keyof KeyBindings; label: string }[] = [
-  { key: 'gas', label: '油门加速' },
-  { key: 'brake', label: '减速刹车' },
-  { key: 'left', label: '向左转向' },
-  { key: 'right', label: '向右转向' },
-  { key: 'drift', label: '漂移蓄力' },
-  { key: 'item', label: '使用道具' },
-  { key: 'lookBack', label: '后视镜' },
-  { key: 'reset', label: '赛道复位' },
-];
-
-const CUP_POINTS = [10, 8, 6, 4, 2, 1];
 const LOCK_MARK = '<img class="lock-mark" src="assets/ui/lock-mark.svg" alt="" />';
 
 const PROP_DESCRIPTIONS: Record<PropType, string> = {
@@ -127,17 +86,8 @@ const PROP_DESCRIPTIONS: Record<PropType, string> = {
   CUTTLE_FISH: '向领先车手喷洒墨汁或落叶遮挡其视线',
   MUSHROOM_BIG: '赛车巨大化，可碾压撞扁沿途阻挡的对手',
   QUAKE: '触发强烈地震冲击波，震飞周围 42m 内的对手',
-  THUNDER_CLOUD: '头顶悬停雷电乌云，需在引雷前通过碰撞传染他人',
+  'THUNDER_CLOUD': '头顶悬停雷电乌云，需在引雷前通过碰撞传染他人',
 };
-
-function escapeHtml(raw: unknown): string {
-  return String(raw ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
 
 export class UIManager {
   private storage = new StorageManager();
@@ -167,8 +117,6 @@ export class UIManager {
   private lobbyCharEdition: GameEdition = 'mk2';
   private lobbyTrackCategory: TrackCategory = 'mk2';
   private lobbyEntryPending = false;
-  private chaptersTabEdition: GameEdition = 'mk2';
-  private recordsCategory: TrackCategory = 'mk2';
   private get selectedAccessories(): CarAccessoriesConfig {
     return this.kartProgress.equipment(this.carGroupKey(this.selectedCar));
   }
@@ -176,18 +124,15 @@ export class UIManager {
   private lobbyDisplayedTrackId?: string;
   private ghostChallenge?: GhostChallenge;
 
-  private touchLayout: TouchLayoutConfig;
-  private keyBindings: KeyBindings;
-  private listeningAction: keyof KeyBindings | null = null;
-  private draftLayout: TouchLayoutConfig | null = null;
-  private draftLayoutSlot = 0;
   private seenRaceControlsTip = false;
-  private selectedBtnId: TouchButtonId = 'tc-drift';
-  private pausedByLayoutEditor = false;
   private touchForceShow = false;
   private portraitLocked = false;
   private rearViewPointer: number | null = null;
   private pausedByPortrait = false;
+  private settingsCtrl!: SettingsDialogController;
+  private chaptersCtrl!: ChaptersDialogController;
+  private recordsCtrl!: RecordsDialogController;
+  private resultsCtrl!: ResultsScreenController;
 
   private mp = new MultiplayerManager();
   private pendingRaceGo: { startAtHostMs: number; volcanoClock: number } | null = null;
@@ -220,7 +165,6 @@ export class UIManager {
   private chaptersDialog!: HTMLDialogElement;
   private iosPwaDialog!: HTMLDialogElement;
   private itemPoolDialog!: HTMLDialogElement;
-  private activeChapterArc = 'lele';
   private activeChapterRunning: ChapterLevelConfig | null = null;
   private lastChapterResult: ChapterCompletionResult | null = null;
   private selectedEvoTier = 1;
@@ -294,8 +238,6 @@ export class UIManager {
   };
 
   constructor(private engine: GameEngine) {
-    this.touchLayout = this.storage.getTouchLayout(DEFAULT_TOUCH_LAYOUT);
-    this.keyBindings = this.storage.getKeyBindings();
     this.nickname = this.storage.getNickname();
     const rules = this.storage.getRaceRules();
     this.customLaps = rules.laps;
@@ -327,6 +269,87 @@ export class UIManager {
     this.iosPwaDialog = document.getElementById('dialog-ios-pwa') as HTMLDialogElement;
     this.itemPoolDialog = document.getElementById('dialog-item-pool') as HTMLDialogElement;
 
+    const selfRef = this;
+    this.settingsCtrl = new SettingsDialogController({
+      engine: this.engine,
+      storage: this.storage,
+      localization: this.localization,
+      settingsDialog: this.settingsDialog,
+      pauseDialog: this.pauseDialog,
+      raceScreen: this.screens.race,
+      get touchForceShow() { return selfRef.touchForceShow; },
+      setTouchForceShow: (show) => { this.touchForceShow = show; },
+      setShowFps: (show) => { this.showFps = show; },
+      applyEdition: (ed, persist) => this.applyEdition(ed, persist),
+      applyHudPreferences: () => this.applyHudPreferences(),
+      updateTouchVisibility: () => this.updateTouchVisibility(),
+    });
+    this.chaptersCtrl = new ChaptersDialogController({
+      engine: this.engine,
+      storage: this.storage,
+      challenges: this.challenges,
+      careerDialog: this.careerDialog,
+      chaptersDialog: this.chaptersDialog,
+      getCurrentEdition: () => this.currentEdition,
+      charIconPath: (c) => this.charIconPath(c),
+      trackChoices: (cat) => this.trackChoices(cat),
+      getMk1MedalsSummary: () => this.getMk1MedalsSummary(),
+      launchMk1Milestone: (t, mode) => {
+        this.selectedMode = mode;
+        this.practiceSelected = false;
+        this.reverseTrack = false;
+        this.mirrorTrack = false;
+        this.customLaps = t.laps || 3;
+        void this.launchRace(t);
+      },
+      launchChapter: (ch) => { void this.launchChapter(ch); },
+    });
+    this.recordsCtrl = new RecordsDialogController({
+      engine: this.engine,
+      storage: this.storage,
+      recordsDialog: this.recordsDialog,
+      getSelectedTrack: () => this.selectedTrack,
+      getReverseTrack: () => this.reverseTrack,
+      getMirrorTrack: () => this.mirrorTrack,
+      getCustomLaps: () => this.customLaps,
+      trackChoices: (cat) => this.trackChoices(cat),
+      charIconPath: (c) => this.charIconPath(c),
+      challengeGhostCode: (code, options) => this.openGhostChallenge(code, true, options),
+    });
+    this.resultsCtrl = new ResultsScreenController({
+      engine: this.engine,
+      storage: this.storage,
+      challenges: this.challenges,
+      kartProgress: this.kartProgress,
+      getSelectedMode: () => this.selectedMode,
+      getPracticeSelected: () => this.practiceSelected,
+      getSelectedTrack: () => this.selectedTrack,
+      getSelectedChar: () => this.selectedChar,
+      getActiveRaceEdition: () => this.activeRaceEdition,
+      getNickname: () => this.nickname,
+      getCupState: () => this.cupState,
+      getOfflineCupTier: () => this.offlineCupTier,
+      getCupPointsAwardedForRace: () => this.cupPointsAwardedForRace,
+      setCupPointsAwardedForRace: (idx) => { this.cupPointsAwardedForRace = idx; },
+      getActiveChapterRunning: () => this.activeChapterRunning,
+      getLastChapterResult: () => this.lastChapterResult,
+      hasNextChapter: () => Boolean(this.chaptersCtrl.getNextChapter(this.activeChapterRunning)),
+      getGrowthAwarded: () => this.growthAwarded,
+      setGrowthAwarded: (awarded) => { this.growthAwarded = awarded; },
+      getChallengeResultKey: () => this.challengeResultKey,
+      setChallengeResultKey: (key) => { this.challengeResultKey = key; },
+      charIconPath: (c) => this.charIconPath(c),
+      carGroupKey: (car) => this.carGroupKey(car),
+      carBaseName: (car) => this.carBaseName(car),
+      kartLevel: (car) => this.kartLevel(car),
+      updateHostCupScores: (scores, rounds) => {
+        if (this.engine.isOnline && this.mp.isHost) {
+          this.mp.updateHostSettings({ cupScores: scores, cupRounds: rounds });
+        }
+      },
+      showRaceResultsScreen: () => this.showScreen('results'),
+    });
+
     const minimapBox = document.getElementById('hud-minimap')!;
     this.minimapHud = new MinimapHUD(minimapBox);
 
@@ -338,8 +361,8 @@ export class UIManager {
     this.trackCategory = this.currentEdition;
     this.lobbyCharEdition = this.currentEdition;
     this.lobbyTrackCategory = this.currentEdition;
-    this.chaptersTabEdition = this.currentEdition;
-    this.recordsCategory = this.currentEdition;
+    this.chaptersCtrl.chaptersTabEdition = this.currentEdition;
+    this.recordsCtrl.recordsCategory = this.currentEdition;
 
     const chars = this.engine.loader.config.characters;
     const cars = this.engine.loader.getCars();
@@ -356,7 +379,7 @@ export class UIManager {
 
     this.engine.setControlMode(prefs.controlMode);
     this.engine.setHandlingPreset(prefs.handlingPreset);
-    this.applyCameraPreferences();
+    this.settingsCtrl.applyCameraPreferences();
     this.applyHudPreferences();
     this.engine.setQuality(prefs.quality, prefs.ultra);
     this.engine.introMode = prefs.raceIntro;
@@ -463,10 +486,9 @@ export class UIManager {
     window.addEventListener('pointerdown', unlockOnce);
     window.addEventListener('keydown', unlockOnce);
 
-    this.engine.setKeyBindings(this.keyBindings);
-    this.updateControlsPill();
-    this.applyTouchLayout();
-    this.bindLayoutEditorEvents();
+    this.engine.setKeyBindings(this.settingsCtrl.keyBindings);
+    this.settingsCtrl.updateControlsPill();
+    this.settingsCtrl.applyTouchLayout();
     this.updateTouchVisibility();
     this.updateOrientationLock();
 
@@ -485,6 +507,7 @@ export class UIManager {
     const keyboardNavigation = focused instanceof HTMLElement && focused.matches(':focus-visible') &&
       !this.screens[name].contains(focused);
     if (name === 'loading') this.growthAwarded = false;
+    if (name !== 'results') this.resultsCtrl?.invalidateResultSession();
     if (name !== 'race') this.releaseRearView();
     if (name !== 'character' && name !== 'lobby' && this.engine.isShowcase) this.engine.hideShowcase();
     for (const [k, el] of Object.entries(this.screens)) {
@@ -604,8 +627,8 @@ export class UIManager {
     if (this.trackCategory !== 'custom') this.trackCategory = edition;
     this.lobbyCharEdition = edition;
     if (this.lobbyTrackCategory !== 'custom') this.lobbyTrackCategory = edition;
-    this.chaptersTabEdition = edition;
-    if (this.recordsCategory !== 'custom') this.recordsCategory = edition;
+    this.chaptersCtrl.chaptersTabEdition = edition;
+    if (this.recordsCtrl.recordsCategory !== 'custom') this.recordsCtrl.recordsCategory = edition;
 
     const chars = this.engine.loader.config.characters;
     const cars = this.engine.loader.getCars();
@@ -849,7 +872,7 @@ export class UIManager {
       });
     }
     document.getElementById('btn-open-records-track')?.addEventListener('click', () => {
-      this.openRecordsModal();
+      this.recordsCtrl.openModal('local');
     });
   }
 
@@ -934,7 +957,7 @@ export class UIManager {
     const onFsChange = () => {
       this.updateFullscreenButtons();
       this.engine.resize();
-      this.applyTouchLayout();
+      this.settingsCtrl.applyTouchLayout();
       this.updateOrientationLock();
       this.updateTouchVisibility();
     };
@@ -2580,14 +2603,18 @@ export class UIManager {
     return html;
   }
 
-  private async openGhostChallenge(code: string): Promise<void> {
+  private async openGhostChallenge(
+    code: string,
+    fromDialog = false,
+    options?: { legacyLayoutWarning?: boolean },
+  ): Promise<void> {
     try {
       const challenge = await decodeGhostChallenge(code);
       const track = this.engine.loader.config.tracks.find(item => item.id === challenge.track);
       const hasCharacter = this.engine.loader.config.characters.some(item => item.key === challenge.record.charKey);
       const hasCar = this.engine.loader.getCars().some(item => item.key === challenge.record.carKey);
       if (!track || !hasCharacter || !hasCar) throw new Error('Unavailable ghost assets');
-      if (!this.screens.title.classList.contains('active')) return;
+      if (!fromDialog && !this.screens.title.classList.contains('active')) return;
       this.ghostChallenge = challenge;
       this.selectedMode = 'timing';
       this.selectedTrack = track;
@@ -2599,6 +2626,11 @@ export class UIManager {
       (document.getElementById('sp-mirror-toggle') as HTMLInputElement).checked = challenge.mirrored;
       (document.getElementById('sp-laps-select') as HTMLSelectElement).value = String(challenge.laps);
       this.buildTrackGrid();
+      if (options?.legacyLayoutWarning) {
+        const status = document.getElementById('track-ghost-status')!;
+        status.textContent = `注意：该影子录制于旧版赛道布局，路线可能与当前布局存在差异 · ${this.formatTime(challenge.record.totalTime)}`;
+        status.classList.remove('hidden');
+      }
       this.showScreen('track');
       history.replaceState(null, '', location.pathname + location.search);
     } catch {
@@ -3119,14 +3151,14 @@ export class UIManager {
       if (event.repeat || !this.screens.race.classList.contains('active') || panel.classList.contains('hidden') ||
         (event.target instanceof HTMLElement && !!event.target.closest('input, select, textarea, [contenteditable]'))) return;
       if (event.code === 'KeyV') grant();
-      if (event.code === 'KeyU' && !Object.values(this.keyBindings).includes(event.code)) resumeCheckpoint();
+      if (event.code === 'KeyU' && !Object.values(this.settingsCtrl.keyBindings).includes(event.code)) resumeCheckpoint();
     });
     document.getElementById('btn-pause')!.addEventListener('click', () => this.openPause());
     const switchCamera = () => {
       if (!this.engine.isRacing || this.engine.isFinished || this.settingsDialog.open || this.pauseDialog.open) return;
       const mode = this.storage.getPreferences().cameraMode === 'chase' ? 'first-person' : 'chase';
       this.storage.updatePreferences({ cameraMode: mode });
-      this.applyCameraPreferences();
+      this.settingsCtrl.applyCameraPreferences();
     };
     document.getElementById('btn-camera-hud')?.addEventListener('click', switchCamera);
     document.getElementById('btn-spec-prev')?.addEventListener('click', () => {
@@ -3138,7 +3170,7 @@ export class UIManager {
       this.setupMinimapFromEngine();
     });
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'KeyB' && !e.repeat && !e.defaultPrevented && !Object.values(this.keyBindings).includes(e.code) &&
+      if (e.code === 'KeyB' && !e.repeat && !e.defaultPrevented && !Object.values(this.settingsCtrl.keyBindings).includes(e.code) &&
           !(e.target instanceof HTMLElement && e.target.matches('input, select, textarea, [contenteditable="true"]'))) switchCamera();
       if ((e.code === 'Escape' || e.code === 'KeyP') && this.engine.isRacing && !this.engine.isFinished) {
         if (!this.pauseDialog.open && !this.settingsDialog.open) {
@@ -3317,306 +3349,31 @@ export class UIManager {
   }
 
   private openSettings(): void {
-    const s = this.engine.audio.settings;
-    const prefs = this.storage.getPreferences();
-    const edSel = document.getElementById('set-edition') as HTMLSelectElement | null;
-    if (edSel) edSel.value = prefs.edition === 'mk1' ? 'mk1' : 'mk2';
-    (document.getElementById('set-language') as HTMLSelectElement).value = prefs.language;
-    (document.getElementById('set-master-vol') as HTMLInputElement).value = String(s.masterVolume);
-    (document.getElementById('set-bgm-vol') as HTMLInputElement).value = String(s.bgmVolume);
-    (document.getElementById('set-sfx-vol') as HTMLInputElement).value = String(s.sfxVolume);
-    const styleSel = document.getElementById('set-audio-style') as HTMLSelectElement | null;
-    if (styleSel) styleSel.value = s.audioStyle === 'retro8bit' ? 'retro8bit' : 'original';
-    (document.getElementById('set-muted') as HTMLInputElement).checked = s.muted;
-    (document.getElementById('set-touch') as HTMLInputElement).checked = this.touchForceShow;
-    (document.getElementById('set-swipe-steer') as HTMLInputElement).checked = prefs.swipeSteer;
-
-    const cmSel = document.getElementById('set-control-mode') as HTMLSelectElement | null;
-    if (cmSel) cmSel.value = prefs.controlMode;
-    (document.getElementById('set-handling') as HTMLSelectElement).value = prefs.handlingPreset;
-    (document.getElementById('set-hud-scale') as HTMLInputElement).value = String(prefs.hudScale);
-    (document.getElementById('set-hud-opacity') as HTMLInputElement).value = String(prefs.hudOpacity);
-    const qSel = document.getElementById('set-quality') as HTMLSelectElement | null;
-    if (qSel) qSel.value = prefs.quality;
-    (document.getElementById('set-race-intro') as HTMLSelectElement).value = prefs.raceIntro;
-    document.getElementById('set-ultra-options')?.classList.toggle('hidden', prefs.quality !== 'ultra');
-    for (const key of ['shadows', 'reflections', 'post', 'antialiasing', 'waterReflections', 'iceReflections', 'extendedShadows'] as const) {
-      (document.getElementById(`set-ultra-${key}`) as HTMLInputElement).checked = prefs.ultra[key];
-    }
-    const fpsChk = document.getElementById('set-fps') as HTMLInputElement | null;
-    if (fpsChk) fpsChk.checked = prefs.showFps;
-    const turnChk = document.getElementById('set-turn-hint') as HTMLInputElement | null;
-    if (turnChk) turnChk.checked = prefs.turnHint;
-    (document.getElementById('set-ai-debug') as HTMLInputElement).checked = prefs.showAiDebug;
-    const tiltChk = document.getElementById('set-tilt-steer') as HTMLInputElement | null;
-    if (tiltChk) tiltChk.checked = prefs.tiltSteer;
-
-    this.listeningAction = null;
-    this.renderKeybindGrid();
-    this.settingsDialog.returnValue = '';
-    this.settingsDialog.showModal();
-  }
-
-  private renderMedalBadgeHtml(tier: MedalTier): string {
-    if (tier === 'gold') {
-      return '<span class="record-medal-badge gold"><img src="assets/ui/sliced/medal_gold.png" alt="金牌" />金牌</span>';
-    }
-    if (tier === 'silver') {
-      return '<span class="record-medal-badge silver"><img src="assets/ui/sliced/medal_silver.png" alt="银牌" />银牌</span>';
-    }
-    if (tier === 'bronze') {
-      return '<span class="record-medal-badge bronze">铜牌</span>';
-    }
-    return '<span class="record-medal-badge none">未达标</span>';
+    this.settingsCtrl.openSettings();
   }
 
   private openRecordsModal(): void {
-    this.renderRecordsList();
-    if (!this.recordsDialog.open) {
-      this.recordsDialog.showModal();
-    }
-  }
-
-  private renderRecordsList(): void {
-    document.getElementById('btn-records-mk1')?.setAttribute('aria-pressed', String(this.recordsCategory === 'mk1'));
-    document.getElementById('btn-records-mk2')?.setAttribute('aria-pressed', String(this.recordsCategory === 'mk2'));
-    document.getElementById('btn-records-custom')?.setAttribute('aria-pressed', String(this.recordsCategory === 'custom'));
-    const list = document.getElementById('records-list');
-    if (!list) return;
-    list.innerHTML = '';
-    const all = this.storage.getAllRecords();
-    const tracks = this.trackChoices(this.recordsCategory);
-    for (const t of tracks) {
-      const recordId = trackRecordId(t.id, this.reverseTrack);
-      const propRec = all.prop[recordId];
-      const timingRec = all.timing[recordId];
-      const bestTier = this.storage.getBestMedalForTrack(recordId, t.medalTimes);
-      const propStr = propRec ? `${this.formatTime(propRec.time)} (${propRec.laps}圈)` : '--:--.--';
-      const timingStr = timingRec ? `${this.formatTime(timingRec.time)} (${timingRec.laps}圈)` : '--:--.--';
-      const item = document.createElement('div');
-      item.className = 'record-item';
-      item.innerHTML = `
-        <img class="record-thumb" src="assets/ui/${t.thumb}" alt="${t.name}" />
-        <div class="record-info">
-          <div class="record-title">${t.name}</div>
-          <div class="record-times">
-            <span>道具赛: <b>${propStr}</b></span>
-            <span>计时赛: <b>${timingStr}</b></span>
-          </div>
-        </div>
-        ${this.renderMedalBadgeHtml(bestTier)}
-      `;
-      list.appendChild(item);
-    }
+    this.recordsCtrl.openModal('local');
   }
 
   private openCareerModal(): void {
-    const body = document.getElementById('career-body');
-    if (!body) return;
-    const st = this.storage.getCareerStats();
-    const { daily, achievements } = this.challenges.view();
-    const chall = document.getElementById('career-challenges')!;
-    chall.innerHTML = `<h2>每日挑战</h2><p>${daily.goal} · ${daily.progress}/${daily.target} · ${daily.date}</p>
-      <h2>成就</h2><ul>${achievements.map(item => `<li><strong>${item.label}</strong> · ${item.goal}${item.unlocked ? '（已达成）' : ''}</li>`).join('')}</ul>`;
-    const favKey = this.storage.getFavoriteCharacter();
-    const favChar = this.engine.loader.config.characters.find((c) => c.key === favKey);
-    const favLabel = favChar ? `${favChar.name} (${st.charUseCounts[favChar.key] ?? 0}次)` : '暂无';
-
-    const lapRows = this.engine.loader.config.tracks
-      .map((t) => {
-        const bestLap = st.bestLapsByTrack[t.id];
-        return `<div class="career-lap-row"><span>${t.name}</span><b class="mono">${bestLap ? this.formatTime(bestLap) : '--:--.--'}</b></div>`;
-      })
-      .join('');
-
-    const earnedStars = this.storage.getTotalChapterStars();
-    const maxStars = this.engine.loader.chapters.length * 3;
-    const mk1Medals = this.getMk1MedalsSummary();
-    body.innerHTML = `
-      <div class="career-summary-grid">
-        <div class="career-stat-box"><div class="career-stat-val mono">${st.totalRaces}</div><div class="career-stat-lbl">完赛场次</div></div>
-        <div class="career-stat-box"><div class="career-stat-val mono">${st.totalWins}</div><div class="career-stat-lbl">冠军次数</div></div>
-        <div class="career-stat-box"><div class="career-stat-val mono">${st.totalPodiums}</div><div class="career-stat-lbl">前三领奖台</div></div>
-        <div class="career-stat-box"><div class="career-stat-val mono">${mk1Medals.earned}/${mk1Medals.max}</div><div class="career-stat-lbl">1代奖章</div></div>
-        <div class="career-stat-box"><div class="career-stat-val mono">${earnedStars}/${maxStars}</div><div class="career-stat-lbl">2代剧情</div></div>
-        <div class="career-stat-box"><div class="career-stat-val">${escapeHtml(favLabel)}</div><div class="career-stat-lbl">常用车手</div></div>
-      </div>
-      <div class="lobby-section-label">各赛道单圈最快纪录</div>
-      <div class="career-laps-list">${lapRows}</div>
-    `;
-    if (!this.careerDialog.open) {
-      this.careerDialog.showModal();
-    }
+    this.chaptersCtrl.openCareerModal();
   }
 
   private updateTitleEvoBadge(): void {
-    const badge = document.getElementById('title-evo-badge');
-    if (!badge) return;
-    if (this.currentEdition === 'mk1') {
-      const m = this.getMk1MedalsSummary();
-      badge.textContent = `奖章 ${m.earned}/${m.max}`;
-      badge.setAttribute('aria-label', '1代奖章进度');
-      return;
-    }
-    const stars = this.storage.getTotalChapterStars();
-    const maxStars = Math.max(210, this.engine.loader.chapters.length * 3);
-    badge.textContent = `星级 ${stars}/${maxStars}`;
-    badge.setAttribute('aria-label', '2代剧情星级进度');
+    this.chaptersCtrl.updateTitleEvoBadge();
   }
 
   private openChaptersModal(): void {
-    const arcs = this.engine.loader.chapterArcs;
-    if (arcs.length && !arcs.some((a) => a.key === this.activeChapterArc)) {
-      this.activeChapterArc = arcs[0].key;
-    }
-    this.renderChaptersModal();
-    if (!this.chaptersDialog.open) {
-      this.chaptersDialog.showModal();
-    }
-  }
-
-  private renderChaptersModal(): void {
-    const tabsEl = document.getElementById('chapter-arcs-tabs');
-    const gridEl = document.getElementById('chapter-stages-grid');
-    const mk1Panel = document.getElementById('chapters-mk1-panel');
-    const totalEl = document.getElementById('chapters-total-stars');
-    if (!tabsEl || !gridEl) return;
-
-    document.getElementById('btn-chapters-mk1')?.setAttribute('aria-pressed', String(this.chaptersTabEdition === 'mk1'));
-    document.getElementById('btn-chapters-mk2')?.setAttribute('aria-pressed', String(this.chaptersTabEdition === 'mk2'));
-
-    if (this.chaptersTabEdition === 'mk1') {
-      tabsEl.classList.add('hidden');
-      gridEl.classList.add('hidden');
-      mk1Panel?.classList.remove('hidden');
-      const m = this.getMk1MedalsSummary();
-      if (totalEl) totalEl.textContent = `奖章 ${m.earned}/${m.max}`;
-      if (mk1Panel) {
-        mk1Panel.innerHTML = '';
-        const mk1Tracks = this.trackChoices('mk1');
-        const allRecs = this.storage.getAllRecords();
-        for (const t of mk1Tracks) {
-          const recId = trackRecordId(t.id, false);
-          const tier = this.storage.getBestMedalForTrack(recId, t.medalTimes);
-          const bestTiming = allRecs.timing[recId];
-          const bestProp = allRecs.prop[recId];
-          const bestTime = bestTiming?.time ?? bestProp?.time;
-          const mTimes = t.medalTimes;
-          const card = document.createElement('div');
-          card.className = 'mk1-milestone-card';
-          card.innerHTML = `
-            <div class="mk1-milestone-head">
-              <img src="assets/ui/${t.thumb}" alt="${escapeHtml(t.name)}" />
-              <div>
-                <div class="mk1-milestone-title">${escapeHtml(t.name)}</div>
-                ${this.renderMedalBadgeHtml(tier)}
-              </div>
-            </div>
-            <div class="mk1-milestone-targets mono">
-              ${mTimes ? `金 ${this.formatTime(mTimes.gold)} · 银 ${this.formatTime(mTimes.silver)} · 铜 ${this.formatTime(mTimes.bronze)}` : `${t.laps} 圈挑战`}
-              ${bestTime ? `<br/>最佳: ${this.formatTime(bestTime)}` : ''}
-            </div>
-            <div class="mk1-milestone-actions">
-              <button type="button" class="btn-primary btn-mk1-timing">计时挑战</button>
-              <button type="button" class="btn-secondary btn-mk1-prop">道具竞速</button>
-            </div>
-          `;
-          const launchMk1 = (mode: RaceMode) => {
-            if (this.chaptersDialog.open) this.chaptersDialog.close();
-            this.selectedMode = mode;
-            this.practiceSelected = false;
-            this.reverseTrack = false;
-            this.mirrorTrack = false;
-            this.customLaps = t.laps || 3;
-            void this.launchRace(t);
-          };
-          card.querySelector('.btn-mk1-timing')!.addEventListener('click', () => launchMk1('timing'));
-          card.querySelector('.btn-mk1-prop')!.addEventListener('click', () => launchMk1('prop'));
-          mk1Panel.appendChild(card);
-        }
-      }
-      return;
-    }
-
-    mk1Panel?.classList.add('hidden');
-    tabsEl.classList.remove('hidden');
-    gridEl.classList.remove('hidden');
-
-    const arcs = this.engine.loader.chapterArcs;
-    const chapters = this.engine.loader.chapters;
-    const starMap = this.storage.getChapterStarsMap();
-    const totalStars = this.storage.getTotalChapterStars();
-    const maxStars = chapters.length * 3;
-    if (totalEl) {
-      totalEl.textContent = `星级 ${totalStars}/${maxStars}`;
-    }
-
-    tabsEl.innerHTML = '';
-    for (const arc of arcs) {
-      const arcChapters = chapters.filter((c) => c.arcKey === arc.key);
-      const arcStars = arcChapters.reduce((sum, ch) => sum + (starMap[ch.id] ?? 0), 0);
-      const charInfo = this.engine.loader.config.characters.find((c) => c.id === arc.charId);
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `chapter-arc-tab${arc.key === this.activeChapterArc ? ' active' : ''}`;
-      btn.setAttribute('role', 'tab');
-      btn.setAttribute('aria-selected', String(arc.key === this.activeChapterArc));
-      btn.innerHTML = `${charInfo ? `<img src="${this.charIconPath(charInfo)}" alt="" />` : ''}<span>${escapeHtml(arc.name)}</span><small class="mono">${arcStars}/${arcChapters.length * 3}</small>`;
-      btn.addEventListener('click', () => {
-        this.activeChapterArc = arc.key;
-        this.renderChaptersModal();
-      });
-      tabsEl.appendChild(btn);
-    }
-
-    gridEl.innerHTML = '';
-    const stageList = chapters
-      .filter((c) => c.arcKey === this.activeChapterArc)
-      .sort((a, b) => a.stageIndex - b.stageIndex);
-
-    for (const ch of stageList) {
-      const earned = starMap[ch.id] ?? 0;
-      const locked = !this.canStartChapter(ch, starMap);
-      const track = this.engine.loader.config.tracks.find((t) => t.id === ch.trackId);
-      const starsStr = `${earned}/3星`;
-      const [s1, s2, s3] = ch.starReq;
-      const card = document.createElement('div');
-      card.className = `chapter-stage-card${earned > 0 ? ' cleared' : ''}${locked ? ' locked' : ''}`;
-      card.innerHTML = `
-        <div class="chapter-stage-top">
-          ${track ? `<img class="chapter-stage-thumb" src="assets/ui/${track.thumb}" alt="${escapeHtml(track.name)}" />` : ''}
-          <div class="chapter-stage-meta">
-            <div class="chapter-stage-badges">
-              <span class="chapter-mode-pill">${escapeHtml(ch.modeTag)}</span>
-              <span class="chapter-stars-pill mono">${starsStr}</span>
-            </div>
-            <div class="chapter-stage-title">${escapeHtml(ch.title)}</div>
-            <div class="chapter-stage-sub">${escapeHtml(track?.name ?? ch.trackId)} · ${ch.laps}圈 · 限时 ${ch.timeLimitSec}s · ${ch.allowItems ? '道具开启' : '竞速模式'}</div>
-          </div>
-        </div>
-        <div class="chapter-stage-desc">${escapeHtml(ch.description)}</div>
-        <div class="chapter-stage-footer">
-          <span class="chapter-req-text mono">星级目标: 1星 ${s1} / 2星 ${s2} / 3星 ${s3}</span>
-          <button type="button" class="btn-primary chapter-play-btn"${locked ? ' disabled' : ''}>${locked ? `${LOCK_MARK} 前一关获得至少 1 星后解锁` : earned > 0 ? '重玩挑战' : '开始挑战'}</button>
-        </div>
-      `;
-      card.querySelector('.chapter-play-btn')!.addEventListener('click', () => {
-        if (this.chaptersDialog.open) this.chaptersDialog.close();
-        void this.launchChapter(ch);
-      });
-      gridEl.appendChild(card);
-    }
+    this.chaptersCtrl.openChaptersModal();
   }
 
   private canStartChapter(chapter: ChapterLevelConfig, stars = this.storage.getChapterStarsMap()): boolean {
-    return (stars[chapter.id] ?? 0) > 0 || chapter.releasePrev == null || (stars[chapter.releasePrev] ?? 0) > 0;
+    return this.chaptersCtrl.canStartChapter(chapter, stars);
   }
 
   private getNextChapter(): ChapterLevelConfig | undefined {
-    const current = this.activeChapterRunning;
-    if (!current) return undefined;
-    const next = this.engine.loader.chapters.find(ch => ch.arcKey === current.arcKey && ch.stageIndex === current.stageIndex + 1);
-    return next && this.canStartChapter(next) ? next : undefined;
+    return this.chaptersCtrl.getNextChapter(this.activeChapterRunning);
   }
 
   private async launchChapter(chapter: ChapterLevelConfig): Promise<void> {
@@ -3659,279 +3416,8 @@ export class UIManager {
     this.updateTouchVisibility();
   }
 
-  private formatKeyCode(code: string): string {
-    if (code.startsWith('Key')) return code.slice(3);
-    if (code.startsWith('Digit')) return code.slice(5);
-    const map: Record<string, string> = {
-      Space: 'Space',
-      ShiftLeft: 'L-Shift',
-      ShiftRight: 'R-Shift',
-      ControlLeft: 'L-Ctrl',
-      ControlRight: 'R-Ctrl',
-      ArrowUp: '↑',
-      ArrowDown: '↓',
-      ArrowLeft: '←',
-      ArrowRight: '→',
-    };
-    return map[code] ?? code;
-  }
-
-  private saveKeyBindings(): void {
-    this.engine.setKeyBindings(this.keyBindings);
-    this.updateControlsPill();
-    this.storage.saveKeyBindings(this.keyBindings);
-  }
-
-  private updateControlsPill(): void {
-    const pill = document.querySelector('.controls-pill');
-    if (!pill) return;
-    const kb = this.keyBindings;
-    const lines = [
-      `${this.formatKeyCode(kb.gas)}/${this.formatKeyCode(kb.brake)}/${this.formatKeyCode(kb.left)}/${this.formatKeyCode(kb.right)} 或方向键 驾驶`,
-      `${this.formatKeyCode(kb.drift)} 漂移`,
-      `${this.formatKeyCode(kb.item)} 使用道具`,
-    ];
-    document.getElementById('title-help-keys')!.textContent =
-      `${lines.join('、')}（长按拖尾）、${this.formatKeyCode(kb.lookBack)} 后视镜、${this.formatKeyCode(kb.reset)} 复位、Esc 暂停。键位可在下方修改。`;
-    pill.replaceChildren(...lines.map(text => {
-      const span = document.createElement('span');
-      span.textContent = text;
-      return span;
-    }));
-  }
-
-  private renderKeybindGrid(): void {
-    const grid = document.getElementById('keybind-grid');
-    if (!grid) return;
-    grid.innerHTML = '';
-    for (const act of KEYBIND_ACTIONS) {
-      const row = document.createElement('div');
-      row.className = 'keybind-row';
-      const label = document.createElement('span');
-      label.textContent = act.label;
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      const isListening = this.listeningAction === act.key;
-      btn.className = `keybind-btn${isListening ? ' listening' : ''}`;
-      btn.textContent = isListening ? '请按键...' : this.formatKeyCode(this.keyBindings[act.key]);
-      btn.addEventListener('click', () => {
-        this.listeningAction = act.key;
-        this.renderKeybindGrid();
-      });
-      row.append(label, btn);
-      grid.appendChild(row);
-    }
-  }
-
-  private applyTouchLayout(layout: TouchLayoutConfig = this.touchLayout): void {
-    const steeringSide = (layout['tc-left'].x + layout['tc-right'].x) * 0.5;
-    this.screens.race.style.setProperty('--first-person-speed-x', steeringSide > 50 ? '30%' : '70%');
-    for (const id of TOUCH_BUTTON_IDS) {
-      const el = document.getElementById(id);
-      const cfg = layout[id];
-      if (!el || !cfg) continue;
-      el.style.left = `${cfg.x}%`;
-      el.style.top = `${cfg.y}%`;
-      el.style.setProperty('--tc-scale', String(cfg.scale));
-      this.applyTouchAppearance(el, cfg);
-    }
-  }
-
-  private applyTouchAppearance(el: HTMLElement, cfg: TouchLayoutConfig[TouchButtonId]): void {
-    el.style.setProperty('--tc-rim-opacity', String(cfg.rimOpacity ?? cfg.opacity));
-    el.style.setProperty('--tc-icon-opacity', String(cfg.iconOpacity ?? cfg.opacity));
-    el.classList.toggle('tc-high-contrast', cfg.highContrast === true);
-  }
-
-  private bindLayoutEditorEvents(): void {
-    document.getElementById('btn-open-layout-editor')?.addEventListener('click', () => {
-      this.openLayoutEditor();
-    });
-    document.getElementById('btn-reset-keybinds')?.addEventListener('click', () => {
-      this.keyBindings = { ...DEFAULT_KEY_BINDINGS };
-      this.listeningAction = null;
-      this.saveKeyBindings();
-      this.renderKeybindGrid();
-    });
-    window.addEventListener(
-      'keydown',
-      (e) => {
-        if (!this.listeningAction) return;
-        e.preventDefault();
-        e.stopPropagation();
-        if (e.code !== 'Escape') {
-          this.keyBindings[this.listeningAction] = e.code;
-          this.saveKeyBindings();
-        }
-        this.listeningAction = null;
-        this.renderKeybindGrid();
-      },
-      true,
-    );
-
-    const scaleIn = document.getElementById('le-scale') as HTMLInputElement | null;
-    const opIn = document.getElementById('le-opacity') as HTMLInputElement | null;
-    const iconIn = document.getElementById('le-icon-opacity') as HTMLInputElement;
-    scaleIn?.addEventListener('input', () => {
-      if (!this.draftLayout) return;
-      const val = parseFloat(scaleIn.value);
-      this.draftLayout[this.selectedBtnId].scale = val;
-      this.syncEditorButtonStyle(this.selectedBtnId);
-    });
-    opIn?.addEventListener('input', () => {
-      if (!this.draftLayout) return;
-      const val = parseFloat(opIn.value);
-      this.draftLayout[this.selectedBtnId].rimOpacity = val;
-      this.syncEditorButtonStyle(this.selectedBtnId);
-    });
-    iconIn.addEventListener('input', () => {
-      if (!this.draftLayout) return;
-      this.draftLayout[this.selectedBtnId].iconOpacity = Number(iconIn.value);
-      this.syncEditorButtonStyle(this.selectedBtnId);
-    });
-    document.getElementById('le-preset-contrast')?.addEventListener('click', () => {
-      if (!this.draftLayout) return;
-      for (const id of TOUCH_BUTTON_IDS) {
-        Object.assign(this.draftLayout[id], { rimOpacity: 1, iconOpacity: 1, highContrast: true });
-      }
-      this.renderLayoutEditorStage();
-    });
-    document.getElementById('le-preset-default')?.addEventListener('click', () => {
-      this.draftLayout = structuredClone(DEFAULT_TOUCH_LAYOUT);
-      this.renderLayoutEditorStage();
-    });
-    document.getElementById('le-preset-mirror')?.addEventListener('click', () => {
-      this.draftLayout = structuredClone(MIRROR_TOUCH_LAYOUT);
-      this.renderLayoutEditorStage();
-    });
-    const slots = document.getElementById('le-slot') as HTMLSelectElement;
-    slots.addEventListener('change', () => {
-      this.draftLayoutSlot = Number(slots.value);
-      const fallback = this.draftLayoutSlot === 1 ? MIRROR_TOUCH_LAYOUT : DEFAULT_TOUCH_LAYOUT;
-      this.draftLayout = this.storage.getTouchLayout(fallback, this.draftLayoutSlot);
-      this.renderLayoutEditorStage();
-    });
-    document.getElementById('le-cancel')?.addEventListener('click', () => this.closeLayoutEditor(false));
-    document.getElementById('le-save')?.addEventListener('click', () => this.closeLayoutEditor(true));
-  }
-
   private openLayoutEditor(): void {
-    if (this.settingsDialog.open) this.settingsDialog.close('layout');
-    if (this.pauseDialog.open) this.pauseDialog.close('layout');
-    if (this.engine.isRacing && !this.engine.isPaused) {
-      this.engine.setPaused(true);
-      this.pausedByLayoutEditor = true;
-    } else if (this.engine.isRacing) {
-      this.pausedByLayoutEditor = true;
-    }
-    this.draftLayoutSlot = this.storage.getTouchLayoutSlot();
-    (document.getElementById('le-slot') as HTMLSelectElement).value = String(this.draftLayoutSlot);
-    this.draftLayout = structuredClone(this.touchLayout);
-    this.selectedBtnId = 'tc-drift';
-    this.renderLayoutEditorStage();
-    document.getElementById('layout-editor')?.classList.remove('hidden');
-  }
-
-  private closeLayoutEditor(save: boolean): void {
-    if (save && this.draftLayout) {
-      this.touchLayout = structuredClone(this.draftLayout);
-      this.applyTouchLayout();
-      this.storage.saveTouchLayout(this.touchLayout, this.draftLayoutSlot);
-      this.updateTouchVisibility();
-    }
-    this.draftLayout = null;
-    document.getElementById('layout-editor')?.classList.add('hidden');
-    if (this.pausedByLayoutEditor) {
-      this.pausedByLayoutEditor = false;
-      if (this.engine.isRacing && !this.pauseDialog.open && !this.settingsDialog.open) {
-        this.engine.setPaused(false);
-      }
-    }
-  }
-
-  private syncEditorButtonStyle(id: TouchButtonId): void {
-    const stage = document.getElementById('le-stage');
-    if (!stage || !this.draftLayout) return;
-    const btn = stage.querySelector(`[data-btn-id="${id}"]`) as HTMLElement | null;
-    const cfg = this.draftLayout[id];
-    if (!btn || !cfg) return;
-    btn.style.left = `${cfg.x}%`;
-    btn.style.top = `${cfg.y}%`;
-    btn.style.setProperty('--tc-scale', String(cfg.scale));
-    this.applyTouchAppearance(btn, cfg);
-  }
-
-  private updateEditorInspector(): void {
-    if (!this.draftLayout) return;
-    const cfg = this.draftLayout[this.selectedBtnId];
-    const nameEl = document.getElementById('le-selected-name');
-    if (nameEl) nameEl.textContent = `当前: ${BUTTON_LABELS[this.selectedBtnId]}`;
-    const scaleIn = document.getElementById('le-scale') as HTMLInputElement | null;
-    const opIn = document.getElementById('le-opacity') as HTMLInputElement | null;
-    if (scaleIn) scaleIn.value = String(cfg.scale);
-    if (opIn) opIn.value = String(cfg.rimOpacity ?? cfg.opacity);
-    (document.getElementById('le-icon-opacity') as HTMLInputElement).value = String(cfg.iconOpacity ?? cfg.opacity);
-    const stage = document.getElementById('le-stage');
-    stage?.querySelectorAll('.le-btn').forEach((el) => {
-      el.classList.toggle('selected', (el as HTMLElement).dataset.btnId === this.selectedBtnId);
-    });
-  }
-
-  private renderLayoutEditorStage(): void {
-    const stage = document.getElementById('le-stage');
-    if (!stage || !this.draftLayout) return;
-    stage.querySelectorAll('.le-btn').forEach((n) => n.remove());
-
-    for (const id of TOUCH_BUTTON_IDS) {
-      const srcBtn = document.getElementById(id);
-      if (!srcBtn) continue;
-      const clone = document.createElement('button');
-      clone.type = 'button';
-      clone.dataset.btnId = id;
-      clone.className = `${srcBtn.className.replace('is-disabled', '').trim()} le-btn`;
-      const icon = srcBtn.querySelector<HTMLImageElement>('img.tc-art-icon, img.tc-item-empty');
-      if (icon) {
-        const preview = icon.cloneNode(true) as HTMLImageElement;
-        preview.className = 'tc-art-icon';
-        preview.removeAttribute('id');
-        clone.appendChild(preview);
-      }
-      const cap = document.createElement('span');
-      cap.className = 'le-cap';
-      cap.textContent = BUTTON_LABELS[id];
-      clone.appendChild(cap);
-
-      let dragging = false;
-      clone.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        dragging = true;
-        clone.setPointerCapture(e.pointerId);
-        this.selectedBtnId = id;
-        this.updateEditorInspector();
-      });
-      clone.addEventListener('pointermove', (e) => {
-        if (!dragging || !this.draftLayout) return;
-        const rect = stage.getBoundingClientRect();
-        const x = Math.max(5, Math.min(95, ((e.clientX - rect.left) / Math.max(1, rect.width)) * 100));
-        const y = Math.max(18, Math.min(93, ((e.clientY - rect.top) / Math.max(1, rect.height)) * 100));
-        this.draftLayout[id].x = Math.round(x * 10) / 10;
-        this.draftLayout[id].y = Math.round(y * 10) / 10;
-        this.syncEditorButtonStyle(id);
-      });
-      const stopDrag = (e: PointerEvent) => {
-        if (!dragging) return;
-        dragging = false;
-        if (clone.hasPointerCapture(e.pointerId)) {
-          clone.releasePointerCapture(e.pointerId);
-        }
-      };
-      clone.addEventListener('pointerup', stopDrag);
-      clone.addEventListener('pointercancel', stopDrag);
-
-      stage.appendChild(clone);
-      this.syncEditorButtonStyle(id);
-    }
-    this.updateEditorInspector();
+    this.settingsCtrl.openLayoutEditor();
   }
 
   private bindDialogs(): void {
@@ -3986,171 +3472,10 @@ export class UIManager {
       }
     });
 
-    const masterIn = document.getElementById('set-master-vol') as HTMLInputElement;
-    const bgmIn = document.getElementById('set-bgm-vol') as HTMLInputElement;
-    const sfxIn = document.getElementById('set-sfx-vol') as HTMLInputElement;
-    const styleSel = document.getElementById('set-audio-style') as HTMLSelectElement | null;
-    const muteIn = document.getElementById('set-muted') as HTMLInputElement;
-    const touchIn = document.getElementById('set-touch') as HTMLInputElement;
-    const cmSel = document.getElementById('set-control-mode') as HTMLSelectElement | null;
-    const qSel = document.getElementById('set-quality') as HTMLSelectElement | null;
-    const fpsChk = document.getElementById('set-fps') as HTMLInputElement | null;
-    const turnChk = document.getElementById('set-turn-hint') as HTMLInputElement | null;
-    const tiltChk = document.getElementById('set-tilt-steer') as HTMLInputElement | null;
-
-    const syncAudio = () => {
-      this.engine.audio.settings.masterVolume = parseFloat(masterIn.value);
-      this.engine.audio.settings.bgmVolume = parseFloat(bgmIn.value);
-      this.engine.audio.settings.sfxVolume = parseFloat(sfxIn.value);
-      this.engine.audio.settings.muted = muteIn.checked;
-      this.engine.audio.saveSettings();
-    };
-    masterIn.addEventListener('input', syncAudio);
-    bgmIn.addEventListener('input', syncAudio);
-    sfxIn.addEventListener('input', syncAudio);
-    styleSel?.addEventListener('change', () => {
-      const nextStyle = styleSel.value === 'retro8bit' ? 'retro8bit' : 'original';
-      this.engine.audio.setAudioStyle(nextStyle);
-      void this.engine.audio.playSfx(nextStyle === 'original' ? 60006 : 'ui-confirm', 0.65);
-    });
-    muteIn.addEventListener('change', syncAudio);
-    touchIn.addEventListener('change', () => {
-      this.touchForceShow = touchIn.checked;
-      this.updateTouchVisibility();
-    });
-    const swipe = document.getElementById('set-swipe-steer') as HTMLInputElement;
-    swipe.addEventListener('change', () => {
-      this.storage.updatePreferences({ swipeSteer: swipe.checked });
-      this.engine.touchInput.steer = 0;
-      this.updateTouchVisibility();
-    });
-    cmSel?.addEventListener('change', () => {
-      const mode = (cmSel.value === 'auto' ? 'auto' : 'manual') as ControlMode;
-      this.storage.updatePreferences({ controlMode: mode });
-      this.engine.setControlMode(mode);
-    });
-    const edSel = document.getElementById('set-edition') as HTMLSelectElement | null;
-    edSel?.addEventListener('change', () => {
-      const ed = (edSel.value === 'mk1' ? 'mk1' : 'mk2') as GameEdition;
-      this.applyEdition(ed, true);
-    });
-    for (const [id, ed] of [['btn-chapters-mk1', 'mk1'], ['btn-chapters-mk2', 'mk2']] as const) {
-      document.getElementById(id)?.addEventListener('click', () => {
-        this.chaptersTabEdition = ed;
-        this.renderChaptersModal();
-      });
-    }
-    for (const [id, cat] of [
-      ['btn-records-mk1', 'mk1'],
-      ['btn-records-mk2', 'mk2'],
-      ['btn-records-custom', 'custom'],
-    ] as const) {
-      document.getElementById(id)?.addEventListener('click', () => {
-        this.recordsCategory = cat;
-        this.renderRecordsList();
-      });
-    }
-    const language = document.getElementById('set-language') as HTMLSelectElement;
-    language.addEventListener('change', () => {
-      const selected = language.value === 'en' ? 'en' : 'zh-CN';
-      this.storage.updatePreferences({ language: selected });
-      this.localization.apply(selected);
-    });
-    const handling = document.getElementById('set-handling') as HTMLSelectElement;
-    handling.addEventListener('change', () => {
-      const preset = handling.value === 'grip' || handling.value === 'slide' ? handling.value : 'classic';
-      this.storage.updatePreferences({ handlingPreset: preset });
-      this.engine.setHandlingPreset(preset);
-    });
-    const cameraMode = document.getElementById('set-camera-mode') as HTMLSelectElement;
-    cameraMode.addEventListener('change', () => {
-      this.storage.updatePreferences({ cameraMode: cameraMode.value === 'first-person' ? 'first-person' : 'chase' });
-      this.applyCameraPreferences();
-    });
-    const cameraSlope = document.getElementById('set-camera-slope') as HTMLInputElement;
-    cameraSlope.addEventListener('change', () => {
-      this.storage.updatePreferences({ cameraFollowSlope: cameraSlope.checked });
-      this.applyCameraPreferences();
-    });
-    const cameraShake = document.getElementById('set-camera-shake') as HTMLInputElement;
-    cameraShake.addEventListener('input', () => {
-      this.storage.updatePreferences({ cameraShake: cameraShake.valueAsNumber });
-      this.applyCameraPreferences();
-    });
-    const aiDebug = document.getElementById('set-ai-debug') as HTMLInputElement;
-    aiDebug.onchange = () => {
-      this.engine.aiDebugEnabled = aiDebug.checked;
-      this.storage.updatePreferences({ showAiDebug: aiDebug.checked });
-    };
-    const hudScale = document.getElementById('set-hud-scale') as HTMLInputElement;
-    const hudOpacity = document.getElementById('set-hud-opacity') as HTMLInputElement;
-    const syncHud = () => {
-      this.storage.updatePreferences({ hudScale: hudScale.valueAsNumber, hudOpacity: hudOpacity.valueAsNumber });
-      this.applyHudPreferences();
-    };
-    hudScale.addEventListener('input', syncHud);
-    hudOpacity.addEventListener('input', syncHud);
-    qSel?.addEventListener('change', () => {
-      const quality = qSel.value as QualityLevel;
-      const updated = this.storage.updatePreferences({ quality });
-      this.engine.setQuality(updated.quality, updated.ultra);
-      document.getElementById('set-ultra-options')?.classList.toggle('hidden', updated.quality !== 'ultra');
-    });
-    document.getElementById('set-race-intro')?.addEventListener('change', event => {
-      const value = (event.currentTarget as HTMLSelectElement).value;
-      if (value === 'full' || value === 'short' || value === 'off') {
-        this.storage.updatePreferences({ raceIntro: value });
-        this.engine.introMode = value;
-      }
-    });
-    for (const key of ['shadows', 'reflections', 'post', 'antialiasing', 'waterReflections', 'iceReflections', 'extendedShadows'] as const) {
-      document.getElementById(`set-ultra-${key}`)?.addEventListener('change', event => {
-        const checked = (event.currentTarget as HTMLInputElement).checked;
-        const prefs = this.storage.getPreferences();
-        const updated = this.storage.updatePreferences({ ultra: { ...prefs.ultra, [key]: checked } });
-        this.engine.setQuality(updated.quality, updated.ultra);
-      });
-    }
+    this.settingsCtrl.bindEvents();
+    this.chaptersCtrl.bindEvents();
+    this.recordsCtrl.bindEvents();
     document.getElementById('skip-race-intro')?.addEventListener('click', () => this.engine.skipIntro());
-    fpsChk?.addEventListener('change', () => {
-      this.showFps = fpsChk.checked;
-      this.storage.updatePreferences({ showFps: fpsChk.checked });
-    });
-    turnChk?.addEventListener('change', () => {
-      this.storage.updatePreferences({ turnHint: turnChk.checked });
-      this.engine.setTurnHintEnabled(turnChk.checked);
-    });
-    tiltChk?.addEventListener('change', () => {
-      const want = tiltChk.checked;
-      void this.engine.setTiltSteerEnabled(want).then((ok) => {
-        if (want && !ok) {
-          tiltChk.checked = false;
-          this.storage.updatePreferences({ tiltSteer: false });
-        } else {
-          this.storage.updatePreferences({ tiltSteer: want });
-        }
-      });
-    });
-
-    this.settingsDialog.addEventListener('close', () => {
-      const rv = this.settingsDialog.returnValue;
-      this.settingsDialog.returnValue = '';
-      this.listeningAction = null;
-      if (rv !== 'layout' && this.engine.isRacing && !this.pausedByLayoutEditor) {
-        this.engine.setPaused(false);
-      }
-    });
-  }
-
-  private applyCameraPreferences(): void {
-    const prefs = this.storage.getPreferences();
-    this.engine.setCameraPreferences(prefs.cameraMode, prefs.cameraFollowSlope, prefs.cameraShake);
-    this.screens.race.classList.toggle('first-person-view', prefs.cameraMode === 'first-person');
-    (document.getElementById('set-camera-mode') as HTMLSelectElement).value = prefs.cameraMode;
-    (document.getElementById('set-camera-slope') as HTMLInputElement).checked = prefs.cameraFollowSlope;
-    (document.getElementById('set-camera-shake') as HTMLInputElement).value = String(prefs.cameraShake);
-    document.getElementById('set-camera-shake-value')!.textContent = `${Math.round(prefs.cameraShake * 100)}%`;
-    document.getElementById('btn-camera-hud')?.setAttribute('aria-pressed', String(prefs.cameraMode === 'first-person'));
   }
 
   private isMobileDevice(): boolean {
@@ -4182,7 +3507,7 @@ export class UIManager {
       }
     } else if (this.pausedByPortrait) {
       this.pausedByPortrait = false;
-      if (this.engine.isRacing && !this.pauseDialog.open && !this.settingsDialog.open) {
+      if (this.engine.isRacing && !this.pauseDialog.open && !this.settingsDialog.open && !this.settingsCtrl.pausedByLayoutEditor) {
         this.engine.setPaused(false);
       }
     }
@@ -4199,8 +3524,8 @@ export class UIManager {
     tc.classList.toggle('swipe-steer', swipe);
     const slider = document.getElementById('tc-swipe')!;
     slider.classList.toggle('hidden', !swipe);
-    slider.style.setProperty('--swipe-x', `${(this.touchLayout['tc-left'].x + this.touchLayout['tc-right'].x) * 0.5}%`);
-    slider.style.setProperty('--swipe-y', `${(this.touchLayout['tc-left'].y + this.touchLayout['tc-right'].y) * 0.5}%`);
+    slider.style.setProperty('--swipe-x', `${(this.settingsCtrl.touchLayout['tc-left'].x + this.settingsCtrl.touchLayout['tc-right'].x) * 0.5}%`);
+    slider.style.setProperty('--swipe-y', `${(this.settingsCtrl.touchLayout['tc-left'].y + this.settingsCtrl.touchLayout['tc-right'].y) * 0.5}%`);
     this.screens.race.classList.toggle('touch-active', showTouch && !this.engine.isSpectating);
   }
 
@@ -5033,275 +4358,11 @@ export class UIManager {
   }
 
   private renderResultsRows(results: RacerResult[]): void {
-    const list = document.getElementById('results-list')!;
-    list.replaceChildren();
-    const validCharKeys = new Set(this.engine.loader.config.characters.map(c => c.key));
-    const fallbackKey = validCharKeys.has(this.engine.currentCharInfo?.key ?? '') ? this.engine.currentCharInfo!.key : 'molele';
-    for (const r of results) {
-      const isMe = this.engine.isOnline
-        ? r.id === this.engine.getLocalKart()?.id
-        : r.isPlayer;
-      const row = document.createElement('div');
-      row.className = `result-row${isMe ? ' player' : ''}`;
-      const aiTag = r.isAi ? ' [AI]' : '';
-      const charKey = validCharKeys.has(r.charKey) ? r.charKey : fallbackKey;
-      const safeRank = Math.max(1, Math.trunc(Number(r.rank) || 1));
-      const rankNum = Math.min(6, safeRank);
-      const rankSrc = this.activeRaceEdition === 'mk2'
-        ? `assets/ui/mk2/hud/rank_${rankNum}.png`
-        : `assets/ui/ui_rank_ipad_${rankNum}th.png`;
-
-      if (safeRank <= 6) {
-        const rankImg = document.createElement('img');
-        rankImg.className = 'result-rank-img';
-        rankImg.src = rankSrc;
-        rankImg.alt = `#${safeRank}`;
-        row.appendChild(rankImg);
-      } else {
-        const rankSpan = document.createElement('span');
-        rankSpan.className = 'result-rank-img rank-number';
-        rankSpan.textContent = `#${safeRank}`;
-        row.appendChild(rankSpan);
-      }
-
-      const avatar = document.createElement('img');
-      avatar.className = 'result-avatar';
-      avatar.src = this.charIconPath(charKey);
-      avatar.alt = String(r.name ?? '');
-      row.appendChild(avatar);
-
-      const driver = document.createElement('div');
-      driver.className = 'result-driver';
-      const nameDiv = document.createElement('div');
-      nameDiv.className = 'result-name';
-      nameDiv.textContent = `${String(r.name ?? '')}${isMe ? ' (你)' : aiTag}`;
-      const carSmall = document.createElement('small');
-      carSmall.className = 'result-car';
-      carSmall.textContent = String(r.carName ?? '');
-      driver.append(nameDiv, carSmall);
-      row.appendChild(driver);
-
-      if (r.finished) {
-        const timeSpan = document.createElement('span');
-        timeSpan.className = 'result-time mono';
-        timeSpan.textContent = this.formatTime(r.finishTime);
-        row.appendChild(timeSpan);
-      } else {
-        const dnfSpan = document.createElement('span');
-        dnfSpan.className = 'result-time result-dnf';
-        const dnfImg = document.createElement('img');
-        dnfImg.className = 'result-unfinished-img';
-        dnfImg.src = 'assets/ui/ui_rank_zh-hans_unfinished_bar.png';
-        dnfImg.alt = '未完成';
-        dnfSpan.appendChild(dnfImg);
-        row.appendChild(dnfSpan);
-      }
-      list.appendChild(row);
-    }
+    this.resultsCtrl.renderResultsRows(results);
   }
 
   private showResults(results: RacerResult[]): void {
-    this.renderResultsRows(results);
-    document.getElementById('btn-item-replay')!.classList.toggle('hidden', this.engine.hitReplay.getClips().length === 0);
-    const telemetry = document.getElementById('results-laps') as HTMLDetailsElement;
-    const laps = this.engine.raceTelemetry.getCompletedLaps();
-    telemetry.open = false;
-    telemetry.classList.toggle('hidden', laps.length === 0);
-    const losses: { lap: number; sector: number; delta: number }[] = [];
-    const rows = laps.map(lap => {
-      const sectors = lap.sectors.map((sector, i) => {
-        if (sector === null) return '<td>—</td>';
-        const index = (lap.lap - 1) * 3 + i + 1;
-        const ghostStart = this.engine.getGhostSectorTime(index - 1);
-        const ghostEnd = this.engine.getGhostSectorTime(index);
-        if (ghostStart === undefined || ghostEnd === undefined) return `<td>${this.formatTime(sector)}</td>`;
-        const delta = sector - (ghostEnd - ghostStart);
-        if (delta > 0) losses.push({ lap: lap.lap, sector: i + 1, delta });
-        return `<td>${this.formatTime(sector)} <small class="ghost-delta ${delta <= 0 ? 'leading' : ''}">${delta > 0 ? '+' : ''}${delta.toFixed(2)}s</small></td>`;
-      });
-      return `<tr><th scope="row">${lap.lap}</th><td>${this.formatTime(lap.time)}</td>${sectors.join('')}
-        <td>${lap.topSpeed}</td><td>${lap.driftBoosts}</td><td>${lap.itemHits}</td></tr>`;
-    });
-    telemetry.querySelector('tbody')!.innerHTML = rows.join('');
-    const corners = document.getElementById('results-corners') as HTMLDetailsElement;
-    const cornerRows = laps.flatMap(lap => lap.corners.map(corner => `<tr><th scope="row">${lap.lap}</th>
-      <td>${corner.direction === 'left' ? '↶' : '↷'} ${corner.index} · ${Math.round(corner.distance)} m</td>
-      <td>${corner.entry}</td><td>${corner.minimum}</td><td>${corner.exit}</td></tr>`));
-    corners.open = false;
-    corners.classList.toggle('hidden', cornerRows.length === 0);
-    corners.querySelector('tbody')!.innerHTML = cornerRows.join('');
-    const summary = document.getElementById('results-ghost-sector')!;
-    const loss = losses.sort((a, b) => b.delta - a.delta)[0];
-    summary.textContent = loss ? `相较影子车耗时最多 · 第 ${loss.lap} 圈第 ${loss.sector} 段 · +${loss.delta.toFixed(2)}s` : '';
-
-    // Cup Mode standings & next-race button
-    const cupBox = document.getElementById('results-cup-standings');
-    const cupNextBtn = document.getElementById('btn-cup-next') as HTMLButtonElement | null;
-    if (this.cupState && this.cupState.enabled) {
-      if (this.cupPointsAwardedForRace !== this.cupState.currentRaceIndex) {
-        this.cupPointsAwardedForRace = this.cupState.currentRaceIndex;
-        const gained = new Map<string, number>();
-        for (const r of results) {
-          const pts = CUP_POINTS[r.rank - 1] ?? 0;
-          const previous = Object.hasOwn(this.cupState.scores, r.name) ? this.cupState.scores[r.name] : 0;
-          this.cupState.scores = { ...this.cupState.scores, [r.name]: previous + pts };
-          gained.set(r.name, (gained.get(r.name) ?? 0) + pts);
-        }
-        const ordered = Object.entries(this.cupState.scores).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-        const standings = ordered.map(([name, total], i) => ({
-          name, gained: gained.get(name) ?? 0, total, rank: i > 0 && ordered[i - 1][1] === total
-            ? ordered.findIndex(row => row[1] === total) + 1 : i + 1,
-        }));
-        const rounds = this.cupState.rounds ??= [];
-        rounds[this.cupState.currentRaceIndex] = { index: this.cupState.currentRaceIndex,
-          trackId: this.selectedTrack.id, standings };
-        if (this.engine.isOnline && this.mp.isHost) {
-          this.mp.updateHostSettings({ cupScores: this.cupState.scores, cupRounds: rounds });
-        }
-      }
-      if (cupBox) {
-        const sortedCup = Object.entries(this.cupState.scores).sort((a, b) => b[1] - a[1]);
-        const tier = this.engine.isOnline || !this.offlineCupTier ? '积分杯赛'
-          : { bronze: '青铜杯', silver: '白银杯', gold: '黄金杯' }[this.offlineCupTier];
-        const roundText = `${tier} 第 ${this.cupState.currentRaceIndex + 1} / ${this.cupState.totalRaces} 场`;
-        const rounds = this.cupState.rounds ?? [];
-        const roundsHeader = Array.from({ length: this.cupState.totalRaces }, (_, index) => {
-          const track = this.engine.loader.config.tracks.find(entry => entry.id === rounds[index]?.trackId);
-          return `<th scope="col">${index + 1}${track ? ` · ${escapeHtml(track.name)}` : ''}</th>`;
-        });
-        cupBox.innerHTML = `
-          <div class="cup-head">${roundText}</div>
-          <div class="cup-chips">
-            ${sortedCup.map(([nm, pts]) => `<span class="cup-chip">#${sortedCup.findIndex(entry => entry[1] === pts) + 1} ${escapeHtml(nm)}: <b>${Number(pts)}分</b></span>`).join('')}
-          </div>
-          <div class="results-laps-scroll"><table class="cup-history">
-            <thead><tr><th scope="col">车手</th>${roundsHeader.join('')}<th scope="col">总积分</th></tr></thead>
-            <tbody>${sortedCup.map(([name, total]) => {
-              const cells = Array.from({ length: this.cupState!.totalRaces }, (_, index) => {
-                const row = rounds[index]?.standings.find(entry => entry.name === name);
-                const before = rounds[index - 1]?.standings.find(entry => entry.name === name)?.rank;
-                return row ? `<td>+${Number(row.gained)} <span>#${Number(row.rank)}${before && before !== row.rank ? before > row.rank ? ' ↑' : ' ↓' : ''}</span></td>`
-                  : '<td>—</td>';
-              });
-              return `<tr><th scope="row">${escapeHtml(name)}</th>${cells.join('')}<td>${Number(total)}</td></tr>`;
-            }).join('')}</tbody></table></div>
-        `;
-        cupBox.classList.remove('hidden');
-      }
-      const hasNext = this.cupState.currentRaceIndex + 1 < this.cupState.totalRaces;
-      if (cupNextBtn) {
-        cupNextBtn.classList.toggle('hidden', !hasNext || (this.engine.isOnline && !this.mp.isHost));
-        if (hasNext) {
-          cupNextBtn.textContent = `下一场杯赛 (${this.cupState.currentRaceIndex + 2}/${this.cupState.totalRaces})`;
-        }
-      }
-    } else {
-      cupBox?.classList.add('hidden');
-      cupNextBtn?.classList.add('hidden');
-    }
-
-    const playAgainBtn = document.getElementById('btn-play-again') as HTMLButtonElement;
-    const changeTrackBtn = document.getElementById('btn-change-track') as HTMLButtonElement;
-    const backTitleBtn = document.getElementById('btn-back-title') as HTMLButtonElement;
-    if (this.engine.isOnline) {
-      playAgainBtn.classList.remove('hidden');
-      playAgainBtn.textContent = '回到房间';
-      changeTrackBtn.classList.add('hidden');
-      backTitleBtn.textContent = '退出联机房间';
-    } else {
-      playAgainBtn.classList.remove('hidden');
-      playAgainBtn.classList.toggle('hidden', !!this.cupState);
-      playAgainBtn.textContent = '再玩一次';
-      changeTrackBtn.classList.remove('hidden');
-      backTitleBtn.textContent = '返回主页';
-    }
-
-    const playerRes = results.find((r) => (this.engine.isOnline ? r.id === this.engine.getLocalKart()?.id : r.isPlayer));
-    const xpNote = document.getElementById('results-kart-xp')!;
-    if (!this.growthAwarded) {
-      this.growthAwarded = true;
-      const car = this.engine.currentCarInfo;
-      const xp = playerRes?.finished && car && !this.engine.isSpectating && !this.practiceSelected
-        ? this.kartProgress.award(this.carGroupKey(car), playerRes.rank, results.length) : 0;
-      xpNote.classList.toggle('hidden', xp === 0);
-      if (xp && car) xpNote.textContent = `${this.carBaseName(car)} +${xp} 经验 · Lv.${this.kartLevel(car)}`;
-    }
-    const bannerEl = document.getElementById('results-banner') as HTMLImageElement | null;
-    if (bannerEl) {
-      const didFinish = !playerRes || playerRes.finished;
-      const finishImg = this.activeRaceEdition === 'mk2'
-        ? 'assets/ui/mk2/hud/finish.png'
-        : 'assets/ui/ui_rank_zh-hans_finish.png';
-      bannerEl.src = didFinish ? finishImg : 'assets/ui/ui_rank_zh-hans_unfinished.png';
-      bannerEl.alt = didFinish ? '完成比赛' : '未完成';
-    }
-
-    const recBadge = document.getElementById('results-record-badge')!;
-    let isNewRecord = false;
-    if (!this.activeChapterRunning && !this.engine.isSpectating && playerRes && this.selectedTrack) {
-      if (playerRes.finished) {
-        isNewRecord = this.storage.saveRecord(
-          trackRecordId(this.selectedTrack.id, this.engine.isReversedTrack),
-          this.selectedMode,
-          playerRes.finishTime,
-          this.engine.raceTotalLaps,
-        );
-      }
-      this.storage.recordRaceResult({
-        trackId: this.selectedTrack.id,
-        charKey: playerRes.charKey || this.selectedChar.key,
-        rank: playerRes.rank,
-        finished: playerRes.finished,
-        bestLapSec: this.engine.getBestLocalLapSec(),
-      });
-    }
-    recBadge.classList.toggle('hidden', !isNewRecord);
-
-    const evoSummary = document.getElementById('results-evo-summary');
-    const nextChapBtn = document.getElementById('btn-results-next-chapter') as HTMLButtonElement | null;
-    if (evoSummary) {
-      const chapRes = this.lastChapterResult;
-      if (chapRes) {
-        const starsStr = `${chapRes.stars}/3星`;
-        evoSummary.classList.remove('hidden');
-        evoSummary.innerHTML = `
-          <div class="evo-res-row">
-            <span class="evo-res-status ${chapRes.cleared ? 'cleared' : 'failed'}">${chapRes.cleared ? '关卡通过' : '未达 1星'}</span>
-            <span class="evo-res-stars mono">${starsStr}</span>
-            <span class="evo-res-metric">${escapeHtml(chapRes.metricLabel)}</span>
-          </div>`;
-      } else {
-        evoSummary.classList.add('hidden');
-        evoSummary.innerHTML = '';
-      }
-    }
-    if (nextChapBtn) {
-      nextChapBtn.classList.toggle('hidden', !this.getNextChapter());
-    }
-
-    const kart = this.engine.getLocalKart();
-    const unlock = document.getElementById('results-achievements')!;
-    unlock.classList.add('hidden');
-    if (!this.activeChapterRunning && kart && playerRes && !this.engine.isSpectating && this.challengeResultKey !== results) {
-      this.challengeResultKey = results;
-      const unlocked = this.challenges.record({
-        finished: playerRes.finished,
-        rank: playerRes.rank,
-        wallContacts: kart.wallContactCount,
-        driftBoosts: kart.driftBoostCount,
-        airTricks: kart.completedAirTricks,
-        bananaBlocks: this.engine.bananaBlockCount,
-        allGold: this.engine.loader.config.tracks
-          .filter(track => !track.custom && Boolean(track.medalTimes))
-          .every(track => this.storage.getBestMedalForTrack(track.id, track.medalTimes) === 'gold'),
-      });
-      if (unlocked.length) {
-        unlock.querySelector('span')!.textContent = `已解锁 ${unlocked.join('、')}`;
-        unlock.classList.remove('hidden');
-      }
-    }
-    this.showScreen('results');
-    this.engine.showResultsPodium(results);
+    this.resultsCtrl.showResults(results);
   }
 
   private formatTime(sec: number): string {

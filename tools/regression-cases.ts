@@ -1,15 +1,19 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { Group, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3 } from 'three';
 import { RaceGraph, reverseTrackMeta } from '../src/game/RaceGraph';
-import { TrackCollision } from '../src/game/TrackCollision';
+import { TrackCollision, type GroundHit } from '../src/game/TrackCollision';
 import type { TrackMeta } from '../src/types';
 import { planMerge } from '../map-editor/drafts';
 import type { PlacedTrackPart, TrackPlacementLayout } from '../src/assets/TrackPlacementLayout';
 import { KartProgress } from '../src/ui/KartProgress';
-import { GhostSystem, isValidGhostSamples } from '../src/game/GhostSystem';
+import { encodeGhostChallenge, GhostSystem, isValidGhostSamples } from '../src/game/GhostSystem';
 import { wrapAngleRad } from '../src/game/KartPhysics';
 import { normalizeAngleDelta } from '../src/ui/MobileSensors';
+import { COURSE_CATALOG, VALID_CAR_KEYS, VALID_CHAR_KEYS } from '../api/_lib/courseCatalog';
+import { createLeaderboardHandler, MAX_BUCKET_ENTRIES } from '../api/_lib/leaderboardHandler';
+import { InMemoryLeaderboardStore } from '../api/_lib/leaderboardStore';
 
 const stage = process.argv[2] ?? 'all';
 const tracks = readdirSync('public/assets/tracks', { withFileTypes: true })
@@ -278,6 +282,247 @@ if (stage === 'all' || stage === 'garage') {
   }
 }
 
+if (stage === 'all' || stage === 'leaderboard') {
+  const gameConfig = JSON.parse(readFileSync('public/assets/data/game_config.json', 'utf8')) as {
+    tracks: Array<{ id: string; assetRevision?: string; placementLayouts?: { forward?: string; reverse?: string } }>;
+    characters: Array<{ key: string; carKey: string }>;
+    cars: Array<{ key: string }>;
+  };
+  assert.equal(Object.keys(COURSE_CATALOG).length, gameConfig.tracks.length);
+  for (const t of gameConfig.tracks) {
+    const dir = `public/assets/tracks/${t.id}`;
+    const meta = JSON.parse(readFileSync(`${dir}/meta.json`, 'utf8'));
+    const hashDir = (direction: 'forward' | 'reverse') => {
+      const f = t.placementLayouts?.[direction];
+      const layout = f ? JSON.parse(readFileSync(`${dir}/${f}`, 'utf8').replace(/^\uFEFF/, '')) : null;
+      return createHash('sha256').update(JSON.stringify([direction, t.assetRevision, meta, layout])).digest('hex').slice(0, 10);
+    };
+    const expectedLayouts = { forward: hashDir('forward'), reverse: hashDir('reverse') };
+    assert.deepEqual(COURSE_CATALOG[t.id]?.layouts, expectedLayouts, `layout sync mismatch for ${t.id}`);
+    assert(t.id === 'abyss' ? COURSE_CATALOG[t.id].maxLaps === 1 : COURSE_CATALOG[t.id].maxLaps === 5);
+  }
+  for (const c of gameConfig.characters) {
+    assert(VALID_CHAR_KEYS.has(c.key));
+    assert(VALID_CAR_KEYS.has(c.carKey));
+  }
+
+  // Verify GhostSystem separates slower current-run recording from faster local PB
+  const contents = new Map<string, string>();
+  const stored = {
+    get length() { return contents.size; },
+    key: (idx: number) => [...contents.keys()][idx] ?? null,
+    getItem: (key: string) => contents.get(key) ?? null,
+    setItem: (key: string, value: string) => { contents.set(key, value); },
+    removeItem: (key: string) => { contents.delete(key); },
+  };
+  const prevStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: stored });
+  try {
+    GhostSystem.saveGhost('port', false, 3, {
+      totalTime: 20.0,
+      charKey: 'molele',
+      carKey: 'molelecar01',
+      recordedAtMs: 1000,
+      samples: [[0, 0, 0, 0, 0], [10, 50, 0, 0, 0], [20, 100, 0, 0, 0]],
+    });
+    const ghostSys = new GhostSystem(new Group() as unknown as never, {} as unknown as never);
+    ghostSys.startRecording('port', false, 3, 'molele', 'molelecar01');
+    const mockKart = { pos: new Vector3(0, 0, 0), yaw: 0 } as unknown as never;
+    ghostSys.recordFrame(0, mockKart);
+    (mockKart as unknown as { pos: Vector3 }).pos.set(40, 0, 10);
+    ghostSys.recordFrame(15, mockKart);
+    (mockKart as unknown as { pos: Vector3 }).pos.set(100, 0, 20);
+    const savedPb = ghostSys.finishRecording(35.5, mockKart);
+    assert.equal(savedPb, false, 'slower run must not overwrite faster local PB');
+    assert.equal(GhostSystem.loadGhost('port', false, 3)?.totalTime, 20.0);
+    assert.equal(ghostSys.getLastFinishedRecord()?.totalTime, 35.5);
+  } finally {
+    GhostSystem.flushPendingSaves();
+    if (prevStorage) Object.defineProperty(globalThis, 'localStorage', prevStorage);
+    else Reflect.deleteProperty(globalThis, 'localStorage');
+  }
+
+  // Test server handler validation, rate limit, idempotency, failure atomicity, tie-breaking, capacity cap, expiry & CORS
+  let fakeNowMs = 1_765_200_000_000;
+  const invoke = async (
+    h: ReturnType<typeof createLeaderboardHandler>,
+    method: string,
+    urlPath: string,
+    body?: unknown,
+    headers: Record<string, string> = {},
+  ) => {
+    let statusCode = 200;
+    const outHeaders: Record<string, string> = {};
+    let payloadText = '';
+    await h(
+      {
+        method,
+        url: urlPath,
+        headers: { host: 'kdcw.example.com', ...headers },
+        body,
+      },
+      {
+        setHeader(k, v) { outHeaders[k.toLowerCase()] = v; },
+        status(code) { statusCode = code; return this; },
+        json(obj) { payloadText = obj === null ? '' : JSON.stringify(obj); return this; },
+        end(txt) { payloadText = txt ?? ''; },
+      },
+    );
+    return { status: statusCode, headers: outHeaders, json: payloadText ? JSON.parse(payloadText) : null };
+  };
+
+  // Unconfigured mode
+  const unconfHandler = createLeaderboardHandler({ store: null, now: () => fakeNowMs });
+  assert.equal((await invoke(unconfHandler, 'GET', '/api/leaderboard?track=port&dir=forward&mirror=0&laps=3&period=all')).json.status, 'unconfigured');
+  assert.equal((await invoke(unconfHandler, 'POST', '/api/leaderboard', { trackId: 'port' })).status, 503);
+
+  const memStore = new InMemoryLeaderboardStore(() => fakeNowMs);
+  const handler = createLeaderboardHandler({
+    store: memStore,
+    now: () => fakeNowMs,
+    rateLimitPerMinute: 6,
+    allowedOrigins: ['https://allowed.example.com'],
+  });
+
+  // CORS preflight & rejection
+  const preflightOk = await invoke(handler, 'OPTIONS', '/api/leaderboard', undefined, { origin: 'https://allowed.example.com' });
+  assert.equal(preflightOk.status, 204);
+  assert.equal(preflightOk.headers['access-control-allow-origin'], 'https://allowed.example.com');
+  const corsDenied = await invoke(handler, 'OPTIONS', '/api/leaderboard', undefined, { origin: 'https://evil.example.com' });
+  assert.equal(corsDenied.status, 403);
+
+  // Validation failures
+  assert.equal((await invoke(handler, 'POST', '/api/leaderboard', { trackId: 'nope', reversed: false, mirrored: false, laps: 3, time: 50, playerName: 'A', charKey: 'molele', carKey: 'molelecar01' })).status, 400);
+  assert.equal((await invoke(handler, 'POST', '/api/leaderboard', { trackId: 'abyss', reversed: false, mirrored: false, laps: 2, time: 180, playerName: 'A', charKey: 'molele', carKey: 'molelecar01' })).status, 400);
+  assert.equal((await invoke(handler, 'POST', '/api/leaderboard', { trackId: 'port', reversed: false, mirrored: false, laps: 3, time: 5, playerName: 'A', charKey: 'molele', carKey: 'molelecar01' })).status, 400);
+  assert.equal((await invoke(handler, 'POST', '/api/leaderboard', { trackId: 'port', reversed: false, mirrored: false, laps: 3, time: 50, playerName: 'A', charKey: 'molele', carKey: 'bogus_car' })).status, 400);
+  assert.equal((await invoke(handler, 'POST', '/api/leaderboard', 'x'.repeat(100_000))).status, 413);
+
+  const mismatchedGhost = await encodeGhostChallenge({
+    track: 'port',
+    mirrored: false,
+    reversed: false,
+    laps: 3,
+    record: {
+      totalTime: 30.0,
+      charKey: 'molele',
+      carKey: 'molelecar01',
+      recordedAtMs: fakeNowMs,
+      samples: [[0, 0, 0, 0, 0], [15, 10, 0, 0, 0], [30.0, 20, 0, 0, 0]],
+    },
+  });
+  const ghostMismatchRes = await invoke(handler, 'POST', '/api/leaderboard', {
+    trackId: 'port', reversed: false, mirrored: false, laps: 3, time: 55.0,
+    playerName: 'SlowRun', charKey: 'molele', carKey: 'molelecar01', ghostCode: mismatchedGhost,
+  });
+  assert.equal(ghostMismatchRes.status, 400);
+
+  // Valid ghost submission + idempotent retry
+  const validGhost = await encodeGhostChallenge({
+    track: 'port',
+    mirrored: false,
+    reversed: false,
+    laps: 3,
+    record: {
+      totalTime: 48.25,
+      charKey: 'molele',
+      carKey: 'molelecar01',
+      recordedAtMs: fakeNowMs,
+      samples: [[0, 0, 0, 0, 0], [24, 50, 0, 0, 0], [48.25, 100, 0, 0, 0]],
+    },
+  });
+  const sub1 = await invoke(handler, 'POST', '/api/leaderboard', {
+    trackId: 'port', reversed: false, mirrored: false, laps: 3, time: 48.25,
+    playerName: 'Driver1', charKey: 'molele', carKey: 'molelecar01',
+    clientSubmissionId: 'run_retry_1', ghostCode: validGhost,
+  }, { 'x-client-id': 'anon_tester_1' });
+  assert.equal(sub1.status, 200);
+  assert.equal(sub1.json.deduplicated, false);
+  assert.equal(sub1.json.entry.verification, 'client_reported');
+
+  const retry1 = await invoke(handler, 'POST', '/api/leaderboard', {
+    trackId: 'port', reversed: false, mirrored: false, laps: 3, time: 48.25,
+    playerName: 'Driver1', charKey: 'molele', carKey: 'molelecar01',
+    clientSubmissionId: 'run_retry_1', ghostCode: validGhost,
+  }, { 'x-client-id': 'anon_tester_1' });
+  assert.equal(retry1.status, 200);
+  assert.equal(retry1.json.deduplicated, true);
+  assert.equal(retry1.json.entry.id, sub1.json.entry.id);
+
+  // Simulated write failure leaves zero orphans in ZSET/hash
+  memStore.failNextWrite = true;
+  const failedWrite = await invoke(handler, 'POST', '/api/leaderboard', {
+    trackId: 'port', reversed: false, mirrored: false, laps: 3, time: 49.0,
+    playerName: 'OrphanTest', charKey: 'molele', carKey: 'molelecar01',
+    clientSubmissionId: 'run_fail_1',
+  }, { 'x-client-id': 'anon_tester_fail' });
+  assert.equal(failedWrite.status, 500);
+  const dumpAfterFail = memStore.debugDumpBucket('lb:port:f:n:3:all');
+  assert.deepEqual(dumpAfterFail.zsetIds, [sub1.json.entry.id]);
+  assert.deepEqual(dumpAfterFail.metaIds, [sub1.json.entry.id]);
+
+  // Identical finish time tie-breaking: earlier submission stays ranked ahead
+  fakeNowMs += 500;
+  const tieEarlier = await invoke(handler, 'POST', '/api/leaderboard', {
+    trackId: 'port', reversed: false, mirrored: false, laps: 3, time: 45.0,
+    playerName: 'TieFirst', charKey: 'molele', carKey: 'molelecar01',
+    clientSubmissionId: 'tie_first_1',
+  }, { 'x-client-id': 'anon_tie_1' });
+  fakeNowMs += 500;
+  const tieLater = await invoke(handler, 'POST', '/api/leaderboard', {
+    trackId: 'port', reversed: false, mirrored: false, laps: 3, time: 45.0,
+    playerName: 'TieSecond', charKey: 'molele', carKey: 'molelecar01',
+    clientSubmissionId: 'tie_second_2',
+  }, { 'x-client-id': 'anon_tie_2' });
+  assert.equal(tieEarlier.status, 200);
+  assert.equal(tieLater.status, 200);
+  const tieList = await invoke(handler, 'GET', '/api/leaderboard?track=port&dir=forward&mirror=0&laps=3&period=all');
+  assert.equal(tieList.json.entries[0].playerName, 'TieFirst');
+  assert.equal(tieList.json.entries[1].playerName, 'TieSecond');
+
+  // Rate limiting
+  for (let i = 0; i < 6; i++) {
+    const okRes = await invoke(handler, 'POST', '/api/leaderboard', {
+      trackId: 'ice', reversed: false, mirrored: false, laps: 3, time: 60 + i,
+      playerName: `Spam${i}`, charKey: 'molele', carKey: 'molelecar01',
+      clientSubmissionId: `spam_${i}_${Date.now()}`,
+    }, { 'x-client-id': 'anon_spammer' });
+    assert.equal(okRes.status, 200);
+  }
+  const rlRes = await invoke(handler, 'POST', '/api/leaderboard', {
+    trackId: 'ice', reversed: false, mirrored: false, laps: 3, time: 70,
+    playerName: 'SpamBlocked', charKey: 'molele', carKey: 'molelecar01',
+    clientSubmissionId: `spam_blocked_${Date.now()}`,
+  }, { 'x-client-id': 'anon_spammer' });
+  assert.equal(rlRes.status, 429);
+  assert(Number(rlRes.headers['retry-after']) >= 1);
+
+  // 60-day ghost expiration preserves record in all-time list with expired state
+  fakeNowMs += 61 * 86_400 * 1000;
+  const expiredList = await invoke(handler, 'GET', '/api/leaderboard?track=port&dir=forward&mirror=0&laps=3&period=all');
+  const drvRow = expiredList.json.entries.find((e: { id: string }) => e.id === sub1.json.entry.id);
+  assert.equal(drvRow.ghostStatus, 'expired');
+  const expiredGhostRes = await invoke(handler, 'GET', `/api/leaderboard?ghostId=${sub1.json.entry.id}`);
+  assert.equal(expiredGhostRes.json.status, 'expired');
+  assert.equal(expiredGhostRes.json.ghostCode, null);
+
+  // Capacity limit trimming (MAX_BUCKET_ENTRIES = 200)
+  for (let i = 0; i < MAX_BUCKET_ENTRIES + 12; i++) {
+    fakeNowMs += 10;
+    const capRes = await invoke(handler, 'POST', '/api/leaderboard', {
+      trackId: 'novice', reversed: false, mirrored: false, laps: 3, time: 50 + i * 0.1,
+      playerName: `Cap${i}`, charKey: 'molele', carKey: 'molelecar01',
+      clientSubmissionId: `cap_${i}`,
+    }, { 'x-client-id': `anon_cap_${i}` });
+    assert.equal(capRes.status, 200);
+  }
+  const capDump = memStore.debugDumpBucket('lb:novice:f:n:3:all');
+  assert.equal(capDump.zsetIds.length, MAX_BUCKET_ENTRIES);
+  assert.equal(capDump.metaIds.length, MAX_BUCKET_ENTRIES);
+
+  console.log('Leaderboard: catalog sync, same-run vs PB separation, server validation, atomic store, capacity & expiry');
+}
+
 if (stage === 'all' || stage === 'collision') {
   const scene = new Group();
   const mat = new MeshBasicMaterial();
@@ -323,6 +568,8 @@ if (stage === 'all' || stage === 'collision') {
   addQuad('death__jump_tie', 220, 2.0, 0);
   addQuad('death__jump_below', 220, 0.0, 0);
   addQuad('death__cap', 240, 0.0, 0);
+  addQuad('road__mushroom_cap_0', 260, 4.0, 0);
+  addQuad('road__mushroom_cap_1', 280, 6.0, 0);
 
   const meta = {
     ...fixture(),
@@ -404,6 +651,21 @@ if (stage === 'all' || stage === 'collision') {
     assert.equal(underCap.surface, 'death');
     assert(Math.abs(underCap.y - 0.0) < 1e-4);
 
+    // Sweep mushroom landing without output must allocate independent point vectors; with output it reuses in place
+    const m1 = col.sweepMushroomLanding(new Vector3(260, 5.0, 0), new Vector3(260, 3.0, 0));
+    const m2 = col.sweepMushroomLanding(new Vector3(280, 7.0, 0), new Vector3(280, 5.0, 0));
+    assert(m1 && m2);
+    assert.notEqual(m1.point, m2.point);
+    const savedM2 = m2.point.toArray();
+    m1.point.set(999, 999, 999);
+    assert.deepEqual(m2.point.toArray(), savedM2);
+    const reusedOut: GroundHit & { point: Vector3 } = {
+      hit: false, y: -999, surface: 'air', normal: new Vector3(), point: new Vector3(),
+    };
+    const m3 = col.sweepMushroomLanding(new Vector3(260, 5.0, 0), new Vector3(260, 3.0, 0), reusedOut);
+    assert.equal(m3, reusedOut);
+    assert.deepEqual(m2.point.toArray(), savedM2);
+
     console.log('Collision: same-height surface priority, slope/elevation ordering, multi-level bridges, and jump platform landing');
   } finally {
     col.dispose();
@@ -463,4 +725,245 @@ if (stage === 'all' || stage === 'freeze') {
     if (previous) Object.defineProperty(globalThis, 'localStorage', previous);
     else Reflect.deleteProperty(globalThis, 'localStorage');
   }
+}
+
+if (stage === 'all' || stage === 'leaderboard') {
+  const gameConfig = JSON.parse(readFileSync('public/assets/data/game_config.json', 'utf8')) as {
+    tracks: Array<{ id: string; assetRevision?: string; placementLayouts?: { forward?: string; reverse?: string } }>;
+    characters: Array<{ key: string; carKey: string }>;
+    cars: Array<{ key: string }>;
+  };
+  assert.equal(Object.keys(COURSE_CATALOG).length, gameConfig.tracks.length);
+  for (const t of gameConfig.tracks) {
+    const dir = `public/assets/tracks/${t.id}`;
+    const meta = JSON.parse(readFileSync(`${dir}/meta.json`, 'utf8'));
+    const hashDir = (direction: 'forward' | 'reverse') => {
+      const f = t.placementLayouts?.[direction];
+      const layout = f ? JSON.parse(readFileSync(`${dir}/${f}`, 'utf8').replace(/^\uFEFF/, '')) : null;
+      return createHash('sha256').update(JSON.stringify([direction, t.assetRevision, meta, layout])).digest('hex').slice(0, 10);
+    };
+    const expectedLayouts = { forward: hashDir('forward'), reverse: hashDir('reverse') };
+    assert.deepEqual(COURSE_CATALOG[t.id]?.layouts, expectedLayouts, `layout sync mismatch for ${t.id}`);
+    assert(t.id === 'abyss' ? COURSE_CATALOG[t.id].maxLaps === 1 : COURSE_CATALOG[t.id].maxLaps === 5);
+  }
+  for (const c of gameConfig.characters) {
+    assert(VALID_CHAR_KEYS.has(c.key));
+    assert(VALID_CAR_KEYS.has(c.carKey));
+  }
+
+  // Verify GhostSystem separates slower current-run recording from faster local PB
+  const contents = new Map<string, string>();
+  const stored = {
+    get length() { return contents.size; },
+    key: (idx: number) => [...contents.keys()][idx] ?? null,
+    getItem: (key: string) => contents.get(key) ?? null,
+    setItem: (key: string, value: string) => { contents.set(key, value); },
+    removeItem: (key: string) => { contents.delete(key); },
+  };
+  const prevStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: stored });
+  try {
+    GhostSystem.saveGhost('port', false, 3, {
+      totalTime: 20.0,
+      charKey: 'molele',
+      carKey: 'molelecar01',
+      recordedAtMs: 1000,
+      samples: [[0, 0, 0, 0, 0], [10, 50, 0, 0, 0], [20, 100, 0, 0, 0]],
+    });
+    const ghostSys = new GhostSystem(new Group() as unknown as never, {} as unknown as never);
+    ghostSys.startRecording('port', false, 3, 'molele', 'molelecar01');
+    const mockKart = { pos: new Vector3(0, 0, 0), yaw: 0 } as unknown as never;
+    ghostSys.recordFrame(0, mockKart);
+    (mockKart as unknown as { pos: Vector3 }).pos.set(40, 0, 10);
+    ghostSys.recordFrame(15, mockKart);
+    (mockKart as unknown as { pos: Vector3 }).pos.set(100, 0, 20);
+    const savedPb = ghostSys.finishRecording(35.5, mockKart);
+    assert.equal(savedPb, false, 'slower run must not overwrite faster local PB');
+    assert.equal(GhostSystem.loadGhost('port', false, 3)?.totalTime, 20.0);
+    assert.equal(ghostSys.getLastFinishedRecord()?.totalTime, 35.5);
+  } finally {
+    GhostSystem.flushPendingSaves();
+    if (prevStorage) Object.defineProperty(globalThis, 'localStorage', prevStorage);
+    else Reflect.deleteProperty(globalThis, 'localStorage');
+  }
+
+  // Test server handler validation, rate limit, idempotency, failure atomicity, tie-breaking, capacity cap, expiry & CORS
+  let fakeNowMs = 1_765_200_000_000;
+  const invoke = async (
+    h: ReturnType<typeof createLeaderboardHandler>,
+    method: string,
+    urlPath: string,
+    body?: unknown,
+    headers: Record<string, string> = {},
+  ) => {
+    let statusCode = 200;
+    const outHeaders: Record<string, string> = {};
+    let payloadText = '';
+    await h(
+      {
+        method,
+        url: urlPath,
+        headers: { host: 'kdcw.example.com', ...headers },
+        body,
+      },
+      {
+        setHeader(k, v) { outHeaders[k.toLowerCase()] = v; },
+        status(code) { statusCode = code; return this; },
+        json(obj) { payloadText = obj === null ? '' : JSON.stringify(obj); return this; },
+        end(txt) { payloadText = txt ?? ''; },
+      },
+    );
+    return { status: statusCode, headers: outHeaders, json: payloadText ? JSON.parse(payloadText) : null };
+  };
+
+  // Unconfigured mode
+  const unconfHandler = createLeaderboardHandler({ store: null, now: () => fakeNowMs });
+  assert.equal((await invoke(unconfHandler, 'GET', '/api/leaderboard?track=port&dir=forward&mirror=0&laps=3&period=all')).json.status, 'unconfigured');
+  assert.equal((await invoke(unconfHandler, 'POST', '/api/leaderboard', { trackId: 'port' })).status, 503);
+
+  const memStore = new InMemoryLeaderboardStore(() => fakeNowMs);
+  const handler = createLeaderboardHandler({
+    store: memStore,
+    now: () => fakeNowMs,
+    rateLimitPerMinute: 6,
+    allowedOrigins: ['https://allowed.example.com'],
+  });
+
+  // CORS preflight & rejection
+  const preflightOk = await invoke(handler, 'OPTIONS', '/api/leaderboard', undefined, { origin: 'https://allowed.example.com' });
+  assert.equal(preflightOk.status, 204);
+  assert.equal(preflightOk.headers['access-control-allow-origin'], 'https://allowed.example.com');
+  const corsDenied = await invoke(handler, 'OPTIONS', '/api/leaderboard', undefined, { origin: 'https://evil.example.com' });
+  assert.equal(corsDenied.status, 403);
+
+  // Validation failures
+  assert.equal((await invoke(handler, 'POST', '/api/leaderboard', { trackId: 'nope', reversed: false, mirrored: false, laps: 3, time: 50, playerName: 'A', charKey: 'molele', carKey: 'molelecar01' })).status, 400);
+  assert.equal((await invoke(handler, 'POST', '/api/leaderboard', { trackId: 'abyss', reversed: false, mirrored: false, laps: 2, time: 180, playerName: 'A', charKey: 'molele', carKey: 'molelecar01' })).status, 400);
+  assert.equal((await invoke(handler, 'POST', '/api/leaderboard', { trackId: 'port', reversed: false, mirrored: false, laps: 3, time: 5, playerName: 'A', charKey: 'molele', carKey: 'molelecar01' })).status, 400);
+  assert.equal((await invoke(handler, 'POST', '/api/leaderboard', { trackId: 'port', reversed: false, mirrored: false, laps: 3, time: 50, playerName: 'A', charKey: 'molele', carKey: 'bogus_car' })).status, 400);
+  assert.equal((await invoke(handler, 'POST', '/api/leaderboard', 'x'.repeat(100_000))).status, 413);
+
+  const mismatchedGhost = await encodeGhostChallenge({
+    track: 'port',
+    mirrored: false,
+    reversed: false,
+    laps: 3,
+    record: {
+      totalTime: 30.0,
+      charKey: 'molele',
+      carKey: 'molelecar01',
+      recordedAtMs: fakeNowMs,
+      samples: [[0, 0, 0, 0, 0], [15, 10, 0, 0, 0], [30.0, 20, 0, 0, 0]],
+    },
+  });
+  const ghostMismatchRes = await invoke(handler, 'POST', '/api/leaderboard', {
+    trackId: 'port', reversed: false, mirrored: false, laps: 3, time: 55.0,
+    playerName: 'SlowRun', charKey: 'molele', carKey: 'molelecar01', ghostCode: mismatchedGhost,
+  });
+  assert.equal(ghostMismatchRes.status, 400);
+
+  // Valid ghost submission + idempotent retry
+  const validGhost = await encodeGhostChallenge({
+    track: 'port',
+    mirrored: false,
+    reversed: false,
+    laps: 3,
+    record: {
+      totalTime: 48.25,
+      charKey: 'molele',
+      carKey: 'molelecar01',
+      recordedAtMs: fakeNowMs,
+      samples: [[0, 0, 0, 0, 0], [24, 50, 0, 0, 0], [48.25, 100, 0, 0, 0]],
+    },
+  });
+  const sub1 = await invoke(handler, 'POST', '/api/leaderboard', {
+    trackId: 'port', reversed: false, mirrored: false, laps: 3, time: 48.25,
+    playerName: 'Driver1', charKey: 'molele', carKey: 'molelecar01',
+    clientSubmissionId: 'run_retry_1', ghostCode: validGhost,
+  }, { 'x-client-id': 'anon_tester_1' });
+  assert.equal(sub1.status, 200);
+  assert.equal(sub1.json.deduplicated, false);
+  assert.equal(sub1.json.entry.verification, 'client_reported');
+
+  const retry1 = await invoke(handler, 'POST', '/api/leaderboard', {
+    trackId: 'port', reversed: false, mirrored: false, laps: 3, time: 48.25,
+    playerName: 'Driver1', charKey: 'molele', carKey: 'molelecar01',
+    clientSubmissionId: 'run_retry_1', ghostCode: validGhost,
+  }, { 'x-client-id': 'anon_tester_1' });
+  assert.equal(retry1.status, 200);
+  assert.equal(retry1.json.deduplicated, true);
+  assert.equal(retry1.json.entry.id, sub1.json.entry.id);
+
+  // Simulated write failure leaves zero orphans in ZSET/hash
+  memStore.failNextWrite = true;
+  const failedWrite = await invoke(handler, 'POST', '/api/leaderboard', {
+    trackId: 'port', reversed: false, mirrored: false, laps: 3, time: 49.0,
+    playerName: 'OrphanTest', charKey: 'molele', carKey: 'molelecar01',
+    clientSubmissionId: 'run_fail_1',
+  }, { 'x-client-id': 'anon_tester_fail' });
+  assert.equal(failedWrite.status, 500);
+  const dumpAfterFail = memStore.debugDumpBucket('lb:port:f:n:3:all');
+  assert.deepEqual(dumpAfterFail.zsetIds, [sub1.json.entry.id]);
+  assert.deepEqual(dumpAfterFail.metaIds, [sub1.json.entry.id]);
+
+  // Identical finish time tie-breaking: earlier submission stays ranked ahead
+  fakeNowMs += 500;
+  const tieEarlier = await invoke(handler, 'POST', '/api/leaderboard', {
+    trackId: 'port', reversed: false, mirrored: false, laps: 3, time: 45.0,
+    playerName: 'TieFirst', charKey: 'molele', carKey: 'molelecar01',
+    clientSubmissionId: 'tie_first_1',
+  }, { 'x-client-id': 'anon_tie_1' });
+  fakeNowMs += 500;
+  const tieLater = await invoke(handler, 'POST', '/api/leaderboard', {
+    trackId: 'port', reversed: false, mirrored: false, laps: 3, time: 45.0,
+    playerName: 'TieSecond', charKey: 'molele', carKey: 'molelecar01',
+    clientSubmissionId: 'tie_second_2',
+  }, { 'x-client-id': 'anon_tie_2' });
+  assert.equal(tieEarlier.status, 200);
+  assert.equal(tieLater.status, 200);
+  const tieList = await invoke(handler, 'GET', '/api/leaderboard?track=port&dir=forward&mirror=0&laps=3&period=all');
+  assert.equal(tieList.json.entries[0].playerName, 'TieFirst');
+  assert.equal(tieList.json.entries[1].playerName, 'TieSecond');
+
+  // Rate limiting
+  for (let i = 0; i < 6; i++) {
+    const okRes = await invoke(handler, 'POST', '/api/leaderboard', {
+      trackId: 'ice', reversed: false, mirrored: false, laps: 3, time: 60 + i,
+      playerName: `Spam${i}`, charKey: 'molele', carKey: 'molelecar01',
+      clientSubmissionId: `spam_${i}_${Date.now()}`,
+    }, { 'x-client-id': 'anon_spammer' });
+    assert.equal(okRes.status, 200);
+  }
+  const rlRes = await invoke(handler, 'POST', '/api/leaderboard', {
+    trackId: 'ice', reversed: false, mirrored: false, laps: 3, time: 70,
+    playerName: 'SpamBlocked', charKey: 'molele', carKey: 'molelecar01',
+    clientSubmissionId: `spam_blocked_${Date.now()}`,
+  }, { 'x-client-id': 'anon_spammer' });
+  assert.equal(rlRes.status, 429);
+  assert(Number(rlRes.headers['retry-after']) >= 1);
+
+  // 60-day ghost expiration preserves record in all-time list with expired state
+  fakeNowMs += 61 * 86_400 * 1000;
+  const expiredList = await invoke(handler, 'GET', '/api/leaderboard?track=port&dir=forward&mirror=0&laps=3&period=all');
+  const drvRow = expiredList.json.entries.find((e: { id: string }) => e.id === sub1.json.entry.id);
+  assert.equal(drvRow.ghostStatus, 'expired');
+  const expiredGhostRes = await invoke(handler, 'GET', `/api/leaderboard?ghostId=${sub1.json.entry.id}`);
+  assert.equal(expiredGhostRes.json.status, 'expired');
+  assert.equal(expiredGhostRes.json.ghostCode, null);
+
+  // Capacity limit trimming (MAX_BUCKET_ENTRIES = 200)
+  for (let i = 0; i < MAX_BUCKET_ENTRIES + 12; i++) {
+    fakeNowMs += 10;
+    const capRes = await invoke(handler, 'POST', '/api/leaderboard', {
+      trackId: 'novice', reversed: false, mirrored: false, laps: 3, time: 50 + i * 0.1,
+      playerName: `Cap${i}`, charKey: 'molele', carKey: 'molelecar01',
+      clientSubmissionId: `cap_${i}`,
+    }, { 'x-client-id': `anon_cap_${i}` });
+    assert.equal(capRes.status, 200);
+  }
+  const capDump = memStore.debugDumpBucket('lb:novice:f:n:3:all');
+  assert.equal(capDump.zsetIds.length, MAX_BUCKET_ENTRIES);
+  assert.equal(capDump.metaIds.length, MAX_BUCKET_ENTRIES);
+
+  console.log('Leaderboard: catalog sync, same-run vs PB separation, server validation, atomic store, capacity & expiry');
 }

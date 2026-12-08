@@ -1,0 +1,687 @@
+{
+  "version": 2,
+  "trackId": "cavern",
+  "reversed": true,
+  "mirrored": false,
+  "parts": [
+    {
+      "id": "cavern-reverse-boost-001",
+      "kind": "boost",
+      "anchor": [
+        56,
+        4.199999809265137,
+        -105
+      ],
+      "yaw": 308.22,
+      "width": 9.2,
+      "length": 9.96,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0
+    },
+    {
+      "id": "cavern-reverse-boost-002",
+      "kind": "boost",
+      "anchor": [
+        163,
+        0,
+        -23
+      ],
+      "yaw": 164.89,
+      "width": 10.57,
+      "length": 5.88,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0
+    },
+    {
+      "id": "cavern-reverse-boost-003",
+      "kind": "boost",
+      "anchor": [
+        -86,
+        -4,
+        128
+      ],
+      "yaw": 90.85,
+      "width": 6,
+      "length": 10.03,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0
+    },
+    {
+      "id": "cavern-reverse-boost-004",
+      "kind": "boost",
+      "anchor": [
+        -190,
+        5,
+        5
+      ],
+      "yaw": 324.06,
+      "width": 10.32,
+      "length": 8.53,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0
+    },
+    {
+      "id": "cavern-reverse-boost-005",
+      "kind": "boost",
+      "anchor": [
+        -164,
+        11.199999809265137,
+        -83
+      ],
+      "yaw": 23.61,
+      "width": 10.57,
+      "length": 7.6,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0
+    },
+    {
+      "id": "cavern-reverse-ramp-001",
+      "kind": "ramp",
+      "anchor": [
+        -71.6,
+        -3.987087899339235,
+        108
+      ],
+      "yaw": 90,
+      "width": 10,
+      "length": 7.5,
+      "rise": 1.6068049428876698,
+      "distance": 20,
+      "arc": 2.8729379875575876,
+      "landingOffset": -1.4197170435484356,
+      "landing": [
+        -44.099999999999994,
+        -3.8000000000000007,
+        108
+      ]
+    },
+    {
+      "id": "cavern-reverse-item-001",
+      "kind": "item",
+      "anchor": [
+        -59.277,
+        11.599987954376234,
+        -119.525
+      ],
+      "yaw": 260.95,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "cavern-reverse-item-002",
+      "kind": "item",
+      "anchor": [
+        -58.426,
+        11.60000951767566,
+        -123.842
+      ],
+      "yaw": 260.95,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "cavern-reverse-item-003",
+      "kind": "item",
+      "anchor": [
+        -57.574,
+        11.59998823914325,
+        -128.158
+      ],
+      "yaw": 257.01,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "cavern-reverse-item-004",
+      "kind": "item",
+      "anchor": [
+        -56.723,
+        11.600007446426998,
+        -132.475
+      ],
+      "yaw": 257.01,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "cavern-reverse-item-005",
+      "kind": "item",
+      "anchor": [
+        30.848,
+        5.39998781145591,
+        -69.046
+      ],
+      "yaw": 302.49,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "cavern-reverse-item-006",
+      "kind": "item",
+      "anchor": [
+        28.949,
+        5.400015672200258,
+        -73.015
+      ],
+      "yaw": 302.49,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "cavern-reverse-item-007",
+      "kind": "item",
+      "anchor": [
+        27.051,
+        5.399986996341639,
+        -76.985
+      ],
+      "yaw": 302.49,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "cavern-reverse-item-008",
+      "kind": "item",
+      "anchor": [
+        25.152,
+        5.400037930047578,
+        -80.954
+      ],
+      "yaw": 302.49,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "cavern-reverse-item-009",
+      "kind": "item",
+      "anchor": [
+        158.656,
+        1.0000027459670107,
+        -57.178
+      ],
+      "yaw": 192.5,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "cavern-reverse-item-010",
+      "kind": "item",
+      "anchor": [
+        162.885,
+        1.0000076837521656,
+        -58.393
+      ],
+      "yaw": 192.5,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "cavern-reverse-item-011",
+      "kind": "item",
+      "anchor": [
+        167.115,
+        0.9999908110821516,
+        -59.607
+      ],
+      "yaw": 192.5,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "cavern-reverse-item-012",
+      "kind": "item",
+      "anchor": [
+        171.344,
+        0.9999974189395431,
+        -60.822
+      ],
+      "yaw": 192.5,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "cavern-reverse-item-013",
+      "kind": "item",
+      "anchor": [
+        113.566,
+        -4.000000763743774,
+        70.254
+      ],
+      "yaw": 143.87,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "cavern-reverse-item-014",
+      "kind": "item",
+      "anchor": [
+        117.189,
+        -4.0000012781553345,
+        72.751
+      ],
+      "yaw": 143.87,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "cavern-reverse-item-015",
+      "kind": "item",
+      "anchor": [
+        120.811,
+        -4,
+        75.249
+      ],
+      "yaw": 143.87,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "cavern-reverse-item-016",
+      "kind": "item",
+      "anchor": [
+        124.434,
+        -4,
+        77.746
+      ],
+      "yaw": 143.87,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "cavern-reverse-item-017",
+      "kind": "item",
+      "anchor": [
+        -44.992,
+        -4,
+        121.4
+      ],
+      "yaw": 90,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "cavern-reverse-item-018",
+      "kind": "item",
+      "anchor": [
+        -44.997,
+        -4,
+        125.8
+      ],
+      "yaw": 90,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "cavern-reverse-item-019",
+      "kind": "item",
+      "anchor": [
+        -45.003,
+        -4,
+        130.2
+      ],
+      "yaw": 90,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "cavern-reverse-item-020",
+      "kind": "item",
+      "anchor": [
+        -45.008,
+        -3.9999999999999996,
+        134.6
+      ],
+      "yaw": 90,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "cavern-reverse-item-021",
+      "kind": "item",
+      "anchor": [
+        -197.432,
+        1.0000399508183273,
+        42.644
+      ],
+      "yaw": 356.41,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "cavern-reverse-item-022",
+      "kind": "item",
+      "anchor": [
+        -201.811,
+        0.9999799979965047,
+        42.215
+      ],
+      "yaw": 356.41,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "cavern-reverse-item-023",
+      "kind": "item",
+      "anchor": [
+        -206.189,
+        1.0000219489172948,
+        41.785
+      ],
+      "yaw": 352.55,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "cavern-reverse-item-024",
+      "kind": "item",
+      "anchor": [
+        -210.568,
+        0.999972221214775,
+        41.356
+      ],
+      "yaw": 352.55,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "cavern-reverse-item-025",
+      "kind": "item",
+      "anchor": [
+        -142.411,
+        9.99998826980536,
+        -56.378
+      ],
+      "yaw": 10.17,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "cavern-reverse-item-026",
+      "kind": "item",
+      "anchor": [
+        -146.804,
+        9.999996250077256,
+        -56.126
+      ],
+      "yaw": 10.17,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "cavern-reverse-item-027",
+      "kind": "item",
+      "anchor": [
+        -151.196,
+        10.000003585030559,
+        -55.874
+      ],
+      "yaw": 10.17,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "cavern-reverse-item-028",
+      "kind": "item",
+      "anchor": [
+        -155.589,
+        10.000018792026566,
+        -55.622
+      ],
+      "yaw": 10.17,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "cavern-reverse-item-029",
+      "kind": "item",
+      "anchor": [
+        122.864,
+        1.8296302343776132,
+        -78.31
+      ],
+      "yaw": 187.06,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "cavern-reverse-item-030",
+      "kind": "item",
+      "anchor": [
+        125.558,
+        1.8296230342056576,
+        -78.495
+      ],
+      "yaw": 180.89,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "cavern-reverse-item-031",
+      "kind": "item",
+      "anchor": [
+        128.251,
+        1.8296333371268068,
+        -78.681
+      ],
+      "yaw": 187.06,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "cavern-reverse-item-032",
+      "kind": "item",
+      "anchor": [
+        9.904,
+        -4,
+        107.917
+      ],
+      "yaw": 76.3,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "cavern-reverse-item-033",
+      "kind": "item",
+      "anchor": [
+        9.333,
+        -4,
+        110.556
+      ],
+      "yaw": 79.28,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "cavern-reverse-item-034",
+      "kind": "item",
+      "anchor": [
+        8.763,
+        -4,
+        113.195
+      ],
+      "yaw": 76.3,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    }
+  ]
+}

@@ -1,0 +1,405 @@
+{
+  "version": 2,
+  "trackId": "apk_port",
+  "reversed": false,
+  "mirrored": false,
+  "parts": [
+    {
+      "id": "apk_port-forward-boost-001",
+      "kind": "boost",
+      "anchor": [
+        72.73115642278107,
+        2.448795233554552,
+        -108.58512357854738
+      ],
+      "yaw": 7.04,
+      "width": 6,
+      "length": 6,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0
+    },
+    {
+      "id": "apk_port-forward-boost-002",
+      "kind": "boost",
+      "anchor": [
+        94.34501270546507,
+        1.2549014871646467,
+        -39.91912034399078
+      ],
+      "yaw": 3.91,
+      "width": 6,
+      "length": 6,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0
+    },
+    {
+      "id": "apk_port-forward-ramp-001",
+      "kind": "ramp",
+      "anchor": [
+        94.07512888685149,
+        1.2439927696221087,
+        -43.11047976625349
+      ],
+      "yaw": 3.9145800977826752,
+      "width": 10,
+      "length": 7.5,
+      "rise": 1.575,
+      "distance": 14.5,
+      "arc": 1.6803260041689747,
+      "landingOffset": -4.177481875290408,
+      "landing": [
+        95.57705062440266,
+        -1.3584891056682995,
+        -21.161807116312417
+      ]
+    },
+    {
+      "id": "apk_port-forward-ramp-002",
+      "kind": "ramp",
+      "anchor": [
+        72.51437393102154,
+        2.537480055974208,
+        -111.63533960647408
+      ],
+      "yaw": 7.035602936715634,
+      "width": 10,
+      "length": 7.5,
+      "rise": 1.575,
+      "distance": 14.500000000000004,
+      "arc": 1.2223922026799339,
+      "landingOffset": -2.9977527455623374,
+      "landing": [
+        75.20906761557886,
+        1.1147273104118707,
+        -89.80099450646233
+      ]
+    },
+    {
+      "id": "apk_port-forward-item-001",
+      "kind": "item",
+      "anchor": [
+        -35.99523,
+        7.675194766980238,
+        -146.1052
+      ],
+      "yaw": 122.42,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_port-forward-item-002",
+      "kind": "item",
+      "anchor": [
+        -33.51096,
+        7.627023989588005,
+        -143.1744
+      ],
+      "yaw": 122.42,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_port-forward-item-003",
+      "kind": "item",
+      "anchor": [
+        -28.9774,
+        7.634280492233508,
+        -137.4479
+      ],
+      "yaw": 122.42,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_port-forward-item-004",
+      "kind": "item",
+      "anchor": [
+        -31.12888,
+        7.583927699651188,
+        -140.3171
+      ],
+      "yaw": 122.42,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_port-forward-item-005",
+      "kind": "item",
+      "anchor": [
+        77.44621,
+        1.5366897900202563,
+        -101.537
+      ],
+      "yaw": 27.17,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_port-forward-item-006",
+      "kind": "item",
+      "anchor": [
+        73.67889,
+        1.5565348188744972,
+        -100.3399
+      ],
+      "yaw": 27.17,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_port-forward-item-007",
+      "kind": "item",
+      "anchor": [
+        94.39329,
+        1.2214705888303419,
+        -32.73709
+      ],
+      "yaw": 7.69,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_port-forward-item-008",
+      "kind": "item",
+      "anchor": [
+        50.74538,
+        1.000003648362263,
+        77.63621
+      ],
+      "yaw": 340.87,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_port-forward-item-009",
+      "kind": "item",
+      "anchor": [
+        63.21732,
+        0.8267203214251952,
+        59.4399
+      ],
+      "yaw": 22.69,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_port-forward-item-010",
+      "kind": "item",
+      "anchor": [
+        70.37723,
+        0.27251951793759766,
+        67.24529
+      ],
+      "yaw": 310.53,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_port-forward-item-011",
+      "kind": "item",
+      "anchor": [
+        56.47039,
+        1.000003652369713,
+        80.6103
+      ],
+      "yaw": 309,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_port-forward-item-012",
+      "kind": "item",
+      "anchor": [
+        62.00051,
+        1.000003983425919,
+        71.43532
+      ],
+      "yaw": 309,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_port-forward-item-013",
+      "kind": "item",
+      "anchor": [
+        57.6623,
+        1.0000042281815964,
+        64.3034
+      ],
+      "yaw": 22.69,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_port-forward-item-014",
+      "kind": "item",
+      "anchor": [
+        -54.99806,
+        9.274742756375,
+        99.08585
+      ],
+      "yaw": 178.41,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_port-forward-item-015",
+      "kind": "item",
+      "anchor": [
+        -55.04078,
+        12.274275077315146,
+        82.39563
+      ],
+      "yaw": 178.41,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_port-forward-item-016",
+      "kind": "item",
+      "anchor": [
+        -49.33676,
+        10.749753373490048,
+        90.88249
+      ],
+      "yaw": 178.41,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_port-forward-item-017",
+      "kind": "item",
+      "anchor": [
+        -50.09753,
+        7.692991542686961,
+        108.2177
+      ],
+      "yaw": 176.6,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_port-forward-item-018",
+      "kind": "item",
+      "anchor": [
+        -54.95936,
+        6.592227549852942,
+        113.2288
+      ],
+      "yaw": 176.6,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_port-forward-item-019",
+      "kind": "item",
+      "anchor": [
+        -49.95942,
+        4.808106421692076,
+        119.7227
+      ],
+      "yaw": 180.05,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    }
+  ]
+}

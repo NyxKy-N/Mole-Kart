@@ -140,6 +140,7 @@ export class GhostSystem {
   private recCharKey = 'molele';
   private recCarKey = 'molelecar01';
   private isRecording = false;
+  private lastFinishedRun: GhostRecord | null = null;
 
   private playbackSamples: GhostSample[] = [];
   private sectorTimes: Map<number, number> | null = null;
@@ -372,6 +373,7 @@ export class GhostSystem {
     this.recCarKey = carKey;
     this.recordingSamples = [];
     this.lastSampleTime = -1;
+    this.lastFinishedRun = null;
     this.isRecording = true;
   }
 
@@ -405,14 +407,20 @@ export class GhostSystem {
       ]);
     }
     if (this.recordingSamples.length < 2) return false;
-    return GhostSystem.scheduleSaveGhost(this.recTrackId, this.recMirrored, this.recLaps, {
+    const runRecord: GhostRecord = {
       totalTime: r2(finishTime),
       charKey: this.recCharKey,
       carKey: this.recCarKey,
       recordedAtMs: Date.now(),
-      samples: this.recordingSamples,
+      samples: this.recordingSamples.map(s => [...s] as GhostSample),
       sectors,
-    });
+    };
+    this.lastFinishedRun = runRecord;
+    return GhostSystem.scheduleSaveGhost(this.recTrackId, this.recMirrored, this.recLaps, runRecord);
+  }
+
+  public getLastFinishedRecord(): GhostRecord | null {
+    return this.lastFinishedRun;
   }
 
   public async spawnPlayback(trackId: string, mirrored: boolean, laps: number, challenge?: GhostRecord): Promise<boolean> {
@@ -642,6 +650,7 @@ export class GhostSystem {
   public dispose(): void {
     this.isRecording = false;
     this.recordingSamples = [];
+    this.lastFinishedRun = null;
     this.clearPlayback();
   }
 }

@@ -457,6 +457,26 @@ RK幽灵车|RK’s Phantom
 1代|MK1
 2代|MK2
 自定义|Custom
+本地纪录|Local records
+在线排行榜|Online leaderboard
+今日|Daily
+本周|Weekly
+总榜|All-time
+刷新|Refresh
+挑战影子车|Challenge ghost
+上传至在线榜|Upload to leaderboard
+已上传在线榜|Uploaded
+正在上传...|Uploading...
+下载中...|Downloading...
+客户端上报|Client-reported
+已验证|Verified
+旧版布局|Legacy layout
+挑战旧版影子|Challenge legacy ghost
+影子已过期|Ghost expired
+无影子车|No ghost
+仅上传成绩（无影子）|Upload time only (no ghost)
+重试上传|Retry upload
+重试仅上传成绩|Retry time-only upload
 `.trim().split('\n').map(line => line.split('|')));
 
 const orderedLabels = Object.keys(labels).sort((a, b) => b.length - a.length);

@@ -1,8 +1,48 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import { readLayoutVersions } from './release-layout-versions';
+import { createLeaderboardHandler } from './api/_lib/leaderboardHandler';
+import { InMemoryLeaderboardStore } from './api/_lib/leaderboardStore';
+
+function localLeaderboardApiPlugin(): Plugin {
+  const createEndpointHandler = () => {
+    const mode = (process.env.KART_LOCAL_LEADERBOARD_MODE ?? '').trim().toLowerCase();
+    const useMemory = mode === 'memory';
+    const store = useMemory ? new InMemoryLeaderboardStore() : null;
+    return createLeaderboardHandler({
+      store,
+      allowTestClockHeader: useMemory,
+      allowedOrigins: process.env.LEADERBOARD_ALLOWED_ORIGINS
+        ? process.env.LEADERBOARD_ALLOWED_ORIGINS.split(',').map(s => s.trim()).filter(Boolean)
+        : undefined,
+    });
+  };
+
+  const mountMiddleware = (
+    middlewares: { use: (path: string, fn: (req: any, res: any, next: () => void) => void) => void },
+    handler: ReturnType<typeof createLeaderboardHandler>,
+  ) => {
+    middlewares.use('/api/leaderboard', (req, res, next) => {
+      if (req.url && req.url !== '/' && !req.url.startsWith('/?') && !req.url.startsWith('?')) {
+        next();
+        return;
+      }
+      void handler(req, res);
+    });
+  };
+
+  return {
+    name: 'local-leaderboard-api',
+    configureServer(server) {
+      mountMiddleware(server.middlewares, createEndpointHandler());
+    },
+    configurePreviewServer(server) {
+      mountMiddleware(server.middlewares, createEndpointHandler());
+    },
+  };
+}
 
 const layouts = readLayoutVersions();
 const config = readFileSync(new URL('./public/assets/data/game_config.json', import.meta.url));
@@ -11,9 +51,12 @@ const trackDataVersion = createHash('sha256').update(config).update(chapters)
   .update(JSON.stringify(layouts)).digest('hex').slice(0, 12);
 
 export default defineConfig({
-  define: { __TRACK_DATA_VERSION__: JSON.stringify(trackDataVersion) },
+  define: {
+    __TRACK_DATA_VERSION__: JSON.stringify(trackDataVersion),
+    __TRACK_LAYOUT_VERSIONS__: JSON.stringify(layouts),
+  },
   base: './',
-  plugins: [{
+  plugins: [localLeaderboardApiPlugin(), {
     name: 'kart-release-shell',
     apply: 'build',
     enforce: 'post',

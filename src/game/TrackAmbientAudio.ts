@@ -171,4 +171,10 @@ export class TrackAmbientAudio {
       void audio.playSpatialSfx(em.soundId, em.pos, listenerPos, listenerRight, em.vol, em.maxDist);
     }
   }
+
+  public dispose(): void {
+    this.emitters.length = 0;
+    this.sampleTimer = 0;
+    this.lastPlayedId = null;
+  }
 }

@@ -1,0 +1,725 @@
+{
+  "version": 2,
+  "trackId": "apk_volcano",
+  "reversed": true,
+  "mirrored": false,
+  "parts": [
+    {
+      "id": "apk_volcano-reverse-boost-001",
+      "kind": "boost",
+      "anchor": [
+        -215.4366750031575,
+        4.000003814697266,
+        70.88882284821712
+      ],
+      "yaw": 171.87,
+      "width": 14,
+      "length": 6,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "boostAcceleration": 56
+    },
+    {
+      "id": "apk_volcano-reverse-ramp-001",
+      "kind": "ramp",
+      "anchor": [
+        -215.08312454361473,
+        4.000003814697266,
+        68.41394869534447
+      ],
+      "yaw": 171.86996550256197,
+      "width": 14,
+      "length": 7.5,
+      "rise": 1.938373607914553,
+      "distance": 14,
+      "arc": 1.9497236248340895,
+      "landingOffset": 0.19911820334752384,
+      "landing": [
+        -212.04259059154685,
+        6.1374956259593425,
+        47.13003098063973
+      ]
+    },
+    {
+      "id": "apk_volcano-reverse-boost-002",
+      "kind": "boost",
+      "anchor": [
+        -208.6889024748238,
+        4.000003814697266,
+        35.58499870901984
+      ],
+      "yaw": 165.26,
+      "width": 14,
+      "length": 6,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "boostAcceleration": 56
+    },
+    {
+      "id": "apk_volcano-reverse-ramp-002",
+      "kind": "ramp",
+      "anchor": [
+        -208.05267240569583,
+        4.000003814697266,
+        33.1673115292678
+      ],
+      "yaw": 165.25651250304827,
+      "width": 14,
+      "length": 7.5,
+      "rise": 1.575,
+      "distance": 15.5,
+      "arc": 3.4587511016038235,
+      "landingOffset": -1.575,
+      "landing": [
+        -202.19935576971827,
+        4.000003814697266,
+        10.92458947554901
+      ]
+    },
+    {
+      "id": "apk_volcano-reverse-boost-003",
+      "kind": "boost",
+      "anchor": [
+        -198.7281797428232,
+        4.000003814697266,
+        1.0058407816042756
+      ],
+      "yaw": 166.43,
+      "width": 14,
+      "length": 6,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "boostAcceleration": 56
+    },
+    {
+      "id": "apk_volcano-reverse-ramp-003",
+      "kind": "ramp",
+      "anchor": [
+        -198.14158125815044,
+        4.000003814697266,
+        -1.4243654272964443
+      ],
+      "yaw": 166.42963276279738,
+      "width": 14,
+      "length": 7.5,
+      "rise": 1.9595439161301111,
+      "distance": 15.5,
+      "arc": 2.17574546029202,
+      "landingOffset": 0.30247911992936616,
+      "landing": [
+        -192.744875199161,
+        6.262026850756743,
+        -23.782262549183077
+      ]
+    },
+    {
+      "id": "apk_volcano-reverse-boost-004",
+      "kind": "boost",
+      "anchor": [
+        -187.24362765126008,
+        4.000003814697266,
+        -35.14260593803177
+      ],
+      "yaw": 169.05,
+      "width": 14,
+      "length": 6,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "boostAcceleration": 56
+    },
+    {
+      "id": "apk_volcano-reverse-ramp-004",
+      "kind": "ramp",
+      "anchor": [
+        -186.76857054193988,
+        4.000003814697266,
+        -37.597055111040724
+      ],
+      "yaw": 169.04588266466158,
+      "width": 14,
+      "length": 7.5,
+      "rise": 1.9446829206979133,
+      "distance": 14,
+      "arc": 1.959450864770972,
+      "landingOffset": 0.22992249517216523,
+      "landing": [
+        -182.6830794017862,
+        6.174609230567344,
+        -58.70531799891773
+      ]
+    },
+    {
+      "id": "apk_volcano-reverse-boost-005",
+      "kind": "boost",
+      "anchor": [
+        -181.48000602931523,
+        4.000003814697266,
+        -70.65114588649281
+      ],
+      "yaw": 170.69,
+      "width": 14,
+      "length": 6,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "boostAcceleration": 56
+    },
+    {
+      "id": "apk_volcano-reverse-ramp-005",
+      "kind": "ramp",
+      "anchor": [
+        -181.07557042794392,
+        4.000003814697266,
+        -73.11821537159926
+      ],
+      "yaw": 170.690105490694,
+      "width": 14,
+      "length": 7.5,
+      "rise": 1.575,
+      "distance": 14,
+      "arc": 3.7201794134423616,
+      "landingOffset": -1.575,
+      "landing": [
+        -177.59742425615062,
+        4.000003814697266,
+        -94.33501294351477
+      ]
+    },
+    {
+      "id": "apk_volcano-reverse-item-001",
+      "kind": "item",
+      "anchor": [
+        -171.7609,
+        4.000003814697266,
+        274.4536
+      ],
+      "yaw": 315,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_volcano-reverse-item-002",
+      "kind": "item",
+      "anchor": [
+        -175.1349,
+        4.000003814697266,
+        261.1774
+      ],
+      "yaw": 315,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_volcano-reverse-item-003",
+      "kind": "item",
+      "anchor": [
+        -174.0659,
+        4.000003814697266,
+        265.8885
+      ],
+      "yaw": 315,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_volcano-reverse-item-004",
+      "kind": "item",
+      "anchor": [
+        -173.1315,
+        4.000003814697266,
+        270.034
+      ],
+      "yaw": 315,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_volcano-reverse-item-005",
+      "kind": "item",
+      "anchor": [
+        -176.4961,
+        4.000003814697266,
+        256.7028
+      ],
+      "yaw": 315,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_volcano-reverse-item-006",
+      "kind": "item",
+      "anchor": [
+        -224.1853,
+        4.000003814697266,
+        132.9878
+      ],
+      "yaw": 180,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_volcano-reverse-item-007",
+      "kind": "item",
+      "anchor": [
+        -163.965,
+        4.000003814697266,
+        -198.1207
+      ],
+      "yaw": 90,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_volcano-reverse-item-008",
+      "kind": "item",
+      "anchor": [
+        -97.67858,
+        4.000003814697266,
+        -184.9713
+      ],
+      "yaw": 90,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_volcano-reverse-item-009",
+      "kind": "item",
+      "anchor": [
+        -92.78957,
+        4.000003892149779,
+        -184.9713
+      ],
+      "yaw": 42.98,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_volcano-reverse-item-010",
+      "kind": "item",
+      "anchor": [
+        -88.02591,
+        4.000003976179803,
+        -184.9713
+      ],
+      "yaw": 42.98,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_volcano-reverse-item-011",
+      "kind": "item",
+      "anchor": [
+        -83.38762,
+        4.000004057998325,
+        -184.9713
+      ],
+      "yaw": 42.98,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_volcano-reverse-item-012",
+      "kind": "item",
+      "anchor": [
+        -78.54292,
+        4.00000414272949,
+        -185.011
+      ],
+      "yaw": 42.98,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_volcano-reverse-item-013",
+      "kind": "item",
+      "anchor": [
+        45.41982,
+        4.000003814697266,
+        -143.3392
+      ],
+      "yaw": 228.09,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_volcano-reverse-item-014",
+      "kind": "item",
+      "anchor": [
+        155.9213,
+        4.000003814697266,
+        -245.7436
+      ],
+      "yaw": 90,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_volcano-reverse-item-015",
+      "kind": "item",
+      "anchor": [
+        155.7345,
+        4.000003814697266,
+        -241.1222
+      ],
+      "yaw": 90,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_volcano-reverse-item-016",
+      "kind": "item",
+      "anchor": [
+        157.01466017177984,
+        4.000003814697266,
+        -252.83093982822018
+      ],
+      "yaw": 90,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_volcano-reverse-item-017",
+      "kind": "item",
+      "anchor": [
+        155.6143,
+        4.000003814697266,
+        -236.9633
+      ],
+      "yaw": 90,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_volcano-reverse-item-018",
+      "kind": "item",
+      "anchor": [
+        155.954,
+        4.000003814697266,
+        -249.9032
+      ],
+      "yaw": 90,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_volcano-reverse-item-019",
+      "kind": "item",
+      "anchor": [
+        219.1307,
+        4.000003814697266,
+        266.7214
+      ],
+      "yaw": 307.87,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_volcano-reverse-item-020",
+      "kind": "item",
+      "anchor": [
+        227.0304,
+        4.000003814697266,
+        280.0823
+      ],
+      "yaw": 307.87,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_volcano-reverse-item-021",
+      "kind": "item",
+      "anchor": [
+        229.0492,
+        4.000003814697266,
+        284.6369
+      ],
+      "yaw": 307.87,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_volcano-reverse-item-022",
+      "kind": "item",
+      "anchor": [
+        224.8293,
+        4.000003814697266,
+        275.6357
+      ],
+      "yaw": 307.87,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_volcano-reverse-item-023",
+      "kind": "item",
+      "anchor": [
+        63.07154,
+        4.000003814697266,
+        66.22095
+      ],
+      "yaw": 296.56,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_volcano-reverse-item-024",
+      "kind": "item",
+      "anchor": [
+        222.1193,
+        4.000003814697266,
+        271.2742
+      ],
+      "yaw": 307.87,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_volcano-reverse-item-025",
+      "kind": "item",
+      "anchor": [
+        22.32956,
+        4.000003814697266,
+        81.49936
+      ],
+      "yaw": 225,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_volcano-reverse-item-026",
+      "kind": "item",
+      "anchor": [
+        -20.95877,
+        4.000003814697266,
+        70.04056
+      ],
+      "yaw": 282.26,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_volcano-reverse-item-027",
+      "kind": "item",
+      "anchor": [
+        -188.2681,
+        4.000003814697266,
+        -44.61624
+      ],
+      "yaw": 169.05,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_volcano-reverse-item-028",
+      "kind": "item",
+      "anchor": [
+        -198.0804,
+        4.000003814697266,
+        -8.68513
+      ],
+      "yaw": 166.43,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_volcano-reverse-item-029",
+      "kind": "item",
+      "anchor": [
+        -207.0603,
+        4.000003814697266,
+        26.52547
+      ],
+      "yaw": 165.26,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_volcano-reverse-item-030",
+      "kind": "item",
+      "anchor": [
+        -217.7453,
+        4.000003814697266,
+        61.271
+      ],
+      "yaw": 171.87,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "apk_volcano-reverse-item-031",
+      "kind": "item",
+      "anchor": [
+        -179.8531,
+        4.000003814697266,
+        -79.67747
+      ],
+      "yaw": 170.69,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    }
+  ]
+}

@@ -46,6 +46,12 @@ def main():
         assert all(key in keys for key in seed[3:]), keys
         release = page.evaluate("fetch('./release-info.json').then(r=>r.json())")
         assert len(release["build"]) == 12 and len(release["layouts"]["port"]["reverse"]) == 10
+        lb_preview = page.evaluate("""async () => {
+          const r = await fetch('./api/leaderboard?track=port&dir=forward&mirror=0&laps=3&period=all');
+          return { status: r.status, ct: r.headers.get('content-type') || '', body: await r.json() };
+        }""")
+        assert lb_preview["status"] == 200 and "application/json" in lb_preview["ct"], lb_preview
+        assert lb_preview["body"]["configured"] is False and lb_preview["body"]["status"] == "unconfigured", lb_preview
         # Old stable URLs can still be cached when a new page starts under an older worker.
         # Seed those URLs in an active cache to ensure the runtime resolves versioned data instead.
         cache_upgrade = page.evaluate(r"""async build => {
@@ -588,6 +594,52 @@ def main():
           return { beforeGoClear, clearedByBufferedGo, clearedBySnapshot };
         }""")
         assert early_go_check == {"beforeGoClear": True, "clearedByBufferedGo": True, "clearedBySnapshot": True}, early_go_check
+
+        # Verify local Vite dev /api/leaderboard returns real application/json (in-memory test store)
+        lb_dev = host.evaluate(r"""async () => {
+          const getEmpty = await fetch('./api/leaderboard?track=port&dir=forward&mirror=0&laps=3&period=all');
+          const emptyCt = getEmpty.headers.get('content-type') || '';
+          const emptyJson = await getEmpty.json();
+          const postRes = await fetch('./api/leaderboard', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Client-Id': 'startup_test_client' },
+            body: JSON.stringify({
+              trackId: 'port',
+              reversed: false,
+              mirrored: false,
+              laps: 3,
+              time: 49.5,
+              playerName: 'StartupTester',
+              charKey: 'molele',
+              carKey: 'molelecar01',
+              clientSubmissionId: 'startup_test_run_1',
+            }),
+          });
+          const postJson = await postRes.json();
+          const getAll = await fetch('./api/leaderboard?track=port&dir=forward&mirror=0&laps=3&period=all');
+          const allJson = await getAll.json();
+          const missingGhost = await fetch('./api/leaderboard?ghostId=nonexistent_ghost_id').then(r => r.json());
+          return { emptyCt, emptyJson, postStatus: postRes.status, postJson, allJson, missingGhost };
+        }""")
+        assert "application/json" in lb_dev["emptyCt"] and lb_dev["emptyJson"]["configured"] is True, lb_dev
+        assert lb_dev["postStatus"] == 200 and lb_dev["postJson"]["ok"] is True, lb_dev
+        assert lb_dev["postJson"]["entry"]["verification"] == "client_reported", lb_dev
+        assert len(lb_dev["allJson"]["entries"]) >= 1 and lb_dev["allJson"]["entries"][0]["playerName"] == "StartupTester", lb_dev
+        assert lb_dev["missingGhost"]["status"] == "not_found", lb_dev
+
+        # Verify multiplayer track version mismatch triggers explicit prompt and returns to lobby
+        mismatch_notice = host.evaluate("""async () => {
+          const ui = window.kartUi;
+          ui.openLobby();
+          ui.engine.loader.getRaceTrackVersion = async () => 'port:0:0:different99';
+          const ok = await ui.checkOnlineTrackVersion({
+            trackId: 'port', mode: 'prop', laps: 1, aiDifficulty: 'normal',
+            reverseTrack: false, mirrorTrack: false, crazyItems: false,
+            trackVersion: 'port:0:0:hostdigest', slots: [],
+          });
+          return { ok, notice: document.getElementById('lobby-notice')?.textContent?.trim() || '' };
+        }""")
+        assert mismatch_notice["ok"] is False and "赛道版本校验失败" in mismatch_notice["notice"], mismatch_notice
 
         browser.close()
     print("Startup: release shell, recognized cache migration, offline reload, direct editor/library, prop, timing and two WebRTC clients.")

@@ -2383,6 +2383,10 @@
       "waypoint": "waypoint_cavern",
       "custom": true,
       "assetRevision": "evo3",
+      "placementLayouts": {
+        "forward": "cavern-forward-layout.json",
+        "reverse": "cavern-reverse-layout.json"
+      },
       "medalTimes": {
         "gold": 121,
         "silver": 148,
@@ -2405,6 +2409,10 @@
       "waypoint": "waypoint_abyss",
       "custom": true,
       "assetRevision": "evo3",
+      "placementLayouts": {
+        "forward": "abyss-forward-layout.json",
+        "reverse": "abyss-reverse-layout.json"
+      },
       "medalTimes": {
         "gold": 175,
         "silver": 216,
@@ -2426,6 +2434,10 @@
       "waypoint": "waypoint_bay",
       "custom": true,
       "assetRevision": "kdcw2-v1",
+      "placementLayouts": {
+        "forward": "apk_port-forward-layout.json",
+        "reverse": "apk_port-reverse-layout.json"
+      },
       "medalTimes": {
         "gold": 67,
         "silver": 85,
@@ -2447,6 +2459,10 @@
       "waypoint": "waypoint_volcano",
       "custom": true,
       "assetRevision": "kdcw2-v1",
+      "placementLayouts": {
+        "forward": "apk_volcano-forward-layout.json",
+        "reverse": "apk_volcano-reverse-layout.json"
+      },
       "medalTimes": {
         "gold": 103,
         "silver": 126,
@@ -2468,6 +2484,10 @@
       "waypoint": "waypoint_ice",
       "custom": true,
       "assetRevision": "kdcw2-v1",
+      "placementLayouts": {
+        "forward": "apk_ice-forward-layout.json",
+        "reverse": "apk_ice-reverse-layout.json"
+      },
       "medalTimes": {
         "gold": 94,
         "silver": 117,
@@ -2489,6 +2509,10 @@
       "waypoint": "waypoint_manor",
       "custom": true,
       "assetRevision": "kdcw2-v1",
+      "placementLayouts": {
+        "forward": "apk_manor-forward-layout.json",
+        "reverse": "apk_manor-reverse-layout.json"
+      },
       "medalTimes": {
         "gold": 112,
         "silver": 139,

@@ -141,7 +141,7 @@ export function stripLegacyTrackParts(meta: TrackMeta, visual: THREE.Group, coll
   meta.bouncePads = [];
   meta.propBoxes = [];
   meta.propBoxHeightOffsets = [];
-  meta.stunNpcs = [];
+  meta.stunNpcs = (meta.stunNpcs ?? []).filter(npc => npc.kind === 'barrier');
   meta.placedSolids = [];
 
   visual.traverse(obj => {

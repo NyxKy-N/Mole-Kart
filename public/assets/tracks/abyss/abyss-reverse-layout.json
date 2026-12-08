@@ -1,0 +1,2203 @@
+{
+  "version": 2,
+  "trackId": "abyss",
+  "reversed": true,
+  "mirrored": false,
+  "parts": [
+    {
+      "id": "abyss-reverse-boost-001",
+      "kind": "boost",
+      "anchor": [
+        89.6,
+        48.99999973975274,
+        -240.8
+      ],
+      "yaw": 268.71,
+      "width": 6,
+      "length": 8.22,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0
+    },
+    {
+      "id": "abyss-reverse-boost-002",
+      "kind": "boost",
+      "anchor": [
+        -28,
+        44.999999967261715,
+        37.52
+      ],
+      "yaw": 300.97,
+      "width": 8.71,
+      "length": 9.62,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0
+    },
+    {
+      "id": "abyss-reverse-boost-003",
+      "kind": "boost",
+      "anchor": [
+        -54.88,
+        -95.23999789513735,
+        299.6
+      ],
+      "yaw": 247.49,
+      "width": 7.57,
+      "length": 9.36,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0
+    },
+    {
+      "id": "abyss-reverse-boost-004",
+      "kind": "boost",
+      "anchor": [
+        -145.6,
+        -65.00000004768062,
+        58.24
+      ],
+      "yaw": 355.02,
+      "width": 8.55,
+      "length": 5.94,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0
+    },
+    {
+      "id": "abyss-reverse-boost-005",
+      "kind": "boost",
+      "anchor": [
+        -445.2,
+        63.99999999770151,
+        1.12
+      ],
+      "yaw": 358.35,
+      "width": 8.35,
+      "length": 5.59,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0
+    },
+    {
+      "id": "abyss-reverse-boost-006",
+      "kind": "boost",
+      "anchor": [
+        33.07412,
+        -95,
+        271.6
+      ],
+      "yaw": 270,
+      "width": 6,
+      "length": 8.28,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0
+    },
+    {
+      "id": "abyss-reverse-ramp-001",
+      "kind": "ramp",
+      "anchor": [
+        -222.07,
+        15.0002868265588,
+        86.24
+      ],
+      "yaw": 90,
+      "width": 10,
+      "length": 7.5,
+      "rise": 1.6136516937478151,
+      "distance": 23,
+      "arc": 3.4067742382018844,
+      "landingOffset": -1.3862887893489027,
+      "landing": [
+        -191.57,
+        15.227649730957712,
+        86.24
+      ]
+    },
+    {
+      "id": "abyss-reverse-ramp-002",
+      "kind": "ramp",
+      "anchor": [
+        28.87,
+        -94.99969248436744,
+        271.6
+      ],
+      "yaw": 270,
+      "width": 10,
+      "length": 7.5,
+      "rise": 1.6180853393104662,
+      "distance": 24.5,
+      "arc": 3.596691981716605,
+      "landingOffset": -1.3646421668959596,
+      "landing": [
+        -3.129999999999999,
+        -94.74624931195294,
+        271.6
+      ]
+    },
+    {
+      "id": "abyss-reverse-item-001",
+      "kind": "item",
+      "anchor": [
+        -209.557,
+        66.05191058193877,
+        -233.966
+      ],
+      "yaw": 270.06,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-002",
+      "kind": "item",
+      "anchor": [
+        -209.561,
+        66.05191037436119,
+        -238.366
+      ],
+      "yaw": 270.05,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-003",
+      "kind": "item",
+      "anchor": [
+        -209.566,
+        66.05191057468063,
+        -243.206
+      ],
+      "yaw": 270.06,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-004",
+      "kind": "item",
+      "anchor": [
+        -209.57,
+        66.05191036328688,
+        -247.606
+      ],
+      "yaw": 270.05,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-005",
+      "kind": "item",
+      "anchor": [
+        -40.319,
+        64.99996977801314,
+        -234.352
+      ],
+      "yaw": 270.04,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-006",
+      "kind": "item",
+      "anchor": [
+        -40.32,
+        65.00001201515977,
+        -238.512
+      ],
+      "yaw": 270,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-007",
+      "kind": "item",
+      "anchor": [
+        -40.32,
+        64.99998697291831,
+        -243.088
+      ],
+      "yaw": 270.04,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-008",
+      "kind": "item",
+      "anchor": [
+        -40.321,
+        65.00002782481907,
+        -247.248
+      ],
+      "yaw": 270.04,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-009",
+      "kind": "item",
+      "anchor": [
+        128.297,
+        41.654372191190575,
+        -234.131
+      ],
+      "yaw": 268.41,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-010",
+      "kind": "item",
+      "anchor": [
+        128.398,
+        41.65431585623547,
+        -237.844
+      ],
+      "yaw": 268.41,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-011",
+      "kind": "item",
+      "anchor": [
+        128.509,
+        41.65427891842821,
+        -241.929
+      ],
+      "yaw": 268.41,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-012",
+      "kind": "item",
+      "anchor": [
+        128.609,
+        41.65443887210544,
+        -245.643
+      ],
+      "yaw": 268.41,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-013",
+      "kind": "item",
+      "anchor": [
+        295.838,
+        16.12931014931197,
+        -219.443
+      ],
+      "yaw": 254.99,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-014",
+      "kind": "item",
+      "anchor": [
+        296.657,
+        16.129255192183308,
+        -222.651
+      ],
+      "yaw": 254.99,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-015",
+      "kind": "item",
+      "anchor": [
+        297.557,
+        16.12926085158695,
+        -226.18
+      ],
+      "yaw": 254.99,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-016",
+      "kind": "item",
+      "anchor": [
+        298.375,
+        16.129275662545805,
+        -229.388
+      ],
+      "yaw": 254.99,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-017",
+      "kind": "item",
+      "anchor": [
+        291.742,
+        17.72943252972393,
+        -160.933
+      ],
+      "yaw": 66.53,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-018",
+      "kind": "item",
+      "anchor": [
+        290.313,
+        17.72941127008313,
+        -157.849
+      ],
+      "yaw": 66.53,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-019",
+      "kind": "item",
+      "anchor": [
+        288.74,
+        17.729420522469304,
+        -154.456
+      ],
+      "yaw": 66.53,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-020",
+      "kind": "item",
+      "anchor": [
+        287.31,
+        17.72941978815976,
+        -151.371
+      ],
+      "yaw": 66.53,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-021",
+      "kind": "item",
+      "anchor": [
+        142.379,
+        15.58620620607962,
+        -118.766
+      ],
+      "yaw": 144.26,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-022",
+      "kind": "item",
+      "anchor": [
+        144.887,
+        15.586218936433362,
+        -117.061
+      ],
+      "yaw": 144.26,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-023",
+      "kind": "item",
+      "anchor": [
+        147.645,
+        15.586230196936926,
+        -115.186
+      ],
+      "yaw": 144.26,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-024",
+      "kind": "item",
+      "anchor": [
+        150.152,
+        15.586219746237957,
+        -113.481
+      ],
+      "yaw": 144.26,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-025",
+      "kind": "item",
+      "anchor": [
+        12.031,
+        20.697223996829507,
+        -83.356
+      ],
+      "yaw": 128.78,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-026",
+      "kind": "item",
+      "anchor": [
+        14.011,
+        20.349122037552554,
+        -80.909
+      ],
+      "yaw": 128.78,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-027",
+      "kind": "item",
+      "anchor": [
+        16.19,
+        19.966115087028317,
+        -78.217
+      ],
+      "yaw": 128.78,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-028",
+      "kind": "item",
+      "anchor": [
+        18.17,
+        19.61792633495378,
+        -75.769
+      ],
+      "yaw": 128.78,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-029",
+      "kind": "item",
+      "anchor": [
+        -132.623,
+        27.16670042054667,
+        -60.402
+      ],
+      "yaw": 145.35,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-030",
+      "kind": "item",
+      "anchor": [
+        -129.771,
+        27.166721964157773,
+        -58.294
+      ],
+      "yaw": 145.35,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-031",
+      "kind": "item",
+      "anchor": [
+        -126.634,
+        27.166768971822606,
+        -55.975
+      ],
+      "yaw": 145.35,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-032",
+      "kind": "item",
+      "anchor": [
+        -123.781,
+        27.16664162247952,
+        -53.868
+      ],
+      "yaw": 145.35,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-033",
+      "kind": "item",
+      "anchor": [
+        -52.787,
+        43.900568256046704,
+        54.528
+      ],
+      "yaw": 288.61,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-034",
+      "kind": "item",
+      "anchor": [
+        -53.764,
+        43.90055657463915,
+        51.417
+      ],
+      "yaw": 288.61,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-035",
+      "kind": "item",
+      "anchor": [
+        -54.838,
+        43.90059054131293,
+        47.994
+      ],
+      "yaw": 286.2,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-036",
+      "kind": "item",
+      "anchor": [
+        -55.815,
+        43.90059424522514,
+        44.882
+      ],
+      "yaw": 286.2,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-037",
+      "kind": "item",
+      "anchor": [
+        52.341,
+        42.80177744171345,
+        -78.939
+      ],
+      "yaw": 345.37,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-038",
+      "kind": "item",
+      "anchor": [
+        49.064,
+        42.80177711988279,
+        -79.852
+      ],
+      "yaw": 345.37,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-039",
+      "kind": "item",
+      "anchor": [
+        45.459,
+        42.8017846260765,
+        -80.856
+      ],
+      "yaw": 343.3,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-040",
+      "kind": "item",
+      "anchor": [
+        42.182,
+        42.80178419088636,
+        -81.769
+      ],
+      "yaw": 343.3,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-041",
+      "kind": "item",
+      "anchor": [
+        104.55,
+        32.347726491316756,
+        -67.161
+      ],
+      "yaw": 168.13,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-042",
+      "kind": "item",
+      "anchor": [
+        107.737,
+        32.347718256135835,
+        -66.455
+      ],
+      "yaw": 168.13,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-043",
+      "kind": "item",
+      "anchor": [
+        111.243,
+        32.34775614227691,
+        -65.679
+      ],
+      "yaw": 166.93,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-044",
+      "kind": "item",
+      "anchor": [
+        114.43,
+        32.34774845196604,
+        -64.973
+      ],
+      "yaw": 166.93,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-045",
+      "kind": "item",
+      "anchor": [
+        9.281,
+        20.000004407506577,
+        61.665
+      ],
+      "yaw": 110.7,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-046",
+      "kind": "item",
+      "anchor": [
+        10.519,
+        19.99999111372154,
+        64.875
+      ],
+      "yaw": 110.7,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-047",
+      "kind": "item",
+      "anchor": [
+        11.881,
+        20.000008578913793,
+        68.405
+      ],
+      "yaw": 111.09,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-048",
+      "kind": "item",
+      "anchor": [
+        13.119,
+        19.999995472087107,
+        71.615
+      ],
+      "yaw": 111.09,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-049",
+      "kind": "item",
+      "anchor": [
+        -356.625,
+        -33.46491578143621,
+        203.897
+      ],
+      "yaw": 210.05,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-050",
+      "kind": "item",
+      "anchor": [
+        -353.603,
+        -33.465438694308965,
+        202.274
+      ],
+      "yaw": 210.05,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-051",
+      "kind": "item",
+      "anchor": [
+        -350.28,
+        -33.46535469368472,
+        200.488
+      ],
+      "yaw": 210.05,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-052",
+      "kind": "item",
+      "anchor": [
+        -347.258,
+        -33.46536991756682,
+        198.864
+      ],
+      "yaw": 210.05,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-053",
+      "kind": "item",
+      "anchor": [
+        -208.691,
+        -70.86026876057504,
+        283.404
+      ],
+      "yaw": 256.56,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-054",
+      "kind": "item",
+      "anchor": [
+        -207.822,
+        -70.86023909764812,
+        279.87
+      ],
+      "yaw": 256.56,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-055",
+      "kind": "item",
+      "anchor": [
+        -206.866,
+        -70.86028493695402,
+        275.984
+      ],
+      "yaw": 256.56,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-056",
+      "kind": "item",
+      "anchor": [
+        -205.997,
+        -70.86025613715837,
+        272.45
+      ],
+      "yaw": 256.56,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-057",
+      "kind": "item",
+      "anchor": [
+        -52.491,
+        -95.29362270604794,
+        303.73
+      ],
+      "yaw": 255,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-058",
+      "kind": "item",
+      "anchor": [
+        -51.591,
+        -95.29361666923724,
+        300.647
+      ],
+      "yaw": 252.34,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-059",
+      "kind": "item",
+      "anchor": [
+        -50.691,
+        -95.29361055580388,
+        297.564
+      ],
+      "yaw": 252.34,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-060",
+      "kind": "item",
+      "anchor": [
+        120.121,
+        -96.46859733616115,
+        305.071
+      ],
+      "yaw": 282.73,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-061",
+      "kind": "item",
+      "anchor": [
+        119.478,
+        -96.46859832377777,
+        301.972
+      ],
+      "yaw": 280.82,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-062",
+      "kind": "item",
+      "anchor": [
+        118.835,
+        -96.4685993172286,
+        298.873
+      ],
+      "yaw": 282.73,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-063",
+      "kind": "item",
+      "anchor": [
+        255.029,
+        -97.34135766439118,
+        215.437
+      ],
+      "yaw": 8.1,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-064",
+      "kind": "item",
+      "anchor": [
+        252.044,
+        -97.34136659682352,
+        215.742
+      ],
+      "yaw": 8.1,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-065",
+      "kind": "item",
+      "anchor": [
+        248.761,
+        -97.34136614888281,
+        216.078
+      ],
+      "yaw": 3.55,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-066",
+      "kind": "item",
+      "anchor": [
+        245.777,
+        -97.34135390752024,
+        216.384
+      ],
+      "yaw": 3.55,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-067",
+      "kind": "item",
+      "anchor": [
+        113.999,
+        -97.99999040840393,
+        236.597
+      ],
+      "yaw": 89.4,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-068",
+      "kind": "item",
+      "anchor": [
+        113.793,
+        -97.99998850265499,
+        239.67
+      ],
+      "yaw": 89.4,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-069",
+      "kind": "item",
+      "anchor": [
+        113.567,
+        -98.00000946690704,
+        243.05
+      ],
+      "yaw": 83.43,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-070",
+      "kind": "item",
+      "anchor": [
+        113.361,
+        -98.00000789362122,
+        246.123
+      ],
+      "yaw": 83.43,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-071",
+      "kind": "item",
+      "anchor": [
+        -22.485,
+        -86.58820847550044,
+        150.31
+      ],
+      "yaw": 102.08,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-072",
+      "kind": "item",
+      "anchor": [
+        -21.784,
+        -86.5881129681502,
+        153.673
+      ],
+      "yaw": 102.08,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-073",
+      "kind": "item",
+      "anchor": [
+        -21.012,
+        -86.5880941170752,
+        157.373
+      ],
+      "yaw": 101.31,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-074",
+      "kind": "item",
+      "anchor": [
+        -20.31,
+        -86.5881111045231,
+        160.736
+      ],
+      "yaw": 101.31,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-075",
+      "kind": "item",
+      "anchor": [
+        -140.891,
+        -68.40967463777869,
+        85.691
+      ],
+      "yaw": 2.84,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-076",
+      "kind": "item",
+      "anchor": [
+        -144.528,
+        -68.40964474874959,
+        85.824
+      ],
+      "yaw": 2.84,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-077",
+      "kind": "item",
+      "anchor": [
+        -148.53,
+        -68.40969221407818,
+        85.971
+      ],
+      "yaw": 1.4,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-078",
+      "kind": "item",
+      "anchor": [
+        -152.167,
+        -68.40966249145374,
+        86.104
+      ],
+      "yaw": 1.4,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-079",
+      "kind": "item",
+      "anchor": [
+        -59.108,
+        -43.3656540174027,
+        -37.169
+      ],
+      "yaw": 284.59,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-080",
+      "kind": "item",
+      "anchor": [
+        -59.918,
+        -43.36558140176918,
+        -40.508
+      ],
+      "yaw": 284.59,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-081",
+      "kind": "item",
+      "anchor": [
+        -60.81,
+        -43.3656566228108,
+        -44.181
+      ],
+      "yaw": 282.73,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-082",
+      "kind": "item",
+      "anchor": [
+        -61.62,
+        -43.36558402075423,
+        -47.52
+      ],
+      "yaw": 282.73,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-083",
+      "kind": "item",
+      "anchor": [
+        54.004,
+        -13.678852986795064,
+        37.314
+      ],
+      "yaw": 178.26,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-084",
+      "kind": "item",
+      "anchor": [
+        57.395,
+        -13.67886965699925,
+        37.482
+      ],
+      "yaw": 178.26,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-085",
+      "kind": "item",
+      "anchor": [
+        61.125,
+        -13.678851758805044,
+        37.667
+      ],
+      "yaw": 176.08,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-086",
+      "kind": "item",
+      "anchor": [
+        64.517,
+        -13.678877192871676,
+        37.835
+      ],
+      "yaw": 176.08,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-087",
+      "kind": "item",
+      "anchor": [
+        -54.554,
+        38.999909103352486,
+        99.22
+      ],
+      "yaw": 68.89,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-088",
+      "kind": "item",
+      "anchor": [
+        -55.848,
+        38.99992824089913,
+        102.407
+      ],
+      "yaw": 68.89,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-089",
+      "kind": "item",
+      "anchor": [
+        -57.272,
+        39.0000834075499,
+        105.913
+      ],
+      "yaw": 67.07,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-090",
+      "kind": "item",
+      "anchor": [
+        -58.566,
+        39.000105576786154,
+        109.1
+      ],
+      "yaw": 67.07,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-091",
+      "kind": "item",
+      "anchor": [
+        -59.358,
+        68.29488900421251,
+        -2.183
+      ],
+      "yaw": 274.86,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-092",
+      "kind": "item",
+      "anchor": [
+        -59.537,
+        68.29487457724491,
+        -5.671
+      ],
+      "yaw": 274.86,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-093",
+      "kind": "item",
+      "anchor": [
+        -59.734,
+        68.29485718038141,
+        -9.509
+      ],
+      "yaw": 271.12,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-094",
+      "kind": "item",
+      "anchor": [
+        -59.912,
+        68.2949246235336,
+        -12.998
+      ],
+      "yaw": 271.12,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-095",
+      "kind": "item",
+      "anchor": [
+        10.573,
+        69.76803991410466,
+        109.459
+      ],
+      "yaw": 145.93,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-096",
+      "kind": "item",
+      "anchor": [
+        13.651,
+        69.7680509885333,
+        111.688
+      ],
+      "yaw": 145.93,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-097",
+      "kind": "item",
+      "anchor": [
+        17.035,
+        69.76804307400049,
+        114.141
+      ],
+      "yaw": 142.32,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-098",
+      "kind": "item",
+      "anchor": [
+        20.112,
+        69.76804090771397,
+        116.371
+      ],
+      "yaw": 142.32,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-099",
+      "kind": "item",
+      "anchor": [
+        -142.979,
+        67.72723486317291,
+        152.687
+      ],
+      "yaw": 91.35,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-100",
+      "kind": "item",
+      "anchor": [
+        -142.876,
+        67.72723860847562,
+        156.736
+      ],
+      "yaw": 91.35,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-101",
+      "kind": "item",
+      "anchor": [
+        -142.763,
+        67.72723736156556,
+        161.19
+      ],
+      "yaw": 91.35,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-102",
+      "kind": "item",
+      "anchor": [
+        -142.66,
+        67.72724110686826,
+        165.239
+      ],
+      "yaw": 91.35,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-103",
+      "kind": "item",
+      "anchor": [
+        -311.114,
+        65.13508227769081,
+        136.754
+      ],
+      "yaw": 79.37,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-104",
+      "kind": "item",
+      "anchor": [
+        -311.868,
+        65.13508487914028,
+        140.85
+      ],
+      "yaw": 79.75,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-105",
+      "kind": "item",
+      "anchor": [
+        -312.698,
+        65.13507840257793,
+        145.355
+      ],
+      "yaw": 79.37,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-106",
+      "kind": "item",
+      "anchor": [
+        -313.452,
+        65.13508342465819,
+        149.452
+      ],
+      "yaw": 79.37,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-107",
+      "kind": "item",
+      "anchor": [
+        -432.334,
+        63.713840585792525,
+        44.752
+      ],
+      "yaw": 16.02,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-108",
+      "kind": "item",
+      "anchor": [
+        -436.305,
+        63.71384048843326,
+        45.942
+      ],
+      "yaw": 17.34,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-109",
+      "kind": "item",
+      "anchor": [
+        -440.674,
+        63.71384049039443,
+        47.251
+      ],
+      "yaw": 16.02,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-110",
+      "kind": "item",
+      "anchor": [
+        -444.646,
+        63.71384049108893,
+        48.441
+      ],
+      "yaw": 16.02,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-111",
+      "kind": "item",
+      "anchor": [
+        -387.715,
+        66.08502886036285,
+        -111.312
+      ],
+      "yaw": 343.39,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-112",
+      "kind": "item",
+      "anchor": [
+        -391.487,
+        66.08502795851386,
+        -112.473
+      ],
+      "yaw": 343.39,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-113",
+      "kind": "item",
+      "anchor": [
+        -395.637,
+        66.08502839667732,
+        -113.75
+      ],
+      "yaw": 343.39,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-114",
+      "kind": "item",
+      "anchor": [
+        -399.409,
+        66.0850317784708,
+        -114.91
+      ],
+      "yaw": 343.39,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-115",
+      "kind": "item",
+      "anchor": [
+        -332.631,
+        66,
+        -238.407
+      ],
+      "yaw": 266.46,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-116",
+      "kind": "item",
+      "anchor": [
+        -332.33,
+        66,
+        -242.532
+      ],
+      "yaw": 266.46,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-117",
+      "kind": "item",
+      "anchor": [
+        -331.999,
+        66,
+        -247.07
+      ],
+      "yaw": 265.3,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-118",
+      "kind": "item",
+      "anchor": [
+        -331.698,
+        66,
+        -251.195
+      ],
+      "yaw": 265.3,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-119",
+      "kind": "item",
+      "anchor": [
+        75.078,
+        -95,
+        274.724
+      ],
+      "yaw": 269.52,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-120",
+      "kind": "item",
+      "anchor": [
+        75.111,
+        -95,
+        271.629
+      ],
+      "yaw": 269.31,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "abyss-reverse-item-121",
+      "kind": "item",
+      "anchor": [
+        75.143,
+        -95,
+        268.534
+      ],
+      "yaw": 269.52,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    }
+  ]
+}

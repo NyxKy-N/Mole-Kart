@@ -2,7 +2,6 @@ import { normalizeAccessories, normalizeLivery, raceCapacity, type CarAccessorie
 import type Peer from 'peerjs';
 import type { DataConnection, PeerOptions } from 'peerjs';
 import {
-  PROP_ORDER,
   type AiDifficulty,
   type IceConnectionStatus,
   type LobbyPlayer,
@@ -13,12 +12,30 @@ import {
   type NetKartState,
   type NetMessage,
   type NetRacePreparePayload,
-  type PropType,
   type RaceMode,
   type RacerResult,
 } from '../types';
+import {
+  clearReconnectToken,
+  generateRoomCode,
+  getOrCreateReconnectToken,
+  isFiniteKartState,
+  isPlainObject,
+  normalizeRoomCode,
+  packCompactKartTuple,
+  parseIceServersFromEnv,
+  unpackCompactKartTuple,
+} from './MultiplayerCodec';
+import { inspectPeerConnectionStats } from './MultiplayerDiagnostics';
 
-const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export {
+  generateRoomCode,
+  normalizeRoomCode,
+  packCompactKartTuple,
+  parseIceServersFromEnv,
+  unpackCompactKartTuple,
+};
+
 const PEER_PREFIX = 'molekart-v1-';
 const SPECTATOR_SLOTS = 6;
 const HEARTBEAT_INTERVAL_MS = 1500;
@@ -27,151 +44,6 @@ const STATE_SEND_INTERVAL_MS = 50; // 20 Hz
 const REJOIN_GRACE_MS = 25_000;
 const EMOTE_TTL_MS = 3200;
 const CLIENT_RECONNECT_DELAYS_MS = [1200, 3500, 5000];
-
-const DEFAULT_ICE_SERVERS: RTCIceServer[] = [
-  { urls: 'stun:stun.l.google.com:19302' },
-  { urls: 'stun:stun1.l.google.com:19302' },
-  { urls: 'stun:stun.cloudflare.com:3478' },
-];
-
-export function parseIceServersFromEnv(): RTCIceServer[] {
-  const raw = import.meta.env.VITE_ICE_SERVERS;
-  if (typeof raw === 'string' && raw.trim().length > 0) {
-    try {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed as RTCIceServer[];
-      }
-    } catch {
-      console.warn('[Multiplayer] Failed to parse VITE_ICE_SERVERS JSON, falling back to default STUN.');
-    }
-  }
-  return DEFAULT_ICE_SERVERS;
-}
-
-export function normalizeRoomCode(raw: string): string {
-  return raw
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, '')
-    .slice(0, 6);
-}
-
-export function generateRoomCode(): string {
-  const bytes = new Uint8Array(6);
-  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
-    crypto.getRandomValues(bytes);
-  } else {
-    for (let i = 0; i < 6; i++) bytes[i] = Math.floor(Math.random() * 256);
-  }
-  let code = '';
-  for (let i = 0; i < 6; i++) {
-    code += ROOM_ALPHABET[bytes[i] % ROOM_ALPHABET.length];
-  }
-  return code;
-}
-
-function r2(n: number): number {
-  return Math.round(n * 100) / 100;
-}
-
-function r3(n: number): number {
-  return Math.round(n * 1000) / 1000;
-}
-
-export function packCompactKartTuple(s: NetKartState): NetCompactKartTuple {
-  let flags = 0;
-  if (s.grounded) flags |= 1;
-  if (s.finished) flags |= 2;
-  if (s.wrongWay) flags |= 4;
-  if (s.slipstreamActive) flags |= 8;
-  if (s.airTrickActive) flags |= 16;
-
-  const propIdx = PROP_ORDER.indexOf(s.heldProp);
-  const heldPropIdx = propIdx >= 0 ? propIdx : 0;
-
-  return [
-    s.id,
-    r2(s.x),
-    r2(s.y),
-    r2(s.z),
-    r3(s.yaw),
-    r2(s.vx),
-    r2(s.vy),
-    r2(s.vz),
-    r2(s.forwardSpeed),
-    r2(s.steerVisual),
-    s.driftDir,
-    s.driftLevel,
-    r2(s.hopOffset),
-    flags,
-    r2(s.boostTimer),
-    r2(s.spinoutTimer),
-    r2(s.launchTimer),
-    r2(s.invincibleTimer),
-    r2(s.scaleBigTimer),
-    r2(s.scaleSmallTimer),
-    r2(s.scaleFlatTimer),
-    r2(s.thunderCloudTimer),
-    r2(s.inkedTimer),
-    r2(s.autopilotTimer),
-    heldPropIdx,
-    s.heldCount,
-    r2(s.rouletteTimer),
-    s.lap,
-    r2(s.trackS),
-    r2(s.totalProgress),
-    s.rank,
-    r2(s.finishTime),
-    s.draggingKind ?? 0,
-  ];
-}
-
-export function unpackCompactKartTuple(t: NetCompactKartTuple): NetKartState {
-  const flags = t[13] | 0;
-  const heldProp: PropType = PROP_ORDER[t[24]] ?? 'NONE';
-  const dragRaw = t[32] ?? 0;
-  const draggingKind: 0 | 1 | 2 = dragRaw === 1 ? 1 : dragRaw === 2 ? 2 : 0;
-
-  return {
-    id: t[0],
-    x: t[1],
-    y: t[2],
-    z: t[3],
-    yaw: t[4],
-    vx: t[5],
-    vy: t[6],
-    vz: t[7],
-    forwardSpeed: t[8],
-    steerVisual: t[9],
-    driftDir: t[10],
-    driftLevel: t[11],
-    hopOffset: t[12],
-    grounded: (flags & 1) !== 0,
-    finished: (flags & 2) !== 0,
-    wrongWay: (flags & 4) !== 0,
-    slipstreamActive: (flags & 8) !== 0,
-    airTrickActive: (flags & 16) !== 0,
-    boostTimer: t[14],
-    spinoutTimer: t[15],
-    launchTimer: t[16],
-    invincibleTimer: t[17],
-    scaleBigTimer: t[18],
-    scaleSmallTimer: t[19],
-    scaleFlatTimer: t[20],
-    thunderCloudTimer: t[21],
-    inkedTimer: t[22],
-    autopilotTimer: t[23],
-    heldProp,
-    heldCount: t[25],
-    rouletteTimer: t[26],
-    lap: t[27],
-    trackS: t[28],
-    totalProgress: t[29],
-    rank: t[30],
-    finishTime: t[31],
-    draggingKind,
-  };
-}
 
 interface TransportLink {
   remotePeerId: string;
@@ -298,31 +170,11 @@ export class MultiplayerManager {
   }
 
   private getOrCreateReconnectToken(code: string): string {
-    const key = `mk_rejoin_${code}`;
-    const makeToken = () =>
-      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-        ? `tk_${crypto.randomUUID()}`
-        : `tk_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
-    try {
-      const existing = sessionStorage.getItem(key);
-      if (existing && existing.length >= 8) {
-        return existing;
-      }
-      const created = makeToken();
-      sessionStorage.setItem(key, created);
-      return created;
-    } catch {
-      return makeToken();
-    }
+    return getOrCreateReconnectToken(code);
   }
 
   private clearReconnectToken(code: string): void {
-    if (!code) return;
-    try {
-      sessionStorage.removeItem(`mk_rejoin_${code}`);
-    } catch {
-      // ignore
-    }
+    clearReconnectToken(code);
   }
 
   private buildHostPeerJsId(code: string, epoch: number): string {
@@ -1115,23 +967,11 @@ export class MultiplayerManager {
   }
 
   private isPlainObject(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
+    return isPlainObject(value);
   }
 
   private isFiniteKartState(state: unknown): state is NetKartState {
-    if (!this.isPlainObject(state)) return false;
-    return (
-      typeof state.id === 'number' && Number.isFinite(state.id) &&
-      typeof state.x === 'number' && Number.isFinite(state.x) &&
-      typeof state.y === 'number' && Number.isFinite(state.y) &&
-      typeof state.z === 'number' && Number.isFinite(state.z) &&
-      typeof state.yaw === 'number' && Number.isFinite(state.yaw) &&
-      typeof state.vx === 'number' && Number.isFinite(state.vx) &&
-      typeof state.vy === 'number' && Number.isFinite(state.vy) &&
-      typeof state.vz === 'number' && Number.isFinite(state.vz) &&
-      typeof state.forwardSpeed === 'number' && Number.isFinite(state.forwardSpeed) &&
-      typeof state.hopOffset === 'number' && Number.isFinite(state.hopOffset)
-    );
+    return isFiniteKartState(state);
   }
 
   private handleMessageFromGuest(peerId: string, rawMsg: unknown): void {
@@ -2300,7 +2140,7 @@ export class MultiplayerManager {
 
     let best: IceConnectionStatus = { mode: 'unknown', rttMs: null, candidateType: '' };
     for (const { pc, isLocal } of pcs) {
-      const st = await this.inspectPeerConnectionStats(pc, isLocal);
+      const st = await inspectPeerConnectionStats(pc, isLocal, this.localPingMs);
       if (st.mode === 'turn_relay') {
         return st;
       }
@@ -2313,86 +2153,6 @@ export class MultiplayerManager {
       }
     }
     return best;
-  }
-
-  private async inspectPeerConnectionStats(
-    pc: RTCPeerConnection,
-    isLocalFallback: boolean,
-  ): Promise<IceConnectionStatus> {
-    try {
-      const stats = await pc.getStats();
-      let selectedPairId: string | undefined;
-      let activePair: Record<string, unknown> | undefined;
-
-      stats.forEach((report) => {
-        const r = report as unknown as Record<string, unknown>;
-        if (r.type === 'transport' && typeof r.selectedCandidatePairId === 'string') {
-          selectedPairId = r.selectedCandidatePairId;
-        }
-      });
-
-      if (selectedPairId) {
-        const found = stats.get(selectedPairId);
-        if (found) activePair = found as unknown as Record<string, unknown>;
-      }
-
-      if (!activePair) {
-        stats.forEach((report) => {
-          if (activePair) return;
-          const r = report as unknown as Record<string, unknown>;
-          if (r.type === 'candidate-pair' && r.nominated === true && r.state === 'succeeded') {
-            activePair = r;
-          }
-        });
-      }
-
-      if (!activePair) {
-        stats.forEach((report) => {
-          if (activePair) return;
-          const r = report as unknown as Record<string, unknown>;
-          if (r.type === 'candidate-pair' && r.state === 'succeeded') {
-            activePair = r;
-          }
-        });
-      }
-
-      if (activePair) {
-        const rttSec = typeof activePair.currentRoundTripTime === 'number' ? activePair.currentRoundTripTime : null;
-        const rttMs = rttSec !== null ? Math.round(rttSec * 1000) : null;
-        const localCand =
-          typeof activePair.localCandidateId === 'string'
-            ? (stats.get(activePair.localCandidateId) as unknown as Record<string, unknown> | undefined)
-            : undefined;
-        const remoteCand =
-          typeof activePair.remoteCandidateId === 'string'
-            ? (stats.get(activePair.remoteCandidateId) as unknown as Record<string, unknown> | undefined)
-            : undefined;
-
-        const localType = typeof localCand?.candidateType === 'string' ? localCand.candidateType : '';
-        const remoteType = typeof remoteCand?.candidateType === 'string' ? remoteCand.candidateType : '';
-        const candType = localType === 'relay' || remoteType === 'relay' ? 'relay' : localType || remoteType || '';
-
-        let mode: IceConnectionStatus['mode'] = 'unknown';
-        if (candType === 'relay') {
-          mode = 'turn_relay';
-        } else if (candType === 'srflx' || candType === 'prflx') {
-          mode = 'stun';
-        } else if (candType === 'host') {
-          mode = 'direct';
-        } else if (isLocalFallback) {
-          mode = 'direct';
-        }
-
-        return { mode, rttMs, candidateType: candType || (isLocalFallback ? 'host' : '') };
-      }
-    } catch {
-      // ignore getStats failure
-    }
-
-    if (isLocalFallback) {
-      return { mode: 'direct', rttMs: this.localPingMs > 0 ? this.localPingMs : null, candidateType: 'host' };
-    }
-    return { mode: 'unknown', rttMs: null, candidateType: '' };
   }
 
   public leaveRoom(notifyPeers = true): void {

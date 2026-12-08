@@ -17,7 +17,7 @@ import {
 } from '../types';
 import type { AudioManager } from './AudioManager';
 import type { RaceGraph } from './RaceGraph';
-import type { TrackCollision } from './TrackCollision';
+import type { TrackCollision, GroundHit } from './TrackCollision';
 
 export type { KartInput };
 
@@ -269,6 +269,19 @@ export class KartEntity {
     y: -999,
     surface: 'air',
     normal: new THREE.Vector3(0, 1, 0),
+  };
+  private readonly scratchSweepHit: GroundHit = {
+    hit: false,
+    y: -999,
+    surface: 'air',
+    normal: new THREE.Vector3(0, 1, 0),
+  };
+  private readonly scratchMushroomHit: GroundHit & { point: THREE.Vector3 } = {
+    hit: false,
+    y: -999,
+    surface: 'road',
+    normal: new THREE.Vector3(0, 1, 0),
+    point: new THREE.Vector3(),
   };
   private readonly scratchEdgeGroundHit: { hit: boolean; y: number; surface: SurfaceType; normal: THREE.Vector3 } = {
     hit: false,
@@ -1077,8 +1090,8 @@ export class KartEntity {
     // Ground detection (including swept descending raycast to stop floor tunneling)
     const wasGrounded = this.grounded;
     const ground = collision.raycastGround(this.pos.x, this.pos.y, this.pos.z, 25, 1.65, this.scratchGroundHit);
-    const sweptGround = this.vel.y <= 0 ? collision.sweepGroundLanding(this.prevPos, this.pos) : null;
-    const cap = this.vel.y <= 0 ? collision.sweepMushroomLanding(this.prevPos, this.pos) : null;
+    const sweptGround = this.vel.y <= 0 ? collision.sweepGroundLanding(this.prevPos, this.pos, this.scratchSweepHit) : null;
+    const cap = this.vel.y <= 0 ? collision.sweepMushroomLanding(this.prevPos, this.pos, this.scratchMushroomHit) : null;
     let gh = sweptGround && (!ground.hit || sweptGround.y >= ground.y) ? sweptGround : ground;
     gh = cap && (!gh.hit || cap.y >= gh.y) ? cap : gh;
     if (gh.hit) {

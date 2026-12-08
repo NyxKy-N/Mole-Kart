@@ -78,13 +78,13 @@ function randomSeed(seed: number) {
 
 export function makeRaceCue(context: BaseAudioContext, id: string, variant = 0): AudioBuffer | null {
   if (id === 'item-roulette') {
-    return makeRetro2000sRouletteCue(context, ROULETTE_SOUND_DURATION_NORMAL, false);
+    return make8BitRouletteCue(context, ROULETTE_SOUND_DURATION_NORMAL, false);
   }
   if (id === 'item-roulette-crazy') {
-    return makeRetro2000sRouletteCue(context, ROULETTE_SOUND_DURATION_CRAZY, true);
+    return make8BitRouletteCue(context, ROULETTE_SOUND_DURATION_CRAZY, true);
   }
   if (Object.hasOwn(uiCueSpecs, id)) {
-    return makeRetro2000sUiCue(context, id as UiCueId, variant);
+    return make8BitUiCue(context, id as UiCueId, variant);
   }
   const voices = Object.hasOwn(cues, id) ? cues[id] : undefined;
   if (!voices) return null;
@@ -117,206 +117,217 @@ export function makeRaceCue(context: BaseAudioContext, id: string, variant = 0):
   return buffer;
 }
 
-interface UiToneNote {
+type ChipWave = 'pulse' | 'tri' | 'noise';
+
+interface ChipNote {
   delay: number;
   dur: number;
   hzStart: number;
   hzEnd: number;
   gain: number;
-  modRatio: number;
-  modIndex: number;
-  modTau: number;
-  clickGain: number;
-  clickHz: number;
-  grit?: number;
+  wave: ChipWave;
+  duty?: number;
+  noiseHz?: number;
+  stepHz?: number;
+  attackSec?: number;
+  decayPower?: number;
 }
 
 interface UiCueSpec {
   duration: number;
   echoMix: number;
-  warmthBits: number;
-  notes: UiToneNote[];
+  quantLevels: number;
+  notes: ChipNote[];
 }
 
 type UiCueId = 'ui-click' | 'ui-confirm' | 'ui-back' | 'ui-cancel' | 'ui-toggle' | 'ui-locked' | 'ui-error';
 
 const UI_VARIANT_PROFILES: ReadonlyArray<{
-  pitchMul: number;
-  modMul: number;
-  decayMul: number;
-  clickMul: number;
-  shimmerDetune: number;
+  semitones: number;
+  secondInterval: number;
+  duty: number;
+  altDuty: number;
+  tempoMul: number;
+  sparkleSemitones: number;
 }> = [
-  { pitchMul: 1.0, modMul: 1.0, decayMul: 1.0, clickMul: 1.0, shimmerDetune: 2.0 },
-  { pitchMul: 1.0595, modMul: 1.24, decayMul: 0.92, clickMul: 1.15, shimmerDetune: 2.01 },
-  { pitchMul: 0.9439, modMul: 0.82, decayMul: 1.08, clickMul: 0.85, shimmerDetune: 1.5 },
-  { pitchMul: 1.1225, modMul: 1.38, decayMul: 0.88, clickMul: 1.22, shimmerDetune: 2.0 },
-  { pitchMul: 0.8909, modMul: 0.72, decayMul: 1.14, clickMul: 0.78, shimmerDetune: 2.5 },
+  { semitones: 0, secondInterval: 0, duty: 0.25, altDuty: 0.125, tempoMul: 1.0, sparkleSemitones: 12 },
+  { semitones: 2, secondInterval: 1, duty: 0.125, altDuty: 0.5, tempoMul: 0.94, sparkleSemitones: 19 },
+  { semitones: -2, secondInterval: -1, duty: 0.5, altDuty: 0.25, tempoMul: 1.06, sparkleSemitones: 12 },
+  { semitones: 4, secondInterval: 2, duty: 0.25, altDuty: 0.5, tempoMul: 0.9, sparkleSemitones: 24 },
+  { semitones: -3, secondInterval: 0, duty: 0.125, altDuty: 0.25, tempoMul: 1.08, sparkleSemitones: 7 },
 ];
 
 const uiCueSpecs: Record<UiCueId, UiCueSpec> = {
   'ui-click': {
-    duration: 0.085,
-    echoMix: 0.14,
-    warmthBits: 84,
+    duration: 0.082,
+    echoMix: 0.1,
+    quantLevels: 48,
     notes: [
-      { delay: 0, dur: 0.055, hzStart: 784, hzEnd: 1175, gain: 0.44, modRatio: 2.0, modIndex: 1.35, modTau: 0.016, clickGain: 0.24, clickHz: 2600 },
-      { delay: 0.014, dur: 0.048, hzStart: 1318, hzEnd: 1568, gain: 0.22, modRatio: 1.5, modIndex: 0.85, modTau: 0.014, clickGain: 0.08, clickHz: 3400 },
+      { delay: 0, dur: 0.006, hzStart: 7000, hzEnd: 4200, gain: 0.18, wave: 'noise', noiseHz: 8500, decayPower: 1.8 },
+      { delay: 0, dur: 0.032, hzStart: 783.99, hzEnd: 987.77, gain: 0.34, wave: 'pulse', duty: 0.25, stepHz: 90, decayPower: 1.3 },
+      { delay: 0.024, dur: 0.048, hzStart: 1318.51, hzEnd: 1318.51, gain: 0.28, wave: 'pulse', duty: 0.125, stepHz: 120, decayPower: 1.5 },
     ],
   },
   'ui-confirm': {
-    duration: 0.24,
-    echoMix: 0.2,
-    warmthBits: 96,
+    duration: 0.23,
+    echoMix: 0.15,
+    quantLevels: 52,
     notes: [
-      { delay: 0, dur: 0.085, hzStart: 587.3, hzEnd: 659.3, gain: 0.36, modRatio: 2.0, modIndex: 1.45, modTau: 0.025, clickGain: 0.2, clickHz: 2400 },
-      { delay: 0.046, dur: 0.095, hzStart: 880, hzEnd: 932.3, gain: 0.34, modRatio: 2.0, modIndex: 1.6, modTau: 0.026, clickGain: 0.14, clickHz: 2900 },
-      { delay: 0.094, dur: 0.135, hzStart: 1174.7, hzEnd: 1318.5, gain: 0.35, modRatio: 2.5, modIndex: 1.85, modTau: 0.036, clickGain: 0.12, clickHz: 3600 },
+      { delay: 0, dur: 0.068, hzStart: 523.25, hzEnd: 523.25, gain: 0.3, wave: 'pulse', duty: 0.25, decayPower: 1.2 },
+      { delay: 0.046, dur: 0.072, hzStart: 659.25, hzEnd: 659.25, gain: 0.31, wave: 'pulse', duty: 0.25, decayPower: 1.2 },
+      { delay: 0.092, dur: 0.125, hzStart: 1046.5, hzEnd: 1046.5, gain: 0.33, wave: 'pulse', duty: 0.125, decayPower: 1.35 },
+      { delay: 0, dur: 0.19, hzStart: 261.63, hzEnd: 392.0, gain: 0.24, wave: 'tri', stepHz: 30, decayPower: 1.2 },
     ],
   },
   'ui-back': {
-    duration: 0.165,
-    echoMix: 0.16,
-    warmthBits: 88,
+    duration: 0.16,
+    echoMix: 0.12,
+    quantLevels: 48,
     notes: [
-      { delay: 0, dur: 0.075, hzStart: 932.3, hzEnd: 784, gain: 0.34, modRatio: 2.0, modIndex: 1.2, modTau: 0.022, clickGain: 0.2, clickHz: 2300 },
-      { delay: 0.048, dur: 0.11, hzStart: 622.3, hzEnd: 466.2, gain: 0.33, modRatio: 1.5, modIndex: 0.9, modTau: 0.028, clickGain: 0.1, clickHz: 1850 },
+      { delay: 0, dur: 0.062, hzStart: 783.99, hzEnd: 783.99, gain: 0.31, wave: 'pulse', duty: 0.25, decayPower: 1.35 },
+      { delay: 0.048, dur: 0.105, hzStart: 523.25, hzEnd: 493.88, gain: 0.3, wave: 'pulse', duty: 0.5, stepHz: 45, decayPower: 1.4 },
+      { delay: 0.048, dur: 0.105, hzStart: 261.63, hzEnd: 246.94, gain: 0.22, wave: 'tri', stepHz: 45, decayPower: 1.3 },
     ],
   },
   'ui-cancel': {
-    duration: 0.155,
-    echoMix: 0.13,
-    warmthBits: 80,
+    duration: 0.15,
+    echoMix: 0.1,
+    quantLevels: 44,
     notes: [
-      { delay: 0, dur: 0.068, hzStart: 659.3, hzEnd: 523.3, gain: 0.33, modRatio: 1.5, modIndex: 1.15, modTau: 0.02, clickGain: 0.22, clickHz: 2100 },
-      { delay: 0.042, dur: 0.105, hzStart: 440, hzEnd: 329.6, gain: 0.32, modRatio: 1.414, modIndex: 1.1, modTau: 0.026, clickGain: 0.12, clickHz: 1600, grit: 0.14 },
+      { delay: 0, dur: 0.008, hzStart: 5400, hzEnd: 3200, gain: 0.16, wave: 'noise', noiseHz: 6800, decayPower: 1.9 },
+      { delay: 0, dur: 0.056, hzStart: 659.25, hzEnd: 587.33, gain: 0.3, wave: 'pulse', duty: 0.125, stepHz: 60, decayPower: 1.4 },
+      { delay: 0.042, dur: 0.098, hzStart: 440.0, hzEnd: 392.0, gain: 0.29, wave: 'pulse', duty: 0.25, stepHz: 50, decayPower: 1.45 },
     ],
   },
   'ui-toggle': {
-    duration: 0.11,
-    echoMix: 0.14,
-    warmthBits: 90,
+    duration: 0.108,
+    echoMix: 0.11,
+    quantLevels: 48,
     notes: [
-      { delay: 0, dur: 0.048, hzStart: 740, hzEnd: 880, gain: 0.31, modRatio: 2.0, modIndex: 1.25, modTau: 0.015, clickGain: 0.25, clickHz: 3000 },
-      { delay: 0.032, dur: 0.068, hzStart: 1046.5, hzEnd: 1174.7, gain: 0.29, modRatio: 2.0, modIndex: 1.45, modTau: 0.019, clickGain: 0.16, clickHz: 3500 },
+      { delay: 0, dur: 0.036, hzStart: 698.46, hzEnd: 698.46, gain: 0.28, wave: 'pulse', duty: 0.125, decayPower: 1.35 },
+      { delay: 0.032, dur: 0.068, hzStart: 1046.5, hzEnd: 1046.5, gain: 0.3, wave: 'pulse', duty: 0.5, decayPower: 1.45 },
+      { delay: 0.032, dur: 0.06, hzStart: 523.25, hzEnd: 523.25, gain: 0.17, wave: 'tri', decayPower: 1.35 },
     ],
   },
   'ui-locked': {
     duration: 0.18,
-    echoMix: 0.1,
-    warmthBits: 64,
+    echoMix: 0.08,
+    quantLevels: 40,
     notes: [
-      { delay: 0, dur: 0.072, hzStart: 245, hzEnd: 185, gain: 0.44, modRatio: 1.414, modIndex: 1.9, modTau: 0.022, clickGain: 0.28, clickHz: 1350, grit: 0.28 },
-      { delay: 0.064, dur: 0.105, hzStart: 196, hzEnd: 148, gain: 0.41, modRatio: 1.414, modIndex: 1.7, modTau: 0.028, clickGain: 0.22, clickHz: 1100, grit: 0.34 },
+      { delay: 0, dur: 0.064, hzStart: 220.0, hzEnd: 196.0, gain: 0.36, wave: 'pulse', duty: 0.5, stepHz: 45, decayPower: 1.45 },
+      { delay: 0.066, dur: 0.098, hzStart: 174.61, hzEnd: 146.83, gain: 0.35, wave: 'pulse', duty: 0.5, stepHz: 45, decayPower: 1.5 },
+      { delay: 0, dur: 0.022, hzStart: 3600, hzEnd: 2400, gain: 0.19, wave: 'noise', noiseHz: 4200, decayPower: 1.7 },
     ],
   },
   'ui-error': {
     duration: 0.21,
-    echoMix: 0.12,
-    warmthBits: 68,
+    echoMix: 0.1,
+    quantLevels: 40,
     notes: [
-      { delay: 0, dur: 0.088, hzStart: 355, hzEnd: 295, gain: 0.4, modRatio: 1.414, modIndex: 2.1, modTau: 0.03, clickGain: 0.22, clickHz: 1700, grit: 0.32 },
-      { delay: 0.078, dur: 0.125, hzStart: 277, hzEnd: 205, gain: 0.42, modRatio: 1.414, modIndex: 2.35, modTau: 0.038, clickGain: 0.2, clickHz: 1400, grit: 0.38 },
+      { delay: 0, dur: 0.078, hzStart: 329.63, hzEnd: 311.13, gain: 0.35, wave: 'pulse', duty: 0.5, stepHz: 40, decayPower: 1.35 },
+      { delay: 0.08, dur: 0.12, hzStart: 233.08, hzEnd: 185.0, gain: 0.36, wave: 'pulse', duty: 0.25, stepHz: 35, decayPower: 1.45 },
+      { delay: 0.08, dur: 0.055, hzStart: 4200, hzEnd: 2600, gain: 0.16, wave: 'noise', noiseHz: 4800, decayPower: 1.8 },
     ],
   },
 };
 
-function addFmVoice(
+function addChipVoice(
   out: Float32Array,
   sampleRate: number,
-  delaySec: number,
-  durSec: number,
-  hzStart: number,
-  hzEnd: number,
-  gain: number,
-  modRatio: number,
-  modIndex: number,
-  modTau: number,
-  clickGain: number,
-  clickHz: number,
-  shimmerRatio: number,
-  grit: number,
+  note: ChipNote,
   random: () => number,
 ): void {
-  const startIdx = Math.max(0, Math.round(delaySec * sampleRate));
-  const count = Math.max(1, Math.floor(durSec * sampleRate));
-  let phaseC = 0;
-  let phaseM = 0;
-  let phaseS = 0;
-  let clickPhase = 0;
-  let lp = 0;
-  let prevNoise = 0;
+  const startIdx = Math.max(0, Math.round(note.delay * sampleRate));
+  const count = Math.max(1, Math.floor(note.dur * sampleRate));
+  const duty = note.duty ?? 0.25;
+  const stepCount = note.stepHz ? Math.max(1, Math.round(note.dur * note.stepHz)) : 0;
+  const attackSamples = Math.max(1, Math.round((note.attackSec ?? 0.0014) * sampleRate));
+  const decayPower = note.decayPower ?? 1.4;
+  let phase = 0;
+  let noiseTick = 0;
+  let noiseSample = random();
 
   for (let i = 0; i < count && startIdx + i < out.length; i++) {
-    const t = i / sampleRate;
     const progress = i / count;
-    const glide = 1 - (1 - progress) * (1 - progress);
-    const freq = hzStart + (hzEnd - hzStart) * glide;
-    phaseC = (phaseC + freq / sampleRate) % 1;
-    phaseM = (phaseM + (freq * modRatio) / sampleRate) % 1;
-    phaseS = (phaseS + (freq * shimmerRatio) / sampleRate) % 1;
+    const pitchProgress = stepCount > 0 ? Math.floor(progress * stepCount) / stepCount : progress;
+    const freq = note.hzStart * Math.pow(note.hzEnd / Math.max(1, note.hzStart), pitchProgress);
 
-    const mod = modIndex * Math.exp(-t / Math.max(0.004, modTau)) * Math.sin(TAU * phaseM);
-    const body = Math.sin(TAU * phaseC + mod) + 0.22 * Math.exp(-t / 0.025) * Math.sin(TAU * phaseS);
-    const sawGrit = grit > 0 ? grit * (2 * phaseC - 1) : 0;
-
-    // Tactile 2000s switch transient during the first 9 ms
-    let tick = 0;
-    if (t < 0.009 && clickGain > 0) {
-      clickPhase = (clickPhase + clickHz / sampleRate) % 1;
-      const white = random();
-      const hp = white - prevNoise * 0.72;
-      prevNoise = white;
-      lp += (hp - lp) * 0.48;
-      const clickEnv = Math.exp(-t / 0.0024);
-      tick = (0.58 * Math.sin(TAU * clickPhase) + 0.42 * lp) * clickGain * clickEnv;
+    let sample = 0;
+    if (note.wave === 'noise') {
+      const clockHz = Math.max(400, note.noiseHz ?? freq);
+      const holdSamples = Math.max(1, Math.round(sampleRate / clockHz));
+      if (noiseTick <= 0) {
+        noiseSample = Math.round(random() * 7) / 7;
+        noiseTick = holdSamples;
+      }
+      noiseTick -= 1;
+      sample = noiseSample;
+    } else if (note.wave === 'tri') {
+      phase = (phase + freq / sampleRate) % 1;
+      sample = Math.round((1 - 4 * Math.abs(phase - 0.5)) * 7) / 7;
+    } else {
+      phase = (phase + freq / sampleRate) % 1;
+      sample = phase < duty ? 0.92 : -0.92;
     }
 
-    const attack = Math.min(1, t / 0.0018);
-    const tailFade = progress > 0.76 ? Math.cos(((progress - 0.76) / 0.24) * (Math.PI * 0.5)) : 1;
-    const env = attack * Math.exp(-t / Math.max(0.012, durSec * 0.36)) * tailFade;
-    out[startIdx + i] += (body * 0.78 + sawGrit) * env * gain + tick;
+    const attack = i < attackSamples ? i / attackSamples : 1;
+    const tailFade = progress > 0.84 ? Math.cos(((progress - 0.84) / 0.16) * (Math.PI * 0.5)) : 1;
+    const env = attack * Math.pow(1 - progress, decayPower) * tailFade;
+    out[startIdx + i] += sample * env * note.gain;
   }
 }
 
-function finalizeRetroBuffer(
+function finalizeChipBuffer(
   context: BaseAudioContext,
   samples: Float32Array,
   sampleRate: number,
   echoMix: number,
-  warmthBits: number,
+  quantLevels: number,
   fadeOutSec = 0.012,
 ): AudioBuffer {
   const len = samples.length;
-  const tap1 = Math.round(0.017 * sampleRate);
-  const tap2 = Math.round(0.033 * sampleRate);
+  const tap1 = Math.round(0.016 * sampleRate);
+  const tap2 = Math.round(0.031 * sampleRate);
   const tailSamples = Math.min(len, Math.max(1, Math.round(fadeOutSec * sampleRate)));
   const buffer = context.createBuffer(1, len, sampleRate);
   const out = buffer.getChannelData(0);
 
+  // Gentle 25 Hz 1-pole DC blocker keeps asymmetric narrow-duty pulses centered at zero.
+  const dcCoeff = Math.exp((-TAU * 25) / sampleRate);
+  let prevX = 0;
+  let prevY = 0;
+
   for (let i = 0; i < len; i++) {
     let s = samples[i];
     if (echoMix > 0) {
-      if (i >= tap1) s += samples[i - tap1] * (echoMix * 0.65);
-      if (i >= tap2) s += samples[i - tap2] * (echoMix * 0.32);
+      if (i >= tap1) s += samples[i - tap1] * (echoMix * 0.6);
+      if (i >= tap2) s += samples[i - tap2] * (echoMix * 0.28);
     }
-    if (warmthBits > 0) {
-      s = Math.round(s * warmthBits) / warmthBits;
+    const y = s - prevX + dcCoeff * prevY;
+    prevX = s;
+    prevY = y;
+    s = y;
+
+    if (quantLevels > 0) {
+      s = Math.round(s * quantLevels) / quantLevels;
     }
     const remaining = len - 1 - i;
     if (remaining < tailSamples) {
       s *= remaining / tailSamples;
     }
-    // Soft saturation keeps peaks crisp without harsh digital clipping
-    if (Math.abs(s) > 0.85) {
-      s = Math.tanh(s * 1.12) * 0.94;
+    if (Math.abs(s) > 0.84) {
+      s = Math.tanh(s * 1.15) * 0.92;
     }
-    out[i] = Math.max(-0.96, Math.min(0.96, s));
+    out[i] = Math.max(-0.94, Math.min(0.94, s));
   }
   return buffer;
 }
 
-function makeRetro2000sUiCue(context: BaseAudioContext, id: UiCueId, variant: number): AudioBuffer {
+function semitoneRatio(semitones: number): number {
+  return Math.pow(2, semitones / 12);
+}
+
+function make8BitUiCue(context: BaseAudioContext, id: UiCueId, variant: number): AudioBuffer {
   const spec = uiCueSpecs[id];
   const v = ((variant % UI_VARIANT_PROFILES.length) + UI_VARIANT_PROFILES.length) % UI_VARIANT_PROFILES.length;
   const prof = UI_VARIANT_PROFILES[v];
@@ -325,72 +336,127 @@ function makeRetro2000sUiCue(context: BaseAudioContext, id: UiCueId, variant: nu
   const random = randomSeed(id.split('').reduce((acc, ch) => acc * 33 + ch.charCodeAt(0), 701 + v * 97));
 
   spec.notes.forEach((n, idx) => {
-    const noteDelay = n.delay * (idx === 0 ? 1 : (0.94 + v * 0.03));
-    const noteDur = Math.min(spec.duration - noteDelay, n.dur * prof.decayMul);
-    if (noteDur <= 0.005) return;
-    addFmVoice(
-      buf,
-      UI_RATE,
-      noteDelay,
-      noteDur,
-      n.hzStart * prof.pitchMul,
-      n.hzEnd * prof.pitchMul,
-      n.gain,
-      n.modRatio,
-      n.modIndex * prof.modMul,
-      n.modTau * prof.decayMul,
-      n.clickGain * prof.clickMul,
-      n.clickHz * (0.92 + v * 0.04),
-      prof.shimmerDetune,
-      n.grit ?? 0,
-      random,
-    );
+    const noteDelay = Math.min(spec.duration - 0.012, n.delay * (idx === 0 ? 1 : prof.tempoMul));
+    const noteDur = Math.max(0.005, Math.min(spec.duration - noteDelay, n.dur * (idx === 0 ? 1 : prof.tempoMul)));
+    if (n.wave === 'noise') {
+      addChipVoice(buf, UI_RATE, {
+        ...n,
+        delay: noteDelay,
+        dur: noteDur,
+        noiseHz: (n.noiseHz ?? 6000) * (0.88 + v * 0.07),
+      }, random);
+      return;
+    }
+    const extraSemi = idx > 0 && n.wave === 'pulse' ? prof.secondInterval : 0;
+    const mul = semitoneRatio(prof.semitones + extraSemi);
+    const duty = n.wave === 'pulse'
+      ? (idx % 2 === 0 ? prof.duty : prof.altDuty)
+      : n.duty;
+    addChipVoice(buf, UI_RATE, {
+      ...n,
+      delay: noteDelay,
+      dur: noteDur,
+      hzStart: n.hzStart * mul,
+      hzEnd: n.hzEnd * mul,
+      duty,
+    }, random);
   });
 
-  return finalizeRetroBuffer(context, buf, UI_RATE, spec.echoMix, spec.warmthBits, 0.01);
+  if (id === 'ui-click' || id === 'ui-confirm') {
+    const sparkleDelay = id === 'ui-confirm' ? 0.138 * prof.tempoMul : 0.036;
+    const sparkleBase = spec.notes[spec.notes.length - 1].hzEnd * semitoneRatio(prof.semitones);
+    const sparkleHz = sparkleBase * semitoneRatio(prof.sparkleSemitones - 12);
+    const sparkleDur = Math.max(0.012, spec.duration - sparkleDelay - 0.006);
+    if (sparkleDur > 0.012) {
+      addChipVoice(buf, UI_RATE, {
+        delay: sparkleDelay,
+        dur: sparkleDur,
+        hzStart: sparkleHz,
+        hzEnd: sparkleHz,
+        gain: 0.16,
+        wave: 'pulse',
+        duty: prof.altDuty,
+        decayPower: 1.7,
+      }, random);
+    }
+  }
+
+  return finalizeChipBuffer(context, buf, UI_RATE, spec.echoMix, spec.quantLevels, 0.009);
 }
 
 const ROULETTE_SCALE_HZ = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98];
 
-function makeRetro2000sRouletteCue(context: BaseAudioContext, durationSec: number, crazy: boolean): AudioBuffer {
+function make8BitRouletteCue(context: BaseAudioContext, durationSec: number, crazy: boolean): AudioBuffer {
   const total = Math.max(1, Math.round(durationSec * UI_RATE));
   const buf = new Float32Array(total);
   const random = randomSeed(crazy ? 20031 : 20001);
-  const transpose = crazy ? 1.1892 : 1.0; // +3 semitones higher energy in crazy items mode
-  const minStep = crazy ? 0.036 : 0.050;
-  const maxStep = crazy ? 0.070 : 0.112;
-  const usableEnd = Math.max(0.12, durationSec - 0.042);
+  const transpose = crazy ? semitoneRatio(4) : 1.0; // +4 semitones higher energy in crazy items mode
+  const rawMinStep = crazy ? 0.028 : 0.044;
+  const rawMaxStep = crazy ? 0.058 : 0.106;
+  const targetSpan = Math.max(0.18, durationSec - (crazy ? 0.038 : 0.048));
 
+  // Build normalized step timestamps first so ticks span the full normal/crazy roulette window cleanly.
+  const rawTimes: number[] = [];
   let cursor = 0;
   let stepIdx = 0;
-  while (cursor < usableEnd) {
-    const progress = cursor / usableEnd;
-    const baseHz = ROULETTE_SCALE_HZ[stepIdx % ROULETTE_SCALE_HZ.length] * transpose * (1 + progress * 0.05);
-    const tickDur = Math.min(durationSec - cursor, crazy ? 0.068 : 0.088);
-    const accent = progress > 0.74 ? 1.12 : 0.94 + (stepIdx % 2) * 0.08;
-    addFmVoice(
-      buf,
-      UI_RATE,
-      cursor,
-      tickDur,
-      baseHz * 0.985,
-      baseHz * 1.045,
-      0.34 * accent,
-      crazy ? 2.5 : 2.0,
-      crazy ? 1.85 : 1.45,
-      crazy ? 0.018 : 0.022,
-      crazy ? 0.22 : 0.18,
-      (crazy ? 3400 : 2800) + (stepIdx % 3) * 280,
-      crazy ? 2.0 : 1.5,
-      0,
-      random,
-    );
-    const step = minStep + (maxStep - minStep) * (progress * progress);
+  while (cursor < targetSpan) {
+    rawTimes.push(cursor);
+    const estProgress = Math.min(1, cursor / targetSpan);
+    const step = rawMinStep + (rawMaxStep - rawMinStep) * (estProgress * estProgress);
     cursor += step;
     stepIdx += 1;
   }
+  if (rawTimes.length < 2) rawTimes.push(targetSpan * 0.5);
+  const lastRaw = rawTimes[rawTimes.length - 1];
+  const timeScale = lastRaw > 0.05 ? targetSpan / lastRaw : 1;
 
-  return finalizeRetroBuffer(context, buf, UI_RATE, crazy ? 0.18 : 0.15, 92, 0.018);
+  for (let i = 0; i < rawTimes.length; i++) {
+    const startSec = rawTimes[i] * timeScale;
+    const progress = rawTimes.length > 1 ? i / (rawTimes.length - 1) : 1;
+    const nextStart = i + 1 < rawTimes.length ? rawTimes[i + 1] * timeScale : durationSec - 0.008;
+    const gap = Math.max(0.024, nextStart - startSec);
+    const tickDur = Math.min(durationSec - startSec - 0.004, Math.max(0.028, gap * (crazy ? 0.88 : 0.92)));
+    const noteHz = ROULETTE_SCALE_HZ[i % ROULETTE_SCALE_HZ.length] * transpose * (1 + progress * 0.04);
+    const accent = progress > 0.72 ? 1.12 : 0.92 + (i % 2) * 0.08;
+
+    addChipVoice(buf, UI_RATE, {
+      delay: startSec,
+      dur: tickDur,
+      hzStart: noteHz,
+      hzEnd: noteHz * (crazy ? 1.06 : 1.03),
+      gain: 0.31 * accent,
+      wave: 'pulse',
+      duty: i % 2 === 0 ? 0.25 : 0.125,
+      stepHz: crazy ? 90 : 75,
+      decayPower: crazy ? 1.45 : 1.35,
+    }, random);
+
+    // Subtle 4-bit triangle sub-pulse glues rapid 8-bit ticks together
+    addChipVoice(buf, UI_RATE, {
+      delay: startSec,
+      dur: tickDur * 0.9,
+      hzStart: noteHz * 0.5,
+      hzEnd: noteHz * 0.5,
+      gain: 0.16 * accent,
+      wave: 'tri',
+      decayPower: 1.3,
+    }, random);
+
+    if (crazy || i % 2 === 0 || progress > 0.72) {
+      addChipVoice(buf, UI_RATE, {
+        delay: startSec,
+        dur: Math.min(0.008, tickDur * 0.25),
+        hzStart: 6200,
+        hzEnd: 4000,
+        gain: crazy ? 0.14 : 0.10,
+        wave: 'noise',
+        noiseHz: crazy ? 9200 : 7200,
+        decayPower: 1.8,
+      }, random);
+    }
+  }
+
+  return finalizeChipBuffer(context, buf, UI_RATE, crazy ? 0.12 : 0.1, 48, 0.014);
 }
 
 const continuousEffects = {

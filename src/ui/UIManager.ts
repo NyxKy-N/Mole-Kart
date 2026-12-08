@@ -440,6 +440,7 @@ export class UIManager {
       this.theme.setMenuTheme(this.trackCategory === 'mk1' ? 'mk1' : 'mk2');
     } else if (name === 'title') {
       this.theme.setMenuTheme(this.currentEdition);
+      this.engine.scheduleShowcasePreload(this.selectedChar?.key, this.selectedCar?.key);
     }
     const needWakeLock = name === 'race' || (name === 'lobby' && this.mp.isConnected);
     this.engine.setWakeLockActive(needWakeLock);
@@ -599,6 +600,14 @@ export class UIManager {
     document.getElementById('btn-edition-mk2')?.addEventListener('click', () => {
       this.applyEdition('mk2', true);
     });
+    const warmShowcase = () => {
+      this.engine.prefetchShowcaseBackdrop(this.selectedChar?.key, this.selectedCar?.key);
+    };
+    for (const id of ['btn-mode-prop', 'btn-mode-timing', 'btn-mode-race', 'btn-mode-practice', 'btn-mode-online']) {
+      const btn = document.getElementById(id);
+      btn?.addEventListener('pointerenter', warmShowcase);
+      btn?.addEventListener('focus', warmShowcase);
+    }
     document.getElementById('btn-mode-prop')!.addEventListener('click', () => {
       this.selectedMode = 'prop';
       this.practiceSelected = false;
@@ -926,8 +935,7 @@ export class UIManager {
       btn.title = `${c.name} · ${c.carName}`;
       btn.innerHTML = `<img src="${isSel ? this.charIconPath(c) : this.charOffIconPath(c)}" alt="${c.name}" /><span>${c.name}</span>`;
       btn.addEventListener('click', () => {
-        this.engine.audio.playVoice(c.id, 'select', c.voices);
-        void this.engine.audio.playSfx(c.selectSound, 0.75);
+        void this.engine.audio.playSelectVoice(c.id, c.selectSound, c.voices, 0.78);
         this.selectedChar = c;
         this.storage.updatePreferences({ selectedCharId: c.id });
         this.mp.updateLocalPlayer({ charId: c.id, carId: this.selectedCar.id, carLevel: this.kartLevel(this.selectedCar), accessories: this.selectedAccessories });
@@ -2244,8 +2252,7 @@ export class UIManager {
       btn.dataset.key = c.key;
       btn.innerHTML = `<img src="${isSel ? this.charIconPath(c) : this.charOffIconPath(c)}" alt="${c.name}" /><span>${c.name}</span>`;
       btn.addEventListener('click', () => {
-        this.engine.audio.playVoice(c.id, 'select', c.voices);
-        void this.engine.audio.playSfx(c.selectSound, 0.85);
+        void this.engine.audio.playSelectVoice(c.id, c.selectSound, c.voices, 0.88);
         this.selectCharacter(c);
       });
       grid.appendChild(btn);

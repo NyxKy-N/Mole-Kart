@@ -29,10 +29,10 @@ export function bindInterfaceSounds(player: UiSoundPlayer | (() => Promise<UiSou
     const element = control(event);
     if (!element || quiet(element) || element.matches('select,input')) return;
     if (locked(element)) return;
-    const action = `${element.id} ${element.dataset.action ?? ''}`;
-    const sound = /cancel|close|dismiss/.test(action) ? 'ui-cancel' : /back|return|leave/.test(action) ? 'ui-back' :
-      /confirm|accept|save|start|next|ready|join|create/.test(action) ? 'ui-confirm' :
-      /switch|toggle|tab|random/.test(action) ? 'ui-toggle' : 'ui-click';
+    const action = `${element.id} ${element.className} ${element.dataset.action ?? ''} ${element.getAttribute('role') ?? ''}`;
+    const sound = /cancel|close|dismiss/i.test(action) ? 'ui-cancel' : /back|return|leave/i.test(action) ? 'ui-back' :
+      /confirm|accept|save|start|next|ready|join|create/i.test(action) ? 'ui-confirm' :
+      /(?:^|[\s_-])(?:switch|toggle|tab|random|edition-pill|edition-tab)/i.test(action) ? 'ui-toggle' : 'ui-click';
     play(sound, .67);
   }, true);
   document.addEventListener('change', event => {

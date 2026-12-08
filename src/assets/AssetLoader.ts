@@ -97,6 +97,11 @@ export class AssetLoader {
     this.maxAnisotropy = Math.max(1, n);
   }
 
+  public preloadShowcaseAssets(charKey?: string, carKey?: string): void {
+    if (charKey) void this.getCharGltf(charKey).catch(() => undefined);
+    if (carKey) void this.getKartGltf(carKey).catch(() => undefined);
+  }
+
   public getCars(): CarInfo[] {
     if (this.config?.cars && this.config.cars.length > 0) {
       return this.config.cars;
@@ -1117,6 +1122,9 @@ export class AssetLoader {
         }
       });
       for (const m of replacedSourceMats) m.dispose();
+    }
+    if (skipCollisionBvh) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
     }
     this.mergeStaticTrackMeshes(visGltf.scene);
 

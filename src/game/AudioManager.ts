@@ -97,6 +97,11 @@ export class AudioManager {
   private readonly engineVols: [number, number, number] = [0, 0, 0];
   private readonly engineRates: [number, number, number] = [0, 0, 0];
   private raceCuesPrewarmed = false;
+  private selectVoiceSource: AudioBufferSourceNode | null = null;
+  private selectVoiceGain: GainNode | null = null;
+  private selectVoiceGen = 0;
+  private lastSelectCharId: number | null = null;
+  private lastSelectVoiceMs = 0;
 
   public settings: AudioSettings = {
     masterVolume: 0.8,
@@ -241,6 +246,9 @@ export class AudioManager {
     this.masterGain.gain.setTargetAtTime(this.settings.muted ? 0 : this.settings.masterVolume, now, 0.02);
     this.bgmGain.gain.setTargetAtTime(this.settings.bgmVolume, now, 0.02);
     this.sfxGain.gain.setTargetAtTime(this.settings.sfxVolume, now, 0.02);
+    if (this.settings.muted) {
+      this.stopSelectVoice(0.015);
+    }
   }
 
   saveSettings(): void {
@@ -443,6 +451,7 @@ export class AudioManager {
   }
 
   dispose(): void {
+    this.stopSelectVoice(0);
     this.stopBgm();
     this.stopEngine();
     if (typeof document !== 'undefined' && this.onVisibilityChange) {
@@ -735,12 +744,118 @@ export class AudioManager {
     src.start(0);
   }
 
+  public stopSelectVoice(fadeSec = 0.016): void {
+    this.selectVoiceGen++;
+    const oldSrc = this.selectVoiceSource;
+    const oldGain = this.selectVoiceGain;
+    this.selectVoiceSource = null;
+    this.selectVoiceGain = null;
+    if (!oldSrc) return;
+
+    if (this.ctx && oldGain && fadeSec > 0) {
+      const now = this.ctx.currentTime;
+      try {
+        oldGain.gain.cancelScheduledValues(now);
+        oldGain.gain.setValueAtTime(oldGain.gain.value, now);
+        oldGain.gain.linearRampToValueAtTime(0, now + fadeSec);
+        oldSrc.onended = () => {
+          try {
+            oldSrc.disconnect();
+            oldGain.disconnect();
+          } catch {
+            // ignore
+          }
+        };
+        this.stopSourceSafe(oldSrc, now + fadeSec + 0.005);
+        return;
+      } catch {
+        // fall through to immediate stop
+      }
+    }
+
+    try {
+      oldSrc.stop();
+      oldSrc.disconnect();
+      oldGain?.disconnect();
+    } catch {
+      // ignore
+    }
+  }
+
+  public async playSelectVoice(
+    charId: number,
+    selectSound?: number,
+    voices?: RoleVoiceMap,
+    volume = 0.88,
+  ): Promise<void> {
+    if (this.settings.muted) {
+      this.stopSelectVoice(0.015);
+      return;
+    }
+    const map = voices ?? this.voiceByChar.get(charId);
+    const soundId = map?.select ?? selectSound;
+    if (!soundId) return;
+
+    const nowMs = performance.now();
+    if (charId === this.lastSelectCharId && nowMs - this.lastSelectVoiceMs < 140) {
+      return;
+    }
+
+    this.stopSelectVoice(0.015);
+    const gen = this.selectVoiceGen;
+    this.lastSelectCharId = charId;
+    this.lastSelectVoiceMs = nowMs;
+
+    this.unlock();
+    if (!this.ctx) return;
+    if (this.ctx.state === 'suspended') {
+      await this.ctx.resume().catch(() => undefined);
+    }
+    if (gen !== this.selectVoiceGen || !this.ctx || (this.ctx.state as AudioContextState) !== 'running' || this.settings.muted) {
+      return;
+    }
+
+    const key = String(soundId);
+    const buf = await this.cueBuffer(key);
+    if (gen !== this.selectVoiceGen || !buf || !this.ctx || !this.sfxGain ||
+      (this.ctx.state as AudioContextState) !== 'running' || this.settings.muted) {
+      return;
+    }
+
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+
+    const g = this.ctx.createGain();
+    const metaGain = this.getNormalizedSfxMetaGain(key);
+    g.gain.value = Math.min(1.0, Math.max(0, metaGain * volume));
+
+    src.connect(g);
+    g.connect(this.cueMix ?? this.sfxGain);
+    this.selectVoiceSource = src;
+    this.selectVoiceGain = g;
+    src.onended = () => {
+      if (this.selectVoiceSource === src) this.selectVoiceSource = null;
+      if (this.selectVoiceGain === g) this.selectVoiceGain = null;
+      try {
+        src.disconnect();
+        g.disconnect();
+      } catch {
+        // ignore
+      }
+    };
+    src.start(0);
+  }
+
   playVoice(
     charId: number,
     event: VoiceEventType,
     voices?: RoleVoiceMap,
   ): void {
     if (this.settings.muted) return;
+    if (event === 'select') {
+      void this.playSelectVoice(charId, undefined, voices, 0.92);
+      return;
+    }
     const map = voices ?? this.voiceByChar.get(charId);
     if (!map) return;
 
@@ -752,9 +867,6 @@ export class AudioManager {
 
     let soundId: number | undefined;
     switch (event) {
-      case 'select':
-        soundId = map.select;
-        break;
       case 'scream':
         soundId = Math.random() < 0.5 ? map.screamLow : map.screamHigh;
         break;

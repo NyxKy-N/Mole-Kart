@@ -153,6 +153,18 @@ export class GameEngine {
   private showcaseGraph: RaceGraph | null = null;
   private showcaseTrackToken = 0;
   private showcaseCharToken = 0;
+  private showcasePreloadTimer: number | null = null;
+  private showcasePreloadIdleId: number | null = null;
+  private showcasePreloadToken = 0;
+  private loadingRaceToken: number | null = null;
+  private prefetchedShowcase: {
+    track: TrackInfo;
+    promise: Promise<LoadedTrack | null>;
+    loaded?: LoadedTrack;
+    graph?: RaceGraph;
+    stage?: { pos: THREE.Vector3; rotY: number; maxCamDist: number };
+    texturesUploaded?: boolean;
+  } | null = null;
   private showcaseMaxCameraDistance = 14;
   private showcaseResizeObserver?: ResizeObserver;
   private showcaseScrollHost: HTMLElement | null = null;
@@ -988,9 +1000,123 @@ export class GameEngine {
     };
   }
 
-  private async loadShowcaseBackdropTrack(track: TrackInfo, token: number): Promise<void> {
+  private pickRandomShowcaseTrack(): TrackInfo | undefined {
+    const tracks = this.loader.config?.tracks;
+    if (!tracks?.length) return undefined;
+    const candidates = tracks.filter((t) => !t.custom);
+    const pool = candidates.filter((t) => t.id !== this.lastShowcaseTrackId);
+    const pickFrom = pool.length > 0 ? pool : candidates;
+    return pickFrom.length > 0 ? pickFrom[Math.floor(Math.random() * pickFrom.length)] : undefined;
+  }
+
+  public cancelShowcasePreload(): void {
+    this.showcasePreloadToken++;
+    if (this.showcasePreloadTimer !== null) {
+      window.clearTimeout(this.showcasePreloadTimer);
+      this.showcasePreloadTimer = null;
+    }
+    if (this.showcasePreloadIdleId !== null && typeof cancelIdleCallback === 'function') {
+      cancelIdleCallback(this.showcasePreloadIdleId);
+      this.showcasePreloadIdleId = null;
+    } else {
+      this.showcasePreloadIdleId = null;
+    }
+  }
+
+  private canRunShowcasePreload(): boolean {
+    return Boolean(
+      this.loader.config?.tracks?.length &&
+      !this.isRacing &&
+      !this.isShowcase &&
+      !this.podium &&
+      this.loadingRaceToken === null &&
+      (typeof navigator === 'undefined' || navigator.onLine !== false),
+    );
+  }
+
+  public prefetchShowcaseBackdrop(charKey?: string, carKey?: string): void {
+    if (!this.canRunShowcasePreload()) return;
+    this.loader.preloadShowcaseAssets(charKey, carKey);
+    const candidates = this.loader.config.tracks.filter((t) => !t.custom);
+    const hasDifferent = candidates.some((t) => t.id !== this.lastShowcaseTrackId);
+    if (
+      this.prefetchedShowcase &&
+      candidates.some((t) => t.id === this.prefetchedShowcase!.track.id) &&
+      (!hasDifferent || this.prefetchedShowcase.track.id !== this.lastShowcaseTrackId)
+    ) {
+      return;
+    }
+
+    const picked = this.pickRandomShowcaseTrack();
+    if (!picked) return;
+    this.cancelShowcasePreload();
+    const token = this.showcasePreloadToken;
+    const entry: NonNullable<GameEngine['prefetchedShowcase']> = {
+      track: picked,
+      promise: Promise.resolve(null),
+    };
+    this.prefetchedShowcase = entry;
+
+    entry.promise = this.loader
+      .loadTrack(picked.id, undefined, false, false, undefined, { skipCollisionBvh: true })
+      .then(async (loaded) => {
+        entry.loaded = loaded;
+        if (token !== this.showcasePreloadToken || !this.canRunShowcasePreload()) {
+          return loaded;
+        }
+        await this.nextAnimationFrame();
+        if (token !== this.showcasePreloadToken || !this.canRunShowcasePreload()) {
+          return loaded;
+        }
+        const graph = new RaceGraph(loaded.meta);
+        const stage = this.resolveShowcaseStageTransformFromScene(graph, loaded.collisionScene, loaded.meta);
+        entry.graph = graph;
+        entry.stage = stage;
+        const uploaded = await this.preuploadTrackTextures(
+          loaded,
+          () => token !== this.showcasePreloadToken || !this.canRunShowcasePreload(),
+          3,
+        );
+        if (uploaded) entry.texturesUploaded = true;
+        return loaded;
+      })
+      .catch(() => {
+        if (this.prefetchedShowcase === entry) this.prefetchedShowcase = null;
+        return null;
+      });
+  }
+
+  public scheduleShowcasePreload(charKey?: string, carKey?: string, delayMs = 1100): void {
+    this.cancelShowcasePreload();
+    if (!this.canRunShowcasePreload()) return;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    const token = this.showcasePreloadToken;
+    this.showcasePreloadTimer = window.setTimeout(() => {
+      this.showcasePreloadTimer = null;
+      if (token !== this.showcasePreloadToken || !this.canRunShowcasePreload()) return;
+      const run = () => {
+        this.showcasePreloadIdleId = null;
+        if (token !== this.showcasePreloadToken) return;
+        this.prefetchShowcaseBackdrop(charKey, carKey);
+      };
+      if (typeof requestIdleCallback === 'function') {
+        this.showcasePreloadIdleId = requestIdleCallback(run, { timeout: 1500 });
+      } else {
+        run();
+      }
+    }, Math.max(0, delayMs));
+  }
+
+  private async loadShowcaseBackdropTrack(
+    track: TrackInfo,
+    token: number,
+    prefetched?: NonNullable<GameEngine['prefetchedShowcase']> | null,
+  ): Promise<void> {
     try {
-      const loaded = await this.loader.loadTrack(track.id, undefined, false, false, undefined, { skipCollisionBvh: true });
+      const wasPreloaded = Boolean(prefetched?.loaded);
+      const loaded = prefetched?.loaded ??
+        (await prefetched?.promise) ??
+        (await this.loader.loadTrack(track.id, undefined, false, false, undefined, { skipCollisionBvh: true }));
       const isStale = () => token !== this.showcaseTrackToken || !this.isShowcase || !this.showcaseWorldMode;
       const cleanupLoaded = () => {
         if (loaded.transient) this.loader.disposeTrackData(loaded);
@@ -1000,14 +1126,16 @@ export class GameEngine {
         return;
       }
 
-      await this.nextAnimationFrame();
-      if (isStale()) {
-        cleanupLoaded();
-        return;
+      if (!wasPreloaded) {
+        await this.nextAnimationFrame();
+        if (isStale()) {
+          cleanupLoaded();
+          return;
+        }
       }
 
-      const graph = new RaceGraph(loaded.meta);
-      const stage = this.resolveShowcaseStageTransformFromScene(graph, loaded.collisionScene, loaded.meta);
+      const graph = prefetched?.graph ?? new RaceGraph(loaded.meta);
+      const stage = prefetched?.stage ?? this.resolveShowcaseStageTransformFromScene(graph, loaded.collisionScene, loaded.meta);
 
       this.applyTrackFog(loaded);
       const useUltra = this.qualityLevel === 'ultra';
@@ -1022,18 +1150,20 @@ export class GameEngine {
         }
       }
 
-      const uploaded = await this.preuploadShowcaseTextures(loaded, token);
-      if (!uploaded) {
-        if (useUltra) this.ultraRenderer.detach();
-        cleanupLoaded();
-        return;
-      }
+      if (!prefetched?.texturesUploaded) {
+        const uploaded = await this.preuploadShowcaseTextures(loaded, token);
+        if (!uploaded) {
+          if (useUltra) this.ultraRenderer.detach();
+          cleanupLoaded();
+          return;
+        }
 
-      await this.nextAnimationFrame();
-      if (isStale()) {
-        if (useUltra) this.ultraRenderer.detach();
-        cleanupLoaded();
-        return;
+        await this.nextAnimationFrame();
+        if (isStale()) {
+          if (useUltra) this.ultraRenderer.detach();
+          cleanupLoaded();
+          return;
+        }
       }
 
       try {
@@ -1136,16 +1266,21 @@ export class GameEngine {
       this.addShowcaseContactShadows();
 
       if (worldMode) {
+        const pre = this.prefetchedShowcase;
+        this.prefetchedShowcase = null;
+        this.cancelShowcasePreload();
         const candidates = this.loader.config.tracks.filter((t) => !t.custom);
-        const pool = candidates.filter((t) => t.id !== this.lastShowcaseTrackId);
-        const pickFrom = pool.length > 0 ? pool : candidates;
-        const picked = pickFrom.length > 0 ? pickFrom[Math.floor(Math.random() * pickFrom.length)] : undefined;
+        const hasDifferent = candidates.some((t) => t.id !== this.lastShowcaseTrackId);
+        const usePrefetched = pre &&
+          candidates.some((t) => t.id === pre.track.id) &&
+          (!hasDifferent || pre.track.id !== this.lastShowcaseTrackId);
+        const picked = usePrefetched ? pre.track : this.pickRandomShowcaseTrack();
         if (picked) {
           this.showcaseTrackId = picked.id;
           this.lastShowcaseTrackId = picked.id;
           if (viewport) viewport.dataset.showcaseTrack = picked.id;
           const trackToken = ++this.showcaseTrackToken;
-          void this.loadShowcaseBackdropTrack(picked, trackToken);
+          void this.loadShowcaseBackdropTrack(picked, trackToken, usePrefetched ? pre : null);
         }
       }
     } else {
@@ -1262,6 +1397,7 @@ export class GameEngine {
   }
 
   hideShowcase(): void {
+    this.audio.stopSelectVoice(0.02);
     this.showcaseTrackToken++;
     this.showcaseCharToken++;
     this.isShowcase = false;
@@ -1756,7 +1892,9 @@ export class GameEngine {
     },
   ): Promise<void> {
     this.cleanupRace();
+    this.cancelShowcasePreload();
     const loadToken = this.raceLoadToken;
+    this.loadingRaceToken = loadToken;
     this.hideShowcase();
     this.raceMode = mode;
     this.challengeGhost = options?.challengeGhost;
@@ -1932,6 +2070,7 @@ export class GameEngine {
       this.isFinished = false;
       await this.prewarmBeforeRaceStart(this.karts[0], loadToken);
       if (loadToken !== this.raceLoadToken) return;
+      this.loadingRaceToken = null;
       this.isRacing = true;
 
       this.audio.startEngine();
@@ -1981,7 +2120,9 @@ export class GameEngine {
   ): Promise<void> {
     const track = this.loader.config.tracks.find((t) => t.id === chapter.trackId) ?? this.loader.config.tracks[0];
     this.cleanupRace();
+    this.cancelShowcasePreload();
     const loadToken = this.raceLoadToken;
+    this.loadingRaceToken = loadToken;
     this.hideShowcase();
     this.activeChapter = chapter;
     this.chapterLeadSec = 0;
@@ -2112,6 +2253,7 @@ export class GameEngine {
       this.isFinished = false;
       await this.prewarmBeforeRaceStart(this.karts[0], loadToken);
       if (loadToken !== this.raceLoadToken) return;
+      this.loadingRaceToken = null;
       this.isRacing = true;
       this.audio.startEngine();
     } catch (err) {
@@ -2207,7 +2349,9 @@ export class GameEngine {
   ): Promise<void> {
     const track = this.loader.config.tracks.find((t) => t.id === payload.trackId) ?? this.loader.config.tracks[0];
     this.cleanupRace();
+    this.cancelShowcasePreload();
     const loadToken = this.raceLoadToken;
+    this.loadingRaceToken = loadToken;
     this.hideShowcase();
     this.isOnline = true;
     this.isOnlineHost = mp.isHost;
@@ -2367,6 +2511,7 @@ export class GameEngine {
       this.isFinished = false;
       await this.prewarmBeforeRaceStart(localKart, loadToken);
       if (loadToken !== this.raceLoadToken) return;
+      this.loadingRaceToken = null;
       this.isRacing = true;
       this.audio.startEngine();
       if (isRejoin) {
@@ -2391,7 +2536,9 @@ export class GameEngine {
   ): Promise<void> {
     const track = this.loader.config.tracks.find((t) => t.id === payload.trackId) ?? this.loader.config.tracks[0];
     this.cleanupRace();
+    this.cancelShowcasePreload();
     const loadToken = this.raceLoadToken;
+    this.loadingRaceToken = loadToken;
     this.hideShowcase();
     this.isOnline = true;
     this.isOnlineHost = false;
@@ -2511,6 +2658,7 @@ export class GameEngine {
       this.isFinished = false;
       await this.prewarmBeforeRaceStart(firstKart, loadToken);
       if (loadToken !== this.raceLoadToken) return;
+      this.loadingRaceToken = null;
       this.isRacing = true;
       void this.audio.playBgm(track.bgmId);
     } catch (err) {
@@ -3239,6 +3387,7 @@ export class GameEngine {
 
   public cleanupRace(): void {
     this.raceLoadToken++;
+    this.loadingRaceToken = null;
     for (const abort of [...this.activeRaceLoadAborts]) abort();
     this.activeRaceLoadAborts.clear();
     this.sortedKarts = [];
@@ -4737,6 +4886,8 @@ export class GameEngine {
     window.removeEventListener('pointercancel', this.handleCanvasPointerUp);
     this.wakeLock.dispose();
     this.tiltCtrl.dispose();
+    this.cancelShowcasePreload();
+    this.prefetchedShowcase = null;
     this.cleanupRace();
     this.hideShowcase();
     this.ultraRenderer.dispose();

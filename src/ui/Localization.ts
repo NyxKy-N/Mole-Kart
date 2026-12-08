@@ -5,6 +5,15 @@ AI 难度|AI difficulty
 比赛音效风格|Race SFX style
 原版摩尔卡丁车音效|Original Mole Kart SFX
 经典 8-bit 合成音效|Retro 8-bit Synth SFX
+打开地图编辑器|Open Map Editor
+查看当前模式道具列表|View current mode item pool
+当前模式道具列表|Current Mode Item Pool
+标准道具模式|Standard Item Mode
+疯狂道具模式|Crazy Item Mode
+疯狂新增|Crazy Only
+2.6× 高频|2.6× Boosted
+可用名次|Drop ranks
+道具总数|Total items
 幽邃地窟|Hollowdeep Cavern
 深海回廊|Abyssal Circuit
 驾驶视角|Driving camera

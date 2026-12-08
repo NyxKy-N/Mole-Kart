@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { AssetLoader } from '../assets/AssetLoader';
 import type { GameConfig, NetItemEffectEvent, NetItemSnapshot, PropType } from '../types';
+import { PROP_ORDER } from '../types';
 import type { AudioManager } from './AudioManager';
 import {
   ROULETTE_DURATION_CRAZY,
@@ -62,7 +63,7 @@ const ALL_ROULETTE_PROPS: PropType[] = [
   'LUCKY_STAR', 'LIGHTNING', 'CUTTLE_FISH', 'CHEAT_BOX', 'QUAKE', 'THUNDER_CLOUD',
 ];
 
-const CRAZY_HIGH_IMPACT_PROPS = new Set<PropType>([
+export const CRAZY_HIGH_IMPACT_PROPS = new Set<PropType>([
   'LUCKY_STAR',
   'MISSILE',
   'TORTOISE_BLUE',
@@ -75,6 +76,72 @@ const CRAZY_HIGH_IMPACT_PROPS = new Set<PropType>([
   'MUSHROOM_BIG',
   'QUAKE',
 ]);
+
+export const CRAZY_EXTRA_PROPS: ReadonlyArray<readonly [PropType, number]> = [
+  ['MUSHROOM_TWO', 14],
+  ['MUSHROOM_THREE', 12],
+  ['TORTOISE_RED_THREE', 10],
+  ['LUCKY_STAR', 8],
+  ['BOMB', 10],
+  ['MISSILE', 6],
+  ['TORTOISE_BLUE', 6],
+];
+
+export interface ItemPoolEntry {
+  prop: Exclude<PropType, 'NONE'>;
+  ranks: number[];
+  highImpact: boolean;
+  crazyOnly: boolean;
+  boosted: boolean;
+}
+
+export function getItemPoolEntries(
+  propWeightsByRank: Record<string, Record<string, number>>,
+  crazyItems: boolean,
+): ItemPoolEntry[] {
+  const rankMap = new Map<PropType, Set<number>>();
+  const standardSet = new Set<PropType>();
+  for (let r = 1; r <= 6; r++) {
+    const tbl = propWeightsByRank[String(r)];
+    if (!tbl) continue;
+    for (const [key, weight] of Object.entries(tbl)) {
+      if (weight <= 0) continue;
+      const prop = key as PropType;
+      standardSet.add(prop);
+      let s = rankMap.get(prop);
+      if (!s) {
+        s = new Set<number>();
+        rankMap.set(prop, s);
+      }
+      s.add(r);
+    }
+  }
+  if (crazyItems) {
+    for (const [extra] of CRAZY_EXTRA_PROPS) {
+      let s = rankMap.get(extra);
+      if (!s) {
+        s = new Set<number>([1, 2, 3, 4, 5, 6]);
+        rankMap.set(extra, s);
+      }
+    }
+  }
+  const out: ItemPoolEntry[] = [];
+  for (const prop of PROP_ORDER) {
+    if (prop === 'NONE') continue;
+    const ranksSet = rankMap.get(prop);
+    if (!ranksSet || ranksSet.size === 0) continue;
+    const highImpact = CRAZY_HIGH_IMPACT_PROPS.has(prop);
+    const crazyOnly = !standardSet.has(prop);
+    out.push({
+      prop: prop as Exclude<PropType, 'NONE'>,
+      ranks: Array.from(ranksSet).sort((a, b) => a - b),
+      highImpact,
+      crazyOnly,
+      boosted: crazyItems && (highImpact || crazyOnly),
+    });
+  }
+  return out;
+}
 
 export class ItemSystem {
   private group = new THREE.Group();
@@ -165,8 +232,7 @@ export class ItemSystem {
     this.rouletteAudioRemaining = this.rouletteDuration();
     this.rouletteAudioSoundDuration = this.rouletteSoundDuration();
     this.rouletteAudioCue = this.crazyItems ? 'item-roulette-crazy' : 'item-roulette';
-    const pickupSfx = this.audio.settings.audioStyle === 'original' ? 50003 : 'item-box-pickup';
-    void this.audio.playSfx(pickupSfx, 0.7);
+    void this.audio.playSfx('item-box-pickup', 0.7);
   }
 
   pauseRouletteSound(): void {
@@ -381,16 +447,7 @@ export class ItemSystem {
         const mult = CRAZY_HIGH_IMPACT_PROPS.has(k as PropType) ? 2.6 : 0.75;
         entries.push([k, w * mult]);
       }
-      const extras: Array<[PropType, number]> = [
-        ['MUSHROOM_TWO', 14],
-        ['MUSHROOM_THREE', 12],
-        ['TORTOISE_RED_THREE', 10],
-        ['LUCKY_STAR', 8],
-        ['BOMB', 10],
-        ['MISSILE', 6],
-        ['TORTOISE_BLUE', 6],
-      ];
-      for (const [ep, ew] of extras) {
+      for (const [ep, ew] of CRAZY_EXTRA_PROPS) {
         if (!seen.has(ep)) entries.push([ep, ew]);
       }
     } else {

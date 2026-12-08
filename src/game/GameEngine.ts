@@ -3920,14 +3920,31 @@ export class GameEngine {
         }
         this.syncedCountdownPhase = cdPhase;
 
-        // Dynamic creatures & Maple tollgate barriers
-        this.trackActors?.update(this.volcanoClock, this.karts, rawDt, canMove, (gatePos) => {
-          const obs = this.getCameraTargetKart();
-          if (obs) {
-            const right = this.tmpListenerRight.setFromMatrixColumn(this.camera.matrixWorld, 0).normalize();
-            void this.audio.playSpatialSfx(20802, gatePos, obs.renderPos, right, 0.72, 65);
-          }
-        });
+        // Dynamic creatures, Factory claws & Maple tollgate barriers
+        this.trackActors?.update(
+          this.volcanoClock,
+          this.karts,
+          rawDt,
+          canMove,
+          (gatePos) => {
+            const obs = this.getCameraTargetKart();
+            if (obs) {
+              const right = this.tmpListenerRight.setFromMatrixColumn(this.camera.matrixWorld, 0).normalize();
+              void this.audio.playSpatialSfx(20802, gatePos, obs.renderPos, right, 0.72, 65);
+            }
+          },
+          (kart, clawPos) => {
+            this.vfx?.spawnHitImpact(clawPos, 'flat');
+            const obs = this.getCameraTargetKart();
+            if (kart === obs) {
+              void this.audio.playSfx(51202, 0.9);
+              this.cameraCtrl.triggerShake(0.35, 0.35);
+            } else if (obs) {
+              const right = this.tmpListenerRight.setFromMatrixColumn(this.camera.matrixWorld, 0).normalize();
+              void this.audio.playSpatialSfx(51202, clawPos, obs.renderPos, right, 0.72, 65);
+            }
+          },
+        );
         if (canMove && !this.isPaused && this.trackAmbientAudio) {
           const obs = this.getCameraTargetKart();
           if (obs) {

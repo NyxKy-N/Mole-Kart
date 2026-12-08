@@ -60,7 +60,7 @@ const MOVEMENT: Record<string, Movement> = {
   mole:            { archetype: 'ambusher', span: 0.0,  speed: 0.0, chaseSpeed: 0.0,  aggroRange: 20, leashRange: 20, attackRange: 9.0,  stride: 1.0,  lift: 0.0,  hover: 0 },
   stone_man:       { archetype: 'ambusher', span: 0.0,  speed: 0.0, chaseSpeed: 0.0,  aggroRange: 22, leashRange: 22, attackRange: 10.5, stride: 1.0,  lift: 0.0,  hover: 0 },
   remains_monster: { archetype: 'ambusher', span: 0.0,  speed: 0.0, chaseSpeed: 0.0,  aggroRange: 24, leashRange: 24, attackRange: 11.5, stride: 1.0,  lift: 0.0,  hover: 0 },
-  octopus:         { archetype: 'ambusher', span: 0.0,  speed: 0.0, chaseSpeed: 0.0,  aggroRange: 24, leashRange: 24, attackRange: 13.5, stride: 1.0,  lift: 0.0,  hover: 0 },
+  octopus:         { archetype: 'ambusher', span: 0.0,  speed: 0.0, chaseSpeed: 0.0,  aggroRange: 34, leashRange: 34, attackRange: 22.0, stride: 1.0,  lift: 0.0,  hover: 0 },
   pterosaur:       { archetype: 'aerial',   span: 16.0, speed: 8.5, chaseSpeed: 11.5, aggroRange: 30, leashRange: 38, attackRange: 11.0, stride: 1.2,  lift: 1.3,  hover: 2.4 },
   shark:           { archetype: 'water',    span: 7.5,  speed: 4.8, chaseSpeed: 4.8,  aggroRange: 24, leashRange: 24, attackRange: 9.0,  stride: 1.0,  lift: 0.45, hover: 0 },
 };
@@ -90,6 +90,7 @@ interface BoundCreature {
   currentState: CreatureState | null;
   hitCooldown: number;
   ambushCooldown: number;
+  attackCommitTimer: number;
   lockOnTimer: number;
   lockRing?: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
   chasing: boolean;
@@ -118,7 +119,8 @@ type SceneryMotion =
   | 'fish'
   | 'bubbles'
   | 'halo'
-  | 'wheel';
+  | 'wheel'
+  | 'tentacle';
 
 interface AnimatedScenery {
   obj: THREE.Object3D;
@@ -232,8 +234,10 @@ interface FactoryClaw {
   travelMin: number;
   travelMax: number;
   pincerLocal: THREE.Vector3;
+  upperJawLocal: THREE.Vector3;
   neutralPincerY: number;
   previousPincer: THREE.Vector3;
+  previousUpperJaw: THREE.Vector3;
   previousPincerTime: number;
   kartCooldowns: Map<number, number>;
 }
@@ -275,8 +279,10 @@ const CLAW_RAIL_FREQUENCY = 0.76 * 1.19;
 const CLAW_SWING_HZ = 120;
 const CLAW_GRAVITY = 42;
 const LOWER_LINK_MASS_SHARE = 0.43;
-const CLAW_HIT_RADIUS = 3.25;
-const CLAW_HIT_HEIGHT = 3.35;
+const CLAW_HIT_RADIUS = 4.65;
+const CLAW_HIT_HEIGHT = 5.15;
+const CLAW_UPPER_RADIUS = 3.45;
+const CLAW_UPPER_HEIGHT = 4.2;
 
 function clawBlocksRecovery(claw: FactoryClaw, pos: THREE.Vector3): boolean {
   const dx = pos.x - claw.anchorWorld.x, dz = pos.z - claw.anchorWorld.z;
@@ -287,14 +293,63 @@ function clawBlocksRecovery(claw: FactoryClaw, pos: THREE.Vector3): boolean {
     Math.hypot(across, outsideRail) < CLAW_HIT_RADIUS + 3.5;
 }
 
-function clawSweepHits(claw: FactoryClaw, pincer: THREE.Vector3, kart: KartEntity, clock: number): boolean {
-  const previous = Math.abs(clock - claw.previousPincerTime) < 0.18 ? claw.previousPincer : pincer;
-  const yScale = CLAW_HIT_RADIUS / CLAW_HIT_HEIGHT;
-  const dx = pincer.x - previous.x, dy = (pincer.y - previous.y) * yScale, dz = pincer.z - previous.z;
-  const x = kart.pos.x - previous.x, y = (kart.pos.y + 0.75 - previous.y) * yScale, z = kart.pos.z - previous.z;
-  const lengthSq = dx * dx + dy * dy + dz * dz;
-  const t = lengthSq > 0 ? THREE.MathUtils.clamp((x * dx + y * dy + z * dz) / lengthSq, 0, 1) : 0;
-  return (x - dx * t) ** 2 + (y - dy * t) ** 2 + (z - dz * t) ** 2 < CLAW_HIT_RADIUS ** 2;
+function segmentSweepSphere(
+  prevCenter: THREE.Vector3,
+  curCenter: THREE.Vector3,
+  prevKart: THREE.Vector3,
+  curKart: THREE.Vector3,
+  radius: number,
+  height: number,
+  hasPrevCenter: boolean,
+): boolean {
+  const pCenter = hasPrevCenter ? prevCenter : curCenter;
+  const yScale = radius / height;
+  // Test relative motion of kart vs moving claw center across sub-step
+  const dx = (curKart.x - prevKart.x) - (curCenter.x - pCenter.x);
+  const dy = ((curKart.y - prevKart.y) - (curCenter.y - pCenter.y)) * yScale;
+  const dz = (curKart.z - prevKart.z) - (curCenter.z - pCenter.z);
+  const rx = prevKart.x - pCenter.x;
+  const ry = (prevKart.y + 0.75 - pCenter.y) * yScale;
+  const rz = prevKart.z - pCenter.z;
+  const lenSq = dx * dx + dy * dy + dz * dz;
+  const t = lenSq > 1e-6 ? THREE.MathUtils.clamp(-(rx * dx + ry * dy + rz * dz) / lenSq, 0, 1) : 0;
+  return (rx + dx * t) ** 2 + (ry + dy * t) ** 2 + (rz + dz * t) ** 2 < radius ** 2;
+}
+
+function clawSweepHits(
+  claw: FactoryClaw,
+  pincer: THREE.Vector3,
+  upperJaw: THREE.Vector3,
+  kart: KartEntity,
+  clock: number,
+): boolean {
+  const hasPrev = Math.abs(clock - claw.previousPincerTime) < 0.18;
+  return segmentSweepSphere(claw.previousPincer, pincer, kart.prevPos, kart.pos, CLAW_HIT_RADIUS, CLAW_HIT_HEIGHT, hasPrev) ||
+    segmentSweepSphere(claw.previousUpperJaw, upperJaw, kart.prevPos, kart.pos, CLAW_UPPER_RADIUS, CLAW_UPPER_HEIGHT, hasPrev);
+}
+
+function resolveClawSolidPush(pincer: THREE.Vector3, upperJaw: THREE.Vector3, kart: KartEntity): void {
+  const pushFromCenter = (center: THREE.Vector3, radius: number, height: number) => {
+    if (Math.abs(kart.pos.y + 0.75 - center.y) >= height) return;
+    const dx = kart.pos.x - center.x;
+    const dz = kart.pos.z - center.z;
+    const distSq = dx * dx + dz * dz;
+    if (distSq >= radius * radius) return;
+    const dist = Math.sqrt(distSq);
+    const nx = dist > 0.01 ? dx / dist : Math.cos(kart.yaw);
+    const nz = dist > 0.01 ? dz / dist : -Math.sin(kart.yaw);
+    const overlap = radius - dist + 0.15;
+    kart.pos.x += nx * overlap;
+    kart.pos.z += nz * overlap;
+    const vn = kart.vel.x * nx + kart.vel.z * nz;
+    if (vn < 0) {
+      kart.vel.x -= 1.35 * vn * nx;
+      kart.vel.z -= 1.35 * vn * nz;
+    }
+    kart.forwardSpeed *= 0.65;
+  };
+  pushFromCenter(pincer, CLAW_HIT_RADIUS, CLAW_HIT_HEIGHT);
+  pushFromCenter(upperJaw, CLAW_UPPER_RADIUS, CLAW_UPPER_HEIGHT);
 }
 
 function updateClawSwing(claw: FactoryClaw, clock: number): void {
@@ -467,6 +522,7 @@ export class TrackActors {
         currentState: null,
         hitCooldown: 0,
         ambushCooldown: 0,
+        attackCommitTimer: 0,
         lockOnTimer: 0,
         lockRing,
         chasing: false,
@@ -563,8 +619,8 @@ export class TrackActors {
     let baseRadius = npc.radius + 0.75;
     let attackBonus = 0;
     if (npc.kind === 'octopus') {
-      baseRadius = 2.3;
-      attackBonus = attacking ? 1.35 : 0;
+      baseRadius = 2.6;
+      attackBonus = attacking ? 1.65 : 0;
     } else if (npc.kind === 'stone_man' || npc.kind === 'remains_monster') {
       baseRadius = 2.2;
       attackBonus = attacking ? 0.85 : 0;
@@ -988,8 +1044,10 @@ export class TrackActors {
       travelMin,
       travelMax,
       pincerLocal,
+      upperJawLocal: pincerLocal.clone().multiplyScalar(0.5),
       neutralPincerY,
       previousPincer: new THREE.Vector3(),
+      previousUpperJaw: new THREE.Vector3(),
       previousPincerTime: -Infinity,
       kartCooldowns: new Map(),
     });
@@ -1069,6 +1127,7 @@ export class TrackActors {
 
     const classifyMotion = (name: string): SceneryMotion | null => {
       if (/^tents_7_mov/i.test(name)) return 'tent';
+      if (/^pirate15_09HD_world(?:_\d+)?$/i.test(name)) return 'tentacle';
       if (/^(?:flag_7_mov|pirate_flag_mov)/i.test(name)) return 'flag';
       if (/^(?:pirate_boat\d*_world(?:_\d+)?|ship(?:_world)?)/i.test(name)) return 'boat';
       if (/^(?:cloud_mov|cloudb_sta)/i.test(name)) return 'cloud';
@@ -1158,7 +1217,7 @@ export class TrackActors {
             obj.position.copy(p);
           } else if (obj.position.lengthSq() <= 0.01 && maxSpan > 0.05 && maxSpan < 65) {
             box.getCenter(center);
-            const anchorY = (motion === 'tree' || motion === 'flag' || motion === 'tent' || motion === 'flame' || motion === 'bounce' || motion === 'crowd' || motion === 'mascot')
+            const anchorY = (motion === 'tree' || motion === 'flag' || motion === 'tent' || motion === 'flame' || motion === 'bounce' || motion === 'crowd' || motion === 'mascot' || motion === 'tentacle')
               ? box.min.y
               : center.y;
             const srcGeom = obj.geometry;
@@ -1228,6 +1287,15 @@ export class TrackActors {
     return this.scenery.length;
   }
 
+  public getClawHitMetrics(): Array<{ pos: [number, number, number]; radius: number; height: number }> {
+    const out: Array<{ pos: [number, number, number]; radius: number; height: number }> = [];
+    for (const claw of this.claws) {
+      const p = claw.lowerPivot.localToWorld(this.tmpVec.copy(claw.pincerLocal));
+      out.push({ pos: [p.x, p.y, p.z], radius: CLAW_HIT_RADIUS, height: CLAW_HIT_HEIGHT });
+    }
+    return out;
+  }
+
   public getDynamicNodes(): THREE.Object3D[] {
     const nodes: THREE.Object3D[] = [];
     for (const c of this.creatures) nodes.push(c.node);
@@ -1250,6 +1318,7 @@ export class TrackActors {
     dt: number,
     canMove = true,
     onTollgateLift?: (pos: THREE.Vector3) => void,
+    onClawHit?: (kart: KartEntity, pos: THREE.Vector3) => void,
   ): void {
     const deck = this.visualScene.userData.placementDeckTexture;
     if (deck instanceof THREE.CanvasTexture) animateSolidRampTexture(deck, clock);
@@ -1259,6 +1328,7 @@ export class TrackActors {
       const { npc, rest, movement, patrol, velocity } = actor;
       if (actor.hitCooldown > 0) actor.hitCooldown = Math.max(0, actor.hitCooldown - dt);
       if (actor.ambushCooldown > 0) actor.ambushCooldown = Math.max(0, actor.ambushCooldown - dt);
+      if (actor.attackCommitTimer > 0) actor.attackCommitTimer = Math.max(0, actor.attackCommitTimer - dt);
       if (actor.horseLeap) {
         this.advanceHorseLeap(actor, dt);
         continue;
@@ -1328,7 +1398,10 @@ export class TrackActors {
         desiredState = 'knock';
       } else if (movement.archetype === 'ambusher') {
         const kartDist = nearestKart ? Math.hypot(nearestKart.pos.x - npc.pos[0], nearestKart.pos.z - npc.pos[2]) : Infinity;
-        desiredState = kartDist <= movement.attackRange ? 'attack' : 'idle';
+        if (npc.kind === 'octopus' && kartDist <= movement.attackRange && actor.attackCommitTimer <= 0 && actor.hitCooldown <= 0) {
+          actor.attackCommitTimer = 1.65;
+        }
+        desiredState = (kartDist <= movement.attackRange || actor.attackCommitTimer > 0) ? 'attack' : 'idle';
         if (nearestKart && kartDist <= movement.aggroRange) {
           const wanted = Math.atan2((nearestKart.pos.x - npc.pos[0]) * mirror, nearestKart.pos.z - npc.pos[2]);
           const turn = Math.atan2(Math.sin(wanted - actor.heading), Math.cos(wanted - actor.heading));
@@ -1338,6 +1411,14 @@ export class TrackActors {
           actor.heading += turn * (1 - Math.exp(-3.0 * dt));
         }
         actor.node.rotation.y = actor.heading;
+        if (npc.kind === 'octopus') {
+          const isAtk = desiredState === 'attack';
+          const writheZ = (Math.sin(clock * (isAtk ? 4.8 : 2.1) + actor.phase) * (isAtk ? 0.14 : 0.085)) +
+            Math.cos(clock * 3.4 + actor.phase) * 0.035;
+          const writheX = Math.cos(clock * (isAtk ? 3.9 : 1.7) + actor.phase) * (isAtk ? 0.095 : 0.055);
+          actor.node.rotation.z = THREE.MathUtils.lerp(actor.node.rotation.z, (npc.roll ?? 0) * mirror + writheZ, 1 - Math.exp(-8 * dt));
+          actor.node.rotation.x = THREE.MathUtils.lerp(actor.node.rotation.x, (npc.pitch ?? 0) + writheX, 1 - Math.exp(-8 * dt));
+        }
 
         // Calm burrow ambush for mole: idle peek at hole unless a kart enters ambush trigger
         if (npc.kind === 'mole') {
@@ -1496,6 +1577,8 @@ export class TrackActors {
         }
         const speedMul =
           npc.kind === 'dog' && desiredState === 'idle' ? 0.22 :
+          npc.kind === 'octopus' && desiredState === 'attack' ? 1.45 :
+          npc.kind === 'octopus' ? 1.18 :
           desiredState === 'attack' ? 1.35 :
           desiredState === 'run' ? 1.25 :
           desiredState === 'walk' ? 0.68 + actor.effort * 0.43 : 1.0;
@@ -1550,18 +1633,24 @@ export class TrackActors {
       claw.pivot.position.copy(this.visualScene.worldToLocal(this.tmpLocal));
       updateClawSwing(claw, clock);
       claw.lowerPivot.localToWorld(this.tmpVec.copy(claw.pincerLocal));
+      claw.lowerPivot.localToWorld(this.tmpLocal.copy(claw.upperJawLocal));
 
       if (canMove) {
         for (const k of karts) {
-          if (k.controlType === 'remote' || k.finished || k.invincibleTimer > 0 || k.scaleBigTimer > 0 ||
-              k.spinoutTimer > 0 || k.respawnBlinkTimer > 0 || claw.kartCooldowns.has(k.id)) continue;
-          if (clawSweepHits(claw, this.tmpVec, k, clock)) {
+          if (k.controlType === 'remote' || k.finished) continue;
+          const blockingBypass = k.invincibleTimer > 0 || k.scaleBigTimer > 0 ||
+            k.spinoutTimer > 0 || k.respawnBlinkTimer > 0 || claw.kartCooldowns.has(k.id);
+          if (!blockingBypass && clawSweepHits(claw, this.tmpVec, this.tmpLocal, k, clock)) {
             k.startClawFall(pos => this.blocksClawRecoveryAt(pos));
             claw.kartCooldowns.set(k.id, 0.75);
+            onClawHit?.(k, this.tmpVec);
+          } else if (blockingBypass || k.spinoutTimer > 0) {
+            resolveClawSolidPush(this.tmpVec, this.tmpLocal, k);
           }
         }
       }
       claw.previousPincer.copy(this.tmpVec);
+      claw.previousUpperJaw.copy(this.tmpLocal);
       claw.previousPincerTime = clock;
     }
 
@@ -1690,6 +1779,12 @@ export class TrackActors {
           obj.position.y = restPos.y + cyc * 1.4;
           break;
         }
+        case 'tentacle': {
+          obj.rotation.z = restRot.z + Math.sin(t * 1.35) * 0.085 + Math.cos(t * 2.15) * 0.028;
+          obj.rotation.x = restRot.x + Math.cos(t * 1.1) * 0.055;
+          obj.scale.set(restScale.x, restScale.y * (1 + Math.sin(t * 1.8) * 0.03), restScale.z);
+          break;
+        }
         case 'halo': {
           const glow = 0.65 + 0.35 * Math.sin(t * 2.4);
           if (s.canScale) {
@@ -1713,6 +1808,7 @@ export class TrackActors {
       const { node, npc, rest } = actor;
       actor.hitCooldown = 0;
       actor.ambushCooldown = 0;
+      actor.attackCommitTimer = 0;
       actor.lockOnTimer = 0;
       if (actor.lockRing) actor.lockRing.visible = false;
       actor.chasing = false;

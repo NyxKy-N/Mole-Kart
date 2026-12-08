@@ -236,6 +236,7 @@
             <input id="sp-crazy-toggle" type="checkbox" />
             <span>疯狂道具</span>
           </label>
+          <button id="btn-track-item-guide" class="rule-pill rule-help-btn" type="button" title="查看当前模式道具列表" aria-label="查看当前模式道具列表">?</button>
           <label class="rule-pill rule-check">
             <input id="sp-weather" type="checkbox" />
             <span>随机天气</span>
@@ -978,6 +979,7 @@
           自定义触控按键布局
         </button>
         <button id="btn-open-hud-layout" class="btn-secondary btn-layout-entry" type="button">手机 HUD 布局</button>
+        <button id="btn-open-map-editor" class="btn-secondary btn-layout-entry" type="button">打开地图编辑器</button>
         <div class="keybind-section">
           <div class="keybind-header">
             <span>键盘键位设置</span>
@@ -1007,6 +1009,18 @@
       <label>播放进度 <input id="item-replay-seek" type="range" step="0.01" /></label>
       <button id="item-replay-play" class="btn-secondary" type="button">重播</button>
       <form method="dialog" class="dialog-footer"><button class="btn-primary">关闭</button></form>
+    </dialog>
+
+    <dialog id="dialog-item-pool" class="mole-dialog mole-dialog-wide item-pool-dialog" aria-labelledby="item-pool-title">
+      <div class="item-pool-header">
+        <h1 id="item-pool-title">当前模式道具列表</h1>
+        <span id="item-pool-mode-badge" class="item-pool-badge">标准道具模式</span>
+      </div>
+      <p id="item-pool-summary" class="item-pool-summary"></p>
+      <div id="item-pool-grid" class="item-pool-grid"></div>
+      <form method="dialog" class="dialog-footer">
+        <button value="close" class="btn-primary" autofocus>关闭</button>
+      </form>
     </dialog>
     <dialog id="dialog-hud-layout" class="mole-dialog hud-layout-dialog" aria-labelledby="hud-layout-title">
       <h1 id="hud-layout-title">手机 HUD 布局</h1>

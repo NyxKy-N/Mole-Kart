@@ -1,4 +1,5 @@
 import { applyCarAccessories, getKartComparison } from '../game/KartPhysics';
+import { getItemPoolEntries } from '../game/ItemSystem';
 import { raceCapacity } from '../types';
 import { HitReplayViewer } from './HitReplayViewer';
 import { HudLayoutEditor } from './HudLayoutEditor';
@@ -34,6 +35,7 @@ import {
   type NetMessage,
   type NetRacePreparePayload,
   type NetRaceSlot,
+  type PropType,
   type QualityLevel,
   type RaceMode,
   type RacerResult,
@@ -105,6 +107,30 @@ const KEYBIND_ACTIONS: { key: keyof KeyBindings; label: string }[] = [
 
 const CUP_POINTS = [10, 8, 6, 4, 2, 1];
 const LOCK_MARK = '<img class="lock-mark" src="assets/ui/lock-mark.svg" alt="" />';
+
+const PROP_DESCRIPTIONS: Record<PropType, string> = {
+  NONE: '',
+  MISSILE: '变身高速导弹自动驾驶并撞飞沿途对手',
+  BANANA: '放在身后让踩中的对手打滑失控',
+  BANANA_THREE: '携带 3 个香蕉皮，可连续向后或向前投掷',
+  TORTOISE_RED: '自动追踪前方最近对手并将其击飞打滑',
+  TORTOISE_RED_THREE: '车周环绕 3 发追踪红萝卜，可依次发射或护身',
+  TORTOISE_GREEN: '沿直线高速弹出，碰到墙壁会连续反弹',
+  TORTOISE_GREEN_THREE: '车周环绕 3 发弹射刺球，兼具防御与连续攻击',
+  MUSHROOM_ONE: '触发单次强力氮气加速冲刺',
+  MUSHROOM_TWO: '连续获得 2 次短时氮气加速冲刺',
+  MUSHROOM_THREE: '连续使用 3 次强力氮气加速冲刺',
+  MUSHROOM_GOLDERN: '限时无限连续使用黄金加速，冲刺全场',
+  LUCKY_STAR: '短时间内无敌免疫撞击与道具并持续高速',
+  TORTOISE_BLUE: '飞翼追击当前第 1 名并引发范围爆炸击飞',
+  BOMB: '抛物线投出定时炸弹，落地或碰车引发范围爆炸',
+  LIGHTNING: '召唤闪电劈击全体其他车手并使其缩小减速',
+  CHEAT_BOX: '伪装成道具箱的陷阱，撞击后触发爆炸打滑',
+  CUTTLE_FISH: '向领先车手喷洒墨汁或落叶遮挡其视线',
+  MUSHROOM_BIG: '赛车巨大化，可碾压撞扁沿途阻挡的对手',
+  QUAKE: '触发强烈地震冲击波，震飞周围 42m 内的对手',
+  THUNDER_CLOUD: '头顶悬停雷电乌云，需在引雷前通过碰撞传染他人',
+};
 
 function escapeHtml(raw: unknown): string {
   return String(raw ?? '')
@@ -191,6 +217,7 @@ export class UIManager {
   private careerDialog!: HTMLDialogElement;
   private chaptersDialog!: HTMLDialogElement;
   private iosPwaDialog!: HTMLDialogElement;
+  private itemPoolDialog!: HTMLDialogElement;
   private activeChapterArc = 'lele';
   private activeChapterRunning: ChapterLevelConfig | null = null;
   private lastChapterResult: ChapterCompletionResult | null = null;
@@ -293,6 +320,7 @@ export class UIManager {
     this.careerDialog = document.getElementById('dialog-career') as HTMLDialogElement;
     this.chaptersDialog = document.getElementById('dialog-chapters') as HTMLDialogElement;
     this.iosPwaDialog = document.getElementById('dialog-ios-pwa') as HTMLDialogElement;
+    this.itemPoolDialog = document.getElementById('dialog-item-pool') as HTMLDialogElement;
 
     const minimapBox = document.getElementById('hud-minimap')!;
     this.minimapHud = new MinimapHUD(minimapBox);
@@ -383,6 +411,13 @@ export class UIManager {
     document.getElementById('btn-item-audit')!.onclick = () => { void this.openItemAudit(); };
     document.getElementById('btn-item-audit-all')!.onclick = () => { void this.runItemAudit(true); };
     document.getElementById('btn-open-hud-layout')!.onclick = () => hudLayout.open();
+    document.getElementById('btn-open-map-editor')?.addEventListener('click', () => {
+      if (this.settingsDialog.open) this.settingsDialog.close();
+      window.location.href = new URL('./map-editor/', document.baseURI).href;
+    });
+    document.getElementById('btn-track-item-guide')?.addEventListener('click', () => {
+      this.openItemPoolModal();
+    });
     this.bindTouchControls();
     this.bindFullscreenControls();
 
@@ -768,9 +803,12 @@ export class UIManager {
     }
     if (spCrazy) {
       spCrazy.checked = this.crazyItems;
+      document.getElementById('btn-track-item-guide')?.classList.toggle('is-crazy', this.crazyItems);
       spCrazy.addEventListener('change', () => {
         this.crazyItems = spCrazy.checked;
+        document.getElementById('btn-track-item-guide')?.classList.toggle('is-crazy', this.crazyItems);
         this.updateTrackPreview(this.selectedTrack);
+        if (this.itemPoolDialog?.open) this.renderItemPoolModal();
       });
     }
     document.getElementById('sp-weather')?.addEventListener('change', () => this.updateTrackPreview(this.selectedTrack));
@@ -2009,6 +2047,7 @@ export class UIManager {
     for (const id of ['sp-cup-wrap', 'offline-effects-options']) {
       document.getElementById(id)?.classList.toggle('hidden', this.selectedMode !== 'prop');
     }
+    document.getElementById('btn-track-item-guide')?.classList.toggle('is-crazy', this.crazyItems);
     document.getElementById('sp-ai-diff-wrap')?.classList.toggle('hidden', this.selectedMode === 'timing');
     if (syncFromEdition) {
       const ed = this.currentEdition;
@@ -3159,6 +3198,77 @@ export class UIManager {
     const hud = this.screens.race;
     hud.style.setProperty('--race-hud-scale', String(hudScale));
     hud.style.setProperty('--race-hud-opacity', String(hudOpacity));
+  }
+
+  private openItemPoolModal(): void {
+    this.renderItemPoolModal();
+    if (!this.itemPoolDialog.open) {
+      this.itemPoolDialog.showModal();
+    }
+  }
+
+  private renderItemPoolModal(): void {
+    const grid = document.getElementById('item-pool-grid');
+    const badge = document.getElementById('item-pool-mode-badge');
+    const summary = document.getElementById('item-pool-summary');
+    if (!grid || !badge || !summary) return;
+
+    const weights = this.engine.loader.config?.propWeightsByRank ?? {};
+    const entries = getItemPoolEntries(weights, this.crazyItems);
+    badge.textContent = this.crazyItems ? '疯狂道具模式' : '标准道具模式';
+    badge.classList.toggle('is-crazy', this.crazyItems);
+    summary.textContent = this.crazyItems
+      ? `疯狂道具已开启（共 ${entries.length} 种）：解锁双倍加速蘑菇，11 种高威道具掉率提升 2.6 倍，道具箱 2 秒极速刷新且轮盘更快。`
+      : `当前标准道具池（共 ${entries.length} 种）：按实时名次动态配比，道具箱 4 秒刷新；勾选“疯狂道具”可查看解锁变化。`;
+
+    grid.replaceChildren(...entries.map((entry) => {
+      const card = document.createElement('div');
+      card.className = 'item-pool-card';
+      if (entry.crazyOnly) card.classList.add('is-crazy-only');
+      else if (entry.boosted) card.classList.add('is-boosted');
+
+      const img = document.createElement('img');
+      img.className = 'item-pool-icon';
+      img.src = getPropIconPath(entry.prop);
+      img.alt = PROP_LABELS[entry.prop];
+
+      const body = document.createElement('div');
+      body.className = 'item-pool-body';
+
+      const titleRow = document.createElement('div');
+      titleRow.className = 'item-pool-title-row';
+
+      const nameEl = document.createElement('span');
+      nameEl.className = 'item-pool-name';
+      nameEl.textContent = PROP_LABELS[entry.prop];
+      titleRow.appendChild(nameEl);
+
+      if (entry.crazyOnly) {
+        const tag = document.createElement('span');
+        tag.className = 'item-pool-tag is-new';
+        tag.textContent = '疯狂新增';
+        titleRow.appendChild(tag);
+      } else if (entry.boosted) {
+        const tag = document.createElement('span');
+        tag.className = 'item-pool-tag';
+        tag.textContent = '2.6× 高频';
+        titleRow.appendChild(tag);
+      }
+
+      const desc = document.createElement('div');
+      desc.className = 'item-pool-desc';
+      desc.textContent = PROP_DESCRIPTIONS[entry.prop] || '';
+
+      const ranksEl = document.createElement('div');
+      ranksEl.className = 'item-pool-ranks';
+      ranksEl.textContent = entry.ranks.length === 6
+        ? '可用名次：第 1–6 名'
+        : `可用名次：第 ${entry.ranks.join(' / ')} 名`;
+
+      body.append(titleRow, desc, ranksEl);
+      card.append(img, body);
+      return card;
+    }));
   }
 
   private openSettings(): void {

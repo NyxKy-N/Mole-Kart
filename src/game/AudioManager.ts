@@ -270,7 +270,8 @@ export class AudioManager {
     this.treadBuffer(ctx, 'drill');
     const retro = this.settings.audioStyle === 'retro8bit';
     const synthIds = [
-      ...(retro ? ['drift-boost-small', 'drift-boost-big', 'item-box-pickup', 'race-lap'] : []),
+      ...(retro ? ['drift-boost-small', 'drift-boost-big', 'race-lap'] : []),
+      'item-box-pickup',
       'kart-jump',
       'kart-land',
       'kart-trick',

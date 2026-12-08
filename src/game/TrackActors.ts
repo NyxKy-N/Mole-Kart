@@ -45,24 +45,24 @@ const DEFAULT_MOVEMENT: Movement = {
 };
 
 const MOVEMENT: Record<string, Movement> = {
-  dog:             { archetype: 'chaser',   span: 4.5,  speed: 3.4, chaseSpeed: 16.8, aggroRange: 38, leashRange: 44, attackRange: 6.5, stride: 2.0,  lift: 0.12, hover: 0 },
-  robber:          { archetype: 'chaser',   span: 4.2,  speed: 3.2, chaseSpeed: 14.2, aggroRange: 30, leashRange: 36, attackRange: 6.0, stride: 2.2,  lift: 0.1,  hover: 0 },
-  ghost:           { archetype: 'chaser',   span: 5.0,  speed: 3.3, chaseSpeed: 14.5, aggroRange: 32, leashRange: 38, attackRange: 6.0, stride: 1.6,  lift: 0.25, hover: 0.4 },
-  pirate:          { archetype: 'chaser',   span: 4.0,  speed: 3.2, chaseSpeed: 14.6, aggroRange: 30, leashRange: 36, attackRange: 6.2, stride: 2.2,  lift: 0.1,  hover: 0 },
-  robot:           { archetype: 'chaser',   span: 4.8,  speed: 3.0, chaseSpeed: 14.8, aggroRange: 32, leashRange: 38, attackRange: 6.8, stride: 1.6,  lift: 0.18, hover: 0.2 },
-  cow:             { archetype: 'herder',   span: 4.4,  speed: 2.0, chaseSpeed: 5.4,  aggroRange: 20, leashRange: 22, attackRange: 5.0, stride: 2.2,  lift: 0.08, hover: 0 },
-  horse:           { archetype: 'herder',   span: 5.2,  speed: 2.8, chaseSpeed: 7.5,  aggroRange: 22, leashRange: 26, attackRange: 5.5, stride: 2.3,  lift: 0.1,  hover: 0 },
-  bear:            { archetype: 'herder',   span: 4.8,  speed: 2.3, chaseSpeed: 6.8,  aggroRange: 20, leashRange: 24, attackRange: 5.2, stride: 1.7,  lift: 0.12, hover: 0 },
-  seal:            { archetype: 'herder',   span: 4.5,  speed: 2.4, chaseSpeed: 5.5,  aggroRange: 18, leashRange: 22, attackRange: 4.8, stride: 2.0,  lift: 0.14, hover: 0 },
-  rock:            { archetype: 'herder',   span: 4.0,  speed: 2.9, chaseSpeed: 7.2,  aggroRange: 22, leashRange: 26, attackRange: 5.5, stride: 2.4,  lift: 0.1,  hover: 0 },
-  qiqi:            { archetype: 'herder',   span: 4.1,  speed: 2.5, chaseSpeed: 6.5,  aggroRange: 20, leashRange: 24, attackRange: 5.0, stride: 2.4,  lift: 0.3,  hover: 0 },
-  plant:           { archetype: 'ambusher', span: 0.0,  speed: 0.0, chaseSpeed: 0.0,  aggroRange: 24, leashRange: 24, attackRange: 11.5, stride: 1.0, lift: 0.0,  hover: 0 },
-  mole:            { archetype: 'ambusher', span: 0.0,  speed: 0.0, chaseSpeed: 0.0,  aggroRange: 24, leashRange: 24, attackRange: 12.0, stride: 1.0, lift: 0.0,  hover: 0 },
-  stone_man:       { archetype: 'ambusher', span: 0.0,  speed: 0.0, chaseSpeed: 0.0,  aggroRange: 24, leashRange: 24, attackRange: 11.0, stride: 1.0, lift: 0.0,  hover: 0 },
-  remains_monster: { archetype: 'ambusher', span: 0.0,  speed: 0.0, chaseSpeed: 0.0,  aggroRange: 26, leashRange: 26, attackRange: 14.0, stride: 1.0, lift: 0.0,  hover: 0 },
-  octopus:         { archetype: 'ambusher', span: 0.0,  speed: 0.0, chaseSpeed: 0.0,  aggroRange: 30, leashRange: 30, attackRange: 16.0, stride: 1.0, lift: 0.0,  hover: 0 },
-  pterosaur:       { archetype: 'aerial',   span: 16.0, speed: 8.5, chaseSpeed: 11.5, aggroRange: 38, leashRange: 44, attackRange: 16.0, stride: 1.2, lift: 1.3,  hover: 2.4 },
-  shark:           { archetype: 'water',    span: 7.5,  speed: 4.5, chaseSpeed: 4.5,  aggroRange: 26, leashRange: 26, attackRange: 10.0, stride: 1.0, lift: 0.4,  hover: 0 },
+  dog:             { archetype: 'chaser',   span: 4.2,  speed: 3.4, chaseSpeed: 16.0, aggroRange: 28, leashRange: 34, attackRange: 4.5,  stride: 2.2,  lift: 0.12, hover: 0 },
+  robber:          { archetype: 'chaser',   span: 4.0,  speed: 3.2, chaseSpeed: 14.0, aggroRange: 25, leashRange: 30, attackRange: 4.6,  stride: 2.2,  lift: 0.1,  hover: 0 },
+  ghost:           { archetype: 'chaser',   span: 4.6,  speed: 3.3, chaseSpeed: 14.2, aggroRange: 26, leashRange: 32, attackRange: 4.6,  stride: 1.7,  lift: 0.25, hover: 0.4 },
+  pirate:          { archetype: 'chaser',   span: 4.0,  speed: 3.2, chaseSpeed: 14.2, aggroRange: 25, leashRange: 31, attackRange: 4.6,  stride: 2.2,  lift: 0.1,  hover: 0 },
+  robot:           { archetype: 'chaser',   span: 4.5,  speed: 3.0, chaseSpeed: 14.5, aggroRange: 26, leashRange: 32, attackRange: 5.0,  stride: 1.7,  lift: 0.18, hover: 0.2 },
+  cow:             { archetype: 'herder',   span: 4.4,  speed: 2.1, chaseSpeed: 5.6,  aggroRange: 19, leashRange: 22, attackRange: 4.5,  stride: 2.2,  lift: 0.08, hover: 0 },
+  horse:           { archetype: 'herder',   span: 5.2,  speed: 2.9, chaseSpeed: 7.5,  aggroRange: 21, leashRange: 25, attackRange: 5.0,  stride: 2.3,  lift: 0.1,  hover: 0 },
+  bear:            { archetype: 'herder',   span: 4.6,  speed: 2.4, chaseSpeed: 6.8,  aggroRange: 19, leashRange: 23, attackRange: 4.8,  stride: 1.8,  lift: 0.12, hover: 0 },
+  seal:            { archetype: 'herder',   span: 4.3,  speed: 2.5, chaseSpeed: 5.8,  aggroRange: 18, leashRange: 22, attackRange: 4.4,  stride: 2.2,  lift: 0.16, hover: 0 },
+  rock:            { archetype: 'herder',   span: 4.0,  speed: 2.9, chaseSpeed: 7.2,  aggroRange: 20, leashRange: 24, attackRange: 4.8,  stride: 2.4,  lift: 0.1,  hover: 0 },
+  qiqi:            { archetype: 'herder',   span: 4.1,  speed: 2.7, chaseSpeed: 6.6,  aggroRange: 19, leashRange: 23, attackRange: 4.6,  stride: 2.6,  lift: 0.34, hover: 0 },
+  plant:           { archetype: 'ambusher', span: 0.0,  speed: 0.0, chaseSpeed: 0.0,  aggroRange: 20, leashRange: 20, attackRange: 8.0,  stride: 1.0,  lift: 0.0,  hover: 0 },
+  mole:            { archetype: 'ambusher', span: 0.0,  speed: 0.0, chaseSpeed: 0.0,  aggroRange: 20, leashRange: 20, attackRange: 9.0,  stride: 1.0,  lift: 0.0,  hover: 0 },
+  stone_man:       { archetype: 'ambusher', span: 0.0,  speed: 0.0, chaseSpeed: 0.0,  aggroRange: 22, leashRange: 22, attackRange: 10.5, stride: 1.0,  lift: 0.0,  hover: 0 },
+  remains_monster: { archetype: 'ambusher', span: 0.0,  speed: 0.0, chaseSpeed: 0.0,  aggroRange: 24, leashRange: 24, attackRange: 11.5, stride: 1.0,  lift: 0.0,  hover: 0 },
+  octopus:         { archetype: 'ambusher', span: 0.0,  speed: 0.0, chaseSpeed: 0.0,  aggroRange: 24, leashRange: 24, attackRange: 13.5, stride: 1.0,  lift: 0.0,  hover: 0 },
+  pterosaur:       { archetype: 'aerial',   span: 16.0, speed: 8.5, chaseSpeed: 11.5, aggroRange: 30, leashRange: 38, attackRange: 11.0, stride: 1.2,  lift: 1.3,  hover: 2.4 },
+  shark:           { archetype: 'water',    span: 7.5,  speed: 4.8, chaseSpeed: 4.8,  aggroRange: 24, leashRange: 24, attackRange: 9.0,  stride: 1.0,  lift: 0.45, hover: 0 },
 };
 
 interface BoundCreature {
@@ -90,11 +90,59 @@ interface BoundCreature {
   currentState: CreatureState | null;
   hitCooldown: number;
   ambushCooldown: number;
+  lockOnTimer: number;
+  lockRing?: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
   chasing: boolean;
   moleJumpDuration: number;
   groundCheckTimer: number;
   skippedAnimDt: number;
   horseLeap?: { from: THREE.Vector3; to: THREE.Vector3; elapsed: number; height: number };
+}
+
+type SceneryMotion =
+  | 'windmill'
+  | 'flag'
+  | 'tent'
+  | 'boat'
+  | 'cloud'
+  | 'tree'
+  | 'flame'
+  | 'bounce'
+  | 'float_plat'
+  | 'hammer'
+  | 'crowd'
+  | 'bird'
+  | 'lamp_sway'
+  | 'beacon'
+  | 'mascot'
+  | 'fish'
+  | 'bubbles'
+  | 'halo'
+  | 'wheel';
+
+interface AnimatedScenery {
+  obj: THREE.Object3D;
+  motion: SceneryMotion;
+  phase: number;
+  restPos: THREE.Vector3;
+  restRot: THREE.Euler;
+  restQuat: THREE.Quaternion;
+  restScale: THREE.Vector3;
+  spinAxis?: 'x' | 'y' | 'z';
+  spinVec?: THREE.Vector3;
+  canScale?: boolean;
+  isSubtle?: boolean;
+  origGeom?: THREE.BufferGeometry;
+  repivotedGeom?: THREE.BufferGeometry;
+  emissiveMats?: Array<{ mat: THREE.MeshStandardMaterial | THREE.MeshBasicMaterial; baseOpacity: number }>;
+}
+
+export interface NpcHitSpec {
+  hitRadius: number;
+  hitHeight: number;
+  active: boolean;
+  sfxId: number;
+  stunSec: number;
 }
 
 const HORSE_LEAP_SECONDS = 0.94;
@@ -125,24 +173,30 @@ function fallbackMovementFor(kind: string, name: string, x: number, z: number):
   const pitch = new THREE.Vector3(1, 0, 0);
   const yaw = new THREE.Vector3(0, 1, 0);
   const roll = new THREE.Vector3(0, 0, 1);
-  const side = x < -0.02 ? Math.PI : 0;
+  const side = x < -0.02 || /^l[\s_]|left/.test(name) ? Math.PI : 0;
   if (kind === 'pterosaur' && /^bone0[12]/.test(name)) {
     return { amplitude: name.includes('01') ? 0.39 : 0.18, phase: side, axis: roll };
   }
   if (kind === 'seal') {
-    if (/^bone0[12]$/.test(name)) return { amplitude: 0.11, phase: 0.65, axis: pitch };
-    if (/^bone(07|08|09|10)a?$/.test(name)) return { amplitude: 0.22, phase: side, axis: roll };
-    if (/^bone0[36]$/.test(name)) return { amplitude: 0.11, phase: Math.PI, axis: pitch };
+    if (/^bone0[123]$/.test(name)) return { amplitude: 0.16, phase: 0.65, axis: pitch };
+    if (/^bone(07|08|09|10)a?$/.test(name)) return { amplitude: 0.34, phase: side, axis: roll };
+    if (/^bone06a?$/.test(name)) return { amplitude: 0.22, phase: Math.PI, axis: pitch };
+  }
+  if (kind === 'qiqi') {
+    if (name === 'head') return { amplitude: 0.16, phase: 0.4, axis: roll };
+    if (name === 'left_hand' || name === 'right_hand') return { amplitude: 0.42, phase: side, axis: roll };
+    if (name === 'left_foot' || name === 'right_foot') return { amplitude: 0.36, phase: side, axis: pitch };
   }
   if (kind === 'plant' && /^bone\d+$/.test(name)) {
     return { amplitude: 0.14, phase: Math.atan2(x, z), axis: roll };
   }
   if (/head|neck|spine[12]?$/.test(name)) {
-    return { amplitude: /head|neck/.test(name) ? 0.12 : 0.05, phase: 0.7, axis: yaw };
+    return { amplitude: /head|neck/.test(name) ? 0.15 : 0.08, phase: 0.7, axis: yaw };
   }
-  if (/upperarm|thigh|(?:front|back).*leg_01|_foot|_hand/.test(name)) {
-    const back = /thigh|back/.test(name);
-    return { amplitude: /upperarm|thigh|leg_01/.test(name) ? 0.24 : 0.14, phase: side + (back ? Math.PI : 0), axis: pitch };
+  if (/upperarm|forearm|thigh|(?:front|back).*leg_01|(?:^|[_\s])(?:foot|hand|leg)/i.test(name)) {
+    const back = /thigh|back|foot|leg/.test(name);
+    const strong = /upperarm|thigh|leg_01|foot/.test(name);
+    return { amplitude: strong ? 0.32 : 0.22, phase: side + (back ? Math.PI : 0), axis: pitch };
   }
   return undefined;
 }
@@ -292,6 +346,8 @@ export class TrackActors {
   private creatures: BoundCreature[] = [];
   private tollgates: TollgateArm[] = [];
   private claws: FactoryClaw[] = [];
+  private scenery: AnimatedScenery[] = [];
+  private readonly lockRingGeo = new THREE.RingGeometry(0.65, 1.0, 20).rotateX(-Math.PI / 2);
   private tmpVec = new THREE.Vector3();
   private tmpLocal = new THREE.Vector3();
   private tmpQuat = new THREE.Quaternion();
@@ -316,6 +372,7 @@ export class TrackActors {
     this.bindCreatures();
     this.bindMapleTollgates();
     this.bindFactoryClaws();
+    this.bindAnimatedScenery();
   }
 
   private bindCreatures(): void {
@@ -331,8 +388,8 @@ export class TrackActors {
       if (clips.length > 0) {
         mixer = new THREE.AnimationMixer(animRoot);
         const idle = findClipAction(mixer, clips, ['idle', 'pirate_idle', 'stoneman_idle', 'take 001', 'walk']);
-        const walk = findClipAction(mixer, clips, ['walk', 'walk01']);
-        const run = findClipAction(mixer, clips, ['run', 'walk01', 'walk']);
+        const walk = findClipAction(mixer, clips, ['walk', 'walk01', 'idle', 'stoneman_idle', 'take 001']);
+        const run = findClipAction(mixer, clips, ['run', 'walk01', 'walk', 'transformation']);
         const attack = findClipAction(
           mixer,
           clips,
@@ -371,6 +428,21 @@ export class TrackActors {
         .applyAxisAngle(this.tmpAxisY, (index % 2 ? 1 : -1) * (npc.kind === 'cow' || npc.kind === 'horse' ? 0.58 : 0.34));
       const baseYaw = typeof node.userData.baseYaw === 'number' ? node.userData.baseYaw : node.rotation.y;
 
+      let lockRing: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> | undefined;
+      if ((MOVEMENT[npc.kind]?.archetype) === 'chaser') {
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: npc.kind === 'ghost' ? 0xc070ff : npc.kind === 'robot' ? 0xff4040 : 0xffb830,
+          transparent: true,
+          opacity: 0.9,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        });
+        lockRing = new THREE.Mesh(this.lockRingGeo, ringMat);
+        lockRing.visible = false;
+        lockRing.position.set(0, npc.height + 0.55, 0);
+        node.add(lockRing);
+      }
+
       const creature: BoundCreature = {
         npcIndex: index,
         node,
@@ -395,6 +467,8 @@ export class TrackActors {
         currentState: null,
         hitCooldown: 0,
         ambushCooldown: 0,
+        lockOnTimer: 0,
+        lockRing,
         chasing: false,
         moleJumpDuration,
         groundCheckTimer: 0,
@@ -454,6 +528,65 @@ export class TrackActors {
       total += weight;
     }
     if (total > 0) actor.animRoot.position.y = THREE.MathUtils.lerp(actor.animRoot.position.y, offset / total + 0.035, blend);
+  }
+
+  public getNpcHitSpec(npcIndex: number): NpcHitSpec | null {
+    const actor = this.creatures.find(c => c.npcIndex === npcIndex);
+    if (!actor) return null;
+    const { npc } = actor;
+    const attacking = actor.currentState === 'attack' || !!actor.horseLeap;
+    const sfxId =
+      npc.kind === 'cow' ? 20202 :
+      npc.kind === 'ghost' ? 20404 :
+      npc.kind === 'robot' ? 20904 :
+      npc.kind === 'octopus' || npc.kind === 'pirate' ? 51202 : 51002;
+    const stunSec = npc.kind === 'dog' ? 1.05 : npc.kind === 'robot' ? 0.95 : 0.85;
+
+    if (npc.kind === 'mole') {
+      const jumpAct = actor.actions.attack;
+      const exposed = !!jumpAct && !jumpAct.paused && jumpAct.time > 0.12 && jumpAct.time < actor.moleJumpDuration - 0.12;
+      return {
+        hitRadius: 2.35,
+        hitHeight: npc.height + 1.2,
+        active: exposed,
+        sfxId,
+        stunSec,
+      };
+    }
+
+    let baseRadius = npc.radius + 0.75;
+    let attackBonus = 0;
+    if (npc.kind === 'octopus') {
+      baseRadius = 2.3;
+      attackBonus = attacking ? 1.35 : 0;
+    } else if (npc.kind === 'stone_man' || npc.kind === 'remains_monster') {
+      baseRadius = 2.2;
+      attackBonus = attacking ? 0.85 : 0;
+    } else if (npc.kind === 'robot') {
+      baseRadius = 1.85;
+      attackBonus = attacking ? 0.7 : 0;
+    } else if (npc.kind === 'ghost' || npc.kind === 'robber' || npc.kind === 'pirate') {
+      baseRadius = 1.45;
+      attackBonus = attacking ? 0.65 : 0;
+    } else if (npc.kind === 'dog') {
+      baseRadius = 1.55;
+      attackBonus = attacking ? 0.55 : 0;
+    } else if (npc.kind === 'plant') {
+      baseRadius = 1.4;
+      attackBonus = attacking ? 1.0 : 0;
+    } else if (npc.kind === 'barrier') {
+      baseRadius = npc.radius + 0.65;
+    } else if (attacking) {
+      attackBonus = 0.45;
+    }
+
+    return {
+      hitRadius: baseRadius + attackBonus,
+      hitHeight: npc.height + (attacking ? 1.3 : 1.0),
+      active: true,
+      sfxId,
+      stunSec,
+    };
   }
 
   public notifyHit(npcIndex: number): void {
@@ -856,6 +989,239 @@ export class TrackActors {
     });
   }
 
+  private bindAnimatedScenery(): void {
+    const excludeRoots = new Set<THREE.Object3D>();
+    for (const c of this.creatures) excludeRoots.add(c.node);
+    for (const g of this.tollgates) {
+      excludeRoots.add(g.armNode);
+      if (g.signal) {
+        excludeRoots.add(g.signal.red);
+        excludeRoots.add(g.signal.green);
+      }
+    }
+    for (const claw of this.claws) {
+      excludeRoots.add(claw.pivot);
+      excludeRoots.add(claw.origMesh);
+    }
+
+    const isExcluded = (obj: THREE.Object3D): boolean => {
+      let cur: THREE.Object3D | null = obj;
+      while (cur) {
+        if (excludeRoots.has(cur)) return true;
+        cur = cur.parent;
+      }
+      return false;
+    };
+
+    const box = new THREE.Box3();
+    const size = new THREE.Vector3();
+    const center = new THREE.Vector3();
+
+    // Pre-pass 1: collect farm windmill stone tower centers (keep tower static, spin only nearby rotor blades)
+    const windmillTowerCenters: THREE.Vector3[] = [];
+    // Pre-pass 2: cluster pirate ship parts (`pirate_boat*_world`) into rigid ship assemblies
+    const pirateShipClusters = new Map<number, {
+      meshes: THREE.Mesh[];
+      pivot: THREE.Vector3;
+      phase: number;
+      hullCenter?: THREE.Vector3;
+      sum: THREE.Vector3;
+    }>();
+
+    this.visualScene.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh) || !obj.name || isExcluded(obj)) return;
+      if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+      const bb = obj.geometry.boundingBox;
+      if (!bb) return;
+      if (/^wmil_mov/i.test(obj.name)) {
+        windmillTowerCenters.push(bb.getCenter(new THREE.Vector3()));
+      } else if (/^pirate_boat\d*_world(?:_\d+)?$/i.test(obj.name)) {
+        const mc = bb.getCenter(new THREE.Vector3());
+        const key = Math.round(mc.x / 60);
+        let cl = pirateShipClusters.get(key);
+        if (!cl) {
+          cl = {
+            meshes: [],
+            pivot: new THREE.Vector3(),
+            phase: (pirateShipClusters.size * 1.618) % (Math.PI * 2),
+            sum: new THREE.Vector3(),
+          };
+          pirateShipClusters.set(key, cl);
+        }
+        cl.meshes.push(obj);
+        cl.sum.add(mc);
+        if (/^pirate_boat02_world(?:_\d+)?$/i.test(obj.name)) {
+          cl.hullCenter = mc.clone();
+        }
+      }
+    });
+    const pirateMeshToCluster = new Map<THREE.Mesh, { pivot: THREE.Vector3; phase: number }>();
+    for (const cl of pirateShipClusters.values()) {
+      cl.pivot.copy(cl.hullCenter ?? cl.sum.multiplyScalar(1 / Math.max(1, cl.meshes.length)));
+      for (const m of cl.meshes) pirateMeshToCluster.set(m, { pivot: cl.pivot, phase: cl.phase });
+    }
+
+    const classifyMotion = (name: string): SceneryMotion | null => {
+      if (/^tents_7_mov/i.test(name)) return 'tent';
+      if (/^(?:flag_7_mov|pirate_flag_mov)/i.test(name)) return 'flag';
+      if (/^(?:pirate_boat\d*_world(?:_\d+)?|ship(?:_world)?)/i.test(name)) return 'boat';
+      if (/^(?:cloud_mov|cloudb_sta)/i.test(name)) return 'cloud';
+      if (/^(?:tree0?[123]_mov|tree_mov|tree2?_\d+_world|tree03_02_world|tree_7_sta_world|tree_8[12]_sta_)/i.test(name)) return 'tree';
+      if (/^(?:fire_mov|fire_0[123]|fire_00\d|bonfire_7_sta)/i.test(name)) return 'flame';
+      if (/^elastS?_mov/i.test(name)) return 'bounce';
+      if (/^mrpf_mov/i.test(name)) return 'float_plat';
+      if (/^rabb_hammer01/i.test(name)) return 'hammer';
+      if (/^(?:audi_mov|rabb_mov)/i.test(name)) return 'crowd';
+      if (/^bird_mov/i.test(name)) return 'bird';
+      if (/^factory_lamp_0[12]/i.test(name)) return 'lamp_sway';
+      if (/^factory_redlamp_03/i.test(name)) return 'beacon';
+      if (/^bearking_world/i.test(name)) return 'mascot';
+      if (/^fish-silhouettes/i.test(name)) return 'fish';
+      if (/^thermal-vent-bubbles/i.test(name)) return 'bubbles';
+      if (/^(?:vent-column-guide-rings|cavern-crystal-halo|cavern-lamp-halo|Fx_remains|crystal_sta)/i.test(name)) return 'halo';
+      return null;
+    };
+
+    const hasMeshDescendant = (obj: THREE.Object3D): boolean => {
+      if (obj instanceof THREE.Mesh) return true;
+      return obj.children.some(hasMeshDescendant);
+    };
+
+    const boundSet = new Set<THREE.Object3D>();
+    const hasBoundAncestor = (obj: THREE.Object3D): boolean => {
+      let cur = obj.parent;
+      while (cur) {
+        if (boundSet.has(cur)) return true;
+        cur = cur.parent;
+      }
+      return false;
+    };
+
+    this.visualScene.traverse((obj) => {
+      if (!obj.name || isExcluded(obj) || hasBoundAncestor(obj) || !hasMeshDescendant(obj)) return;
+
+      let motion = classifyMotion(obj.name);
+      let matchedTower: THREE.Vector3 | undefined;
+
+      if (!motion && /^Object01_world(?:_\d+)?$/i.test(obj.name) && obj instanceof THREE.Mesh && windmillTowerCenters.length > 0) {
+        if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+        if (obj.geometry.boundingBox) {
+          box.copy(obj.geometry.boundingBox);
+          box.getSize(size);
+          if (Math.max(size.x, size.y, size.z) < 40) {
+            box.getCenter(center);
+            const nearTower = windmillTowerCenters.find(tc => tc.distanceTo(center) < 24);
+            if (nearTower) {
+              motion = 'windmill';
+              matchedTower = nearTower;
+            }
+          }
+        }
+      }
+      if (!motion) return;
+
+      // Avoid double-binding a parent whose immediate single child has the identical motion
+      if (!(obj instanceof THREE.Mesh) && obj.position.lengthSq() <= 0.01 &&
+          obj.children.length === 1 && classifyMotion(obj.children[0].name || '') === motion) {
+        return;
+      }
+
+      let origGeom: THREE.BufferGeometry | undefined;
+      let repivotedGeom: THREE.BufferGeometry | undefined;
+      let spinAxis: 'x' | 'y' | 'z' | undefined;
+      let spinVec: THREE.Vector3 | undefined;
+      let maxSpan = 0;
+
+      if (obj instanceof THREE.Mesh) {
+        if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+        if (obj.geometry.boundingBox) {
+          box.copy(obj.geometry.boundingBox);
+          box.getSize(size);
+          maxSpan = Math.max(size.x, size.y, size.z);
+          if (motion === 'tree' && maxSpan >= 45) return;
+
+          const pirateCluster = pirateMeshToCluster.get(obj);
+          if (pirateCluster && obj.position.lengthSq() <= 0.01) {
+            const p = pirateCluster.pivot;
+            const srcGeom = obj.geometry;
+            const repGeom = srcGeom.clone();
+            repGeom.translate(-p.x, -p.y, -p.z);
+            obj.geometry = repGeom;
+            origGeom = srcGeom;
+            repivotedGeom = repGeom;
+            obj.position.copy(p);
+          } else if (obj.position.lengthSq() <= 0.01 && maxSpan > 0.05 && maxSpan < 65) {
+            box.getCenter(center);
+            const anchorY = (motion === 'tree' || motion === 'flag' || motion === 'tent' || motion === 'flame' || motion === 'bounce' || motion === 'crowd' || motion === 'mascot')
+              ? box.min.y
+              : center.y;
+            const srcGeom = obj.geometry;
+            const repGeom = srcGeom.clone();
+            repGeom.translate(-center.x, -anchorY, -center.z);
+            obj.geometry = repGeom;
+            origGeom = srcGeom;
+            repivotedGeom = repGeom;
+            obj.position.set(center.x, anchorY, center.z);
+          }
+          if (motion === 'windmill') {
+            if (matchedTower) {
+              const dir = new THREE.Vector3(center.x - matchedTower.x, 0, center.z - matchedTower.z);
+              if (dir.lengthSq() > 0.01) spinVec = dir.normalize();
+            }
+            if (!spinVec) {
+              spinAxis = size.z <= size.x && size.z <= size.y ? 'z' : size.x <= size.y ? 'x' : 'y';
+            }
+          }
+        }
+      } else {
+        box.setFromObject(obj);
+        box.getSize(size);
+        maxSpan = Math.max(size.x, size.y, size.z);
+        if (motion === 'windmill') {
+          spinAxis = size.z <= size.x && size.z <= size.y ? 'z' : size.x <= size.y ? 'x' : 'y';
+        }
+      }
+
+      const emissiveMats: Array<{ mat: THREE.MeshStandardMaterial | THREE.MeshBasicMaterial; baseOpacity: number }> = [];
+      if (motion === 'beacon' || motion === 'halo' || motion === 'flame') {
+        obj.traverse((ch) => {
+          if (!(ch instanceof THREE.Mesh)) return;
+          for (const m of [ch.material].flat()) {
+            if (m && (m instanceof THREE.MeshStandardMaterial || m instanceof THREE.MeshBasicMaterial)) {
+              emissiveMats.push({ mat: m, baseOpacity: m.opacity });
+            }
+          }
+        });
+      }
+
+      const pirateCluster = obj instanceof THREE.Mesh ? pirateMeshToCluster.get(obj) : undefined;
+      const canScale = (maxSpan > 0 && maxSpan < 45) && obj.position.lengthSq() > 0.01;
+      const isSubtle = motion === 'flag' ? maxSpan > 25 : /^Fx_remains/i.test(obj.name);
+
+      boundSet.add(obj);
+      this.scenery.push({
+        obj,
+        motion,
+        phase: pirateCluster ? pirateCluster.phase : (this.scenery.length * 1.618) % (Math.PI * 2),
+        restPos: obj.position.clone(),
+        restRot: obj.rotation.clone(),
+        restQuat: obj.quaternion.clone(),
+        restScale: obj.scale.clone(),
+        spinAxis,
+        spinVec,
+        canScale,
+        isSubtle,
+        origGeom,
+        repivotedGeom,
+        emissiveMats: emissiveMats.length ? emissiveMats : undefined,
+      });
+    });
+  }
+
+  public getAnimatedSceneryCount(): number {
+    return this.scenery.length;
+  }
+
   public getDynamicNodes(): THREE.Object3D[] {
     const nodes: THREE.Object3D[] = [];
     for (const c of this.creatures) nodes.push(c.node);
@@ -864,6 +1230,7 @@ export class TrackActors {
       if (g.signal) nodes.push(g.signal.red, g.signal.green);
     }
     for (const claw of this.claws) nodes.push(claw.pivot);
+    for (const item of this.scenery) nodes.push(item.obj);
     return nodes;
   }
 
@@ -914,12 +1281,27 @@ export class TrackActors {
         continue;
       }
       if (movement.archetype === 'chaser') {
-        if (!nearestKart || actor.hitCooldown > 0 || nearestDistSq > leashSq) actor.chasing = false;
-        else if (nearestDistSq <= aggroSq) actor.chasing = true;
+        if (!nearestKart || actor.hitCooldown > 0 || nearestDistSq > leashSq) {
+          actor.chasing = false;
+          actor.lockOnTimer = 0;
+        } else if (!actor.chasing && nearestDistSq <= aggroSq) {
+          actor.chasing = true;
+          actor.lockOnTimer = 0.32;
+        }
       } else {
         actor.chasing = false;
+        actor.lockOnTimer = 0;
       }
-      const chasing = actor.chasing;
+      if (actor.lockOnTimer > 0) actor.lockOnTimer = Math.max(0, actor.lockOnTimer - dt);
+      if (actor.lockRing) {
+        actor.lockRing.visible = actor.chasing && actor.lockOnTimer > 0 && actor.hitCooldown <= 0;
+        if (actor.lockRing.visible) {
+          actor.lockRing.scale.setScalar(1 + Math.sin(clock * 22) * 0.18);
+          actor.lockRing.rotation.z = clock * 4.5;
+        }
+      }
+      const chasing = actor.chasing && actor.lockOnTimer <= 0;
+      const lockingOn = actor.chasing && actor.lockOnTimer > 0;
       const intercepting = movement.archetype === 'herder' && withinAggro;
 
       const flying = movement.archetype === 'aerial';
@@ -967,6 +1349,12 @@ export class TrackActors {
           this.tmpVec.set(rest.x, rest.y + bob, rest.z);
           actor.node.position.copy(this.visualScene.worldToLocal(this.tmpVec));
         }
+      } else if (lockingOn && nearestKart) {
+        this.target.copy(rest);
+        const wanted = Math.atan2((nearestKart.pos.x - npc.pos[0]) * mirror, nearestKart.pos.z - npc.pos[2]);
+        const turn = Math.atan2(Math.sin(wanted - actor.heading), Math.cos(wanted - actor.heading));
+        actor.heading += turn * (1 - Math.exp(-12 * dt));
+        desiredState = actor.actions.attack ? 'idle' : 'walk';
       } else if (chasing && nearestKart) {
         this.target.copy(nearestKart.pos).addScaledVector(nearestKart.vel, 0.25);
         const curDist = Math.hypot(nearestKart.pos.x - npc.pos[0], nearestKart.pos.z - npc.pos[2]);
@@ -982,7 +1370,7 @@ export class TrackActors {
         desiredState = dragon && withinAggro ? 'attack' : 'walk';
       }
 
-      if (movement.archetype !== 'ambusher' && actor.hitCooldown <= 0) {
+      if (movement.archetype !== 'ambusher' && actor.hitCooldown <= 0 && !lockingOn) {
         this.tmpVec.set(...npc.pos);
         this.tmpLocal.copy(this.target).sub(this.tmpVec).setY(0);
         const distance = this.tmpLocal.length();
@@ -995,11 +1383,15 @@ export class TrackActors {
           this.collision.resolveWalls(this.tmpVec, velocity, npc.radius * 0.7);
         }
 
-        const hover = flying ? movement.hover + Math.sin(patrolTime * 2.9) * movement.lift : 0;
+        let hover = flying ? movement.hover + Math.sin(patrolTime * 2.9) * movement.lift : 0;
+        if (dragon && withinAggro && nearestKart) {
+          hover *= 0.25;
+        }
         if (waterPatrol || flying) {
           const ground = flying ? this.collision.raycastRoadColumn(this.tmpVec.x, this.tmpVec.z, rest.y - 8, this.scratchGroundHit) : null;
+          const swoopY = ground?.hit ? ground.y + (dragon && withinAggro ? 3.2 : 8.0) : -Infinity;
           this.tmpVec.y = flying
-            ? Math.max(rest.y + hover - movement.hover, ground?.hit ? ground.y + 8 : -Infinity)
+            ? Math.max(rest.y + hover - movement.hover, swoopY)
             : rest.y + Math.sin(patrolTime * 3.1) * movement.lift;
         } else {
           const heightOffset = npc.placementHeightOffset ?? 0;
@@ -1052,22 +1444,34 @@ export class TrackActors {
         actor.gait += (dragon ? 7.2 + speed * 0.3 : speed * movement.stride) * dt;
         const strength = flying ? 0.85 : Math.min(1, speed / Math.max(0.5, movement.speed));
         actor.effort += (strength - actor.effort) * blend;
-        const proceduralLift = actor.mixer ? 0 : (flying ? 0 : Math.pow(Math.abs(Math.sin(actor.gait)), 1.75) * movement.lift * actor.effort);
+        const qiqiHop = !actor.mixer && npc.kind === 'qiqi' ? Math.abs(Math.sin(clock * 6.2 + actor.phase)) * 0.28 : 0;
+        const proceduralLift = actor.mixer ? 0 : (flying ? 0 : Math.pow(Math.abs(Math.sin(actor.gait)), 1.75) * movement.lift * actor.effort + qiqiHop);
 
         this.tmpVec.y = y + proceduralLift;
         actor.node.position.copy(this.visualScene.worldToLocal(this.tmpVec));
         actor.node.rotation.y = actor.heading;
         const lean = flying ? Math.sin(turn) * -0.2 : 0;
         actor.node.rotation.z = THREE.MathUtils.lerp(actor.node.rotation.z, (npc.roll ?? 0) * mirror + lean, blend);
+        const bitePitch = npc.kind === 'dog' && desiredState === 'attack' ? Math.sin(clock * 16) * 0.22 : 0;
+        actor.node.rotation.x = THREE.MathUtils.lerp(actor.node.rotation.x, (npc.pitch ?? 0) + bitePitch, blend);
 
         if (!actor.mixer && nearestDistSq <= 105 * 105) {
+          const activeSeal = npc.kind === 'seal' && nearestDistSq <= aggroSq;
+          const jointMul = activeSeal ? 1.45 : 1.0;
+          const gaitArg = activeSeal ? actor.gait * 1.5 : actor.gait;
           for (const { bone, rest: bind, axis, phase, amplitude, idle } of actor.joints) {
-            const stride = Math.sin(actor.gait + phase) * amplitude * actor.effort;
-            const breathing = idle ? Math.sin(clock * 2.15 + phase + actor.phase) * amplitude * 0.35 : 0;
+            const stride = Math.sin(gaitArg + phase) * amplitude * jointMul * Math.max(actor.effort, activeSeal ? 0.85 : 0.15);
+            const breathing = idle ? Math.sin(clock * 2.4 + phase + actor.phase) * amplitude * 0.38 : 0;
             bone.quaternion.copy(bind).multiply(this.strideQuat.setFromAxisAngle(axis, stride + breathing));
           }
         }
         if (speed < 0.18 && !flying && !waterPatrol && desiredState === 'walk') desiredState = 'idle';
+      }
+
+      if (movement.archetype === 'ambusher' && (npc.kind === 'stone_man' || npc.kind === 'remains_monster')) {
+        const kartDist = nearestKart ? Math.hypot(nearestKart.pos.x - npc.pos[0], nearestKart.pos.z - npc.pos[2]) : Infinity;
+        const slamWave = kartDist <= movement.attackRange ? Math.sin(clock * 7.2 + actor.phase) : 0;
+        actor.node.rotation.x = THREE.MathUtils.lerp(actor.node.rotation.x, (npc.pitch ?? 0) + Math.max(0, slamWave) * 0.24, 1 - Math.exp(-8 * dt));
       }
 
       if (actor.mixer) {
@@ -1078,7 +1482,11 @@ export class TrackActors {
         if (npc.kind !== 'mole' || actor.hitCooldown > 0) {
           this.setCreatureState(actor, desiredState);
         }
-        const speedMul = desiredState === 'run' ? 1.25 : desiredState === 'walk' ? 0.68 + actor.effort * 0.43 : 1.0;
+        const speedMul =
+          npc.kind === 'dog' && desiredState === 'idle' ? 0.22 :
+          desiredState === 'attack' ? 1.35 :
+          desiredState === 'run' ? 1.25 :
+          desiredState === 'walk' ? 0.68 + actor.effort * 0.43 : 1.0;
         const stepDt = dt + actor.skippedAnimDt;
         actor.skippedAnimDt = 0;
         actor.mixer.update(stepDt * speedMul);
@@ -1140,6 +1548,147 @@ export class TrackActors {
       claw.previousPincer.copy(this.tmpVec);
       claw.previousPincerTime = clock;
     }
+
+    // Track scenery animations across maps (windmills, flags, boats, clouds, lamps, flames, bubbles, mushrooms)
+    for (let i = 0; i < this.scenery.length; i++) {
+      const s = this.scenery[i];
+      const t = clock + s.phase;
+      const { obj, restPos, restRot, restScale } = s;
+      switch (s.motion) {
+        case 'windmill': {
+          if (s.spinVec) {
+            obj.quaternion.copy(s.restQuat).multiply(this.tmpQuat.setFromAxisAngle(s.spinVec, clock * 1.35));
+          } else {
+            const ax = s.spinAxis ?? 'z';
+            if (ax === 'x') obj.rotation.x = restRot.x + clock * 1.45;
+            else if (ax === 'y') obj.rotation.y = restRot.y + clock * 1.45;
+            else obj.rotation.z = restRot.z + clock * 1.45;
+          }
+          break;
+        }
+        case 'wheel': {
+          const ax = s.spinAxis ?? 'x';
+          if (ax === 'x') obj.rotation.x = restRot.x + clock * 0.9;
+          else if (ax === 'y') obj.rotation.y = restRot.y + clock * 0.9;
+          else obj.rotation.z = restRot.z + clock * 0.9;
+          break;
+        }
+        case 'flag':
+          if (s.isSubtle) {
+            obj.rotation.z = restRot.z + Math.sin(t * 2.8) * 0.025;
+            obj.position.y = restPos.y + Math.cos(t * 3.2) * 0.12;
+          } else {
+            obj.rotation.y = restRot.y + Math.sin(t * 3.1) * 0.14;
+            obj.rotation.z = restRot.z + Math.cos(t * 2.4) * 0.07;
+          }
+          break;
+        case 'tent': {
+          const billow = 1 + Math.sin(t * 2.5) * 0.018;
+          obj.scale.set(restScale.x, restScale.y * billow, restScale.z);
+          break;
+        }
+        case 'boat':
+          obj.position.y = restPos.y + Math.sin(t * 1.45) * 0.28;
+          obj.rotation.x = restRot.x + Math.sin(t * 1.15) * 0.028;
+          obj.rotation.z = restRot.z + Math.cos(t * 1.65) * 0.036;
+          break;
+        case 'cloud':
+          obj.position.y = restPos.y + Math.sin(t * 0.75) * 0.55;
+          obj.position.x = restPos.x + Math.cos(t * 0.42) * 1.1;
+          break;
+        case 'tree':
+          if (restPos.lengthSq() > 0.01) {
+            obj.rotation.z = restRot.z + Math.sin(t * 1.6) * 0.026;
+            obj.rotation.x = restRot.x + Math.cos(t * 1.25) * 0.018;
+          } else {
+            obj.position.y = restPos.y + Math.sin(t * 1.5) * 0.08;
+          }
+          break;
+        case 'flame': {
+          const fl = 1 + Math.sin(t * 11.5) * 0.11 + Math.cos(t * 17.3) * 0.06;
+          obj.scale.set(restScale.x * (1 + (fl - 1) * 0.45), restScale.y * fl, restScale.z * (1 + (fl - 1) * 0.45));
+          if (restPos.lengthSq() > 0.01) obj.rotation.y = restRot.y + Math.sin(t * 6.2) * 0.12;
+          break;
+        }
+        case 'bounce': {
+          let nearBounce = false;
+          if (restPos.lengthSq() > 0.01) {
+            for (let ki = 0; ki < karts.length; ki++) {
+              const dx = karts[ki].pos.x - restPos.x;
+              const dz = karts[ki].pos.z - restPos.z;
+              if (dx * dx + dz * dz < 110) {
+                nearBounce = true;
+                break;
+              }
+            }
+          }
+          const freq = nearBounce ? 6.5 : 2.8;
+          const amp = nearBounce ? 0.18 : 0.08;
+          const sy = 1 + Math.sin(t * freq) * amp;
+          const sxz = 1 / Math.sqrt(Math.max(0.7, sy));
+          obj.scale.set(restScale.x * sxz, restScale.y * sy, restScale.z * sxz);
+          break;
+        }
+        case 'float_plat':
+          obj.position.y = restPos.y + Math.sin(t * 1.9) * 0.24;
+          break;
+        case 'hammer':
+          if (restPos.lengthSq() > 0.01) {
+            obj.rotation.x = restRot.x + Math.sin(t * 4.4) * 0.34;
+          } else {
+            obj.position.y = restPos.y + Math.abs(Math.sin(t * 4.4)) * 0.25;
+          }
+          break;
+        case 'crowd':
+          obj.position.y = restPos.y + Math.abs(Math.sin(t * 5.2)) * 0.22;
+          break;
+        case 'bird':
+          obj.position.y = restPos.y + Math.sin(t * 2.2) * 0.75;
+          obj.position.x = restPos.x + Math.sin(t * 0.8) * 1.4;
+          obj.rotation.y = restRot.y + Math.cos(t * 0.8) * 0.25;
+          break;
+        case 'lamp_sway':
+          obj.rotation.z = restRot.z + Math.sin(t * 1.8) * 0.07;
+          break;
+        case 'beacon': {
+          const pulse = 0.5 + 0.5 * Math.sin(t * 5.5);
+          obj.scale.setScalar(1 + pulse * 0.08);
+          if (s.emissiveMats) {
+            for (const em of s.emissiveMats) em.mat.opacity = em.baseOpacity * (0.55 + pulse * 0.45);
+          }
+          break;
+        }
+        case 'mascot': {
+          const cheer = Math.sin(t * 2.6);
+          obj.rotation.z = restRot.z + cheer * 0.028;
+          const sy = 1 + Math.abs(Math.cos(t * 2.6)) * 0.015;
+          obj.scale.set(restScale.x, restScale.y * sy, restScale.z);
+          break;
+        }
+        case 'fish':
+          obj.position.y = restPos.y + Math.sin(t * 1.2) * 0.35;
+          obj.position.x = restPos.x + Math.cos(t * 0.65) * 0.45;
+          break;
+        case 'bubbles': {
+          const cyc = (t * 0.55) % 1;
+          obj.position.y = restPos.y + cyc * 1.4;
+          break;
+        }
+        case 'halo': {
+          const glow = 0.65 + 0.35 * Math.sin(t * 2.4);
+          if (s.canScale) {
+            const breath = 1 + 0.035 * Math.sin(t * 2.4);
+            obj.scale.set(restScale.x * breath, restScale.y * breath, restScale.z * breath);
+          } else if (s.isSubtle) {
+            obj.position.y = restPos.y + Math.sin(t * 2.4) * 0.25;
+          }
+          if (s.emissiveMats) {
+            for (const em of s.emissiveMats) em.mat.opacity = em.baseOpacity * glow;
+          }
+          break;
+        }
+      }
+    }
   }
 
   public reset(): void {
@@ -1148,6 +1697,8 @@ export class TrackActors {
       const { node, npc, rest } = actor;
       actor.hitCooldown = 0;
       actor.ambushCooldown = 0;
+      actor.lockOnTimer = 0;
+      if (actor.lockRing) actor.lockRing.visible = false;
       actor.chasing = false;
       actor.horseLeap = undefined;
       actor.velocity.set(0, 0, 0);
@@ -1204,11 +1755,25 @@ export class TrackActors {
       claw.pivot.rotation.set(0, 0, 0);
       claw.lowerPivot.rotation.set(0, 0, 0);
     }
+    for (const s of this.scenery) {
+      s.obj.position.copy(s.restPos);
+      s.obj.rotation.copy(s.restRot);
+      s.obj.quaternion.copy(s.restQuat);
+      s.obj.scale.copy(s.restScale);
+      if (s.emissiveMats) {
+        for (const em of s.emissiveMats) em.mat.opacity = em.baseOpacity;
+      }
+    }
   }
 
   public dispose(): void {
+    this.lockRingGeo.dispose();
     for (const actor of this.creatures) {
       const { node, npc, rest } = actor;
+      if (actor.lockRing) {
+        actor.lockRing.material.dispose();
+        actor.lockRing.removeFromParent();
+      }
       if (actor.mixer) {
         actor.mixer.stopAllAction();
         actor.mixer.uncacheRoot(actor.animRoot);
@@ -1242,5 +1807,19 @@ export class TrackActors {
       claw.pivot.removeFromParent();
     }
     this.claws.length = 0;
+    for (const s of this.scenery) {
+      s.obj.position.copy(s.restPos);
+      s.obj.rotation.copy(s.restRot);
+      s.obj.quaternion.copy(s.restQuat);
+      s.obj.scale.copy(s.restScale);
+      if (s.origGeom && s.obj instanceof THREE.Mesh) {
+        s.obj.geometry = s.origGeom;
+      }
+      s.repivotedGeom?.dispose();
+      if (s.emissiveMats) {
+        for (const em of s.emissiveMats) em.mat.opacity = em.baseOpacity;
+      }
+    }
+    this.scenery.length = 0;
   }
 }

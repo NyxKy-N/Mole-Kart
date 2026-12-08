@@ -1139,38 +1139,48 @@ button:disabled {
   color: #fff6c9;
 }
 
-.hud-countdown {
+.hud-countdown-stage {
   --cd-base-h: clamp(104px, 19vh, 156px);
-  --cd-vis-frac: 1;
-  --cd-cy-frac: 0.5;
-  --cd-height-mul: 1;
   position: absolute;
   left: 50%;
   top: 38%;
-  height: calc(var(--cd-base-h) * var(--cd-height-mul) / var(--cd-vis-frac));
+  transform: translate3d(-50%, -50%, 0);
+  display: grid;
+  place-items: center;
+  width: min(74vw, 340px);
+  height: calc(var(--cd-base-h) * 1.15);
+  pointer-events: none;
+  contain: layout style;
+}
+.hud-countdown-sprite {
+  grid-area: 1 / 1;
+  height: var(--cd-base-h);
   width: auto;
   max-width: 74vw;
   object-fit: contain;
-  transform-origin: 50% calc(var(--cd-cy-frac) * 100%);
-  transform: translate(-50%, calc(var(--cd-cy-frac) * -100%));
+  opacity: 0;
+  visibility: hidden;
+  transform-origin: center center;
+  transform: translate3d(0, 0, 0) scale(1);
   filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.65));
-  pointer-events: none;
+  will-change: transform, opacity;
 }
-.hud-countdown.cd-pop {
-  animation: hud-cd-pop 0.36s cubic-bezier(0.22, 1.35, 0.42, 1);
+.hud-countdown-sprite.hud-countdown-go {
+  height: calc(var(--cd-base-h) * 1.06);
+}
+.hud-countdown-sprite.is-active {
+  opacity: 1;
+  visibility: visible;
+  animation: hud-cd-pop 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 @keyframes hud-cd-pop {
   0% {
-    opacity: 0.25;
-    transform: translate(-50%, calc(var(--cd-cy-frac) * -100%)) scale(1.36);
-  }
-  58% {
-    opacity: 1;
-    transform: translate(-50%, calc(var(--cd-cy-frac) * -100%)) scale(0.96);
+    opacity: 0.2;
+    transform: translate3d(0, 0, 0) scale(1.22);
   }
   100% {
     opacity: 1;
-    transform: translate(-50%, calc(var(--cd-cy-frac) * -100%)) scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 .hud-finish-countdown {

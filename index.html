@@ -646,7 +646,12 @@
       </div>
 
       <!-- Center Overlays -->
-      <img id="hud-countdown-img" class="hud-countdown hidden" src="" alt="Countdown" />
+      <div id="hud-countdown-stage" class="hud-countdown-stage hidden" aria-live="polite">
+        <img id="hud-countdown-3" class="hud-countdown-sprite" data-cd-phase="3" src="" alt="3" />
+        <img id="hud-countdown-2" class="hud-countdown-sprite" data-cd-phase="2" src="" alt="2" />
+        <img id="hud-countdown-1" class="hud-countdown-sprite" data-cd-phase="1" src="" alt="1" />
+        <img id="hud-countdown-0" class="hud-countdown-sprite hud-countdown-go" data-cd-phase="0" src="" alt="GO" />
+      </div>
 
       <div id="hud-wrong-way" class="hud-wrong-way hidden">
         <img src="assets/ui/start_wrong.png" alt="方向相反" />

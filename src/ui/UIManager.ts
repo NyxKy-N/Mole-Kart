@@ -59,18 +59,18 @@ const BUTTON_LABELS: Record<TouchButtonId, string> = {
   'tc-lookback': '后视镜',
 };
 
-const COUNTDOWN_METRICS: Record<'mk1' | 'mk2', Record<0 | 1 | 2 | 3, { visHFrac: number; cyFrac: number; heightMul: number }>> = {
+const COUNTDOWN_CROP_BOXES: Record<'mk1' | 'mk2', Record<0 | 1 | 2 | 3, { minX: number; minY: number; visW: number; visH: number }>> = {
   mk1: {
-    3: { visHFrac: 1.0, cyFrac: 0.4957, heightMul: 1.0 },
-    2: { visHFrac: 0.5893, cyFrac: 0.5893, heightMul: 1.0 },
-    1: { visHFrac: 0.8274, cyFrac: 0.5714, heightMul: 1.0 },
-    0: { visHFrac: 1.0, cyFrac: 0.497, heightMul: 1.05 },
+    3: { minX: 0, minY: 0, visW: 97, visH: 116 },
+    2: { minX: 0, minY: 50, visW: 98, visH: 99 },
+    1: { minX: 0, minY: 27, visW: 88, visH: 139 },
+    0: { minX: 0, minY: 0, visW: 276, visH: 168 },
   },
   mk2: {
-    3: { visHFrac: 0.9643, cyFrac: 0.4911, heightMul: 1.0 },
-    2: { visHFrac: 0.9588, cyFrac: 0.4941, heightMul: 1.0 },
-    1: { visHFrac: 0.9471, cyFrac: 0.4941, heightMul: 1.0 },
-    0: { visHFrac: 0.9792, cyFrac: 0.5026, heightMul: 1.05 },
+    3: { minX: 3, minY: 2, visW: 114, visH: 162 },
+    2: { minX: 4, minY: 3, visW: 123, visH: 163 },
+    1: { minX: 3, minY: 4, visW: 78, visH: 161 },
+    0: { minX: 4, minY: 3, visW: 340, visH: 188 },
   },
 };
 
@@ -195,6 +195,9 @@ export class UIManager {
   private activeChapterRunning: ChapterLevelConfig | null = null;
   private lastChapterResult: ChapterCompletionResult | null = null;
   private selectedEvoTier = 1;
+  private trimmedCountdownCache = new Map<string, string>();
+  private preparedCountdownSet: 'mk1' | 'mk2' | null = null;
+  private lastCdPhase = -1;
   private theme = new ThemeManager();
   private hudControls = new HudControlsView(this.theme);
   private coarsePointerQuery: MediaQueryList | null = null;
@@ -240,7 +243,8 @@ export class UIManager {
     tcItemEmpty: HTMLImageElement | null;
     tcItemImg: HTMLImageElement | null;
     tcItemCount: HTMLElement;
-    countdownImg: HTMLImageElement;
+    countdownStage: HTMLElement | null;
+    countdownSprites: Record<0 | 1 | 2 | 3, HTMLImageElement | null>;
     wrongWay: HTMLElement;
     inkOverlay: HTMLElement;
     speedLines: HTMLElement | null;
@@ -503,11 +507,6 @@ export class UIManager {
     return this.theme.getRankIconPath(t, rank);
   }
 
-  private countdownIconPath(phase: number, ed: GameEdition): string {
-    const t: VisualTheme = this.engine.isOnline ? 'online' : ed;
-    return this.theme.getCountdownIconPath(t, phase);
-  }
-
   private starIconPath(ed: GameEdition): string {
     return this.theme.getStarIconPath(ed);
   }
@@ -608,6 +607,64 @@ export class UIManager {
     const loadLogo = document.getElementById('loading-logo-img') as HTMLImageElement | null;
     if (loadLogo) {
       loadLogo.src = edition === 'mk2' ? 'assets/ui/mk2/logo_evo.png' : 'assets/ui/mk1/logo_zh.png';
+    }
+    this.prepareCountdownSprites(isOnlineRace ? 'mk2' : edition);
+  }
+
+  private async getTrimmedCountdownUrl(
+    rawUrl: string,
+    crop: { minX: number; minY: number; visW: number; visH: number },
+  ): Promise<string> {
+    const cached = this.trimmedCountdownCache.get(rawUrl);
+    if (cached) return cached;
+    try {
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = rawUrl;
+      await (typeof img.decode === 'function'
+        ? img.decode()
+        : new Promise<void>((res, rej) => {
+            img.onload = () => res();
+            img.onerror = () => rej(new Error('load failed'));
+          }));
+      const canvas = document.createElement('canvas');
+      canvas.width = crop.visW;
+      canvas.height = crop.visH;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.clearRect(0, 0, crop.visW, crop.visH);
+        ctx.drawImage(img, crop.minX, crop.minY, crop.visW, crop.visH, 0, 0, crop.visW, crop.visH);
+        const dataUrl = canvas.toDataURL('image/png');
+        this.trimmedCountdownCache.set(rawUrl, dataUrl);
+        return dataUrl;
+      }
+    } catch {
+      // Fall back to rawUrl on failure
+    }
+    return rawUrl;
+  }
+
+  private prepareCountdownSprites(spriteSet: 'mk1' | 'mk2'): void {
+    this.preparedCountdownSet = spriteSet;
+    const visualTheme: VisualTheme = spriteSet === 'mk1' ? 'mk1' : 'mk2';
+    for (const phase of [3, 2, 1, 0] as const) {
+      const rawUrl = this.theme.getCountdownIconPath(visualTheme, phase);
+      const crop = COUNTDOWN_CROP_BOXES[spriteSet][phase];
+      const el = document.getElementById(`hud-countdown-${phase}`) as HTMLImageElement | null;
+      if (!el) continue;
+      el.dataset.cdTheme = spriteSet;
+      const cached = this.trimmedCountdownCache.get(rawUrl);
+      if (cached) {
+        if (el.src !== cached) el.src = cached;
+        el.decode?.().catch(() => undefined);
+      } else {
+        if (!el.getAttribute('src')) el.src = rawUrl;
+        void this.getTrimmedCountdownUrl(rawUrl, crop).then((url) => {
+          if (this.preparedCountdownSet !== spriteSet) return;
+          if (el.src !== url) el.src = url;
+          void el.decode?.().catch(() => undefined);
+        });
+      }
     }
   }
 
@@ -4277,7 +4334,6 @@ export class UIManager {
   private lastItemCount = '';
   private lastItemName = '';
   private lastTcCount = '';
-  private lastCdTarget = '';
   private lastTouchShown: boolean | null = null;
   private lastResetLocked: boolean | null = null;
   private lastLookbackDisabled: boolean | null = null;
@@ -4323,7 +4379,13 @@ export class UIManager {
       tcItemEmpty: document.getElementById('tc-item-empty-img') as HTMLImageElement | null,
       tcItemImg: document.getElementById('tc-item-img') as HTMLImageElement | null,
       tcItemCount: document.getElementById('tc-item-count')!,
-      countdownImg: document.getElementById('hud-countdown-img') as HTMLImageElement,
+      countdownStage: document.getElementById('hud-countdown-stage'),
+      countdownSprites: {
+        3: document.getElementById('hud-countdown-3') as HTMLImageElement | null,
+        2: document.getElementById('hud-countdown-2') as HTMLImageElement | null,
+        1: document.getElementById('hud-countdown-1') as HTMLImageElement | null,
+        0: document.getElementById('hud-countdown-0') as HTMLImageElement | null,
+      },
       wrongWay: document.getElementById('hud-wrong-way')!,
       inkOverlay: document.getElementById('hud-ink-overlay')!,
       speedLines: document.getElementById('hud-speed-lines'),
@@ -4626,28 +4688,38 @@ export class UIManager {
       }
     }
 
-    // Countdown
-    const cdImg = hud.countdownImg;
-    if (snap.countdownPhase >= 0) {
-      cdImg.classList.remove('hidden');
-      const target = this.countdownIconPath(snap.countdownPhase, this.activeRaceEdition);
-      if (this.lastCdTarget !== target) {
-        this.lastCdTarget = target;
+    // Countdown (pre-trimmed preloaded stage avoids vertical bounce or size jump)
+    const cdStage = hud.countdownStage;
+    const cdSprites = hud.countdownSprites;
+    if (cdStage) {
+      if (snap.countdownPhase >= 0) {
         const spriteSet: 'mk1' | 'mk2' = !this.engine.isOnline && this.activeRaceEdition === 'mk1' ? 'mk1' : 'mk2';
+        if (this.preparedCountdownSet !== spriteSet) {
+          this.prepareCountdownSprites(spriteSet);
+        }
+        cdStage.classList.remove('hidden');
         const phaseKey = Math.max(0, Math.min(3, Math.round(snap.countdownPhase))) as 0 | 1 | 2 | 3;
-        const m = COUNTDOWN_METRICS[spriteSet][phaseKey];
-        cdImg.style.setProperty('--cd-vis-frac', String(m.visHFrac));
-        cdImg.style.setProperty('--cd-cy-frac', String(m.cyFrac));
-        cdImg.style.setProperty('--cd-height-mul', String(m.heightMul));
-        cdImg.dataset.cdPhase = String(phaseKey);
-        cdImg.dataset.cdTheme = spriteSet;
-        cdImg.src = target;
-        cdImg.classList.remove('cd-pop');
-        void cdImg.offsetWidth;
-        cdImg.classList.add('cd-pop');
+        if (this.lastCdPhase !== phaseKey) {
+          this.lastCdPhase = phaseKey;
+          for (const p of [3, 2, 1, 0] as const) {
+            const sp = cdSprites[p];
+            if (sp) sp.classList.remove('is-active');
+          }
+          const activeSprite = cdSprites[phaseKey];
+          if (activeSprite) {
+            void activeSprite.offsetWidth;
+            activeSprite.classList.add('is-active');
+          }
+        }
+      } else {
+        if (this.lastCdPhase !== -1) {
+          this.lastCdPhase = -1;
+          for (const p of [3, 2, 1, 0] as const) {
+            cdSprites[p]?.classList.remove('is-active');
+          }
+        }
+        cdStage.classList.add('hidden');
       }
-    } else {
-      cdImg.classList.add('hidden');
     }
 
     hud.wrongWay.classList.toggle('hidden', !snap.wrongWay);

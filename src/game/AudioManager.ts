@@ -5,7 +5,7 @@ import { makeEngineBand, makeRaceCue, makeTreadLoop } from './RaceSfx';
 const PRIORITY_CUES = new Set(['race-go', 'race-final', 'item-warning', '51204', '51202', '51602', '51701', '52801']);
 const FIXED_CUES = new Set(['race-count', 'race-go', 'item-roulette', 'item-roulette-crazy', 'item-roulette-done', '50001', '60004', '60007']);
 
-const MK_UI_RATES = [1.0, 1.045, 0.955, 1.08, 0.925] as const;
+const MK_UI_RATES = [1.0, 1.012, 0.992] as const;
 const MK_UI_SAMPLE_IDS = ['60003', '60025', '60040', '60041', '60004'] as const;
 
 const MK_COUNTDOWN_SLICES: Record<0 | 1 | 2 | 3, readonly [start: number, dur: number]> = {
@@ -265,15 +265,6 @@ export class AudioManager {
         if (buf) this.bufferCache.set(id, buf);
       }
     }
-    for (const id of ['ui-click', 'ui-confirm', 'ui-back', 'ui-cancel', 'ui-toggle', 'ui-locked', 'ui-error']) {
-      for (let variant = 0; variant < 5; variant++) {
-        const key = variant === 0 ? id : `${id}:${variant}`;
-        if (!this.bufferCache.has(key)) {
-          const buf = makeRaceCue(ctx, id, variant);
-          if (buf) this.bufferCache.set(key, buf);
-        }
-      }
-    }
   }
 
   applyVolumes(): void {
@@ -389,53 +380,52 @@ export class AudioManager {
   private resolveUiSample(key: string): { buf: AudioBuffer; rate: number; gainScale: number; sampleId: string } | null {
     const v = this.nextVariant(key);
     const rateVar = MK_UI_RATES[v % MK_UI_RATES.length];
-    const pick60003 = () => this.getTrimmedSample('60003', 0.165, 0.085, 0.018);
-    const pick60025 = () => this.getTrimmedSample('60025', 0.056, 0.135, 0.025);
+    const pick60003 = (dur = 0.085, fade = 0.018) => this.getTrimmedSample('60003', 0.165, dur, fade);
+    const pick60025 = () => this.getTrimmedSample('60025', 0.056, 0.13, 0.024);
     switch (key) {
       case 'ui-click': {
-        const useAlt = v % 2 === 1;
-        const primary = useAlt ? pick60025() : pick60003();
-        const fallback = useAlt ? pick60003() : pick60025();
-        const buf = primary ?? fallback;
-        const sampleId = primary ? (useAlt ? '60025' : '60003') : (useAlt ? '60003' : '60025');
-        return buf ? { buf, rate: rateVar, gainScale: 1.05, sampleId } : null;
+        const p03 = pick60003(0.085, 0.018);
+        const buf = p03 ?? pick60025();
+        const sampleId = p03 ? '60003' : '60025';
+        return buf ? { buf, rate: rateVar, gainScale: 1.06, sampleId } : null;
       }
       case 'ui-confirm': {
-        const p40 = this.getTrimmedSample('60040', 0.052, 0.44, 0.045);
-        const p41 = this.getTrimmedSample('60041', 0.054, 0.42, 0.045);
-        const buf = p40 ?? p41;
-        const sampleId = p40 ? '60040' : '60041';
-        return buf ? { buf, rate: 0.97 + (v % 3) * 0.03, gainScale: 0.85, sampleId } : null;
+        const p40 = this.getTrimmedSample('60040', 0.052, 0.42, 0.045);
+        const p41 = this.getTrimmedSample('60041', 0.054, 0.40, 0.045);
+        const p03 = p40 || p41 ? null : pick60003(0.09, 0.02);
+        const buf = p40 ?? p41 ?? p03;
+        const sampleId = p40 ? '60040' : p41 ? '60041' : '60003';
+        return buf ? { buf, rate: 1.0, gainScale: 0.85, sampleId } : null;
       }
       case 'ui-toggle': {
-        const p25 = this.getTrimmedSample('60025', 0.056, 0.125, 0.022);
-        const buf = p25 ?? pick60003();
-        const sampleId = p25 ? '60025' : '60003';
-        return buf ? { buf, rate: 1.06 * rateVar, gainScale: 0.95, sampleId } : null;
+        const p03 = pick60003(0.082, 0.018);
+        const buf = p03 ?? pick60025();
+        const sampleId = p03 ? '60003' : '60025';
+        return buf ? { buf, rate: 1.05 * rateVar, gainScale: 1.0, sampleId } : null;
       }
       case 'ui-back': {
-        const p03 = this.getTrimmedSample('60003', 0.165, 0.09, 0.02);
+        const p03 = pick60003(0.09, 0.02);
         const buf = p03 ?? pick60025();
         const sampleId = p03 ? '60003' : '60025';
-        return buf ? { buf, rate: 0.78 * rateVar, gainScale: 1.05, sampleId } : null;
+        return buf ? { buf, rate: 0.86, gainScale: 1.02, sampleId } : null;
       }
       case 'ui-cancel': {
-        const p25 = this.getTrimmedSample('60025', 0.056, 0.125, 0.022);
-        const buf = p25 ?? pick60003();
-        const sampleId = p25 ? '60025' : '60003';
-        return buf ? { buf, rate: 0.74 * rateVar, gainScale: 0.95, sampleId } : null;
-      }
-      case 'ui-locked': {
-        const p03 = this.getTrimmedSample('60003', 0.165, 0.09, 0.02);
+        const p03 = pick60003(0.09, 0.02);
         const buf = p03 ?? pick60025();
         const sampleId = p03 ? '60003' : '60025';
-        return buf ? { buf, rate: 0.62 * rateVar, gainScale: 0.95, sampleId } : null;
+        return buf ? { buf, rate: 0.82, gainScale: 0.98, sampleId } : null;
+      }
+      case 'ui-locked': {
+        const p03 = pick60003(0.09, 0.02);
+        const buf = p03 ?? pick60025();
+        const sampleId = p03 ? '60003' : '60025';
+        return buf ? { buf, rate: 0.68, gainScale: 0.95, sampleId } : null;
       }
       case 'ui-error': {
-        const p25 = pick60025();
-        const buf = p25 ?? pick60003();
-        const sampleId = p25 ? '60025' : '60003';
-        return buf ? { buf, rate: 0.60 * rateVar, gainScale: 1.0, sampleId } : null;
+        const p03 = pick60003(0.095, 0.022);
+        const buf = p03 ?? pick60025();
+        const sampleId = p03 ? '60003' : '60025';
+        return buf ? { buf, rate: 0.64, gainScale: 1.0, sampleId } : null;
       }
       default:
         return null;
@@ -443,7 +433,7 @@ export class AudioManager {
   }
 
   private async ensureUiSampleDecoded(key: string): Promise<void> {
-    const ids = key === 'ui-confirm' ? ['60040', '60041'] : ['60003', '60025'];
+    const ids = key === 'ui-confirm' ? ['60040', '60041', '60003'] : ['60003', '60025'];
     await Promise.allSettled(ids.map((id) => this.loadBuffer(id)));
   }
 

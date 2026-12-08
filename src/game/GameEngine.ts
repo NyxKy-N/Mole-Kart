@@ -1498,10 +1498,17 @@ export class GameEngine {
     this.volcanoShadowMaterial = undefined;
   }
 
-  private applyTrackStun(kart: KartEntity, duration: number, sfxId: number): void {
+  private applyTrackStun(
+    kart: KartEntity,
+    duration: number,
+    sfxId: number,
+    impactStyle: 'banana' | 'electric' = 'banana',
+  ): void {
     kart.triggerNpcStun(duration);
+    this.vfx?.spawnHitImpact(kart.pos, impactStyle);
     this.vfx?.spawnStunSparks(kart.pos);
     if (kart.isPlayer) {
+      this.onLocalHitFlash?.(impactStyle === 'electric' ? 'electric' : 'hit');
       void this.audio.playSfx(sfxId, 0.85);
       this.cameraCtrl.triggerShake(0.28, 0.25);
     }
@@ -4187,17 +4194,22 @@ export class GameEngine {
                 }
                 for (let idx = 0; idx < stunNpcs.length; idx++) {
                   const npc = stunNpcs[idx];
+                  const spec = this.trackActors?.getNpcHitSpec(idx);
+                  if (spec && !spec.active) continue;
                   const dx = k.pos.x - npc.pos[0];
                   const dz = k.pos.z - npc.pos[2];
-                  const hr = npc.radius + 1.05;
+                  const hr = spec ? spec.hitRadius : npc.radius + 0.85;
+                  const hh = spec ? spec.hitHeight : npc.height + 1.1;
                   if (dx * dx + dz * dz > hr * hr) continue;
-                  if (k.pos.y < npc.pos[1] - 2.2 || k.pos.y > npc.pos[1] + npc.height + 1.5) continue;
+                  if (k.pos.y < npc.pos[1] - 2.2 || k.pos.y > npc.pos[1] + hh) continue;
                   const ckey = (k.id << 10) | idx;
                   if (this.totalElapsed < (this.npcStunCooldowns.get(ckey) ?? 0)) continue;
                   this.npcStunCooldowns.set(ckey, this.totalElapsed + 2.4);
                   this.trackActors?.notifyHit(idx);
-                  this.applyTrackStun(k, npc.kind === 'dog' ? 1.15 : 0.85,
-                    npc.kind === 'cow' ? 20202 : 51002);
+                  const stunSec = spec ? spec.stunSec : (npc.kind === 'dog' ? 1.05 : 0.85);
+                  const sfxId = spec ? spec.sfxId : (npc.kind === 'cow' ? 20202 : 51002);
+                  const style = npc.kind === 'robot' || npc.kind === 'ghost' ? 'electric' : 'banana';
+                  this.applyTrackStun(k, stunSec, sfxId, style);
                 }
               }
             }

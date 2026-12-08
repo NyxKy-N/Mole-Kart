@@ -18,12 +18,12 @@ import {
 import type { AudioManager } from './AudioManager';
 import type { RaceGraph } from './RaceGraph';
 import type { TrackCollision, GroundHit } from './TrackCollision';
+import { resolveCenteredTrackRecovery, type RecoveryHazard } from './TrackRecovery';
 
 export type { KartInput };
 
 type RecoveryPosition = { pos: THREE.Vector3 };
 type RecoverySample = RecoveryPosition & { time: number; onTrack: boolean };
-type RecoveryHazard = (pos: THREE.Vector3) => boolean;
 
 const RECOVERY_SAMPLE_INTERVAL = 1;
 const RECOVERY_WINDOW = 5;
@@ -1340,18 +1340,50 @@ export class KartEntity {
 
   public respawnOnTrack(graph: RaceGraph, collision: TrackCollision, avoidHazard?: RecoveryHazard): void {
     const avoid = this.clawFall?.avoid ?? avoidHazard;
-    const candidates: RecoveryPosition[] = this.recoverySamples.filter(sample => sample.onTrack).reverse();
-    candidates.push({ pos: this.lastRecoverPos });
-    if (this.lastSafeSample) candidates.push(this.lastSafeSample);
+    const candidates: { pos: THREE.Vector3; maxHeightDelta: number }[] = [];
+    if (
+      !this.clawFall &&
+      this.grounded &&
+      (this.surface === 'road' || this.surface === 'boost' || this.surface === 'offroad') &&
+      !collision.checkDeathVolume(this.pos) &&
+      this.outOfBoundsTimer <= 0
+    ) {
+      candidates.push({ pos: this.pos, maxHeightDelta: 3.5 });
+    }
+    for (let i = this.recoverySamples.length - 1; i >= 0; i--) {
+      const sample = this.recoverySamples[i];
+      if (sample.onTrack) candidates.push({ pos: sample.pos, maxHeightDelta: 1.2 });
+    }
+    candidates.push({ pos: this.lastRecoverPos, maxHeightDelta: 1.5 });
+    if (this.lastSafeSample) {
+      candidates.push({ pos: this.lastSafeSample.pos, maxHeightDelta: 1.2 });
+    }
     for (const candidate of candidates) {
-      const ground = this.recoveryGround(candidate.pos, collision, avoid);
-      if (!ground) continue;
-      const route = graph.projectPosition(ground.target.x, ground.target.z, ground.hit.y);
-      if (Math.abs(route.lateralOffset) > route.roadWidth + 1.5) continue;
-      this.restoreRecoveryPosition(route, ground.target, ground.hit.surface, ground.hit.normal);
-      return;
+      const centered = resolveCenteredTrackRecovery(
+        candidate.pos,
+        graph,
+        collision,
+        avoid,
+        this.currentEdge,
+        candidate.maxHeightDelta,
+      );
+      if (centered) {
+        this.restoreRecoveryPosition(centered.route, centered.target, centered.surface, centered.normal);
+        return;
+      }
     }
     const fallback = graph.getNearestRecoverPoint(this.pos, this.trackS);
+    const centeredFallback = resolveCenteredTrackRecovery(fallback.pos, graph, collision, avoid, this.currentEdge, 5.0);
+    if (centeredFallback) {
+      this.restoreRecoveryPosition(centeredFallback.route, centeredFallback.target, centeredFallback.surface, centeredFallback.normal);
+      return;
+    }
+    const mainPoint = graph.getMainLoopPointAtS(this.trackS);
+    const centeredMain = resolveCenteredTrackRecovery(mainPoint.pos, graph, collision, avoid, this.currentEdge, 6.0);
+    if (centeredMain) {
+      this.restoreRecoveryPosition(centeredMain.route, centeredMain.target, centeredMain.surface, centeredMain.normal);
+      return;
+    }
     const roadHit = collision.raycastRoadColumn(fallback.pos.x, fallback.pos.z, fallback.pos.y, this.scratchEdgeGroundHit);
     const fallbackY = roadHit.hit ? roadHit.y : (graph.hasElevation ? fallback.pos.y : this.lastRecoverPos.y);
     const fallbackTarget = new THREE.Vector3(fallback.pos.x, fallbackY + 0.18, fallback.pos.z);

@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { Group, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3 } from 'three';
 import { RaceGraph, reverseTrackMeta } from '../src/game/RaceGraph';
 import { TrackCollision, type GroundHit } from '../src/game/TrackCollision';
+import { resolveCenteredTrackRecovery } from '../src/game/TrackRecovery';
 import type { TrackMeta } from '../src/types';
 import { planMerge } from '../map-editor/drafts';
 import type { PlacedTrackPart, TrackPlacementLayout } from '../src/assets/TrackPlacementLayout';
@@ -671,6 +672,147 @@ if (stage === 'all' || stage === 'collision') {
     col.dispose();
     planeGeo.dispose();
     mat.dispose();
+  }
+
+  // TrackRecovery centered-respawn unit tests
+  {
+    const disposables: PlaneGeometry[] = [];
+    const makeRecoveryFixture = (opts: {
+      roadMinX: number;
+      roadMaxX: number;
+      hasDivider?: boolean;
+      upperY?: number;
+      nodeY?: number;
+      nodeWidth?: number;
+    }) => {
+      const rScene = new Group();
+      const rMat = new MeshBasicMaterial();
+      const width = opts.roadMaxX - opts.roadMinX;
+      const centerX = (opts.roadMinX + opts.roadMaxX) * 0.5;
+      const roadGeo = new PlaneGeometry(width, 60).rotateX(-Math.PI / 2);
+      disposables.push(roadGeo);
+      const lowerMesh = new Mesh(roadGeo, rMat);
+      lowerMesh.name = 'road__main';
+      lowerMesh.position.set(centerX, 0, 0);
+      rScene.add(lowerMesh);
+
+      if (opts.upperY !== undefined) {
+        const upperMesh = new Mesh(roadGeo, rMat);
+        upperMesh.name = 'road__upper';
+        upperMesh.position.set(centerX, opts.upperY, 0);
+        rScene.add(upperMesh);
+      }
+
+      if (opts.hasDivider) {
+        const wallGeo = new PlaneGeometry(60, 2).rotateY(Math.PI / 2);
+        disposables.push(wallGeo);
+        const wallMesh = new Mesh(wallGeo, rMat);
+        wallMesh.name = 'wall__divider';
+        wallMesh.position.set(0, 1, 0);
+        rScene.add(wallMesh);
+      }
+
+      const ny = opts.nodeY;
+      const nw = opts.nodeWidth ?? 10;
+      const rMeta = {
+        ...fixture(),
+        id: 'recovery_regression',
+        raceGraph: {
+          nodes: [
+            { index: 0, x: 0, ...(ny !== undefined ? { y: ny } : {}), z: -25, lwidth: nw, rwidth: nw },
+            { index: 1, x: 0, ...(ny !== undefined ? { y: ny } : {}), z: 25, lwidth: nw, rwidth: nw },
+          ],
+          edges: [[0, 1], [1, 0]],
+          crossOver: null,
+          time1: [0],
+          time2: [1],
+        },
+      } as unknown as TrackMeta;
+
+      const rGraph = new RaceGraph(rMeta);
+      const rCol = new TrackCollision(rScene, rMeta, rGraph);
+      return {
+        graph: rGraph,
+        col: rCol,
+        cleanup: () => {
+          rCol.dispose();
+          rMat.dispose();
+        },
+      };
+    };
+
+    try {
+      // 1. Wide road [-10, 10]: left edge, right edge, and nearby offroad all recover to center x=0
+      const straight = makeRecoveryFixture({ roadMinX: -10, roadMaxX: 10 });
+      try {
+        for (const seedX of [-9.2, 9.0, 12.5]) {
+          const res = resolveCenteredTrackRecovery(new Vector3(seedX, 0, 0), straight.graph, straight.col);
+          assert(res !== null, `expected centered recovery for seedX=${seedX}`);
+          assert(Math.abs(res.target.x) < 0.45, `seedX=${seedX} expected center ~0, got ${res.target.x}`);
+        }
+        // 4. Central hazard at x=0 within radius 2.0 forces a safe off-center road spot
+        const hazardRes = resolveCenteredTrackRecovery(
+          new Vector3(-8.0, 0, 0),
+          straight.graph,
+          straight.col,
+          (pos) => Math.hypot(pos.x, pos.z) < 2.0,
+        );
+        assert(hazardRes !== null, 'expected recovery outside central hazard');
+        assert(Math.abs(hazardRes.target.x) >= 1.9, `expected off-center around hazard, got x=${hazardRes.target.x}`);
+        assert(Math.abs(hazardRes.target.x) <= 9.0, `expected on road, got x=${hazardRes.target.x}`);
+      } finally {
+        straight.cleanup();
+      }
+
+      // 2. Asymmetric road [-4, 14] (physical center x=5 while graph centerline is x=0)
+      const asym = makeRecoveryFixture({ roadMinX: -4, roadMaxX: 14 });
+      try {
+        const res = resolveCenteredTrackRecovery(new Vector3(-3.0, 0, 0), asym.graph, asym.col);
+        assert(res !== null);
+        assert(Math.abs(res.target.x - 5.0) < 0.45, `expected asymmetric center ~5.0, got ${res.target.x}`);
+      } finally {
+        asym.cleanup();
+      }
+
+      // 3. Split road with divider wall at x=0: each branch centers in its own lane
+      const split = makeRecoveryFixture({ roadMinX: -10, roadMaxX: 10, hasDivider: true });
+      try {
+        const leftBranch = resolveCenteredTrackRecovery(new Vector3(-8.5, 0, 0), split.graph, split.col);
+        const rightBranch = resolveCenteredTrackRecovery(new Vector3(8.5, 0, 0), split.graph, split.col);
+        assert(leftBranch !== null && rightBranch !== null);
+        assert(Math.abs(leftBranch.target.x - (-5.0)) < 0.55, `left branch expected ~-5, got ${leftBranch.target.x}`);
+        assert(Math.abs(rightBranch.target.x - 5.0) < 0.55, `right branch expected ~5, got ${rightBranch.target.x}`);
+      } finally {
+        split.cleanup();
+      }
+
+      // 5. Multi-level bridge: seeding near upper deck edge stays on y=10 upper deck and centers in X
+      const bridge = makeRecoveryFixture({ roadMinX: -10, roadMaxX: 10, upperY: 10, nodeY: 10 });
+      try {
+        const res = resolveCenteredTrackRecovery(new Vector3(-8.5, 10, 0), bridge.graph, bridge.col);
+        assert(res !== null);
+        assert(Math.abs(res.target.y - 10.14) < 0.1, `expected upper deck ~10.14, got ${res.target.y}`);
+        assert(Math.abs(res.target.x) < 0.45, `expected centered x ~0 on bridge, got ${res.target.x}`);
+      } finally {
+        bridge.cleanup();
+      }
+
+      // 6. Wide road [-16, 16] (32m) with understated RaceGraph roadWidth=5 recovers from both edges to x=0
+      const wide = makeRecoveryFixture({ roadMinX: -16, roadMaxX: 16, nodeWidth: 5 });
+      try {
+        for (const seedX of [-15.0, 15.0]) {
+          const res = resolveCenteredTrackRecovery(new Vector3(seedX, 0, 0), wide.graph, wide.col);
+          assert(res !== null, `expected wide recovery for seedX=${seedX}`);
+          assert(Math.abs(res.target.x) < 0.45, `wide seedX=${seedX} expected center ~0, got ${res.target.x}`);
+        }
+      } finally {
+        wide.cleanup();
+      }
+
+      console.log('Recovery: straight/offroad centering, asymmetric lanes, split-wall branches, hazard avoidance, and multi-level deck');
+    } finally {
+      for (const g of disposables) g.dispose();
+    }
   }
 }
 

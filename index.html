@@ -102,7 +102,7 @@
     </section>
 
     <!-- Character & Kart Select -->
-    <section id="screen-character" class="screen screen-character">
+    <section id="screen-character" class="screen screen-character" data-mobile-tab="drivers">
       <header class="top-bar">
         <button id="btn-char-back" class="btn-secondary btn-xs arcade-back" type="button" aria-label="返回主菜单">主菜单</button>
         <img class="top-bar-title-img" src="assets/ui/sliced/title_char_select.png" alt="人物选择" />
@@ -121,6 +121,11 @@
         <div class="char-showcase">
           <div id="char-driver-preview" class="char-driver-preview" role="img" aria-label="车手与座驾 3D 预览"></div>
           <span class="char-drag-hint">拖动展示台旋转视角</span>
+        </div>
+
+        <div id="char-mobile-tabs" class="mobile-seg-tabs" role="tablist" aria-label="选人与车库切换">
+          <button id="btn-char-tab-drivers" class="btn-xs edition-tab-btn" type="button" role="tab" aria-selected="true">车手</button>
+          <button id="btn-char-tab-garage" class="btn-xs edition-tab-btn" type="button" role="tab" aria-selected="false">车辆与改装</button>
         </div>
 
         <div class="char-info-panel mole-panel">
@@ -181,7 +186,13 @@
               <span id="paint-status" role="status"></span>
             </details>
           </div>
-          <div class="char-confirm"><button id="btn-char-next" class="btn-primary char-next-btn" type="button" aria-label="下一步：选择赛道">选择赛道</button></div>
+          <div class="char-confirm">
+            <div class="char-confirm-summary">
+              <strong id="char-confirm-name">乐乐</strong>
+              <span id="char-confirm-car">乐乐卡丁车</span>
+            </div>
+            <button id="btn-char-next" class="btn-primary char-next-btn" type="button" aria-label="下一步：选择赛道">选择赛道</button>
+          </div>
         </div>
       </div>
     </section>
@@ -195,7 +206,15 @@
         <span class="mode-badge" id="track-mode-badge">道具赛</span>
       </header>
 
-      <div class="track-setup track-rules-bar">
+      <div id="track-mobile-rules-bar" class="track-mobile-rules-bar">
+        <button id="btn-track-rules-toggle" class="btn-mole-pill btn-track-rules-toggle" type="button" aria-expanded="false" aria-controls="track-rules-bar">
+          <span class="rules-toggle-label">比赛规则</span>
+          <span id="track-mobile-rules-summary" class="rules-toggle-summary"></span>
+          <span class="rules-toggle-chevron" aria-hidden="true">▾</span>
+        </button>
+      </div>
+
+      <div id="track-rules-bar" class="track-setup track-rules-bar">
         <div class="track-rule-group" role="group" aria-label="比赛规则">
           <label class="rule-pill">
             <span>圈数</span>
@@ -346,7 +365,7 @@
         </div>
 
         <!-- Room View: Connected Players & Settings -->
-        <div id="lobby-room" class="lobby-room hidden">
+        <div id="lobby-room" class="lobby-room hidden" data-mobile-tab="players">
           <header class="lobby-code-bar mole-panel">
               <div>
                 <span class="lobby-code-label">房间码</span>
@@ -358,6 +377,11 @@
                 <button id="btn-copy-link" class="btn-secondary btn-xs" type="button">复制分享链接</button>
               </div>
           </header>
+          <div id="lobby-mobile-tabs" class="mobile-seg-tabs lobby-mobile-tabs" role="tablist" aria-label="房间面板切换">
+            <button id="btn-lobby-tab-players" class="btn-xs edition-tab-btn" type="button" role="tab" aria-selected="true">车位</button>
+            <button id="btn-lobby-tab-rules" class="btn-xs edition-tab-btn" type="button" role="tab" aria-selected="false">规则与赛道</button>
+            <button id="btn-lobby-tab-garage" class="btn-xs edition-tab-btn" type="button" role="tab" aria-selected="false">我的车库</button>
+          </div>
           <section class="lobby-room-col lobby-room-left mole-panel" aria-labelledby="lobby-racers-heading">
             <h3 id="lobby-racers-heading" class="classic-section-title">参赛车手</h3>
             <div id="lobby-player-list" class="lobby-player-list"></div>
@@ -478,6 +502,7 @@
           <footer class="lobby-room-footer mole-panel">
             <div class="lobby-quick-chat">
               <span id="lobby-emote-label">快捷消息</span>
+              <button id="btn-lobby-emote-toggle" class="btn-ghost btn-xs lobby-emote-toggle" type="button" aria-expanded="false" aria-controls="lobby-emote-bar">快捷消息</button>
               <div id="lobby-emote-bar" class="lobby-emote-bar" role="group" aria-labelledby="lobby-emote-label">
               <button type="button" class="btn-emote" data-emote="准备好了!">准备好了!</button>
               <button type="button" class="btn-emote" data-emote="快发车!">快发车!</button>
@@ -833,8 +858,10 @@
     <!-- Career Stats Modal -->
     <dialog id="dialog-career" class="mole-dialog mole-dialog-wide" aria-labelledby="career-title">
       <h1 id="career-title">个人生涯统计</h1>
-      <div id="career-body" class="career-body"></div>
-      <section id="career-challenges" class="career-body career-challenges"></section>
+      <div class="dialog-scroll-body">
+        <div id="career-body" class="career-body"></div>
+        <section id="career-challenges" class="career-body career-challenges"></section>
+      </div>
       <form method="dialog" class="dialog-footer">
         <button value="close" class="btn-primary" autofocus>关闭</button>
       </form>

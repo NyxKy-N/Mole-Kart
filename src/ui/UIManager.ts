@@ -518,7 +518,10 @@ export class UIManager {
       this.screens[name].focus({ preventScroll: true });
     }
     this.updateOrientationLock();
+    if (name !== 'track') this.setTrackRulesOpen(false);
+    if (name === 'character') this.setCharMobileTab('drivers');
     if (name === 'lobby') {
+      this.setLobbyMobileTab('players');
       this.theme.setMenuTheme('online');
     } else if (name === 'character') {
       this.theme.setMenuTheme(this.charTabEdition);
@@ -1758,12 +1761,16 @@ export class UIManager {
       this.mp.updateLocalPlayer({ carId: picked.id, carLevel: this.kartLevel(picked), accessories: this.selectedAccessories });
     });
     if (me && !this.engine.isRacing && this.screens.lobby.classList.contains('active')) {
-      const driver = chars.find(char => char.id === me.charId) ?? this.selectedChar;
       const viewport = document.getElementById('lobby-driver-preview')!;
-      void this.engine.showShowcaseCharacter(driver, meCar, me.livery, viewport, {
-        worldBackdrop: true,
-        fullScreen: false,
-      });
+      if (viewport.getClientRects().length > 0) {
+        const driver = chars.find(char => char.id === me.charId) ?? this.selectedChar;
+        void this.engine.showShowcaseCharacter(driver, meCar, me.livery, viewport, {
+          worldBackdrop: true,
+          fullScreen: false,
+        });
+      } else if (this.engine.isShowcase) {
+        this.engine.hideShowcase();
+      }
     }
 
     const track = this.engine.loader.config.tracks.find((t) => t.id === state.trackId) ?? this.engine.loader.config.tracks[0];
@@ -2486,6 +2493,10 @@ export class UIManager {
     document.getElementById('char-detail-name')!.textContent = c.name;
     document.getElementById('char-detail-car')!.textContent = this.carBaseName(car);
     document.getElementById('char-race-tier')!.textContent = car.evo ? `出赛阶段 Lv.${car.tier ?? 1}` : '经典车型';
+    const confirmName = document.getElementById('char-confirm-name');
+    const confirmCar = document.getElementById('char-confirm-car');
+    if (confirmName) confirmName.textContent = c.name;
+    if (confirmCar) confirmCar.textContent = car.evo ? `${this.carBaseName(car)} Lv.${car.tier ?? 1}` : this.carBaseName(car);
 
     const carEd: GameEdition = car.edition ?? (car.evo ? 'mk2' : 'mk1');
     if (this.kartTabEdition !== carEd) {
@@ -2698,7 +2709,7 @@ export class UIManager {
     const mystery = this.randomRace || cupDraw;
     const mode = this.practiceSelected ? '自由练习' : { prop: '道具赛', race: '普通竞速', timing: '计时赛' }[this.selectedMode];
     const effectiveDifficulty = this.offlineDifficulty(cup);
-    document.getElementById('track-preview-rules')!.textContent = [
+    const rulesText = [
       cup ? `${{ bronze: '青铜杯', silver: '白银杯', gold: '黄金杯' }[cup]} · ${cup === 'gold' ? 4 : 3} 站` : mode,
       mystery ? '开赛时抽取赛道与圈数' : `本场 ${raceLaps(t.id, this.customLaps)} 圈`,
       this.selectedMode === 'timing' || this.practiceSelected ? '' :
@@ -2708,6 +2719,9 @@ export class UIManager {
       this.selectedMode === 'prop' && this.crazyItems ? '疯狂道具' : '',
       (document.getElementById('sp-weather') as HTMLInputElement).checked ? '随机天气' : '',
     ].filter(Boolean).join(' · ');
+    document.getElementById('track-preview-rules')!.textContent = rulesText;
+    const mobileSummary = document.getElementById('track-mobile-rules-summary');
+    if (mobileSummary) mobileSummary.textContent = rulesText;
     const laps = document.getElementById('sp-laps-select') as HTMLSelectElement;
     const difficulty = document.getElementById('sp-ai-diff-select') as HTMLSelectElement;
     this.showDrawValue(laps, String(raceLaps(t.id, this.customLaps)), mystery);
@@ -3475,7 +3489,62 @@ export class UIManager {
     this.settingsCtrl.bindEvents();
     this.chaptersCtrl.bindEvents();
     this.recordsCtrl.bindEvents();
+    this.bindMobileNavControls();
     document.getElementById('skip-race-intro')?.addEventListener('click', () => this.engine.skipIntro());
+  }
+
+  private setCharMobileTab(tab: 'drivers' | 'garage'): void {
+    this.screens.character.dataset.mobileTab = tab;
+    document.getElementById('btn-char-tab-drivers')?.setAttribute('aria-selected', String(tab === 'drivers'));
+    document.getElementById('btn-char-tab-garage')?.setAttribute('aria-selected', String(tab === 'garage'));
+  }
+
+  private setTrackRulesOpen(open: boolean): void {
+    this.screens.track.classList.toggle('rules-open', open);
+    document.getElementById('btn-track-rules-toggle')?.setAttribute('aria-expanded', String(open));
+  }
+
+  private setLobbyMobileTab(tab: 'players' | 'rules' | 'garage'): void {
+    const room = document.getElementById('lobby-room');
+    if (!room) return;
+    room.dataset.mobileTab = tab;
+    document.getElementById('btn-lobby-tab-players')?.setAttribute('aria-selected', String(tab === 'players'));
+    document.getElementById('btn-lobby-tab-rules')?.setAttribute('aria-selected', String(tab === 'rules'));
+    document.getElementById('btn-lobby-tab-garage')?.setAttribute('aria-selected', String(tab === 'garage'));
+    if (!this.engine.isRacing && this.screens.lobby.classList.contains('active')) {
+      const viewport = document.getElementById('lobby-driver-preview');
+      if (viewport && viewport.getClientRects().length > 0 && this.mp.lobbyState) {
+        const me = this.mp.lobbyState.players.find(p => p.peerId === this.mp.localPeerId);
+        const chars = this.engine.loader.config.characters;
+        const cars = this.engine.loader.getCars();
+        const driver = (me ? chars.find(c => c.id === me.charId) : undefined) ?? this.selectedChar;
+        const meCar = (me?.carId ? cars.find(c => c.id === me.carId) : undefined) ?? this.selectedCar;
+        void this.engine.showShowcaseCharacter(driver, meCar, me?.livery, viewport, {
+          worldBackdrop: true,
+          fullScreen: false,
+        });
+      } else if (this.engine.isShowcase) {
+        this.engine.hideShowcase();
+      }
+    }
+  }
+
+  private bindMobileNavControls(): void {
+    document.getElementById('btn-char-tab-drivers')?.addEventListener('click', () => this.setCharMobileTab('drivers'));
+    document.getElementById('btn-char-tab-garage')?.addEventListener('click', () => this.setCharMobileTab('garage'));
+    document.getElementById('btn-track-rules-toggle')?.addEventListener('click', () => {
+      const next = !this.screens.track.classList.contains('rules-open');
+      this.setTrackRulesOpen(next);
+    });
+    document.getElementById('btn-lobby-tab-players')?.addEventListener('click', () => this.setLobbyMobileTab('players'));
+    document.getElementById('btn-lobby-tab-rules')?.addEventListener('click', () => this.setLobbyMobileTab('rules'));
+    document.getElementById('btn-lobby-tab-garage')?.addEventListener('click', () => this.setLobbyMobileTab('garage'));
+    document.getElementById('btn-lobby-emote-toggle')?.addEventListener('click', () => {
+      const footer = document.querySelector('#lobby-room .lobby-room-footer');
+      if (!footer) return;
+      const open = footer.classList.toggle('emotes-open');
+      document.getElementById('btn-lobby-emote-toggle')?.setAttribute('aria-expanded', String(open));
+    });
   }
 
   private isMobileDevice(): boolean {

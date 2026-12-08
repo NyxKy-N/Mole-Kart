@@ -541,3 +541,1216 @@ body .mole-dialog:modal {
   .screen-lobby .lobby-room-footer { padding-block: .35rem; gap: .28rem .55rem; }
   .screen-character .char-info-panel { max-block-size: none; }
 }
+
+/* ============================================================
+   Mobile One-Screen Architecture & Dialog Scroll Constraints
+   Preserves MK1/MK2/Online skins & desktop (>=1024px) layout
+   ============================================================ */
+.mobile-seg-tabs,
+.char-confirm-summary,
+.track-mobile-rules-bar,
+.lobby-emote-toggle {
+  display: none;
+}
+
+@media (max-width: 860px), (max-height: 520px), (pointer: coarse) {
+  .controls-pill {
+    display: none !important;
+  }
+}
+
+/* Global 3-Part Modal Dialog Architecture (Pinned Header & Footer, Scrolling Body) */
+dialog:is(.mole-dialog, #dialog-pause)[open] {
+  display: flex;
+  flex-direction: column;
+  max-width: min(94vw, calc(100dvw - var(--screen-gutter) * 2));
+  max-height: min(90dvh, calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 1rem));
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+dialog.mole-dialog[open] > :is(h1, .chapters-header, .item-pool-header, .dialog-footer, form[method='dialog'], #chapters-total-stars, .chapter-arcs-tabs, .item-pool-summary, label[for='release-track'], #release-track, .release-version, .item-replay-legend) {
+  flex: none;
+}
+dialog.mole-dialog[open] > :is(.dialog-scroll-body, .settings-body, .records-list, .chapters-mk1-panel, .chapter-stages-grid, .item-pool-grid, #release-notes, #item-audit-rows, .ios-pwa-steps) {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+dialog.mole-dialog[open] > .hidden {
+  display: none;
+}
+dialog#dialog-records[open] > .records-online-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  overflow: hidden;
+}
+dialog#dialog-records[open] > .records-online-panel.hidden {
+  display: none;
+}
+dialog#dialog-records[open] > .records-online-panel > :is(.lb-toolbar, .lb-online-status) {
+  flex: none;
+}
+dialog#dialog-records[open] > .records-online-panel > #lb-online-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+dialog#dialog-pause[open] > .dialog-stack {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+dialog.mole-dialog[open] > :is(.dialog-footer, form[method='dialog']) {
+  padding-top: 0.3rem;
+  margin-top: 0;
+}
+dialog.mole-dialog[open] > :is(.dialog-footer, form[method='dialog']) button {
+  min-height: 44px;
+}
+
+@media (max-width: 860px), (max-height: 500px) {
+  dialog:is(.mole-dialog, #dialog-pause)[open] {
+    width: min(95vw, 560px);
+    padding: clamp(0.6rem, 2vw, 0.95rem) clamp(0.65rem, 2.2vw, 1.05rem);
+    gap: 0.45rem;
+  }
+  dialog#dialog-records .chapters-header,
+  dialog#dialog-chapters .chapters-header,
+  dialog#dialog-item-pool .item-pool-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.32rem 0.5rem;
+  }
+  dialog#dialog-records .chapters-header h1,
+  dialog#dialog-chapters .chapters-header h1,
+  dialog#dialog-item-pool .item-pool-header h1 {
+    font-size: 1.02rem;
+    margin: 0;
+  }
+  dialog#dialog-records .lb-toolbar {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.28rem 0.35rem;
+    padding: 0.38rem 0.45rem;
+    align-items: center;
+  }
+  dialog#dialog-records .lb-toolbar > .edition-tabs-row {
+    grid-column: 1 / 4;
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 0.24rem;
+  }
+  dialog#dialog-records .lb-toolbar > #btn-lb-refresh {
+    grid-column: 4 / 5;
+    justify-self: end;
+    min-height: 36px;
+  }
+  dialog#dialog-records .lb-filter {
+    font-size: 0.72rem;
+    gap: 0.18rem;
+    min-width: 0;
+  }
+  dialog#dialog-records .lb-filter .lobby-select {
+    min-width: 0;
+    width: 100%;
+    min-height: 36px;
+    padding: 0.15rem 0.28rem;
+    font-size: 0.72rem;
+  }
+  dialog#dialog-records .lb-filter.lb-check {
+    justify-content: center;
+  }
+}
+
+/* Touch Targets Base Mobile Rules */
+@media (max-width: 860px), (max-height: 500px) {
+  body :is(.btn-primary, .btn-secondary, #btn-char-next, #btn-track-start, #btn-lobby-ready, #btn-lobby-start, #btn-play-again) {
+    min-block-size: 44px;
+  }
+  body :is(.btn-xs, .btn-mole-pill, .edition-tab-btn, .track-cat-btn, .lobby-cat-btn, .btn-rule-action, .btn-ghost) {
+    min-block-size: 36px;
+  }
+  .screen > .top-bar {
+    min-block-size: 46px;
+    padding: max(0.32rem, env(safe-area-inset-top, 0px)) max(var(--screen-gutter), env(safe-area-inset-right, 0px)) 0.28rem max(var(--screen-gutter), env(safe-area-inset-left, 0px));
+  }
+  .top-bar .arcade-back {
+    min-block-size: 38px;
+    min-inline-size: 4.5rem;
+    width: auto;
+    padding-inline: 0.7rem;
+  }
+  .top-bar .mode-badge {
+    min-block-size: 32px;
+    font-size: 0.76rem;
+    padding-inline: 0.55rem;
+  }
+
+  /* Segmented Tab Highlight Preserving Classic Theme Skin */
+  .mobile-seg-tabs {
+    display: grid;
+    gap: 0.35rem;
+  }
+  .mobile-seg-tabs .edition-tab-btn[aria-selected='true'] {
+    color: #fff6cf;
+    filter: brightness(1.12);
+  }
+  .mobile-seg-tabs .edition-tab-btn[aria-selected='true']::after {
+    border-image-source: var(--skin-selected, var(--skin-wide-gold));
+  }
+}
+
+/* ============================================================
+   MOBILE PORTRAIT ONE-SCREEN LAYOUTS (e.g. 390x844, 375x667)
+   ============================================================ */
+@media (max-width: 860px) and (min-height: 521px) {
+  /* 1. Title Screen */
+  .screen-title.active {
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    padding: max(0.38rem, env(safe-area-inset-top, 0px))
+      max(var(--screen-gutter), env(safe-area-inset-right, 0px))
+      max(0.45rem, env(safe-area-inset-bottom, 0px))
+      max(var(--screen-gutter), env(safe-area-inset-left, 0px));
+  }
+  body[data-theme] .screen-title .title-tools {
+    position: static;
+    flex: none;
+    align-self: stretch;
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    gap: 0.28rem;
+    padding-top: 0;
+  }
+  .screen-title .title-tools button {
+    min-height: 36px;
+    padding: 0.22rem 0.5rem;
+    font-size: 0.74rem;
+    white-space: nowrap;
+  }
+  .screen-title .title-signature {
+    display: none;
+  }
+  .screen-title .title-content {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin-block: 0;
+    padding: 0.2rem 0 0.15rem;
+    width: min(100%, 34rem);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-evenly;
+    align-items: center;
+    gap: clamp(0.25rem, 0.9dvh, 0.6rem);
+  }
+  body[data-theme] .screen-title .title-hero-slot {
+    height: clamp(64px, 16dvh, 134px);
+    flex: none;
+  }
+  .screen-title .title-actions {
+    width: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.35rem;
+  }
+  body[data-theme] .title-actions .mode-tile {
+    min-height: clamp(4.1rem, 11dvh, 5.5rem);
+    padding: 0.32rem 0.28rem;
+    gap: 0.18rem;
+  }
+  body[data-theme] .title-actions .mode-tile .mode-tile-art {
+    width: clamp(1.5rem, 7vw, 2.2rem);
+  }
+  body[data-theme] .title-actions .mode-tile .mode-tile-footer {
+    font-size: 0.84rem;
+  }
+  .title-content .online-portal-btn {
+    width: 100%;
+    min-height: 46px;
+    padding: 0.35rem 0.8rem;
+  }
+  .title-extra-actions {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.3rem;
+  }
+  .title-extra-actions > button {
+    flex: 1 1 calc(33.333% - 0.3rem);
+    min-width: 5.5rem;
+    min-height: 38px;
+    padding: 0.22rem 0.38rem;
+    font-size: 0.76rem;
+    white-space: nowrap;
+  }
+  .title-extra-actions > .evo-progress-pill {
+    min-height: 38px;
+    display: inline-flex;
+    align-items: center;
+    padding-inline: 0.65rem;
+  }
+
+  /* 2. Character & Garage Screen */
+  .screen-character.active {
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .screen-character .char-layout {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 100%;
+    width: min(100%, 44rem);
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: clamp(128px, 25dvh, 210px) auto minmax(0, 1fr) auto;
+    gap: 0.38rem;
+    padding: 0.28rem max(var(--screen-gutter), env(safe-area-inset-left, 0px))
+      max(0.45rem, env(safe-area-inset-bottom, 0px))
+      max(var(--screen-gutter), env(safe-area-inset-right, 0px));
+    overflow: hidden;
+    align-items: stretch;
+  }
+  .screen-character .char-showcase {
+    grid-row: 1;
+    grid-column: 1;
+    height: 100%;
+    min-height: 0;
+  }
+  .screen-character .char-driver-preview {
+    height: 100%;
+    flex: none;
+    margin: 0;
+    width: 100%;
+  }
+  .screen-character .char-drag-hint {
+    inset: auto 0.4rem 0.2rem;
+    font-size: 0.7rem;
+    padding: 0.14rem 0.55rem;
+  }
+  .screen-character #char-mobile-tabs {
+    grid-row: 2;
+    grid-column: 1;
+    grid-template-columns: 1fr 1fr;
+    pointer-events: auto;
+    position: relative;
+    z-index: 2;
+  }
+  .screen-character #char-mobile-tabs button {
+    min-height: 38px;
+  }
+  .screen-character[data-mobile-tab='drivers'] .char-grid-wrap {
+    grid-row: 3;
+    grid-column: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
+    gap: 0.28rem;
+  }
+  .screen-character[data-mobile-tab='drivers'] .char-grid,
+  body[data-theme] .screen-character[data-mobile-tab='drivers'] .char-grid.char-grid-mk2 {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 0.4rem;
+    gap: 0.32rem;
+  }
+  .screen-character[data-mobile-tab='drivers'] .char-info-panel {
+    grid-row: 4;
+    grid-column: 1;
+    display: block;
+    max-block-size: none;
+    overflow: visible;
+    padding: 0.38rem 0.5rem;
+  }
+  .screen-character[data-mobile-tab='drivers'] .char-info-panel > :is(.char-card-art, .char-next-col) {
+    display: none;
+  }
+  .screen-character[data-mobile-tab='garage'] .char-grid-wrap {
+    display: none;
+  }
+  .screen-character[data-mobile-tab='garage'] .char-info-panel {
+    grid-row: 3 / 5;
+    grid-column: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    height: 100%;
+    max-block-size: none;
+    overflow: hidden;
+    gap: 0.35rem;
+    padding: 0.42rem 0.5rem;
+  }
+  .screen-character[data-mobile-tab='garage'] .char-info-panel > .char-card-art {
+    display: none;
+  }
+  .screen-character[data-mobile-tab='garage'] .char-info-panel > .char-next-col {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .screen-character .char-confirm {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.55rem;
+    padding-top: 0;
+    border-top: 0;
+  }
+  .screen-character[data-mobile-tab='garage'] .char-confirm {
+    padding-top: 0.3rem;
+    border-top: 1px solid #91a5bc42;
+  }
+  .screen-character .char-confirm-summary {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  .screen-character .char-confirm-summary strong {
+    font-size: 0.88rem;
+    color: #ffe39a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .screen-character .char-confirm-summary span {
+    font-size: 0.72rem;
+    color: #bfd6f6;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  body .screen-character #btn-char-next {
+    flex: 0 0 auto;
+    width: auto;
+    min-width: clamp(7.2rem, 34vw, 10rem);
+    min-height: 44px;
+    padding-inline: 0.9rem;
+  }
+
+  /* 3. Track Select Screen */
+  .screen-track.active {
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .screen-track .track-mobile-rules-bar {
+    display: flex;
+    flex: none;
+    width: calc(100% - var(--screen-gutter) * 2);
+    margin: 0.25rem auto 0;
+  }
+  .screen-track .btn-track-rules-toggle {
+    width: 100%;
+    min-height: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.45rem;
+    padding: 0.22rem 0.7rem;
+    text-align: left;
+  }
+  .btn-track-rules-toggle .rules-toggle-label {
+    flex: none;
+    font-weight: 800;
+    color: #ffe49c;
+    font-size: 0.78rem;
+  }
+  .btn-track-rules-toggle .rules-toggle-summary {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 0.72rem;
+    color: #cfe0ff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .btn-track-rules-toggle .rules-toggle-chevron {
+    flex: none;
+    transition: transform 140ms ease;
+  }
+  .screen-track.rules-open .btn-track-rules-toggle .rules-toggle-chevron {
+    transform: rotate(180deg);
+  }
+  .screen-track #track-rules-bar {
+    display: none;
+  }
+  .screen-track.rules-open #track-rules-bar {
+    display: flex;
+    flex-wrap: wrap;
+    position: fixed;
+    inset: calc(env(safe-area-inset-top, 0px) + 5.7rem) var(--screen-gutter) auto;
+    z-index: 35;
+    width: auto;
+    max-height: 60dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: rgba(11, 24, 54, 0.97);
+    border: 2px solid #d5ad5c;
+    box-shadow: 0 18px 42px rgba(2, 8, 24, 0.92);
+    padding: 0.55rem;
+    gap: 0.45rem;
+  }
+  .screen-track .track-toolbar {
+    flex: none;
+    width: calc(100% - var(--screen-gutter) * 2);
+    margin: 0.22rem auto 0;
+    padding: 0.16rem 0.28rem;
+    gap: 0.26rem;
+  }
+  .screen-track .track-actions {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    justify-content: flex-start;
+    scrollbar-width: none;
+  }
+  .screen-track .track-actions > button {
+    flex: 0 0 auto;
+    min-height: 36px;
+    font-size: 0.75rem;
+    padding: 0.2rem 0.52rem;
+  }
+  .screen-track .track-workspace {
+    flex: 1 1 auto;
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 0.35rem;
+    padding: 0.2rem 0 max(0.42rem, env(safe-area-inset-bottom, 0px));
+    overflow: hidden;
+  }
+  .screen-track .track-grid {
+    height: 100%;
+    max-height: none;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    gap: 0.35rem;
+  }
+  .screen-track .track-preview-panel {
+    flex: none;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.28rem 0.5rem;
+    padding: 0.42rem 0.5rem;
+  }
+  .screen-track .track-preview-frame > img#track-preview-img {
+    width: clamp(3.6rem, 17vw, 5.4rem);
+    max-height: 3.8rem;
+    aspect-ratio: 16 / 10;
+    object-fit: cover;
+  }
+  .screen-track .track-preview-rules {
+    display: none;
+  }
+  .screen-track .track-preview-meta {
+    min-width: 0;
+  }
+  .screen-track #track-preview-name {
+    font-size: 0.92rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .screen-track #track-preview-panel #btn-track-start {
+    grid-column: auto;
+    width: auto;
+    min-width: 6.1rem;
+    min-height: 46px;
+    padding-inline: 0.82rem;
+    font-size: 0.88rem;
+  }
+
+  /* 4. Online Lobby Screen */
+  #screen-lobby.active {
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  #screen-lobby .lobby-shell {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    padding: 0.3rem var(--screen-gutter) max(0.4rem, env(safe-area-inset-bottom, 0px));
+    gap: 0.35rem;
+  }
+  #screen-lobby .lobby-entry {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    margin-block: 0;
+  }
+  #screen-lobby .lobby-room {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-areas: 'header' 'tabs' 'body' 'footer';
+    gap: 0.35rem;
+    overflow: hidden;
+  }
+  #screen-lobby .lobby-room.hidden {
+    display: none;
+  }
+  #screen-lobby .lobby-code-bar {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    padding: 0.35rem 0.5rem;
+    gap: 0.35rem;
+  }
+  #screen-lobby .lobby-room-summary {
+    order: 0;
+    flex: 1 1 auto;
+    text-align: center;
+    font-size: 0.72rem;
+    min-width: 0;
+  }
+  #screen-lobby .lobby-code-val {
+    font-size: 1.05rem;
+  }
+  #screen-lobby .lobby-code-btns button {
+    min-height: 36px;
+    padding: 0.2rem 0.45rem;
+    font-size: 0.7rem;
+  }
+  #screen-lobby #lobby-mobile-tabs {
+    grid-area: tabs;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #screen-lobby #lobby-mobile-tabs button {
+    min-height: 38px;
+    font-size: 0.78rem;
+  }
+  #screen-lobby .lobby-room-col {
+    grid-area: body;
+    min-height: 0;
+    height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  #screen-lobby .lobby-room[data-mobile-tab='players'] :is(.lobby-char-picker, .lobby-room-right),
+  #screen-lobby .lobby-room[data-mobile-tab='rules'] :is(.lobby-room-left, .lobby-char-picker),
+  #screen-lobby .lobby-room[data-mobile-tab='garage'] :is(.lobby-room-left, .lobby-room-right) {
+    display: none;
+  }
+  #screen-lobby .lobby-driver-preview {
+    height: clamp(8.5rem, 23dvh, 13rem);
+    flex: none;
+  }
+  #screen-lobby .lobby-room-footer {
+    position: static;
+    padding: 0.38rem 0.48rem;
+    gap: 0.28rem;
+  }
+  #screen-lobby .lobby-quick-chat > #lobby-emote-label {
+    display: none;
+  }
+  #screen-lobby .lobby-emote-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: fit-content;
+    min-height: 36px;
+    padding-inline: 0.6rem;
+    font-size: 0.74rem;
+  }
+  #screen-lobby .lobby-room-footer:not(.emotes-open) .lobby-emote-bar {
+    display: none;
+  }
+  #screen-lobby .lobby-action-group {
+    border-top: 0;
+    padding-top: 0;
+  }
+  #screen-lobby .lobby-room-actions {
+    flex-wrap: nowrap;
+    gap: 0.38rem;
+  }
+  body #screen-lobby .lobby-room-actions > button {
+    min-height: 44px;
+    min-block-size: 44px;
+    flex: 1 1 0;
+    font-size: 0.82rem;
+    padding: 0.28rem 0.5rem;
+  }
+
+  /* 5. Results Screen */
+  .screen-results.active {
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: max(0.35rem, env(safe-area-inset-top, 0px))
+      max(var(--screen-gutter), env(safe-area-inset-right, 0px))
+      max(0.45rem, env(safe-area-inset-bottom, 0px))
+      max(var(--screen-gutter), env(safe-area-inset-left, 0px));
+    gap: 0.35rem;
+  }
+  .screen-results:has(.results-podium:not(.hidden)) .results-podium {
+    height: 22dvh;
+    flex: none;
+  }
+  .screen-results .results-card,
+  .screen-results:has(.results-podium:not(.hidden)) .results-card {
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: 100%;
+    width: min(96vw, 560px);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    gap: 0.38rem;
+    padding: 0.55rem 0.65rem;
+  }
+  .screen-results:has(.results-podium:not(.hidden)) .results-card {
+    flex: 1 1 auto;
+    max-height: 73dvh;
+  }
+  .screen-results .results-card > :is(.results-banner, .record-badge, .results-evo-summary, #results-kart-xp, .results-lb-status, .results-actions) {
+    flex: none;
+  }
+  .screen-results .results-banner {
+    width: clamp(6.5rem, 26vw, 9.5rem);
+  }
+  .screen-results .results-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .screen-results .results-laps,
+  .screen-results .results-cup-standings {
+    flex: none;
+    max-height: 22dvh;
+    overflow-y: auto;
+  }
+  .screen-results .results-actions {
+    gap: 0.35rem;
+  }
+  .screen-results .results-actions button {
+    flex: 1 1 calc(50% - 0.35rem);
+    min-height: 44px;
+    padding: 0.3rem 0.55rem;
+    font-size: 0.82rem;
+  }
+}
+
+/* Fallback Scroll Only on Extreme Ultra-Short Portrait (< 540px height) */
+@media (max-width: 860px) and (max-height: 539px) and (orientation: portrait) {
+  .screen-title.active {
+    overflow-y: auto;
+  }
+}
+
+/* ============================================================
+   MOBILE LANDSCAPE ONE-SCREEN LAYOUTS (e.g. 844x390, 667x375)
+   ============================================================ */
+@media (max-height: 500px) {
+  /* 1. Title Screen */
+  .screen-title.active {
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    padding: max(0.22rem, env(safe-area-inset-top, 0px))
+      max(var(--screen-gutter), env(safe-area-inset-right, 0px))
+      max(0.28rem, env(safe-area-inset-bottom, 0px))
+      max(var(--screen-gutter), env(safe-area-inset-left, 0px));
+  }
+  body[data-theme] .screen-title .title-tools {
+    position: absolute;
+    inset: max(0.25rem, env(safe-area-inset-top, 0px)) max(0.45rem, env(safe-area-inset-right, 0px)) auto auto;
+    flex-wrap: nowrap;
+    gap: 0.22rem;
+    padding-top: 0;
+  }
+  .screen-title .title-tools button {
+    min-height: 36px;
+    padding: 0.16rem 0.45rem;
+    font-size: 0.68rem;
+  }
+  .screen-title .title-content {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin-block: 0;
+    padding: clamp(2rem, 9.5dvh, 2.6rem) 0 0.15rem;
+    width: min(100%, 42rem);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: clamp(0.16rem, 0.7dvh, 0.35rem);
+  }
+  .screen-title .edition-switcher button {
+    min-height: 36px;
+    padding: 0.16rem 0.65rem;
+    font-size: 0.74rem;
+  }
+  body[data-theme] .screen-title .title-hero-slot {
+    height: clamp(42px, 14dvh, 66px);
+  }
+  .screen-title .title-actions {
+    grid-template-columns: repeat(3, minmax(0, 8.2rem));
+    gap: 0.4rem;
+  }
+  body[data-theme] .title-actions .mode-tile {
+    min-height: 46px;
+    padding: 0.22rem 0.42rem;
+    flex-direction: row;
+    justify-content: center;
+    gap: 0.32rem;
+  }
+  body[data-theme] .title-actions .mode-tile .mode-tile-art {
+    width: 1.35rem;
+  }
+  body[data-theme] .title-actions .mode-tile .mode-tile-footer {
+    font-size: 0.78rem;
+  }
+  .title-content .online-portal-btn {
+    min-height: 44px;
+    padding: 0.2rem 0.85rem;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    width: min(100%, 25.4rem);
+  }
+  .title-content .online-portal-btn strong {
+    font-size: 0.84rem;
+  }
+  .title-content .online-portal-btn small {
+    font-size: 0.68rem;
+  }
+  .title-extra-actions {
+    flex-wrap: nowrap;
+    gap: 0.25rem;
+  }
+  .title-extra-actions > button {
+    min-height: 36px;
+    padding: 0.16rem 0.48rem;
+    font-size: 0.7rem;
+    white-space: nowrap;
+  }
+
+  /* 2. Character Screen (Landscape 3 Columns, No Outer Scroll) */
+  .screen-character.active {
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .screen-character #char-mobile-tabs {
+    display: none;
+  }
+  .screen-character .char-layout {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 100%;
+    display: grid;
+    grid-template-columns: minmax(9.5rem, 0.9fr) minmax(0, 1.05fr) minmax(13.5rem, 1.15fr);
+    gap: 0.42rem;
+    padding: 0.24rem max(0.5rem, env(safe-area-inset-left, 0px))
+      max(0.28rem, env(safe-area-inset-bottom, 0px))
+      max(0.5rem, env(safe-area-inset-right, 0px));
+    align-items: stretch;
+    overflow: hidden;
+  }
+  .screen-character .char-grid-wrap {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
+    align-self: stretch;
+    gap: 0.22rem;
+  }
+  .screen-character .char-grid,
+  body[data-theme] .screen-character .char-grid.char-grid-mk2 {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 0.3rem;
+    gap: 0.24rem;
+  }
+  .screen-character .char-showcase {
+    height: 100%;
+    min-height: 0;
+    align-self: stretch;
+  }
+  .screen-character .char-driver-preview {
+    height: 100%;
+    margin: 0;
+    width: 100%;
+  }
+  .screen-character .char-info-panel {
+    height: 100%;
+    max-block-size: 100%;
+    min-height: 0;
+    overflow: hidden;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    padding: 0.32rem 0.42rem;
+    gap: 0.28rem;
+  }
+  .screen-character .char-info-panel > .char-card-art {
+    display: none;
+  }
+  .screen-character .char-info-panel > .char-next-col {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  body .screen-character #btn-char-next {
+    min-height: 44px;
+    width: 100%;
+  }
+
+  /* 3. Track Screen (Landscape 2 Columns + Drawer Rules, No Outer Scroll) */
+  .screen-track.active {
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .screen-track .track-mobile-rules-bar {
+    display: flex;
+    flex: none;
+    width: calc(100% - var(--screen-gutter) * 2);
+    margin: 0.14rem auto 0;
+  }
+  .screen-track .btn-track-rules-toggle {
+    width: 100%;
+    min-height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+    padding: 0.14rem 0.65rem;
+    text-align: left;
+  }
+  .screen-track #track-rules-bar {
+    display: none;
+  }
+  .screen-track.rules-open #track-rules-bar {
+    display: flex;
+    flex-wrap: wrap;
+    position: fixed;
+    inset: calc(env(safe-area-inset-top, 0px) + 5rem) var(--screen-gutter) auto;
+    z-index: 35;
+    width: auto;
+    max-height: 62dvh;
+    overflow-y: auto;
+    background: rgba(11, 24, 54, 0.97);
+    border: 2px solid #d5ad5c;
+    box-shadow: 0 18px 42px rgba(2, 8, 24, 0.92);
+    padding: 0.48rem;
+    gap: 0.35rem;
+  }
+  .screen-track .track-toolbar {
+    flex: none;
+    margin-top: 0.12rem;
+    padding: 0.12rem 0.28rem;
+    width: calc(100% - var(--screen-gutter) * 2);
+  }
+  .screen-track .track-workspace {
+    flex: 1 1 auto;
+    min-height: 0;
+    grid-template-columns: minmax(0, 1.45fr) minmax(13rem, 0.95fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 0.45rem;
+    padding: 0.16rem 0 max(0.28rem, env(safe-area-inset-bottom, 0px));
+    overflow: hidden;
+  }
+  .screen-track .track-grid {
+    height: 100%;
+    max-height: none;
+    min-height: 0;
+    overflow-y: auto;
+    align-content: start;
+  }
+  .screen-track .track-preview-panel {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: stretch;
+    padding: 0.35rem 0.48rem;
+    gap: 0.25rem;
+    overflow: hidden;
+  }
+  .screen-track .track-preview-frame > img#track-preview-img {
+    max-height: 23dvh;
+  }
+  .screen-track .track-preview-rules {
+    display: none;
+  }
+  .screen-track #btn-track-start {
+    width: 100%;
+    min-height: 44px;
+    padding-inline: 0.75rem;
+  }
+
+  /* 4. Online Lobby Screen (Landscape Tabbed Room, No Outer Scroll) */
+  #screen-lobby.active {
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  #screen-lobby .lobby-shell {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    padding: 0.22rem var(--screen-gutter) max(0.28rem, env(safe-area-inset-bottom, 0px));
+    gap: 0.25rem;
+  }
+  #screen-lobby .lobby-entry {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    gap: 0.35rem;
+    margin-block: 0;
+  }
+  #screen-lobby .lobby-entry-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.45rem;
+  }
+  #screen-lobby .lobby-room {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-areas: 'header' 'tabs' 'body' 'footer';
+    gap: 0.26rem;
+    overflow: hidden;
+  }
+  #screen-lobby .lobby-room.hidden {
+    display: none;
+  }
+  #screen-lobby .lobby-code-bar {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    padding: 0.24rem 0.5rem;
+  }
+  #screen-lobby .lobby-code-btns button {
+    min-height: 36px;
+    padding: 0.14rem 0.42rem;
+    font-size: 0.68rem;
+  }
+  #screen-lobby #lobby-mobile-tabs {
+    grid-area: tabs;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #screen-lobby #lobby-mobile-tabs button {
+    min-height: 36px;
+    font-size: 0.72rem;
+  }
+  #screen-lobby .lobby-room-col {
+    grid-area: body;
+    min-height: 0;
+    height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  #screen-lobby .lobby-room[data-mobile-tab='players'] :is(.lobby-char-picker, .lobby-room-right),
+  #screen-lobby .lobby-room[data-mobile-tab='rules'] :is(.lobby-room-left, .lobby-char-picker),
+  #screen-lobby .lobby-room[data-mobile-tab='garage'] :is(.lobby-room-left, .lobby-room-right) {
+    display: none;
+  }
+  #screen-lobby .lobby-room-footer {
+    position: static;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    padding: 0.26rem 0.48rem;
+    gap: 0.4rem;
+  }
+  #screen-lobby .lobby-quick-chat > #lobby-emote-label {
+    display: none;
+  }
+  #screen-lobby .lobby-emote-toggle {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding-inline: 0.52rem;
+    font-size: 0.7rem;
+  }
+  #screen-lobby .lobby-room-footer:not(.emotes-open) .lobby-emote-bar {
+    display: none;
+  }
+  #screen-lobby .lobby-room-footer.emotes-open .lobby-emote-bar {
+    position: fixed;
+    left: var(--screen-gutter);
+    bottom: 3.4rem;
+    z-index: 35;
+    background: rgba(11, 24, 54, 0.96);
+    border: 1.5px solid #d5ad5c;
+    border-radius: 10px;
+    padding: 0.35rem;
+  }
+  #screen-lobby .lobby-action-group {
+    border: 0;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.45rem;
+  }
+  #screen-lobby .lobby-room-actions {
+    flex-wrap: nowrap;
+    gap: 0.32rem;
+  }
+  body #screen-lobby .lobby-room-actions > button {
+    min-height: 44px;
+    min-block-size: 44px;
+    flex: 0 0 auto;
+    padding: 0.2rem 0.75rem;
+    font-size: 0.78rem;
+  }
+
+  /* 5. Results Screen (Landscape, Pinned Footer Actions) */
+  .screen-results.active {
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+    padding: max(0.28rem, env(safe-area-inset-top, 0px))
+      max(var(--screen-gutter), env(safe-area-inset-right, 0px))
+      max(0.32rem, env(safe-area-inset-bottom, 0px))
+      max(var(--screen-gutter), env(safe-area-inset-left, 0px));
+  }
+  .screen-results .results-card {
+    max-height: 100%;
+    height: auto;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    gap: 0.28rem;
+    padding: 0.45rem 0.7rem;
+  }
+  .screen-results .results-card > :is(.results-banner, .record-badge, .results-evo-summary, #results-kart-xp, .results-lb-status, .results-actions) {
+    flex: none;
+  }
+  .screen-results .results-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .screen-results .results-actions {
+    gap: 0.32rem;
+  }
+  .screen-results .results-actions button {
+    min-height: 44px;
+    padding: 0.2rem 0.7rem;
+    font-size: 0.78rem;
+  }
+}
+
+@media (max-width: 680px) and (max-height: 500px) {
+  .screen-character .char-layout {
+    grid-template-columns: minmax(8.5rem, 0.85fr) minmax(0, 1fr) minmax(12rem, 1.15fr);
+  }
+  .screen-character .char-grid,
+  body[data-theme] .screen-character .char-grid.char-grid-mk2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ============================================================
+   6. In-Race HUD & Touch Controls Safe-Area & Clearance
+   ============================================================ */
+@media (max-width: 860px), (max-height: 500px) {
+  .touch-controls {
+    inset: max(0.25rem, env(safe-area-inset-top, 0px))
+      max(0.4rem, env(safe-area-inset-right, 0px))
+      max(0.45rem, env(safe-area-inset-bottom, 0px))
+      max(0.4rem, env(safe-area-inset-left, 0px));
+  }
+  :is(.touch-controls, #le-stage) .tc-steer {
+    width: clamp(54px, 14dvh, 72px);
+    height: auto;
+  }
+  :is(.touch-controls, #le-stage) .tc-drift {
+    width: clamp(60px, 16dvh, 80px);
+    height: auto;
+  }
+  :is(.touch-controls, #le-stage) :is(.tc-item, .tc-reset, .tc-lookback) {
+    width: clamp(46px, 12dvh, 58px);
+    height: auto;
+  }
+  .screen-hud.touch-active .hud-bottom-right {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    bottom: max(0.45rem, env(safe-area-inset-bottom, 0px));
+    align-items: center;
+    pointer-events: none;
+  }
+  .screen-hud.touch-active .hud-minimap-box {
+    max-width: min(22vw, 108px);
+    max-height: 22dvh;
+  }
+  .screen-hud.touch-active .hud-gap-bar {
+    display: none;
+  }
+}
+@media (max-width: 640px) and (min-height: 521px) {
+  :is(.touch-controls, #le-stage) .tc-steer {
+    width: clamp(52px, 13vw, 58px);
+  }
+  :is(.touch-controls, #le-stage) :is(.tc-item, .tc-reset, .tc-lookback) {
+    width: clamp(44px, 11.5vw, 52px);
+  }
+  :is(.touch-controls, #le-stage) .tc-steer-right {
+    margin-left: 20px;
+  }
+  :is(.touch-controls, #le-stage) .tc-reset {
+    margin-left: -14px;
+  }
+  :is(.touch-controls, #le-stage) .tc-item {
+    margin-left: 2px;
+  }
+}

@@ -477,6 +477,13 @@ RK幽灵车|RK’s Phantom
 仅上传成绩（无影子）|Upload time only (no ghost)
 重试上传|Retry upload
 重试仅上传成绩|Retry time-only upload
+车手|Driver
+车辆与改装|Kart & Mods
+车位|Racers
+规则与赛道|Rules & Track
+我的车库|My Garage
+比赛规则|Race Rules
+快捷消息|Quick Chat
 `.trim().split('\n').map(line => line.split('|')));
 
 const orderedLabels = Object.keys(labels).sort((a, b) => b.length - a.length);

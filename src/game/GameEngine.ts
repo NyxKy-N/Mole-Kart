@@ -3,6 +3,7 @@ import { drawAiRoster, raceLaps } from './RaceDraw';
 import { HitReplay } from './HitReplay';
 import * as THREE from 'three';
 import { AssetLoader, type AnimatedUvMat, type LoadedTrack } from '../assets/AssetLoader';
+import { fitSkyBalloonDome } from '../assets/TrackGapPads';
 import type { TrackPlacementLayout } from '../assets/TrackPlacementLayout';
 import type { MultiplayerManager } from '../net/MultiplayerManager';
 import {
@@ -1576,18 +1577,14 @@ export class GameEngine {
           hasCloudMat = mats.some((m) => m?.name?.toLowerCase().includes('cloud_mov'));
         }
         if (!nm.startsWith('sphere02') && !hasCloudMat) return;
-        const box = new THREE.Box3().setFromObject(obj);
-        if (box.isEmpty()) return;
-        const size = box.getSize(new THREE.Vector3());
-        const radius = Math.max(size.x, size.y, size.z) * 0.5;
-        if (radius < 4) return;
-        const center = box.getCenter(new THREE.Vector3());
-        if (this.skyBalls.some((b) => b.center.distanceToSquared(center) < 1)) return;
+        const fitted = fitSkyBalloonDome(obj as THREE.Mesh);
+        if (!fitted) return;
+        if (this.skyBalls.some((b) => Math.hypot(b.center.x - fitted.ctr.x, b.center.z - fitted.ctr.z) < 4)) return;
         this.skyBalls.push({
           obj,
           baseScale: obj.scale.clone(),
-          center,
-          radius,
+          center: fitted.ctr,
+          radius: fitted.radius,
           squish: 0,
         });
       });
@@ -3953,22 +3950,30 @@ export class GameEngine {
           }
         }
 
-        for (const ball of this.skyBalls) {
+        for (let bi = 0; bi < this.skyBalls.length; bi++) {
+          const ball = this.skyBalls[bi];
           for (const k of this.karts) {
-            if (k.vel.y > 8 && k.pos.distanceTo(ball.center) < ball.radius + 3.2) {
-              ball.squish = Math.max(ball.squish, 0.85);
+            if (k.vel.y > 8 && k.pos.distanceTo(ball.center) < ball.radius + 2.8) {
+              ball.squish = Math.max(ball.squish, 1.0);
             }
           }
           if (ball.squish > 0.001) {
             ball.squish = Math.max(0, ball.squish - rawDt * 2.2);
-            const wave = Math.sin((1 - ball.squish) * Math.PI * 3) * ball.squish * 0.14;
+            const wave = Math.sin((1 - ball.squish) * Math.PI * 3.5) * ball.squish * 0.16;
+            const sxz = 1 + wave;
+            const sy = 1 / Math.max(0.72, sxz * sxz * 0.85 + 0.15);
             ball.obj.scale.set(
-              ball.baseScale.x * (1 + wave),
-              ball.baseScale.y * (1 - wave * 1.25),
-              ball.baseScale.z * (1 + wave),
+              ball.baseScale.x * sxz,
+              ball.baseScale.y * sy,
+              ball.baseScale.z * sxz,
             );
           } else {
-            ball.obj.scale.copy(ball.baseScale);
+            const breathe = 1 + Math.sin(this.totalElapsed * 1.8 + bi * 1.9) * 0.012;
+            ball.obj.scale.set(
+              ball.baseScale.x * breathe,
+              ball.baseScale.y / Math.sqrt(breathe),
+              ball.baseScale.z * breathe,
+            );
           }
         }
 

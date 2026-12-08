@@ -521,6 +521,55 @@ export function configureCourseJumps(
   }
 }
 
+export function fitSkyBalloonDome(
+  mesh: THREE.Mesh,
+): { ctr: THREE.Vector3; radius: number; topY: number; minY: number } | null {
+  const posAttr = mesh.geometry?.getAttribute('position');
+  if (!posAttr || posAttr.count < 8) return null;
+  mesh.updateMatrixWorld(true);
+  const v = new THREE.Vector3();
+  let minX = Infinity, maxX = -Infinity;
+  let minY = Infinity, maxY = -Infinity;
+  let minZ = Infinity, maxZ = -Infinity;
+  const worldVerts: THREE.Vector3[] = new Array(posAttr.count);
+  for (let i = 0; i < posAttr.count; i++) {
+    v.fromBufferAttribute(posAttr, i).applyMatrix4(mesh.matrixWorld);
+    worldVerts[i] = v.clone();
+    if (v.x < minX) minX = v.x;
+    if (v.x > maxX) maxX = v.x;
+    if (v.y < minY) minY = v.y;
+    if (v.y > maxY) maxY = v.y;
+    if (v.z < minZ) minZ = v.z;
+    if (v.z > maxZ) maxZ = v.z;
+  }
+  if (maxX - minX < 12 || maxZ - minZ < 12) return null;
+
+  const domeCut = minY + (maxY - minY) * 0.45;
+  let sumX = 0, sumZ = 0, domeCount = 0;
+  for (const pt of worldVerts) {
+    if (pt.y >= domeCut) {
+      sumX += pt.x;
+      sumZ += pt.z;
+      domeCount++;
+    }
+  }
+  if (domeCount < 6) return null;
+  const cx = sumX / domeCount;
+  const cz = sumZ / domeCount;
+  let r = Math.max(maxX - minX, maxZ - minZ) * 0.44;
+  for (let iter = 0; iter < 3; iter++) {
+    const cy = maxY - r;
+    let rSum = 0;
+    for (const pt of worldVerts) {
+      if (pt.y >= domeCut) {
+        rSum += Math.hypot(pt.x - cx, pt.y - cy, pt.z - cz);
+      }
+    }
+    r = THREE.MathUtils.clamp(rSum / domeCount, 13.5, 16.5);
+  }
+  return { ctr: new THREE.Vector3(cx, maxY - r, cz), radius: r, topY: maxY, minY };
+}
+
 /**
  * Configure solid spherical bounce triggers on Sky's two giant orange smiley balls
  * plus the approach deck pad so forward and reverse routes bounce cleanly across the chasm.
@@ -533,9 +582,7 @@ export function configureSkySmileyBalls(
 ): void {
   const mirrorX = visual.scale.x < 0 ? -1 : 1;
   const roadY = trackRoadSampler(collision);
-  const balls: Array<{ ctr: THREE.Vector3; radius: number }> = [];
-  const box = new THREE.Box3();
-  const ctr = new THREE.Vector3();
+  const balls: Array<{ ctr: THREE.Vector3; radius: number; topY: number }> = [];
   visual.updateMatrixWorld(true);
   visual.traverse((obj) => {
     const mesh = obj as THREE.Mesh;
@@ -543,14 +590,19 @@ export function configureSkySmileyBalls(
     const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
     const isBallMat = mats.some((m) => (m?.name || '').toLowerCase().includes('cloud_mov'));
     if (!isBallMat && !/^sphere02$/i.test(mesh.name)) return;
-    box.setFromObject(mesh, true);
-    if (box.isEmpty()) return;
-    const sz = box.getSize(new THREE.Vector3());
-    if (sz.x < 12 || sz.z < 12) return;
-    box.getCenter(ctr);
-    balls.push({ ctr: ctr.clone(), radius: Math.max(sz.x, sz.y, sz.z) * 0.5 });
+    const fitted = fitSkyBalloonDome(mesh);
+    if (!fitted) return;
+    if (balls.some((b) => Math.hypot(b.ctr.x - fitted.ctr.x, b.ctr.z - fitted.ctr.z) < 4)) return;
+    balls.push({ ctr: fitted.ctr, radius: fitted.radius, topY: fitted.topY });
   });
   if (balls.length < 2) return;
+
+  // Remove legacy oversized flat road__Sphere01 collision slabs now replaced by exact sphere + basket geometry
+  const flatBallMeshes: THREE.Object3D[] = [];
+  collision.traverse((obj) => {
+    if (/^road__sphere01(?:_\d+)?$/i.test(obj.name)) flatBallMeshes.push(obj);
+  });
+  for (const obj of flatBallMeshes) obj.removeFromParent();
 
   // Sort balls from southern entrance (higher z) to northern cliff exit (lower z)
   balls.sort((a, b) => b.ctr.z - a.ctr.z);
@@ -568,8 +620,8 @@ export function configureSkySmileyBalls(
   const southDeckY = roadY(southProbe, 12) ?? 136.5;
   const northDeckY = roadY(northProbe, 12) ?? 158.4;
 
-  const southLanding: Point = [southBall.ctr.x, southBall.ctr.y + southBall.radius + 0.4, southBall.ctr.z];
-  const northLanding: Point = [northBall.ctr.x, northBall.ctr.y + northBall.radius + 0.4, northBall.ctr.z];
+  const southLanding: Point = [southBall.ctr.x, southBall.topY + 0.45, southBall.ctr.z];
+  const northLanding: Point = [northBall.ctr.x, northBall.topY + 0.45, northBall.ctr.z];
   const northDeck: Point = [131.0 * mirrorX, northDeckY + 1.8, -181.5];
   const southDeck: Point = [124.5 * mirrorX, southDeckY + 1.2, -59.0];
 

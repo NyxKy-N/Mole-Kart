@@ -1202,6 +1202,7 @@ export class KartEntity {
       this.lastBouncePad = bounceInfo.id;
       this.forwardSpeed = vh;
       if (bounceInfo.sphereBall) {
+        this.jumpPadCount++;
         collision.resolveSphereBouncePushout(this.pos, this.vel, 0.85);
       }
       if (bounceInfo.surfaceY !== undefined) {
@@ -1216,10 +1217,10 @@ export class KartEntity {
           const time = Math.max(0.38, distance / vh);
           vy = aimedLaunchLift(bounceInfo.landing.y - this.pos.y, time);
           this.yaw = Math.atan2(dx, dz);
-          this.flightGraceTimer = Math.max(this.flightGraceTimer, time + 0.85);
+          this.flightGraceTimer = Math.max(this.flightGraceTimer, time + 0.95);
         }
       }
-      this.vel.y = bounceInfo.sphereBall ? Math.max(vy, 16) : Math.max(this.vel.y, vy);
+      this.vel.y = bounceInfo.sphereBall ? Math.max(vy, 18) : Math.max(this.vel.y, vy);
       this.vel.x = Math.sin(this.yaw) * vh;
       this.vel.z = Math.cos(this.yaw) * vh;
       this.pos.y += 0.12;

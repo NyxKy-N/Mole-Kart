@@ -3966,7 +3966,7 @@ export class UIManager {
     styleSel?.addEventListener('change', () => {
       const nextStyle = styleSel.value === 'retro8bit' ? 'retro8bit' : 'original';
       this.engine.audio.setAudioStyle(nextStyle);
-      void this.engine.audio.playSfx(nextStyle === 'original' ? 40002 : 'ui-confirm', 0.65);
+      void this.engine.audio.playSfx(nextStyle === 'original' ? 60006 : 'ui-confirm', 0.65);
     });
     muteIn.addEventListener('change', syncAudio);
     touchIn.addEventListener('change', () => {

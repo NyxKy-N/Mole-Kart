@@ -70,7 +70,6 @@ export class AudioManager {
   public lastSfxPlayInfo: { key: string; source: 'original-mp3' | 'synthetic-8bit' | 'ui-sample' } | null = null;
 
   private static readonly ORIGINAL_MP3_IDS = new Set([
-    '40002',
     '51001', '51002', '51201', '51202', '51203', '51204',
     '51601', '51602', '51701', '52001', '52101', '52301',
     '52401', '52601', '52701', '52702', '52801', '52901',
@@ -270,9 +269,12 @@ export class AudioManager {
     this.treadBuffer(ctx, 'drill');
     const retro = this.settings.audioStyle === 'retro8bit';
     const synthIds = [
-      ...(retro ? ['drift-boost-small', 'drift-boost-big', 'race-lap'] : []),
+      ...(retro ? ['race-lap'] : []),
+      '40002',
       '40011',
       '40012',
+      'drift-boost-small',
+      'drift-boost-big',
       'item-box-pickup',
       'kart-jump',
       'kart-land',
@@ -842,23 +844,19 @@ export class AudioManager {
     if (this.settings.muted) return;
     const generation = ++this.driftCueGeneration;
     this.unlock();
-    const orig = this.settings.audioStyle === 'original';
     const cueKey = phase === 'boost'
-      ? (orig && this.manifest['40002'] ? '40002' : (id === 40012 ? 'drift-boost-big' : 'drift-boost-small'))
+      ? (id === 40012 ? 'drift-boost-big' : 'drift-boost-small')
       : String(id);
     const boost = phase === 'boost';
-    const rawBuffer = await this.cueBuffer(cueKey);
-    if (!rawBuffer || !this.ctx || !this.sfxGain || this.settings.muted || generation !== this.driftCueGeneration) return;
-    const buffer = boost && cueKey === '40002' && orig && this.manifest['40002'] && rawBuffer.duration > 0.7
-      ? (this.getTrimmedSample('40002', 0.145, 0.49, 0.04) ?? rawBuffer)
-      : rawBuffer;
+    const buffer = await this.cueBuffer(cueKey);
+    if (!buffer || !this.ctx || !this.sfxGain || this.settings.muted || generation !== this.driftCueGeneration) return;
 
     // Each level transition (and the actual mini-turbo) owns its cue. Crossfade
     // the previous cue so an immediate release is audible without stacking.
     this.fadeDriftCue();
     const source = this.ctx.createBufferSource();
     source.buffer = buffer;
-    source.playbackRate.value = boost ? (orig && id === 40012 ? 1.09 : 1.04) : (id === 40012 ? 1.04 : 0.98);
+    source.playbackRate.value = boost ? (id === 40012 ? 1.05 : 1.02) : (id === 40012 ? 1.04 : 0.98);
     const filter = this.ctx.createBiquadFilter();
     filter.frequency.value = grass ? (boost ? 2400 : 2800) : (boost ? 6500 : 5200);
     filter.Q.value = 0.65;
@@ -1213,9 +1211,7 @@ export class AudioManager {
 
   startEngine(): void {
     this.unlock();
-    const boostIds = this.settings.audioStyle === 'original'
-      ? ['40002', '40003', '40011', '40012']
-      : ['40003', '40011', '40012', 'drift-boost-small', 'drift-boost-big'];
+    const boostIds = ['40003', '40002', '40011', '40012', 'drift-boost-small', 'drift-boost-big'];
     for (const id of [...boostIds, 'item-box-pickup', 'item-roulette', 'item-roulette-crazy', 'item-roulette-done']) {
       void this.loadBuffer(id);
     }

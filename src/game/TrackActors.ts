@@ -1130,7 +1130,7 @@ export class TrackActors {
       if (/^pirate15_09HD_world(?:_\d+)?$/i.test(name)) return 'tentacle';
       if (/^(?:flag_7_mov|pirate_flag_mov)/i.test(name)) return 'flag';
       if (/^(?:pirate_boat\d*_world(?:_\d+)?|ship(?:_world)?)/i.test(name)) return 'boat';
-      if (/^(?:cloud_mov|cloudb_sta)/i.test(name)) return 'cloud';
+      if (/^cloudb_sta/i.test(name)) return 'cloud';
       if (/^(?:tree0?[123]_mov|tree_mov|tree2?_\d+_world|tree03_02_world|tree_7_sta_world|tree_8[12]_sta_)/i.test(name)) return 'tree';
       if (/^(?:fire_mov|fire_0[123]|fire_00\d|bonfire_7_sta)/i.test(name)) return 'flame';
       if (/^elastS?_mov/i.test(name)) return 'bounce';

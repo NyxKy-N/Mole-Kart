@@ -942,22 +942,49 @@ export class TrackCollision {
     let pushed = false;
     for (let i = 0; i < this.sphereBouncePads.length; i++) {
       const bp = this.sphereBouncePads[i].bp;
-      const r = bp.sphereRadius! + kartRadius;
+      const radius = bp.sphereRadius!;
+      const r = radius + kartRadius;
       this.tmpVec.subVectors(pos, bp.pos);
       const dSq = this.tmpVec.lengthSq();
-      if (dSq >= r * r) continue;
-      const d = Math.sqrt(dSq);
-      if (d > 1e-4) {
-        this.tmpVec.divideScalar(d);
-      } else {
-        this.tmpVec.set(0, 1, 0);
+      if (dSq < r * r) {
+        const d = Math.sqrt(dSq);
+        if (d > 1e-4) {
+          this.tmpVec.divideScalar(d);
+        } else {
+          this.tmpVec.set(0, 1, 0);
+        }
+        pos.copy(bp.pos).addScaledVector(this.tmpVec, r);
+        const vn = vel.dot(this.tmpVec);
+        if (vn < 0) {
+          vel.addScaledVector(this.tmpVec, -1.25 * vn);
+        }
+        if (this.tmpVec.y > -0.35 && this.tmpVec.y < 0.35) {
+          vel.y = Math.max(vel.y, 9);
+        }
+        pushed = true;
+        continue;
       }
-      pos.copy(bp.pos).addScaledVector(this.tmpVec, r);
-      const vn = vel.dot(this.tmpVec);
-      if (vn < 0) {
-        vel.addScaledVector(this.tmpVec, -1.6 * vn);
+      // Solid lower tapered balloon body & hanging wicker basket pushout
+      if (pos.y < bp.pos.y && pos.y >= bp.pos.y - radius * 1.65) {
+        const depthFrac = THREE.MathUtils.clamp((bp.pos.y - pos.y) / (radius * 1.45), 0, 1);
+        const bodyR = THREE.MathUtils.lerp(radius * 0.88, 5.2, depthFrac) + kartRadius;
+        const dx = pos.x - bp.pos.x;
+        const dz = pos.z - bp.pos.z;
+        const hSq = dx * dx + dz * dz;
+        if (hSq < bodyR * bodyR) {
+          const hDist = Math.sqrt(hSq);
+          const nx = hDist > 1e-4 ? dx / hDist : 0;
+          const nz = hDist > 1e-4 ? dz / hDist : 1;
+          pos.x = bp.pos.x + nx * bodyR;
+          pos.z = bp.pos.z + nz * bodyR;
+          const vn = vel.x * nx + vel.z * nz;
+          if (vn < 0) {
+            vel.x -= 1.25 * vn * nx;
+            vel.z -= 1.25 * vn * nz;
+          }
+          pushed = true;
+        }
       }
-      pushed = true;
     }
     return pushed;
   }
@@ -972,20 +999,22 @@ export class TrackCollision {
     for (let i = 0; i < this.nonMushroomBouncePads.length; i++) {
       const { id, bp } = this.nonMushroomBouncePads[i];
       if (bp.sphereRadius) {
-        const sphereR = bp.sphereRadius + 0.45;
-        const triggerR = sphereR + 1.1;
+        const sphereR = bp.sphereRadius + 0.15;
+        const triggerR = sphereR + 0.95;
         const dx = pos.x - bp.pos.x;
         const dy = pos.y - bp.pos.y;
         const dz = pos.z - bp.pos.z;
         const distSq = dx * dx + dy * dy + dz * dz;
-        if (distSq <= triggerR * triggerR) {
-          const horizSq = Math.min(sphereR * sphereR * 0.9, dx * dx + dz * dz);
-          const domeY = bp.pos.y + Math.sqrt(Math.max(0.08, sphereR * sphereR - horizSq));
+        const horizSq = dx * dx + dz * dz;
+        if (distSq <= triggerR * triggerR && dy >= -sphereR * 0.05 && horizSq <= (sphereR * 0.97) ** 2) {
+          const clampedHorizSq = Math.min(sphereR * sphereR * 0.92, horizSq);
+          const domeY = bp.pos.y + Math.sqrt(Math.max(0.08, sphereR * sphereR - clampedHorizSq));
+          const surfaceY = domeY - pos.y <= 2.4 ? Math.max(domeY, pos.y) : pos.y;
           return {
             id,
             mushroom: false,
             sphereBall: true,
-            surfaceY: Math.max(domeY, pos.y),
+            surfaceY,
             center: bp.pos,
             radius: sphereR,
             hSpeed: bp.hSpeed,

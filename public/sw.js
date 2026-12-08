@@ -8,7 +8,7 @@ const CORE_ASSETS = [
   './manifest.webmanifest',
   './assets/data/game_config.json?v=track-data',
   './release-info.json',
-  './assets/data/chapters.json?v=3',
+  './assets/data/chapters.json?v=track-data',
   './assets/audio/manifest.json?v=4',
   './assets/audio/40003.mp3',
   './assets/audio/60003.mp3',

@@ -6,7 +6,8 @@ import { readLayoutVersions } from './release-layout-versions';
 
 const layouts = readLayoutVersions();
 const config = readFileSync(new URL('./public/assets/data/game_config.json', import.meta.url));
-const trackDataVersion = createHash('sha256').update(config)
+const chapters = readFileSync(new URL('./public/assets/data/chapters.json', import.meta.url));
+const trackDataVersion = createHash('sha256').update(config).update(chapters)
   .update(JSON.stringify(layouts)).digest('hex').slice(0, 12);
 
 export default defineConfig({
@@ -64,6 +65,7 @@ export default defineConfig({
         type: 'asset',
         fileName: 'sw.js',
         source: source.replace('game_config.json?v=track-data', `game_config.json?v=${trackDataVersion}`)
+          .replace('chapters.json?v=track-data', `chapters.json?v=${trackDataVersion}`)
           .replace('mole-kart-dual-build', `mole-kart-dual-${version}`)
           .replace('const BUILD_ASSETS = [];', `const BUILD_ASSETS = ${JSON.stringify(assets.map(file => `./${file}`))};`),
       });

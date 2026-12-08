@@ -1,4 +1,4 @@
-import { GAME_CONFIG_PATH, TRACK_DATA_VERSION } from './TrackDataVersion';
+import { CHAPTER_CONFIG_PATH, GAME_CONFIG_PATH, TRACK_DATA_VERSION } from './TrackDataVersion';
 import { addVisibleMushroomCaps } from './MushroomCollision';
 import { alignFlatBoostPads, placeReversePads } from './ReversePads';
 import { paintVolcanoStrips, placeMushroomReverseLaunches, placeSkyReverseLaunches, ensureReverseTrackPassable, configureSkySmileyBalls, installFarmLogWalls, installFarmLogDeckWalls, installReverseFarmLogApproach, installFactoryContainerDeck, configureCourseJumps, settleReversePads, installLaunchBeacons } from './TrackGapPads';
@@ -121,7 +121,7 @@ export class AssetLoader {
       fetchAsset<GameConfig>(this.asset(GAME_CONFIG_PATH), res => res.json(), 'no-cache'),
       fetchAsset<Record<string, string>>(this.asset('assets/audio/manifest.json?v=4'), res => res.json()),
       fetchAsset<{ arcs?: ChapterArcConfig[]; chapters?: ChapterLevelConfig[] }>(
-        this.asset('assets/data/chapters.json?v=3'), res => res.json(),
+        this.asset(CHAPTER_CONFIG_PATH), res => res.json(),
       ).catch(() => null),
     ]);
     this.config = config;

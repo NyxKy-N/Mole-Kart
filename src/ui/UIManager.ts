@@ -3536,6 +3536,21 @@ export class UIManager {
       const next = !this.screens.track.classList.contains('rules-open');
       this.setTrackRulesOpen(next);
     });
+    const trackRulesBar = document.getElementById('track-rules-bar');
+    const trackRulesToggle = document.getElementById('btn-track-rules-toggle');
+    this.screens.track.addEventListener('pointerdown', (ev) => {
+      if (!this.screens.track.classList.contains('rules-open')) return;
+      const target = ev.target;
+      if (!(target instanceof Node)) return;
+      if (trackRulesBar?.contains(target) || trackRulesToggle?.contains(target)) return;
+      this.setTrackRulesOpen(false);
+    });
+    document.getElementById('btn-chapters-close-x')?.addEventListener('click', () => {
+      if (this.chaptersDialog.open) this.chaptersDialog.close();
+    });
+    document.getElementById('char-driver-preview')?.addEventListener('pointerdown', () => {
+      document.querySelector('.screen-character .char-drag-hint')?.classList.add('is-dismissed');
+    });
     document.getElementById('btn-lobby-tab-players')?.addEventListener('click', () => this.setLobbyMobileTab('players'));
     document.getElementById('btn-lobby-tab-rules')?.addEventListener('click', () => this.setLobbyMobileTab('rules'));
     document.getElementById('btn-lobby-tab-garage')?.addEventListener('click', () => this.setLobbyMobileTab('garage'));

@@ -134,6 +134,10 @@ export interface HudSnapshot {
 }
 
 
+const AI_PERFECT_START_CHANCE: Record<AiDifficulty, number> = {
+  beginner: 0.05, easy: 0.10, normal: 0.20, hard: 0.32, expert: 0.44, master: 0.56, legend: 0.68,
+};
+
 export class GameEngine {
   public renderer: THREE.WebGLRenderer;
   public scene = new THREE.Scene();
@@ -1560,7 +1564,8 @@ export class GameEngine {
   private initTrackActors(loaded: LoadedTrack, collision: TrackCollision, graph: RaceGraph): void {
     this.trackActors = new TrackActors(loaded.visualScene, loaded.meta, collision, graph);
     if (this.trackActors.dragonMouths.length) {
-      this.dragonFire = new DragonFire(this.scene, this.trackActors.dragonMouths, collision);
+      this.dragonFire = new DragonFire(this.scene, this.trackActors.dragonMouths, collision,
+        (index, x, z, lockTime) => this.trackActors?.playDragonAttack(index, x, z, lockTime));
     }
   }
 
@@ -1957,7 +1962,7 @@ export class GameEngine {
       this.landingGuide = new LandingGuide(this.scene, loaded.meta, this.graph, this.collision);
       this.initTrackActors(loaded, this.collision, this.graph);
       this.initIceCrushers(loaded);
-      if (!trial) this.initVolcanoTraps(loaded.visualScene);
+      this.initVolcanoTraps(loaded.visualScene);
       this.freezeStaticTrackMatrices(loaded.visualScene);
       this.pirateCannons = !trial && loaded.meta.id === 'pirate_ship'
         ? new PirateCannons(this.scene, this.loader, this.collision, this.graph)
@@ -3926,6 +3931,12 @@ export class GameEngine {
               Haptics.boost();
               this.onBanner?.('超级起步! 火箭加速!', 'rocket');
             }
+            if (!this.isOnline || this.isOnlineHost) {
+              const chance = AI_PERFECT_START_CHANCE[this.aiDifficulty];
+              for (const kart of this.karts) {
+                if (kart.controlType === 'ai' && Math.random() < chance) kart.triggerBoost(1.1, 10.5);
+              }
+            }
             this.rocketArmed = false;
           }
           canMove = this.countdownTimer <= 0.35;
@@ -4270,12 +4281,15 @@ export class GameEngine {
                 for (let idx = 0; idx < stunNpcs.length; idx++) {
                   const npc = stunNpcs[idx];
                   const spec = this.trackActors?.getNpcHitSpec(idx);
-                  if (spec && !spec.active) continue;
+                  if (spec ? !spec.active : npc.kind !== 'barrier') continue;
                   const dx = k.pos.x - npc.pos[0];
                   const dz = k.pos.z - npc.pos[2];
                   const hr = spec ? spec.hitRadius : npc.radius + 0.85;
                   const hh = spec ? spec.hitHeight : npc.height + 1.1;
-                  if (dx * dx + dz * dz > hr * hr) continue;
+                  const distanceSq = dx * dx + dz * dz;
+                  if (distanceSq > hr * hr) continue;
+                  if (spec?.forwardX !== undefined && spec.forwardZ !== undefined &&
+                    dx * spec.forwardX + dz * spec.forwardZ < Math.sqrt(distanceSq) * 0.28) continue;
                   if (k.pos.y < npc.pos[1] - 2.2 || k.pos.y > npc.pos[1] + hh) continue;
                   const ckey = (k.id << 10) | idx;
                   if (this.totalElapsed < (this.npcStunCooldowns.get(ckey) ?? 0)) continue;

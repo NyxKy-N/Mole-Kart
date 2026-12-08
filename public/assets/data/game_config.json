@@ -1975,6 +1975,10 @@
       "bgmId": 10601,
       "thumb": "mk1/tracks/mk1_ice.png",
       "assetRevision": "mk1v1",
+      "placementLayouts": {
+        "forward": "mk1_ice-forward-layout.json",
+        "reverse": "mk1_ice-reverse-layout.json"
+      },
       "minimap": "mk1/minimaps/mk1_ice.png",
       "waypoint": "waypoint_ice",
       "medalTimes": {
@@ -2154,6 +2158,10 @@
       "minimap": "mk2/minimaps/sky.png",
       "waypoint": "waypoint_sky",
       "assetRevision": "evo3",
+      "placementLayouts": {
+        "forward": "sky-forward-layout.json",
+        "reverse": "sky-reverse-layout.json"
+      },
       "edition": "mk2",
       "cover": "mk2/tracks/preview_sky.png",
       "medalTimes": {
@@ -2175,6 +2183,10 @@
       "minimap": "mk2/minimaps/volcano.png",
       "waypoint": "waypoint_volcano",
       "assetRevision": "evo3",
+      "placementLayouts": {
+        "forward": "volcano-forward-layout.json",
+        "reverse": "volcano-reverse-layout.json"
+      },
       "edition": "mk2",
       "cover": "mk2/tracks/preview_volcano.png",
       "medalTimes": {
@@ -2196,6 +2208,10 @@
       "minimap": "mk2/minimaps/ice.png",
       "waypoint": "waypoint_ice",
       "assetRevision": "evo3",
+      "placementLayouts": {
+        "forward": "ice-forward-layout.json",
+        "reverse": "ice-reverse-layout.json"
+      },
       "edition": "mk2",
       "cover": "mk2/tracks/preview_ice.png",
       "medalTimes": {
@@ -2259,6 +2275,10 @@
       "minimap": "mk2/minimaps/factory.png",
       "waypoint": "waypoint_factory",
       "assetRevision": "evo3",
+      "placementLayouts": {
+        "forward": "factory-forward-layout.json",
+        "reverse": "factory-reverse-layout.json"
+      },
       "edition": "mk2",
       "cover": "mk2/tracks/preview_factory.png",
       "medalTimes": {

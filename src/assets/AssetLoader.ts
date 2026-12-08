@@ -675,7 +675,7 @@ export class AssetLoader {
       const mix = (chunk: string) => {
         for (let i = 0; i < chunk.length; i++) hash = Math.imul(hash ^ chunk.charCodeAt(i), 16777619);
       };
-      mix('race-rules-2\0');
+      mix('race-rules-3\0');
       mix(query);
       mix('\0');
       mix(metaText);

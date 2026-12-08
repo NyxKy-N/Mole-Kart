@@ -67,6 +67,7 @@ const MOVEMENT: Record<string, Movement> = {
 
 interface BoundCreature {
   npcIndex: number;
+  mouth?: THREE.Object3D;
   node: THREE.Object3D;
   npc: TrackStunNpc;
   rest: THREE.Vector3;
@@ -88,6 +89,7 @@ interface BoundCreature {
   scenicContact: THREE.Vector3;
   terrainY?: (point: THREE.Vector3, tolerance?: number) => number | undefined;
   currentState: CreatureState | null;
+  attackElapsed: number;
   hitCooldown: number;
   ambushCooldown: number;
   attackCommitTimer: number;
@@ -143,6 +145,8 @@ export interface NpcHitSpec {
   hitRadius: number;
   hitHeight: number;
   active: boolean;
+  forwardX?: number;
+  forwardZ?: number;
   sfxId: number;
   stunSec: number;
 }
@@ -435,9 +439,9 @@ export class TrackActors {
     for (const [index, npc] of (this.meta.stunNpcs ?? []).entries()) {
       const node = this.visualScene.getObjectByName(`track-creature-${index}`);
       if (!node) continue;
-      if (npc.kind === 'pterosaur') {
-        this.dragonMouths.push(node.getObjectByName('Bip01_Head') ?? node.getObjectByName('Bip01 Head') ?? node);
-      }
+      const mouth = npc.kind === 'pterosaur'
+        ? node.getObjectByName('Bip01_Head') ?? node.getObjectByName('Bip01 Head') ?? node : undefined;
+      if (mouth) this.dragonMouths.push(mouth);
 
       const clips = (node.userData.clips as THREE.AnimationClip[] | undefined) ?? [];
       const animRoot = (node.userData.animRoot as THREE.Object3D | undefined) ?? node;
@@ -504,6 +508,7 @@ export class TrackActors {
 
       const creature: BoundCreature = {
         npcIndex: index,
+        mouth,
         node,
         npc,
         rest,
@@ -524,6 +529,7 @@ export class TrackActors {
         terrainY: node.userData.terrainY,
         scenicContact: rest.clone().setY(rest.y - (npc.placementHeightOffset ?? 0)),
         currentState: null,
+        attackElapsed: 0,
         hitCooldown: 0,
         ambushCooldown: 0,
         attackCommitTimer: 0,
@@ -557,7 +563,7 @@ export class TrackActors {
 
   private setCreatureState(actor: BoundCreature, nextState: CreatureState): void {
     const nextAction = actor.actions[nextState] ?? actor.actions.idle ?? actor.actions.walk;
-    if (!nextAction) return;
+    if (!nextAction) { actor.currentState = nextState; return; }
     if (actor.action === nextAction) {
       actor.currentState = nextState;
       return;
@@ -590,11 +596,34 @@ export class TrackActors {
     if (total > 0) actor.animRoot.position.y = THREE.MathUtils.lerp(actor.animRoot.position.y, offset / total + 0.035, blend);
   }
 
+  public playDragonAttack(index: number, x: number, z: number, lockTime: number): void {
+    const mouth = this.dragonMouths[index];
+    const actor = this.creatures.find(creature => creature.mouth === mouth);
+    if (!actor) return;
+    const { node, npc } = actor;
+    const mirror = this.visualScene.scale.x < 0 ? -1 : 1;
+    actor.heading = Math.atan2((x - npc.pos[0]) * mirror, z - npc.pos[2]);
+    node.rotation.y = actor.heading;
+    actor.velocity.set(0, 0, 0);
+    actor.attackCommitTimer = lockTime;
+    this.setCreatureState(actor, 'attack');
+    actor.actions.attack?.reset().play();
+  }
+
   public getNpcHitSpec(npcIndex: number): NpcHitSpec | null {
     const actor = this.creatures.find(c => c.npcIndex === npcIndex);
     if (!actor) return null;
     const { npc } = actor;
-    const attacking = actor.currentState === 'attack' || !!actor.horseLeap;
+    const { movement } = actor;
+    const leap = actor.horseLeap;
+    const attackAction = actor.actions.attack;
+    const attackDuration = attackAction?.getClip().duration ?? 1;
+    const phase = attackAction && actor.action === attackAction
+      ? attackAction.time / Math.max(0.01, attackDuration)
+      : (actor.attackElapsed % 0.95) / 0.95;
+    const attacking = actor.hitCooldown <= 0 && npc.kind !== 'pterosaur' && (leap
+      ? leap.elapsed >= 0.12 && leap.elapsed <= 0.72
+      : actor.currentState === 'attack' && phase >= 0.24 && phase <= 0.76);
     const sfxId =
       npc.kind === 'cow' ? 20202 :
       npc.kind === 'ghost' ? 20404 :
@@ -610,7 +639,7 @@ export class TrackActors {
 
     if (npc.kind === 'mole') {
       const jumpAct = actor.actions.attack;
-      const exposed = !!jumpAct && !jumpAct.paused && jumpAct.time > 0.12 && jumpAct.time < actor.moleJumpDuration - 0.12;
+      const exposed = actor.hitCooldown <= 0 && !!jumpAct && !jumpAct.paused && jumpAct.time > 0.12 && jumpAct.time < actor.moleJumpDuration - 0.12;
       return {
         hitRadius: 2.35,
         hitHeight: npc.height + 1.2,
@@ -646,10 +675,15 @@ export class TrackActors {
       attackBonus = 0.45;
     }
 
+    const radial = movement.archetype === 'ambusher' && npc.kind !== 'plant';
+    const mirror = this.visualScene.scale.x < 0 ? -1 : 1;
+    const attackReach = radial ? Math.min(movement.attackRange, npc.kind === 'octopus' ? 10 : 6) : movement.attackRange;
     return {
-      hitRadius: baseRadius + attackBonus,
-      hitHeight: npc.height + (attacking ? 1.3 : 1.0),
-      active: true,
+      hitRadius: Math.max(baseRadius + attackBonus, attackReach),
+      hitHeight: npc.height + 1.1,
+      active: attacking,
+      forwardX: radial || leap ? undefined : Math.sin(actor.heading) * mirror,
+      forwardZ: radial || leap ? undefined : Math.cos(actor.heading),
       sfxId,
       stunSec,
     };
@@ -1458,16 +1492,20 @@ export class TrackActors {
         desiredState = curDist <= movement.attackRange ? 'attack' : 'run';
       } else if (intercepting && nearestKart) {
         this.target.copy(nearestKart.pos).addScaledVector(nearestKart.vel, 0.18);
-        desiredState = 'walk';
+        desiredState = Math.hypot(nearestKart.pos.x - npc.pos[0], nearestKart.pos.z - npc.pos[2]) <= movement.attackRange
+          ? 'attack' : 'walk';
       } else if (movement.span > 0) {
         const along = Math.sin(patrolTime) * movement.span;
         const across = Math.sin(patrolTime * 2 - 0.6) * movement.span * 0.48;
         this.target.x += patrol.x * along + patrol.z * across;
         this.target.z += patrol.z * along - patrol.x * across;
-        desiredState = dragon && withinAggro ? 'attack' : 'walk';
+        const inReach = nearestKart &&
+          Math.hypot(nearestKart.pos.x - npc.pos[0], nearestKart.pos.z - npc.pos[2]) <= movement.attackRange;
+        desiredState = dragon ? (actor.attackCommitTimer > 0 ? 'attack' : 'walk') :
+          waterPatrol && inReach && withinAggro ? 'attack' : 'walk';
       }
 
-      if (movement.archetype !== 'ambusher' && actor.hitCooldown <= 0 && !lockingOn) {
+      if (movement.archetype !== 'ambusher' && actor.hitCooldown <= 0 && !lockingOn && !(dragon && actor.attackCommitTimer > 0)) {
         this.tmpVec.set(...npc.pos);
         this.tmpLocal.copy(this.target).sub(this.tmpVec).setY(0);
         const distance = this.tmpLocal.length();
@@ -1526,7 +1564,9 @@ export class TrackActors {
 
         const traveled = Math.hypot(this.tmpVec.x - npc.pos[0], this.tmpVec.z - npc.pos[2]);
         const speed = traveled / Math.max(dt, 0.001);
-        const aim = speed > 0.08 ? velocity : this.tmpLocal;
+        const aim = desiredState === 'attack' && nearestKart
+          ? this.target.set(nearestKart.pos.x - npc.pos[0], 0, nearestKart.pos.z - npc.pos[2])
+          : speed > 0.08 ? velocity : this.tmpLocal;
         const legacyFlip = !actor.mixer && (npc.kind === 'qiqi' || npc.kind === 'rock') ? Math.PI : 0;
         const wanted = Math.atan2(aim.x * mirror, aim.z) + legacyFlip;
         const turn = Math.atan2(Math.sin(wanted - actor.heading), Math.cos(wanted - actor.heading));
@@ -1549,7 +1589,8 @@ export class TrackActors {
         actor.node.rotation.y = actor.heading;
         const lean = flying ? Math.sin(turn) * -0.2 : 0;
         actor.node.rotation.z = THREE.MathUtils.lerp(actor.node.rotation.z, (npc.roll ?? 0) * mirror + lean, blend);
-        const bitePitch = npc.kind === 'dog' && desiredState === 'attack' ? Math.sin(clock * 16) * 0.22 : 0;
+        const bitePitch = desiredState === 'attack' && !actor.actions.attack
+          ? Math.sin(actor.attackElapsed / 0.95 * Math.PI * 2) * 0.22 : 0;
         actor.node.rotation.x = THREE.MathUtils.lerp(actor.node.rotation.x, (npc.pitch ?? 0) + bitePitch, blend);
 
         if (!actor.mixer && nearestDistSq <= 105 * 105) {
@@ -1571,6 +1612,9 @@ export class TrackActors {
         actor.node.rotation.x = THREE.MathUtils.lerp(actor.node.rotation.x, (npc.pitch ?? 0) + Math.max(0, slamWave) * 0.24, 1 - Math.exp(-8 * dt));
       }
 
+      actor.attackElapsed = desiredState === 'attack'
+        ? actor.currentState === 'attack' ? actor.attackElapsed + dt : 0 : 0;
+      if (!actor.mixer) this.setCreatureState(actor, desiredState);
       if (actor.mixer) {
         if (nearestDistSq > 105 * 105) {
           actor.skippedAnimDt = Math.min(0.25, actor.skippedAnimDt + dt);
@@ -1811,6 +1855,7 @@ export class TrackActors {
     for (const actor of this.creatures) {
       const { node, npc, rest } = actor;
       actor.hitCooldown = 0;
+      actor.attackElapsed = 0;
       actor.ambushCooldown = 0;
       actor.attackCommitTimer = 0;
       actor.lockOnTimer = 0;

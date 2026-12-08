@@ -1,0 +1,602 @@
+{
+  "version": 2,
+  "trackId": "sky",
+  "reversed": false,
+  "mirrored": false,
+  "parts": [
+    {
+      "id": "f7e75c9c-8870-4657-8d51-f1861a7c6518",
+      "kind": "boost",
+      "anchor": [
+        125.03015940884497,
+        137.05263857330297,
+        -61.59340769762666
+      ],
+      "yaw": 176,
+      "width": 22.2,
+      "length": 9.09,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "boostAcceleration": 38,
+      "hidden": true,
+      "boostJump": 22
+    },
+    {
+      "id": "756c0209-438b-4777-bb50-322cd9552c4d",
+      "kind": "item",
+      "anchor": [
+        129.774087171359,
+        147.0629473724715,
+        -102.27357624790058
+      ],
+      "yaw": 178,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 1.5
+    },
+    {
+      "id": "5c325caa-7589-4fe1-8c0d-0b78d1f23e48",
+      "kind": "item",
+      "anchor": [
+        131.941888661984,
+        153.11992037535367,
+        -144.96040976510156
+      ],
+      "yaw": 172,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 1.5
+    },
+    {
+      "id": "b5b0c5f7-e6c3-4fa4-8b8b-67e969f79c4f",
+      "kind": "boost",
+      "anchor": [
+        33.653165044693054,
+        158.38037009753677,
+        -259.7592822548486
+      ],
+      "yaw": 262,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0
+    },
+    {
+      "id": "9d75a7d5-5d94-4809-88ce-d4b7727b8561",
+      "kind": "boost",
+      "anchor": [
+        -182.83082987843,
+        167.00289487362252,
+        -248.0751343669151
+      ],
+      "yaw": 350,
+      "width": 23.78,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "hidden": true,
+      "boostJump": 7.5,
+      "boostAcceleration": 28
+    },
+    {
+      "id": "de1a595b-4547-4762-80a8-333d059a4e59",
+      "kind": "item",
+      "anchor": [
+        -49.28841790148156,
+        164.33474840814864,
+        -271.3822587946874
+      ],
+      "yaw": 264,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "976e0da7-0cfd-4587-b101-8e05f13237e3",
+      "kind": "item",
+      "anchor": [
+        -50.739494148946804,
+        163.91585392991237,
+        -263.7487283721866
+      ],
+      "yaw": 264,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "0bc3f154-947a-4616-b20c-44f175a5a20d",
+      "kind": "item",
+      "anchor": [
+        -51.89906157024318,
+        163.40856687804128,
+        -255.1037910702137
+      ],
+      "yaw": 264,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "0d7619aa-3e66-4816-b644-d715cbce7dd6",
+      "kind": "item",
+      "anchor": [
+        -153.59238549527254,
+        166.77266714435586,
+        -276.9592917869816
+      ],
+      "yaw": 294,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "6d31a3a6-517a-431f-921b-c28dbbaf2bde",
+      "kind": "item",
+      "anchor": [
+        -149.5160369135173,
+        166.28495263410957,
+        -268.33044927493654
+      ],
+      "yaw": 294,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "f0c609ec-707f-44e1-843f-a546b2acf1a5",
+      "kind": "boost",
+      "anchor": [
+        -69.4016887358587,
+        150.294818553909,
+        -207.8395355496568
+      ],
+      "yaw": 272,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "boostAcceleration": 68
+    },
+    {
+      "id": "61594f3d-286d-4e62-a9da-b7fc16a265af",
+      "kind": "model",
+      "anchor": [
+        114.55745330878936,
+        158.32254814084408,
+        -216.9636337403563
+      ],
+      "yaw": 203,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "asset": "track-actors/ghost",
+      "scale": 1.5
+    },
+    {
+      "id": "e1681be1-34ac-40b8-bbb3-504faa85f907",
+      "kind": "model",
+      "anchor": [
+        133.39816443719255,
+        158.39719901524464,
+        -249.8347904169485
+      ],
+      "yaw": 203,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "asset": "track-actors/ghost",
+      "scale": 1.5
+    },
+    {
+      "id": "8f645175-66b3-4f39-bcaa-f10ec8bea770",
+      "kind": "model",
+      "anchor": [
+        93.02047520935606,
+        158.34077099857288,
+        -242.21755160522974
+      ],
+      "yaw": 203,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "asset": "track-actors/ghost",
+      "scale": 1.5
+    },
+    {
+      "id": "167a963c-326e-417d-bdf0-20d17ec597f0",
+      "kind": "model",
+      "anchor": [
+        -101.82206558173388,
+        167.3744200071969,
+        -273.3725522728287
+      ],
+      "yaw": 203,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "asset": "track-actors/ghost",
+      "scale": 1.5
+    },
+    {
+      "id": "5b13a2bd-5e7f-458a-a31b-3a4a6e8efb9d",
+      "kind": "model",
+      "anchor": [
+        -150.15482406885428,
+        157.08107880396662,
+        -220.2526442152292
+      ],
+      "yaw": 203,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "asset": "track-actors/ghost",
+      "scale": 1.5
+    },
+    {
+      "id": "66321182-f92f-4a52-88c2-0456348a02f3",
+      "kind": "ramp",
+      "anchor": [
+        130.83900218705384,
+        151.4767920452464,
+        -138.70615147153882
+      ],
+      "yaw": 181,
+      "width": 25.35,
+      "length": 15.51,
+      "rise": 4.21,
+      "distance": 0,
+      "arc": 21.72,
+      "landingOffset": 0,
+      "hidden": true
+    },
+    {
+      "id": "7f658ad5-f089-40f8-9eb1-e42c62a5032e",
+      "kind": "boost",
+      "anchor": [
+        -173.71553325833358,
+        159.36280429946444,
+        -121.21071966829301
+      ],
+      "yaw": 14,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0
+    },
+    {
+      "id": "3707eb2e-ce27-4f4d-8e2a-0f31e0cf4bc5",
+      "kind": "item",
+      "anchor": [
+        -205.48987119467336,
+        158.51894752440947,
+        -167.95827403306447
+      ],
+      "yaw": 16,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "e410bc23-6808-4fa0-bf7e-e7e30a24dbc0",
+      "kind": "item",
+      "anchor": [
+        -171.02237654945023,
+        162.21057583594742,
+        -63.3358816346078
+      ],
+      "yaw": 343,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "5839c5b4-e65a-47e0-9e24-399ecc50aa9a",
+      "kind": "boost",
+      "anchor": [
+        -213.0679005835377,
+        166.3091555531317,
+        -23.8739966358265
+      ],
+      "yaw": 326,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0
+    },
+    {
+      "id": "e051aea6-a998-40d4-8a39-0094d6062849",
+      "kind": "item",
+      "anchor": [
+        -223.75248802653297,
+        178.02148322970652,
+        119.57442905029147
+      ],
+      "yaw": 6,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "725553dc-c01c-4119-9dd6-783f5e1b11d4",
+      "kind": "item",
+      "anchor": [
+        -214.25750384323095,
+        177.20673233868774,
+        117.9021131935003
+      ],
+      "yaw": 6,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "5981cec8-91b6-4ec4-aa8a-e1fcfb28201d",
+      "kind": "item",
+      "anchor": [
+        -205.78119410802788,
+        176.46757032299922,
+        116.27947817500241
+      ],
+      "yaw": 6,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "b787eb91-0abb-4924-829a-883354e11bfd",
+      "kind": "boost",
+      "anchor": [
+        -132.07650846813397,
+        182.60792414215894,
+        168.81931583256892
+      ],
+      "yaw": 94,
+      "width": 42,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "hidden": true,
+      "boostJump": 14
+    },
+    {
+      "id": "a0fe8df4-490f-493e-81d7-ea4993713769",
+      "kind": "item",
+      "anchor": [
+        49.03580482222162,
+        159.72339749391602,
+        140.86920988066808
+      ],
+      "yaw": 111,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "3dc9f5c8-a486-44e3-a16d-fb2b6d7a4b64",
+      "kind": "item",
+      "anchor": [
+        101.86848850779228,
+        159.53294264958964,
+        139.79391312283317
+      ],
+      "yaw": 162,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "80bef6cf-ab72-44c1-b1a4-7e90722dec8a",
+      "kind": "item",
+      "anchor": [
+        154.05790296442206,
+        159.83192540019604,
+        141.5292493271499
+      ],
+      "yaw": 143,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "51871c1c-d5d5-4537-ade0-80bf33c765f3",
+      "kind": "item",
+      "anchor": [
+        20.30354591680581,
+        157.77809135187024,
+        -218.72358173799122
+      ],
+      "yaw": 297,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "heightOffset": 0.5
+    },
+    {
+      "id": "e2296d9c-9b61-444e-8a92-c1d3f46ff202",
+      "kind": "boost",
+      "anchor": [
+        24.438737391684256,
+        169.53984991959254,
+        196.64674611198834
+      ],
+      "yaw": 98,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0
+    },
+    {
+      "id": "c70a1ba1-e319-4a23-9079-98ff61683015",
+      "kind": "boost",
+      "anchor": [
+        95.54699781589669,
+        167.1882061742127,
+        183.3037851044746
+      ],
+      "yaw": 118,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0
+    },
+    {
+      "id": "4fedb336-fc28-4eb1-9c44-f7f366941368",
+      "kind": "model",
+      "anchor": [
+        -180.71986433540312,
+        182.5887638134844,
+        167.16633955827353
+      ],
+      "yaw": 203,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "asset": "track-actors/ghost",
+      "scale": 1.5
+    },
+    {
+      "id": "5a7d1373-dbb2-4ab7-87a2-a1a47097acd0",
+      "kind": "model",
+      "anchor": [
+        127.25259411743801,
+        158.70655444946487,
+        135.03063709639434
+      ],
+      "yaw": 203,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "asset": "track-actors/ghost",
+      "scale": 1.5
+    },
+    {
+      "id": "6f8ea747-6490-4abe-99c7-b94b33823c4c",
+      "kind": "model",
+      "anchor": [
+        55.914544390960984,
+        162.98231889135815,
+        158.9150569207651
+      ],
+      "yaw": 203,
+      "width": 8,
+      "length": 4,
+      "rise": 1.8,
+      "distance": 0,
+      "arc": 5,
+      "landingOffset": 0,
+      "asset": "track-actors/ghost",
+      "scale": 1.5
+    }
+  ],
+  "start": {
+    "anchor": [
+      131.56886908214307,
+      147.78486932901143,
+      73.25649375201105
+    ],
+    "yaw": 178
+  }
+}

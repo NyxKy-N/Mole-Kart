@@ -99,6 +99,7 @@ body[data-theme='mk2'] .mode-tile:focus-visible .mode-tile-art img {
   filter: brightness(1.08) drop-shadow(0 4px 8px #030c1b85);
 }
 
+/* @theme-origin: NyxKy */
 .arcade-next {
   display: inline-flex;
   flex-direction: column;
@@ -303,3 +304,4 @@ body[data-theme='mk2'] .mode-tile:focus-visible .mode-tile-art img {
 @media (max-width: 700px) and (orientation: portrait) {
   .screen-track .track-workspace:has(.track-grid-custom) { grid-template-columns: minmax(0, 1fr); }
 }
+/*! @preserve style-origin:NyxKy */

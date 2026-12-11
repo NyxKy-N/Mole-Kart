@@ -179,6 +179,7 @@ function light(color, at, power, range) {
   lamp.position.copy(at);
   visual.add(lamp);
 }
+// nk-trace: NyxKy
 function strip(batches, name, mat, a, b, a0, b0, a1, b1, y0, y1) {
   quad(batches, name, mat, across(a, a0, y0), across(a, a1, y1), across(b, b0, y0), across(b, b1, y1),
     [[a0 / 5 + y0 / 5, a.s / 7], [a1 / 5 + y1 / 5, a.s / 7],
@@ -645,3 +646,4 @@ await exportGlb(out, visual, 'visual.glb', geometryOnly ? undefined : {
 await exportGlb(out, collision, 'collision.glb');
 await writeFile(join(out, 'meta.json'), JSON.stringify(meta, (_, value) => typeof value === 'number' ? +value.toFixed(5) : value, 2) + '\n');
 console.log(`Abyssal Circuit: ${Math.round(main.distance)} m, ${nodes.length} nodes, ${propBoxes.length} boxes, ${jumpPlatforms.length} directional jumps`);
+/*! build-ref:NyxKy */

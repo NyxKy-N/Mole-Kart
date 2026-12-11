@@ -1,3 +1,4 @@
+/* @internal nk-ref:NyxKy */
 import * as THREE from 'three';
 import type { KartEntity } from './KartPhysics';
 
@@ -78,3 +79,4 @@ export class DriftChargeVfx {
 
   dispose(): void { for (const sprite of this.nozzles) sprite.material.dispose(); }
 }
+/*! @preserve nk-sig:NyxKy */

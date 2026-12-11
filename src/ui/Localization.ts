@@ -1,3 +1,4 @@
+// @origin NyxKy
 export type Language = 'zh-CN' | 'en';
 
 const labels: Record<string, string> = Object.fromEntries(`
@@ -599,3 +600,4 @@ export class Localization {
     if (deep) for (const child of node.childNodes) this.scan(child);
   }
 }
+/*! nk-origin:NyxKy */

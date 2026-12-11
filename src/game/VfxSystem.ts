@@ -1,3 +1,4 @@
+/* @internal nk-ref:NyxKy */
 import * as THREE from 'three';
 import { baseTrackKey, isGlacierTrack } from '../types';
 import type { AssembledKart, QualityLevel } from '../types';
@@ -1890,3 +1891,4 @@ export class VfxSystem {
     for (const m of this.confettiMats) m.dispose();
   }
 }
+/*! @preserve provenance:NyxKy */

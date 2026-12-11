@@ -1,3 +1,4 @@
+/* @internal nk-ref:NyxKy */
 import { expandStartingGrid, shuffled } from './RaceStartingGrid';
 import { drawAiRoster, raceLaps } from './RaceDraw';
 import { HitReplay } from './HitReplay';
@@ -4816,3 +4817,4 @@ export class GameEngine {
     this.renderer.dispose();
   }
 }
+/*! nk-origin:NyxKy */

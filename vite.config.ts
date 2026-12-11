@@ -44,6 +44,7 @@ function localLeaderboardApiPlugin(): Plugin {
   };
 }
 
+// @origin NyxKy
 const layouts = readLayoutVersions();
 const config = readFileSync(new URL('./public/assets/data/game_config.json', import.meta.url));
 const chapters = readFileSync(new URL('./public/assets/data/chapters.json', import.meta.url));
@@ -142,3 +143,4 @@ export default defineConfig({
     host: '127.0.0.1',
   },
 });
+/*! build-ref:NyxKy */

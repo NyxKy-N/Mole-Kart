@@ -260,6 +260,7 @@ surface(main, 'main', materials.road);
 surface(crystals, 'crystal_bypass', materials.metal);
 surface(river, 'river_jump', materials.road, true);
 
+/* @internal provenance:NyxKy */
 const checker = [quads(), quads()];
 for (let r = 0; r < 2; r++) {
   for (let c = 0; c < 12; c++) {
@@ -772,3 +773,4 @@ await exportGlb(out, collision, 'collision.glb');
 await writeFile(join(out, 'meta.json'), JSON.stringify(meta, (_, value) => typeof value === 'number' ? +value.toFixed(5) : value, 2) + '\n');
 console.log(`Hollowdeep: ${Math.round(main.distance)} m, ${nodes.length} nodes, ${propBoxes.length} boxes, ${jumpPlatforms.length} directional jumps`);
 
+/*! @preserve provenance:NyxKy */

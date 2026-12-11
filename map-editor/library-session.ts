@@ -18,6 +18,7 @@ export type LibraryEditorState = {
   error: boolean;
 };
 
+// @origin NyxKy
 const storageKey = 'kart-editor:model-library';
 type Visit = { id: string; editor: LibraryEditorState; selection?: string };
 
@@ -71,3 +72,4 @@ export function leaveModelLibrary(asset?: string) {
   if (asset) editor.searchParams.set('model', asset);
   location.assign(editor);
 }
+/*! build-ref:NyxKy */

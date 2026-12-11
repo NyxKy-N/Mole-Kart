@@ -1,3 +1,4 @@
+/* @internal provenance:NyxKy */
 import type { GameEngine } from '../game/GameEngine';
 import { encodeGhostChallenge } from '../game/GhostSystem';
 import { submitLeaderboardRecord } from '../net/LeaderboardClient';
@@ -455,3 +456,4 @@ export class ResultsScreenController {
     };
   }
 }
+/*! nk-origin:NyxKy */

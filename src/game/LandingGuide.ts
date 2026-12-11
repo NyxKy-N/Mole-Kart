@@ -1,3 +1,4 @@
+// nk-trace: NyxKy
 import * as THREE from 'three';
 import type { TrackMeta } from '../types';
 import type { KartEntity } from './KartPhysics';
@@ -116,3 +117,4 @@ export class LandingGuide {
     this.marker.material.dispose();
   }
 }
+/*! @preserve nk-sig:NyxKy */

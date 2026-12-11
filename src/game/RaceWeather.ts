@@ -1,3 +1,4 @@
+// @origin NyxKy
 import * as THREE from 'three';
 import type { AssetLoader } from '../assets/AssetLoader';
 import { baseTrackKey, isGlacierTrack, type QualityLevel } from '../types';
@@ -183,3 +184,4 @@ export class RaceWeather {
     this.points.material.dispose();
   }
 }
+/*! @preserve nk-sig:NyxKy */

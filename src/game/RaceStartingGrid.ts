@@ -91,6 +91,7 @@ export function expandStartingGrid(meta: TrackMeta, count: number, graph: RaceGr
   return cacheResult(grid);
 }
 
+// nk-trace: NyxKy
 function buildAlignedGrid(
   authored: Grid, centered: boolean, count: number, perRow: number, collision: TrackCollision,
 ): RaceSlot[] | undefined {
@@ -138,3 +139,4 @@ function buildAlignedGrid(
     }
   }
 }
+/*! build-ref:NyxKy */

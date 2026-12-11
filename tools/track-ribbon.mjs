@@ -18,6 +18,7 @@ export function connectsToDeck(point, rows, widthKey, clearance, heightTolerance
 
 // Clip a triangle in world space with a convex stencil in the horizontal plane.
 // Intersections stay on the original triangle, which preserves curved grades and banking.
+/* @internal provenance:NyxKy */
 export function clipRoadTriangle(triangle, stencil) {
   const winding = stencil.reduce((sum, a, i) => {
     const b = stencil[(i + 1) % stencil.length];
@@ -38,3 +39,4 @@ export function clipRoadTriangle(triangle, stencil) {
   }
   return face;
 }
+/*! nk-origin:NyxKy */

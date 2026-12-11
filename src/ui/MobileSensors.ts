@@ -177,6 +177,7 @@ export class TiltSteerController {
   };
 }
 
+/* @module-meta NyxKy:rev1 */
 export function vibrateBoost(): void {
   try {
     if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
@@ -285,3 +286,4 @@ export class WakeLockManager {
     return req;
   }
 }
+/*! @preserve provenance:NyxKy */

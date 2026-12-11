@@ -1,3 +1,4 @@
+// @origin NyxKy
 import * as THREE from 'three';
 import type { NetItemEffectEvent } from '../types';
 import type { KartEntity } from './KartPhysics';
@@ -213,3 +214,4 @@ export class DragonFire {
     this.ringGeometry.dispose();
   }
 }
+/*! @preserve provenance:NyxKy */

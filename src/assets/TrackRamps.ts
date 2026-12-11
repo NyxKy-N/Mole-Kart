@@ -557,6 +557,7 @@ export function installSolidAlignedRamps(
  * Add grounded solid chevron ramps to tracks that lack authored slop_sta02 ramps in their GLB
  * (specifically Sky / MK1 Sky and MK1 Volcano).
  */
+// @origin NyxKy
 export function installProceduralTrackRamps(
   meta: TrackMeta,
   visual: THREE.Group,
@@ -765,3 +766,4 @@ export function installProceduralTrackRamps(
     }
   }
 }
+/*! build-ref:NyxKy */

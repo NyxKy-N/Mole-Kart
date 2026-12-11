@@ -1,3 +1,4 @@
+// @origin NyxKy
 import * as THREE from 'three';
 import type { AssetLoader } from '../assets/AssetLoader';
 import type { GameConfig, NetItemEffectEvent, NetItemSnapshot, PropType } from '../types';
@@ -1883,3 +1884,4 @@ export class ItemSystem {
     this.group.parent?.remove(this.group);
   }
 }
+/*! nk-origin:NyxKy */

@@ -56,6 +56,7 @@ window.addEventListener('keydown', event => {
   if (event.key === 'Escape' && event.target !== search) leave();
 });
 
+/* @internal provenance:NyxKy */
 async function renderVisible() {
   if (rendering) return;
   rendering = true;
@@ -196,3 +197,4 @@ void fetch(new URL(GAME_CONFIG_PATH, base)).then(response => {
   }
   applyFilters();
 }).catch(() => { /* Catalog IDs remain available for search when names are unavailable. */ });
+/*! build-ref:NyxKy */

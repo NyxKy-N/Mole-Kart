@@ -1,3 +1,4 @@
+/* @module-meta NyxKy:rev1 */
 import { normalizeAccessories, normalizeLivery, raceCapacity, type CarAccessoriesConfig, type RaceCapacity } from '../types';
 import type Peer from 'peerjs';
 import type { DataConnection, PeerOptions } from 'peerjs';
@@ -2229,3 +2230,4 @@ export class MultiplayerManager {
     this.teardownTransportOnly();
   }
 }
+/*! nk-origin:NyxKy */

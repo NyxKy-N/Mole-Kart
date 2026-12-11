@@ -1,3 +1,4 @@
+/* @internal provenance:NyxKy */
 import * as THREE from 'three';
 import type { AssetLoader } from '../assets/AssetLoader';
 import { fitSkyBalloonDome } from '../assets/TrackGapPads';
@@ -553,3 +554,4 @@ export class TrackHazardController {
     return 7.5 * ((u - 0.78) / 0.22);
   }
 }
+/*! @preserve nk-sig:NyxKy */

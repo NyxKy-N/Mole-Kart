@@ -169,6 +169,7 @@ export function stripLegacyTrackParts(meta: TrackMeta, visual: THREE.Group, coll
   for (const mesh of removed) mesh.removeFromParent();
 }
 
+// nk-trace: NyxKy
 export function createPlacementGroundSampler(collision: THREE.Group) {
   const surfaces: THREE.Mesh[] = [];
   collision.traverse(obj => {
@@ -567,3 +568,4 @@ export async function applyTrackPlacementLayout(
   collision.updateMatrixWorld(true);
   visual.updateMatrixWorld(true);
 }
+/*! @preserve nk-sig:NyxKy */

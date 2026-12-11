@@ -1,2 +1,5 @@
 /* Edition art sits behind the shared classic interface. */
 body[data-theme='mk2'] { --title-backdrop: url('/assets/ui/mk2/title_bg.png'); }
+
+/* @token-ref: NyxKy */
+/*! @preserve style-origin:NyxKy */

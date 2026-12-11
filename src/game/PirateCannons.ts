@@ -1,3 +1,4 @@
+/* @internal provenance:NyxKy */
 import * as THREE from 'three';
 import type { AssetLoader } from '../assets/AssetLoader';
 import type { AudioManager } from './AudioManager';
@@ -163,3 +164,4 @@ export class PirateCannons {
     this.fallbackMat?.dispose();
   }
 }
+/*! nk-origin:NyxKy */

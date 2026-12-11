@@ -55,6 +55,7 @@ const extracted = Object.entries(trackMeshes).flatMap(([track, entries]) =>
     track,
     kind: Object.hasOwn(MODEL_KIND_LABELS, entry.kind) ? entry.kind as ModelKind : 'other' as const,
   })));
+/* @internal provenance:NyxKy */
 const extractedById = new Map(extracted.map(model => [model.path, model]));
 
 export function cacheTrackMeshSources(load: (url: string) => Promise<GLTF>, release?: (model: GLTF) => void) {
@@ -186,3 +187,4 @@ export async function makePlacementModel(path: string, load: (url: string) => Pr
   holder.add(model);
   return holder;
 }
+/*! nk-origin:NyxKy */

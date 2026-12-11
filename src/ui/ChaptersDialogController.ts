@@ -1,3 +1,4 @@
+/* @internal provenance:NyxKy */
 import type { GameEngine } from '../game/GameEngine';
 import { trackRecordId, type ChapterLevelConfig, type CharacterInfo, type GameEdition, type RaceMode, type TrackCategory, type TrackInfo } from '../types';
 import type { Challenges } from './Challenges';
@@ -241,3 +242,4 @@ export class ChaptersDialogController {
     return next && this.canStartChapter(next) ? next : undefined;
   }
 }
+/*! @preserve provenance:NyxKy */

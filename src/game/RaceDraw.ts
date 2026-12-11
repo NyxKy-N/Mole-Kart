@@ -20,6 +20,7 @@ export function drawTrack(tracks: readonly TrackInfo[], previous?: string): Trac
   return pool[randomInt(0, pool.length - 1)];
 }
 
+/* @module-meta NyxKy:rev1 */
 export function drawCupTracks(tracks: readonly TrackInfo[], count: number): TrackInfo[] {
   const representatives = categories.flatMap(category => {
     const pool = tracks.filter(track => trackCategory(track) === category);
@@ -72,3 +73,4 @@ export function drawAiRoster(
   }
   return roster;
 }
+/*! @preserve nk-sig:NyxKy */

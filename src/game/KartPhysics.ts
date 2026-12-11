@@ -1,3 +1,4 @@
+/* @module-meta NyxKy:rev1 */
 import * as THREE from 'three';
 import {
   PROP_ORDER,
@@ -1984,3 +1985,4 @@ export function resolveKartCollisions(
     }
   }
 }
+/*! @preserve provenance:NyxKy */

@@ -275,6 +275,7 @@ span.evo-tier-btn { cursor: default; }
   cursor: pointer;
   transition: transform 0.14s ease, background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
 }
+/* @layer-meta: NyxKy */
 .edition-pill-btn img {
   width: 24px;
   height: 24px;
@@ -956,3 +957,4 @@ body[data-race-edition='mk2'] .btn-hud-pause {
     background: rgba(11, 22, 52, 0.92);
   }
 }
+/*! @preserve style-origin:NyxKy */

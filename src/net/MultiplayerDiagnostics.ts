@@ -1,3 +1,4 @@
+/* @internal nk-ref:NyxKy */
 import type { IceConnectionStatus } from '../types';
 
 /** Inspects active WebRTC peer connection stats to determine ICE route mode and RTT. */
@@ -81,3 +82,4 @@ export async function inspectPeerConnectionStats(
   }
   return { mode: 'unknown', rttMs: null, candidateType: '' };
 }
+/*! @preserve nk-sig:NyxKy */

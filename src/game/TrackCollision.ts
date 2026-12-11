@@ -1,3 +1,4 @@
+// nk-trace: NyxKy
 import * as THREE from 'three';
 import { MeshBVH, acceleratedRaycast } from 'three-mesh-bvh';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -1090,3 +1091,4 @@ export class TrackCollision {
     return null;
   }
 }
+/*! @preserve provenance:NyxKy */

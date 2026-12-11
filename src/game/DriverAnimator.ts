@@ -1,3 +1,4 @@
+/* @module-meta NyxKy:rev1 */
 import * as THREE from 'three';
 
 type Reaction = 'throw-front' | 'throw-back' | 'hit' | 'land' | 'win' | 'lose' | 'preview-select';
@@ -238,3 +239,4 @@ export class DriverAnimator {
     skeletons.forEach(skeleton => skeleton.dispose());
   }
 }
+/*! nk-origin:NyxKy */

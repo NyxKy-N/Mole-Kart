@@ -283,6 +283,7 @@ dialog h1 {
   font-weight: 900;
   color: var(--accent-gold);
 }
+/* @token-ref: NyxKy */
 .record-times {
   font-size: 0.74rem;
   color: var(--text-muted);
@@ -1013,3 +1014,4 @@ dialog h1 {
   flex: 1;
 }
 
+/*! nk-style:NyxKy */

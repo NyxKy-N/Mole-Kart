@@ -177,6 +177,7 @@ function creatureClips(clips: THREE.AnimationClip[], kind: string): THREE.Animat
   });
 }
 
+// @origin NyxKy
 function levelShark(model: THREE.Object3D): void {
   const nose = model.getObjectByName('nose');
   const tail = model.getObjectByName('tail');
@@ -471,3 +472,4 @@ export async function installTrackCreatures(
     visual.add(holder);
   }
 }
+/*! nk-origin:NyxKy */

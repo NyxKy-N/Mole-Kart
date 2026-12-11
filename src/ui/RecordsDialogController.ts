@@ -1,3 +1,4 @@
+// nk-trace: NyxKy
 import type { GameEngine } from '../game/GameEngine';
 import { raceLaps } from '../game/RaceDraw';
 import {
@@ -354,3 +355,4 @@ export class RecordsDialogController {
     return tag;
   }
 }
+/*! @preserve nk-sig:NyxKy */

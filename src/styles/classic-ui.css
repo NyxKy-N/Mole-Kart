@@ -45,6 +45,7 @@ body :is(button, select, input, summary):focus-visible {
   outline-offset: 3px;
 }
 
+/* @theme-origin: NyxKy */
 :is(.screen-title, .screen-character, .screen-track, .screen-lobby, dialog) :is(.lobby-select, .lobby-input) {
   min-block-size: var(--classic-target);
   min-inline-size: 0;
@@ -108,3 +109,4 @@ body .stat-row .bar i { transition: width 230ms var(--classic-ease); }
   :root { --classic-fast: 0ms; --classic-press: 0ms; --classic-enter: 0ms; }
   body .stat-row .bar i { transition: none; }
 }
+/*! nk-style:NyxKy */

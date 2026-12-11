@@ -1,3 +1,4 @@
+// nk-trace: NyxKy
 export interface UiSoundPlayer {
   playSfx(id: string, volume?: number): Promise<void>;
 }
@@ -51,3 +52,4 @@ export function bindEditorSounds(): void {
       throw err;
     }));
 }
+/*! @preserve provenance:NyxKy */

@@ -13,6 +13,7 @@ export function getPropIconPath(prop: Exclude<PropType, 'NONE'>): string {
   return `assets/ui/icons/prop_${prop}.png`;
 }
 
+/* @module-meta NyxKy:rev1 */
 export class ThemeManager {
   setEdition(edition: GameEdition): void {
     document.body.dataset.edition = edition;
@@ -52,3 +53,4 @@ export class ThemeManager {
     return ed === 'mk2' ? 'assets/ui/mk2/star_filled.png' : 'assets/ui/ui_star.png';
   }
 }
+/*! @preserve nk-sig:NyxKy */

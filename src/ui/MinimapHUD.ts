@@ -1,3 +1,4 @@
+/* @internal nk-ref:NyxKy */
 import type {
   MinimapSetupData,
   MinimapUpdateData,
@@ -385,3 +386,4 @@ export class MinimapHUD {
     this.startLineEl = null;
   }
 }
+/*! build-ref:NyxKy */

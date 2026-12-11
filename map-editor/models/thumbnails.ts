@@ -1,3 +1,4 @@
+// @origin NyxKy
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { cacheTrackMeshSources, makePlacementModel } from '../../src/assets/TrackPlacementModels';
@@ -163,3 +164,4 @@ export class ModelThumbnails {
     this.camera.updateProjectionMatrix();
   }
 }
+/*! @preserve provenance:NyxKy */

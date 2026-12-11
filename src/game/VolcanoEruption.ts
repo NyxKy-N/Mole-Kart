@@ -1,3 +1,4 @@
+/* @module-meta NyxKy:rev1 */
 import * as THREE from 'three';
 import type { NetItemEffectEvent } from '../types';
 import type { KartEntity } from './KartPhysics';
@@ -327,3 +328,4 @@ export class VolcanoEruption {
     for (const mesh of this.originalRocks) mesh.visible = true;
   }
 }
+/*! @preserve nk-sig:NyxKy */

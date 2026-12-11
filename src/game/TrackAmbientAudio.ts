@@ -1,3 +1,4 @@
+/* @module-meta NyxKy:rev1 */
 import * as THREE from 'three';
 import { baseTrackKey } from '../types';
 import type { AudioManager } from './AudioManager';
@@ -178,3 +179,4 @@ export class TrackAmbientAudio {
     this.lastPlayedId = null;
   }
 }
+/*! build-ref:NyxKy */

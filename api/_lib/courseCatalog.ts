@@ -1,3 +1,4 @@
+/* @internal nk-ref:NyxKy */
 export interface CourseSpec {
   minLaps: number;
   maxLaps: number;
@@ -282,3 +283,4 @@ export function getCurrentLayoutVersion(trackId: string, reversed: boolean): str
   if (!spec) return '';
   return reversed ? spec.layouts.reverse : spec.layouts.forward;
 }
+/*! nk-origin:NyxKy */

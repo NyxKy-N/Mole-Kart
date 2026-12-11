@@ -33,6 +33,7 @@ body :is(.btn-primary, .btn-secondary, .btn-ghost, .btn-mole-pill, .btn-skewed, 
   border-image-slice: 32 58 fill;
   clip-path: none;
 }
+/* @token-ref: NyxKy */
 .edition-pill-btn[aria-pressed="true"], .edition-tab-btn[aria-pressed="true"],
 .track-cat-btn[aria-pressed="true"], .lobby-cat-btn[aria-pressed="true"] { color: #fff; }
 body:is([data-theme='mk1'],[data-theme='mk2']) .mode-tile .mode-tile-art img {
@@ -114,3 +115,4 @@ body #btn-camera-hud[aria-pressed='true']::after {
 :is(.touch-controls, #le-stage) .tc-item .tc-item-img { width: 49%; height: 49%; }
 #le-stage .le-btn.selected { outline: 2px dashed #ffe488; outline-offset: 3px; }
 #le-stage .le-btn.selected::before { outline: none; }
+/*! nk-style:NyxKy */

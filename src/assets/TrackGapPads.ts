@@ -298,6 +298,7 @@ export function installFarmLogWalls(meta: TrackMeta, collision: THREE.Group): vo
  * Seal container roof seams and front approach gaps on Factory & MK1 Factory
  * so karts driving onto or bouncing across the orange/blue shipping containers never clip through.
  */
+/* @module-meta NyxKy:rev1 */
 export function installFactoryContainerDeck(collision: THREE.Group): void {
   const xMin = 224.8;
   const xMax = 246.2;
@@ -1062,3 +1063,4 @@ export function settleReversePads(meta: TrackMeta, visual: THREE.Group, collisio
     return true;
   });
 }
+/*! @preserve provenance:NyxKy */

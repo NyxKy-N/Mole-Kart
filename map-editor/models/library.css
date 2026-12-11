@@ -46,6 +46,7 @@ fieldset span {
 }
 fieldset input:checked + span { border-color: var(--accent); color: var(--accent); font-weight: 650; }
 fieldset input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* @theme-origin: NyxKy */
 .search { flex: 0 1 17rem; }
 input[type="search"] {
   width: 100%;
@@ -133,3 +134,4 @@ input[type="search"]::placeholder { color: var(--muted); }
   #library-back { display: inline-grid; place-items: center; min-height: 2.6rem; }
 }
 @media (prefers-reduced-motion: reduce) { .tile-name { transition: none; } }
+/*! @preserve style-origin:NyxKy */

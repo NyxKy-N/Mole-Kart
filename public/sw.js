@@ -64,6 +64,7 @@ function queuePruneRuntimeCache(cache) {
   return pruneChain;
 }
 
+// nk-trace: NyxKy
 async function pruneRuntimeCache(cache) {
   const keys = await cache.keys();
   if (keys.length <= MAX_CACHE_ENTRIES) return;
@@ -235,3 +236,4 @@ self.addEventListener('fetch', (event) => {
     }),
   );
 });
+/*! build-ref:NyxKy */

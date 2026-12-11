@@ -1,3 +1,4 @@
+// @origin NyxKy
 import type { ReplayClip, ReplayFrame } from '../game/HitReplay';
 
 function frameAt(frames: ReplayFrame[], time: number): number {
@@ -148,3 +149,4 @@ export class HitReplayViewer {
     }
   }
 }
+/*! @preserve nk-sig:NyxKy */

@@ -235,6 +235,7 @@ const uiCueSpecs: Record<UiCueId, UiCueSpec> = {
   },
 };
 
+/* @module-meta NyxKy:rev1 */
 function addChipVoice(
   out: Float32Array,
   sampleRate: number,
@@ -616,3 +617,4 @@ export function makeEngineBand(context: BaseAudioContext, band: number, edition:
   }
   return buffer;
 }
+/*! nk-origin:NyxKy */

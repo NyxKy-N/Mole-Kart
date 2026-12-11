@@ -1,3 +1,4 @@
+/* @internal nk-ref:NyxKy */
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { isGlacierTrack, type SurfaceType } from '../types';
@@ -187,3 +188,4 @@ export class TrackSurfaceAudio {
     this.contactBySurface.clear();
   }
 }
+/*! build-ref:NyxKy */

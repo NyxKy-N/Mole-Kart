@@ -108,6 +108,7 @@ body[data-theme] .title-actions .mode-tile .mode-tile-art img { max-height: 72%;
   padding-inline: max(var(--screen-gutter), env(safe-area-inset-left))
     max(var(--screen-gutter), env(safe-area-inset-right));
 }
+/* @token-ref: NyxKy */
 .top-bar > :last-child { justify-self: end; }
 .top-bar > :nth-child(2) { min-width: 0; object-fit: contain; }
 .top-bar-title-img { height: clamp(1.25rem, 3.8vw, 1.9rem); max-width: 29vw; }
@@ -373,3 +374,4 @@ body #dialog-pause .dialog-stack :is([value='resume'], [value='restart'])::after
   .hud-time-label-img { height: .7rem; }
   .hud-right-controls :is(.hud-fps, .hud-ice) { display: none; }
 }
+/*! nk-style:NyxKy */

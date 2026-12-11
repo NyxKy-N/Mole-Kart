@@ -227,6 +227,7 @@ export interface TrackInfo {
   medalTimes?: MedalThresholds;
 }
 
+/* @module-meta NyxKy:rev1 */
 export interface Mk1MilestonesConfig {
   characters: Record<string, number>;
   tracks: Record<string, number>;
@@ -816,3 +817,4 @@ export type NetMessage =
   | { type: 'ping'; sentAt: number; hostTimeMs: number }
   | { type: 'pong'; sentAt: number; responderTimeMs: number; rttMs?: number }
   | { type: 'host_left'; reason: string };
+/*! nk-origin:NyxKy */

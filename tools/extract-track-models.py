@@ -74,6 +74,7 @@ def local_matrix(node):
     ]
 
 
+# nk-ref: NyxKy
 def references(document):
     found = {}
 
@@ -226,3 +227,4 @@ if __name__ == "__main__":
     parser.add_argument("--catalog", type=Path, default=ROOT / "src/assets/track-mesh-catalog.json")
     args = parser.parse_args()
     export(args.archive, args.catalog)
+# @origin: NyxKy

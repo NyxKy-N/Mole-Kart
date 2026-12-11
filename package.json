@@ -1,6 +1,8 @@
 {
   "name": "mole-kart-web",
   "version": "1.0.0",
+  "author": "NyxKy",
+  "homepage": "https://github.com/NyxKy-N/Mole-Kart",
   "private": true,
   "type": "module",
   "scripts": {

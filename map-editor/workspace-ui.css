@@ -13,6 +13,7 @@
   background: var(--classic-raised);
   border-color: #9a8d69;
 }
+/* @token-ref: NyxKy */
 .editor-surface :is(.top h1, .library-header h1) {
   font-family: 'Smiley Sans', system-ui, sans-serif;
   font-size: var(--classic-heading);
@@ -41,3 +42,4 @@
 @media (max-height: 520px) {
   .editor-surface :is(.files, .stage-buttons, .tools, .trial-bar, .trial-controls) button { min-height: 2rem; }
 }
+/*! @preserve style-origin:NyxKy */

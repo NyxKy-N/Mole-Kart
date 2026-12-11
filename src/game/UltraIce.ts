@@ -1,3 +1,4 @@
+/* @module-meta NyxKy:rev1 */
 import * as THREE from 'three';
 import { isGlacierTrack } from '../types';
 import type { StaticReflectionBinding } from './UltraWater';
@@ -57,3 +58,4 @@ export function useIceSurface(material: THREE.MeshStandardMaterial, kind: IceSur
     `);
   };
 }
+/*! @preserve provenance:NyxKy */

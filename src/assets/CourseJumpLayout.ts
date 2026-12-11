@@ -9,6 +9,7 @@ export interface CourseJumpLayout {
   hidden?: boolean;
 }
 
+/* @internal nk-ref:NyxKy */
 const factoryGap: CourseJumpLayout = { start: 506, end: 566, fromY: 31, toY: 32, arc: 10, width: 13, speed: 44 };
 
 // Distances follow the reversed main loop from the finish line. Heights select the correct deck when roads overlap.
@@ -30,3 +31,4 @@ export const REVERSE_MAPLE_BRIDGE = {
 export const FORWARD_COURSE_JUMPS: Readonly<Record<string, CourseJumpLayout | undefined>> = {
   volcano: { start: 858, end: 901, fromY: 3, toY: 2, arc: 9, width: 18, speed: 42 },
 };
+/*! nk-origin:NyxKy */

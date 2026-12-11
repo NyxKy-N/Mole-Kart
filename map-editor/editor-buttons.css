@@ -7,6 +7,7 @@
   background: transparent;
   text-shadow: 0 1px 2px #041327, 0 0 2px #041327;
 }
+/* @theme-origin: NyxKy */
 .editor-surface :is(button:not(.model-tile), #library-back):hover:enabled { background-color: transparent; filter: brightness(1.16); }
 .editor-surface :is(button[aria-pressed="true"], .primary, .danger) {
   background: transparent;
@@ -29,3 +30,4 @@
 }
 .editor-surface #collision-toggle[aria-pressed="true"] { background: transparent; color: #fff; }
 .editor-surface .tools button { padding-inline: .25em; }
+/*! @preserve style-origin:NyxKy */

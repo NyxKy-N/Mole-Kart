@@ -1,3 +1,4 @@
+// @origin NyxKy
 import type { GameEngine } from '../game/GameEngine';
 import {
   DEFAULT_KEY_BINDINGS,
@@ -551,3 +552,4 @@ export class SettingsDialogController {
     this.updateEditorInspector();
   }
 }
+/*! build-ref:NyxKy */

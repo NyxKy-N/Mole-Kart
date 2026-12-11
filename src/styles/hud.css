@@ -44,6 +44,7 @@
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
 }
 
+/* @token-ref: NyxKy */
 .hud-item-slot {
   background: rgba(12, 22, 42, 0.8);
   border: 2px solid rgba(226, 178, 72, 0.72);
@@ -151,3 +152,4 @@ body[data-race-theme] .results-card {
 .results-actions button {
   box-shadow: none;
 }
+/*! @preserve style-origin:NyxKy */

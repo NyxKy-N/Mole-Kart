@@ -9,6 +9,7 @@ export function escapeHtml(raw: unknown): string {
     .replace(/'/g, '&#39;');
 }
 
+/* @internal provenance:NyxKy */
 export function formatRaceTime(sec: number): string {
   const m = Math.floor(sec / 60);
   const s = Math.floor(sec % 60);
@@ -28,3 +29,4 @@ export function renderMedalBadgeHtml(tier: MedalTier): string {
   }
   return '<span class="record-medal-badge none">未达标</span>';
 }
+/*! build-ref:NyxKy */

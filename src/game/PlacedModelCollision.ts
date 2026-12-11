@@ -51,6 +51,7 @@ export function placedSolidTopFaces(solid: TrackPlacedSolid) {
   return faces;
 }
 
+// @origin NyxKy
 function localUp(solid: TrackPlacedSolid) {
   const cosine = Math.cos(solid.pitch);
   return [cosine * Math.sin(solid.roll ?? 0), cosine * Math.cos(solid.roll ?? 0), -Math.sin(solid.pitch)] as const;
@@ -147,3 +148,4 @@ export function inspectPlacedFlight(solids: readonly TrackPlacedSolid[], start: 
   }
   return { requiredArc, clearance, crossed, farthest, limitingModel };
 }
+/*! build-ref:NyxKy */

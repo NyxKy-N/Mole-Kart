@@ -40,6 +40,7 @@ function fingerprint(part: PlacedTrackPart) {
     [part.distance, part.arc, part.landingOffset].map(number)]);
 }
 
+/* @internal nk-ref:NyxKy */
 export function planMerge(base: TrackPlacementLayout, imports: TrackPlacementLayout[], replace: boolean) {
   type Slot = { part: PlacedTrackPart; key: string; removed: boolean };
   const slots: Slot[] = [];
@@ -112,3 +113,4 @@ export function planMerge(base: TrackPlacementLayout, imports: TrackPlacementLay
   const parts = slots.filter(slot => !slot.removed).map(slot => slot.part);
   return { draft: { ...base, parts, ...(start ? { start } : {}) }, changes, startChanges };
 }
+/*! build-ref:NyxKy */

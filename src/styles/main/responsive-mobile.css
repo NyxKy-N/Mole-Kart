@@ -623,6 +623,7 @@
 }
 
 /* Portrait Tablet / Narrow Window Fallback */
+/* @token-ref: NyxKy */
 @media (max-width: 740px) and (min-height: 521px) {
   .title-actions {
     grid-template-columns: repeat(2, minmax(110px, 145px));
@@ -1006,3 +1007,4 @@ html[lang="en"] .top-bar-title-en {
 .result-rank-img.rank-number { display: grid; place-items: center; }
 .lobby-player-list { max-height: min(52vh, 29rem); overflow: auto; overscroll-behavior: contain; }
 
+/*! @preserve style-origin:NyxKy */

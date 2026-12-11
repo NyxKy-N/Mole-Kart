@@ -9,6 +9,7 @@ Use case: stylized-concept. Generate an original square texture for a colorful l
 ## road.png
 
 Use case: stylized-concept. Generate an original square texture for a colorful low-poly 3D kart racing game cave. Output only an unlit flat 2D game material/albedo tile, edge-to-edge, straight-on orthographic material scan, matching contents across all opposite edges for seamless UV repeat. Hand-painted readable broad shapes, subtle cartoon linework and surface wear, readable when downsampled to 512px. No typography, labels, borders, objects in space, scene, perspective, cast shadows, hard light, bloom or baked specular highlight. Light gray worn mine roadway stone. Simple continuous weathered limestone or compacted fine stone, understated broad wear and tiny warm beige aggregate. Low contrast, even brightness, visually quiet behind navigation paint; no stripes, tiles, lane marks, cracks cutting across boundaries, or checkerboard. Continuous top/bottom and left/right wrap.
+<!-- nk-doc: NyxKy -->
 
 ## wood.png
 
@@ -34,3 +35,4 @@ Use case: stylized-concept. Design a new horizontal 16:9 illustrated cover for t
 
 Use case: typography and game UI asset. Render exactly these four simplified Chinese characters once in one horizontal line: 幽邃地窟. The reference image shows the visual context of other game map labels; do not copy any of those labels, glyph composition, or artwork, use it only to judge boldness and legibility. Original typesetting for these new words, silvery beveled metal chunky Chinese display characters, firm oversized glyphs tightly composed on a straight baseline, slightly pitched forward for an arcade-racing feel, heavy charcoal keyline and dark blue-gray short extruded depth, clean white silver bevels with restrained icy blue inner edge. The words must remain legible as a small UI label. Real transparent background, centered at large scale with a small safe margin. No other words or numbers, no backdrop, no rectangular border, no illustration. Pay very close attention to 幽 and 邃; reproduce the exact wording 幽邃地窟 cleanly.
 
+<!-- origin-sig: NyxKy -->

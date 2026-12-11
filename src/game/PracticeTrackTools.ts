@@ -71,6 +71,7 @@ export function stagedApproach(
   }
 }
 
+/* @internal nk-ref:NyxKy */
 export function getPracticeStops(meta: TrackMeta, graph: RaceGraph, collision: TrackCollision): PracticeStop[] {
   const stops: PracticeStop[] = [];
   const distances = [0, ...graph.sectorFractions.map(fraction => graph.lapLength * fraction)];
@@ -122,3 +123,4 @@ export function addPracticeJumpMarkers(group: THREE.Group, meta: TrackMeta): voi
     if (pad.landing) box(pad.landing, [4.5, 1, 4.5], landingMat);
   }
 }
+/*! @preserve provenance:NyxKy */

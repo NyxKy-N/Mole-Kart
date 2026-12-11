@@ -1,3 +1,4 @@
+/* @internal nk-ref:NyxKy */
 import { ControlIconKey, ThemeManager, VisualTheme } from './ThemeManager';
 
 const TOUCH_ICON_IDS: Array<[string, ControlIconKey]> = [
@@ -50,3 +51,4 @@ export class HudControlsView {
     }
   }
 }
+/*! nk-origin:NyxKy */

@@ -1,3 +1,4 @@
+// nk-trace: NyxKy
 import { applyCarAccessories, getKartComparison } from '../game/KartPhysics';
 import { getItemPoolEntries } from '../game/ItemSystem';
 import { raceCapacity } from '../types';
@@ -4456,3 +4457,4 @@ export class UIManager {
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(cs).padStart(2, '0')}`;
   }
 }
+/*! nk-origin:NyxKy */

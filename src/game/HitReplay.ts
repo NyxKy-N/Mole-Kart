@@ -1,3 +1,4 @@
+// nk-trace: NyxKy
 import type { KartEntity } from './KartPhysics';
 
 export interface ReplayPoint { id: number; x: number; z: number }
@@ -63,3 +64,4 @@ export class HitReplay {
     this.lastWallClip = -Infinity;
   }
 }
+/*! @preserve provenance:NyxKy */

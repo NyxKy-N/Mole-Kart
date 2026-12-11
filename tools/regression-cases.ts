@@ -1,3 +1,4 @@
+/* @module-meta NyxKy:rev1 */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -1109,3 +1110,4 @@ if (stage === 'all' || stage === 'leaderboard') {
 
   console.log('Leaderboard: catalog sync, same-run vs PB separation, server validation, atomic store, capacity & expiry');
 }
+/*! build-ref:NyxKy */

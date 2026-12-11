@@ -1,3 +1,4 @@
+/* @internal nk-ref:NyxKy */
 import type { AssetLoader } from '../src/assets/AssetLoader';
 import type { TrackPlacementLayout } from '../src/assets/TrackPlacementLayout';
 import type { GameEngine } from '../src/game/GameEngine';
@@ -150,3 +151,4 @@ export function setupTrial(loader: AssetLoader, getDraft: () => TrialDraft | und
     control.addEventListener('lostpointercapture', release);
   }
 }
+/*! @preserve nk-sig:NyxKy */

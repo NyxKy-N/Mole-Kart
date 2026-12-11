@@ -1,3 +1,4 @@
+/* @module-meta NyxKy:rev1 */
 import * as THREE from 'three';
 import type { CameraMode } from '../types';
 import type { KartEntity } from './KartPhysics';
@@ -223,3 +224,4 @@ export class CameraController {
     return firstPerson;
   }
 }
+/*! @preserve nk-sig:NyxKy */

@@ -1,3 +1,4 @@
+/* @module-meta NyxKy:rev1 */
 import * as THREE from 'three';
 
 export function installManorSandCollision(visual: THREE.Group, collision: THREE.Group): void {
@@ -38,3 +39,4 @@ export function installManorSandCollision(visual: THREE.Group, collision: THREE.
   collision.add(mesh);
   mesh.updateMatrixWorld(true);
 }
+/*! build-ref:NyxKy */

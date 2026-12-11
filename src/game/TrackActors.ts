@@ -1,3 +1,4 @@
+/* @internal nk-ref:NyxKy */
 import * as THREE from 'three';
 import { animateSolidRampTexture } from '../assets/TrackRamps';
 import { baseTrackKey, type TrackMeta, type TrackStunNpc } from '../types';
@@ -2108,3 +2109,4 @@ export class TrackActors {
     this.scenery.length = 0;
   }
 }
+/*! nk-origin:NyxKy */

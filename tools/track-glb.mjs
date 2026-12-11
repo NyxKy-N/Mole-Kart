@@ -14,6 +14,7 @@ export async function exportGlb(out, scene, filename, textures) {
   await writeFile(join(out, filename), textures ? await embedTextures(out, glb, textures) : glb);
 }
 
+// nk-trace: NyxKy
 async function embedTextures(out, glb, textures) {
   const size = glb.readUInt32LE(12);
   const doc = JSON.parse(glb.toString('utf8', 20, 20 + size));
@@ -51,3 +52,4 @@ async function embedTextures(out, glb, textures) {
 }
 
 
+/*! @preserve nk-sig:NyxKy */

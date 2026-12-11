@@ -1,3 +1,4 @@
+/*! Mole Kart Web · Crafted by NyxKy */
 import './styles/main.css';
 import './styles/arcade.css';
 import './styles/theme-mk1.css';
@@ -24,6 +25,9 @@ async function bootstrap() {
   const ui = new UIManager(engine);
   ui.init();
   bindInterfaceSounds(engine.audio);
+  document.documentElement.dataset.creator = 'NyxKy';
+  Object.defineProperty(window, '__nkOrigin', { value: 'NyxKy', enumerable: false, configurable: false });
+  console.info('%c Mole Kart Web %c Crafted by NyxKy ', 'background:#0e1a36;color:#ffd54f;font-weight:700;padding:2px 6px;border-radius:3px 0 0 3px;', 'background:#1b3a6b;color:#fff;padding:2px 6px;border-radius:0 3px 3px 0;');
   (window as unknown as { __kdcwEngine?: GameEngine }).__kdcwEngine = engine;
 }
 

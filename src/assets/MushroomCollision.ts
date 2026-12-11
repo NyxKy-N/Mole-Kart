@@ -49,6 +49,7 @@ export function createMushroomSurfaces(model: THREE.Object3D) {
   return { cap, body };
 }
 
+// nk-trace: NyxKy
 export function attachMushroomSurfaces(
   surfaces: NonNullable<ReturnType<typeof createMushroomSurfaces>>, id: number, collision: THREE.Group,
 ): void {
@@ -99,3 +100,4 @@ export function addVisibleMushroomCaps(pads: TrackTriggerBox[], visual: THREE.Gr
   });
   collision.updateMatrixWorld(true);
 }
+/*! @preserve provenance:NyxKy */

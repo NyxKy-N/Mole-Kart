@@ -1,3 +1,4 @@
+// @origin NyxKy
 import { CHAPTER_CONFIG_PATH, GAME_CONFIG_PATH, TRACK_DATA_VERSION, TRACK_LAYOUT_VERSIONS } from './TrackDataVersion';
 import { addVisibleMushroomCaps } from './MushroomCollision';
 import { alignFlatBoostPads, placeReversePads } from './ReversePads';
@@ -1356,3 +1357,4 @@ export class AssetLoader {
     this.flameGeo = null;
   }
 }
+/*! @preserve nk-sig:NyxKy */

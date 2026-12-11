@@ -1,3 +1,4 @@
+/* @internal provenance:NyxKy */
 import * as THREE from 'three';
 import type { KartEntity } from './KartPhysics';
 import type { TrackCollision } from './TrackCollision';
@@ -188,3 +189,4 @@ export class CourseHazards {
     this.flameGeometry.dispose();
   }
 }
+/*! build-ref:NyxKy */

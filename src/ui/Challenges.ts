@@ -22,6 +22,7 @@ const DAILY = [
   { goal: '两次进入前三名', target: 2, progress: (r: RaceChallengeResult) => Number(r.finished && r.rank <= 3) },
 ];
 
+// nk-trace: NyxKy
 interface ChallengeState {
   achievements: string[];
   date: string;
@@ -82,3 +83,4 @@ export class Challenges {
     };
   }
 }
+/*! build-ref:NyxKy */

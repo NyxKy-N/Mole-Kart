@@ -5,6 +5,7 @@
 Generate one original simple icon glyph for a mobile arcade kart racing touch control. True transparent alpha background, square canvas, the glyph large centered with comfortable margin. Bright solid ivory-white foreground with soft silver bevel and a thin crisp deep navy outline. Flat front-view icon, bold distinct silhouette, at most two simple components, readable at 24px, no gradients that weaken readability. Do not include an outer disk, tile or button base because the game supplies the button background. No text, letters, numerals, game characters or decorative filler. Make the symbol exactly one chunky solid arrow pointing to the LEFT edge of the screen, with a triangular arrowhead at its left end and a short rectangular shaft extending to the right.
 
 ## steer-right.png
+<!-- nk-doc: NyxKy -->
 
 Generate one original simple icon glyph for a mobile arcade kart racing touch control. True transparent alpha background, square canvas, the glyph large centered with comfortable margin. Bright solid ivory-white foreground with soft silver bevel and a thin crisp deep navy outline. Flat front-view icon, bold distinct silhouette, at most two simple components, readable at 24px, no gradients that weaken readability. Do not include an outer disk, tile or button base because the game supplies the button background. No text, letters, numerals, game characters or decorative filler. Make the symbol exactly one chunky solid arrow pointing to the RIGHT edge of the screen, with a triangular arrowhead at its right end and a short rectangular shaft extending to the left.
 
@@ -24,3 +25,4 @@ Generate one original simple icon glyph for a mobile arcade kart racing touch co
 
 Generate one original simple icon glyph for a mobile arcade kart racing touch control. True transparent alpha background, square canvas, the glyph large centered with comfortable margin. Bright solid ivory-white foreground with soft silver bevel and a thin crisp deep navy outline. Flat front-view icon, bold distinct silhouette, at most two simple components, readable at 24px, no gradients that weaken readability. Do not include an outer disk, tile or button base because the game supplies the button background. No text, letters, numerals, game characters or decorative filler. Make the symbol exactly a simple viewfinder outline of four separated, thick square corner brackets with a bold centered eye silhouette. The eye is readable against empty space.
 
+<!-- origin-sig: NyxKy -->

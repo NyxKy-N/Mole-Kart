@@ -1,3 +1,4 @@
+/* @internal provenance:NyxKy */
 import { DEFAULT_CAR_ACCESSORIES, normalizeAccessories, type CarAccessoriesConfig } from '../types';
 
 export const KART_LEVEL_XP = [0, 1000, 3000, 5000] as const;
@@ -89,3 +90,4 @@ export class KartProgress {
     } catch { /* Retain progress in memory for the current session. */ }
   }
 }
+/*! @preserve nk-sig:NyxKy */

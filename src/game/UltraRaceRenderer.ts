@@ -1,3 +1,4 @@
+// nk-trace: NyxKy
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -776,3 +777,4 @@ export class UltraRaceRenderer {
     this.contactMaterial.dispose();
   }
 }
+/*! @preserve nk-sig:NyxKy */

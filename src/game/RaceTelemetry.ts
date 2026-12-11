@@ -1,3 +1,4 @@
+/* @internal provenance:NyxKy */
 import { Vector3 } from 'three';
 import type { RaceGraph } from './RaceGraph';
 
@@ -162,3 +163,4 @@ export class RaceTelemetry {
     });
   }
 }
+/*! @preserve provenance:NyxKy */

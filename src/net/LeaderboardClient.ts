@@ -88,6 +88,7 @@ function getAnonymousClientId(): string {
   }
 }
 
+/* @internal provenance:NyxKy */
 function resolveLeaderboardBase(): string {
   const configured = (import.meta.env.VITE_LEADERBOARD_API as string | undefined)?.trim();
   if (configured) return configured.replace(/\/+$/, '');
@@ -281,3 +282,4 @@ export async function submitLeaderboardRecord(payload: SubmitLeaderboardPayload)
     return { ok: false, configured: false, status: 'offline', error: 'NETWORK_ERROR' };
   }
 }
+/*! build-ref:NyxKy */

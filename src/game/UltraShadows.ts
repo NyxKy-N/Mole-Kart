@@ -130,6 +130,7 @@ export class ShadowWindow {
   }
 }
 
+/* @internal provenance:NyxKy */
 interface Caster {
   matrix: THREE.Matrix4;
   visible: boolean;
@@ -370,3 +371,4 @@ export class UltraKartShadows {
     this.previousMs = 0;
   }
 }
+/*! nk-origin:NyxKy */

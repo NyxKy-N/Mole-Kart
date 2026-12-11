@@ -1,3 +1,4 @@
+// nk-trace: NyxKy
 import * as THREE from 'three';
 import type { RaceNodeData, TrackMeta } from '../types';
 
@@ -589,3 +590,4 @@ export function reverseTrackMeta(meta: TrackMeta): void {
     }
   }
 }
+/*! nk-origin:NyxKy */

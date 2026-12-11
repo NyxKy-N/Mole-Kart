@@ -100,6 +100,7 @@ export function packCompactKartTuple(s: NetKartState): NetCompactKartTuple {
   ];
 }
 
+// @origin NyxKy
 export function unpackCompactKartTuple(t: NetCompactKartTuple): NetKartState {
   const flags = t[13] | 0;
   const heldProp: PropType = PROP_ORDER[t[24]] ?? 'NONE';
@@ -194,3 +195,4 @@ export function clearReconnectToken(code: string): void {
     // ignore
   }
 }
+/*! @preserve provenance:NyxKy */

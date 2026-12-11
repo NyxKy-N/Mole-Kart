@@ -183,6 +183,7 @@ function bucketKeyFor(
   return `${course}:all`;
 }
 
+/* @module-meta NyxKy:rev1 */
 async function sha256Hex(input: string): Promise<string> {
   const data = new TextEncoder().encode(input);
   const digest = await crypto.subtle.digest('SHA-256', data);
@@ -620,3 +621,4 @@ export function createLeaderboardHandler(options: LeaderboardHandlerOptions = {}
     }
   };
 }
+/*! build-ref:NyxKy */

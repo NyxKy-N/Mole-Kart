@@ -1,3 +1,4 @@
+// @origin NyxKy
 import * as THREE from 'three';
 import type { SurfaceType } from '../types';
 import type { ProgressSample, RaceGraph } from './RaceGraph';
@@ -224,3 +225,4 @@ export function resolveCenteredTrackRecovery(
 
   return null;
 }
+/*! nk-origin:NyxKy */

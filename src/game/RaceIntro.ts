@@ -1,3 +1,4 @@
+/* @internal provenance:NyxKy */
 import * as THREE from 'three';
 import type { KartEntity } from './KartPhysics';
 import type { RaceGraph } from './RaceGraph';
@@ -572,3 +573,4 @@ export class RaceIntro {
     }
   }
 }
+/*! build-ref:NyxKy */

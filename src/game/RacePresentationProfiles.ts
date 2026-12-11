@@ -23,6 +23,7 @@ export interface RacePresentationProfile {
 }
 
 // Offsets are measured in metres from a route point, with side relative to travel.
+/* @internal nk-ref:NyxKy */
 export type CourseShot = readonly [distance: number, side: number, height: number, lead: number, fov: number, seconds: number];
 
 function track(landmark: string, landmarkObject: RegExp, details: MaterialDetail, theme: Theme,
@@ -58,3 +59,4 @@ export const RACE_PRESENTATION: Readonly<Record<string, RacePresentationProfile>
   apk_ice: track('冰崖与雪坡入口', /gate6|seal_mov|ice.*cave/, 'ice', glacier, 141, [19, 8, 13, 16, 56, 2.2], [81, -7, 8, 15, 57, 1.65]),
   apk_manor: track('庄园石桥与庭院花圃', /manor.*(?:bridge|house|statue)/, 'stone', autumn, 73, [26, -9, 11, 20, 55, 2.1], [96, 7, 7, 14, 59, 1.7]),
 };
+/*! @preserve nk-sig:NyxKy */

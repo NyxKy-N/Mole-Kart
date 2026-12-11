@@ -22,6 +22,7 @@ interface KartCueState {
   cloud: boolean;
 }
 
+// nk-trace: NyxKy
 const END_EFFECTS = ['star', 'missile', 'ink', 'cloud'] as const;
 
 export class DrivingFeedback {
@@ -84,3 +85,4 @@ export class DrivingFeedback {
     }
   }
 }
+/*! build-ref:NyxKy */

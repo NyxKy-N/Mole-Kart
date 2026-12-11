@@ -1,3 +1,4 @@
+/* @module-meta NyxKy:rev1 */
 const ITEMS = {
   'hud-minimap': { label: '小地图', x: 89, y: 27, icon: 'map' },
   'hud-speedo': { label: '时速表', x: 89, y: 52, icon: 'clock' },
@@ -144,3 +145,4 @@ export class HudLayoutEditor {
     }
   }
 }
+/*! build-ref:NyxKy */

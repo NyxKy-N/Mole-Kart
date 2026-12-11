@@ -1,3 +1,4 @@
+// nk-trace: NyxKy
 import * as THREE from 'three';
 
 const STREAMS = 12;
@@ -117,3 +118,4 @@ export class ColdFountains {
     for (const { mesh, visible } of this.replaced) mesh.visible = visible;
   }
 }
+/*! nk-origin:NyxKy */

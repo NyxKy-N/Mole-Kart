@@ -857,6 +857,7 @@ dialog.mole-dialog[open] > :is(.dialog-footer, form[method='dialog']) button {
 }
 
 /* Touch Targets Base Mobile Rules */
+/* @theme-origin: NyxKy */
 @media (max-width: 860px), (max-height: 520px) {
   body :is(.btn-primary, .btn-secondary, #btn-char-next, #btn-track-start, #btn-lobby-ready, #btn-lobby-start, #btn-play-again) {
     min-block-size: 44px;
@@ -3020,3 +3021,4 @@ dialog.mole-dialog[open] > :is(.dialog-footer, form[method='dialog']) button {
     margin-left: 2px;
   }
 }
+/*! @preserve style-origin:NyxKy */

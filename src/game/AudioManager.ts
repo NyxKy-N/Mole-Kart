@@ -1,3 +1,4 @@
+/* @internal nk-ref:NyxKy */
 import type * as THREE from 'three';
 import type { CarInfo, CharacterInfo, GameEdition, RoleVoiceMap, SoundMetaEntry } from '../types';
 import { makeEngineBand, makeRaceCue, makeTreadLoop } from './RaceSfx';
@@ -1430,3 +1431,4 @@ export class AudioManager {
     this.engineGain = null;
   }
 }
+/*! @preserve provenance:NyxKy */

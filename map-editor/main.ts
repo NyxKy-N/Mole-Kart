@@ -339,6 +339,7 @@ function historyFor(draft: TrackPlacementLayout) {
   return history;
 }
 
+/* @internal nk-ref:NyxKy */
 function refresh(save = false, record = true) {
   if (save && layout) {
     const source = canonicalTrackPlacement(layout);
@@ -1192,3 +1193,4 @@ loader.init().then(() => {
   console.error(error);
   message('无法加载赛道列表。请刷新后重试。', true);
 });
+/*! @preserve provenance:NyxKy */

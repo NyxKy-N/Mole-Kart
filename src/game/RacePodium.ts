@@ -1,3 +1,4 @@
+// @origin NyxKy
 import * as THREE from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { KartEntity } from './KartPhysics';
@@ -425,3 +426,4 @@ export class RacePodium {
     return material;
   }
 }
+/*! @preserve provenance:NyxKy */

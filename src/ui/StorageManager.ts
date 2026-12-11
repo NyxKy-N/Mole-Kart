@@ -1,3 +1,4 @@
+/* @internal nk-ref:NyxKy */
 import type { Language } from './Localization';
 import type { PracticeCheckpoint } from '../game/PracticeTrackTools';
 import type { RaceIntroMode } from '../game/RaceIntro';
@@ -615,3 +616,4 @@ export class StorageManager {
     safeWriteJson(`${TOUCH_LAYOUT_KEY}:active`, slot);
   }
 }
+/*! @preserve provenance:NyxKy */

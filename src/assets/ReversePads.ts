@@ -105,6 +105,7 @@ function addFactoryAccessRamp(visual: THREE.Group, collision: THREE.Group): void
 
 // The five original Volcano strips sit immediately after each reverse gap.
 // Move their art and both triggers together onto the departure decks.
+/* @internal provenance:NyxKy */
 function placeVolcanoReversePads(meta: TrackMeta, collision: THREE.Group): void {
   const graph = new RaceGraph(meta);
   const road: THREE.Object3D[] = [];
@@ -312,3 +313,4 @@ export function placeReversePads(meta: TrackMeta, visual: THREE.Group, collision
     pad.pos = [pos.x, pos.y, pos.z];
   }
 }
+/*! @preserve nk-sig:NyxKy */

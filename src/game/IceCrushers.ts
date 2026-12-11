@@ -1,3 +1,4 @@
+/* @internal provenance:NyxKy */
 import * as THREE from 'three';
 import type { KartEntity } from './KartPhysics';
 import type { TrackCollision } from './TrackCollision';
@@ -122,3 +123,4 @@ export class IceCrushers {
     this.shadowMaterial.dispose();
   }
 }
+/*! @preserve nk-sig:NyxKy */

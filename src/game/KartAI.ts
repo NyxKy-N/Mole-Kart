@@ -1,3 +1,4 @@
+/* @internal nk-ref:NyxKy */
 import type { AiDifficulty, PropType } from '../types';
 import type { FunMaker } from './FunMaker';
 import type { KartEntity, KartInput } from './KartPhysics';
@@ -475,3 +476,4 @@ export class KartAI {
     return best;
   }
 }
+/*! build-ref:NyxKy */

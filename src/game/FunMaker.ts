@@ -1,3 +1,4 @@
+// @origin NyxKy
 import type { AiDifficulty, FunMakerConfig } from '../types';
 import type { KartEntity } from './KartPhysics';
 
@@ -212,3 +213,4 @@ export class FunMaker {
     }
   }
 }
+/*! @preserve nk-sig:NyxKy */

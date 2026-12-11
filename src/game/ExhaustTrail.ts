@@ -44,6 +44,7 @@ interface TrailPoint {
 const MAX_POINTS = 24;
 const DURATION = 0.32;
 
+/* @internal provenance:NyxKy */
 export class ExhaustTrail {
   private readonly positions = new THREE.BufferAttribute(new Float32Array(MAX_POINTS * 36), 3).setUsage(THREE.DynamicDrawUsage);
   private readonly colors = new THREE.BufferAttribute(new Float32Array(MAX_POINTS * 48), 4).setUsage(THREE.DynamicDrawUsage);
@@ -159,3 +160,4 @@ export function createExhaustMaterial(): THREE.MeshBasicMaterial {
     opacity: 0.72, depthWrite: false, blending: THREE.AdditiveBlending,
   });
 }
+/*! @preserve provenance:NyxKy */

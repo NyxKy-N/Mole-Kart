@@ -7,6 +7,7 @@ Original square seamless albedo tile for a stylized 3D underwater kart racer. Fl
 ## road.png
 
 Original square seamless albedo tile for a stylized 3D underwater kart racer. Flat orthographic front view filling the entire image. Opposite edges must tile. Uniform unlit local color, moderate stylized hand-painted contrast, broad and readable at 512 pixels, with fine details secondary. No typography, layout, objects set into a scene, cast shadows, directional gradients, framing, watermarks or baked lighting. Worn cool grey matte marine anti-slip asphalt/deck, slightly teal rough stone aggregate and a little sandy wear. Fine grit, low contrast, no tiled panels, stripes or joints.
+<!-- nk-doc: NyxKy -->
 
 ## metal.png
 
@@ -31,3 +32,4 @@ Original widescreen 16:9 map selection cover for a stylized low-poly arcade kart
 ## abyss-cover.jpg · 最终版
 
 Create a final 16:9 polished racing-game map cover for the original Abyssal Circuit using the three provided actual in-engine 3D screenshots as fixed layout guides. Use image 1 for the primary framing and perspective: a chunky broad, smoothly bending upper grey tarmac ramp fills the foreground on the right, with a bright amber shoulder line. Add partial slender steel ribs and very subtle transparent glazing close to the camera so the viewer looks out from the observation tube. Preserve relative positions of all race decks from the screenshot. The tilted broken brown ship is on the mid-right, as shown clearly in image 2; give its open hull more believable hand-painted texture, ribbing and a few warm portholes, keeping it outside the clear road. As in image 3, the blue-cyan lower pressure tube and pink-orange corals lie below and to the left, around the long looping climb. Far below through the open center, reveal the thin warm-trimmed trench bridge under the decks, and a softly luminous cyan thermal column beneath looping curves. Clearly communicate three race heights and large vertical drop, with dark teal ocean haze, strong readable golden road edges, clear silver-grey grippy tarmac, and restrained orange/pink coral colonies. Stylized, hand-painted cartoon kart racing environment, wide-angle, bold readable geometry, strong colored light and shadow cues. No characters, vehicles, flags, words, typography, UI, black border, or brands. Keep actual curved roads, wreck placement, rocks, and vertical spacing.
+<!-- origin-sig: NyxKy -->

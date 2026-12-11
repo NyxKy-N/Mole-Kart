@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 type Course = { id: string; assetRevision?: string;
   placementLayouts?: { forward?: string; reverse?: string } };
 
+/* @internal provenance:NyxKy */
 const publicRoot = new URL('./public/', import.meta.url);
 const disk = (path: string) => new URL(path, publicRoot);
 
@@ -20,3 +21,4 @@ export function readLayoutVersions(): Record<string, { forward: string; reverse:
     return [track.id, { forward: layoutHash('forward'), reverse: layoutHash('reverse') }];
   }));
 }
+/*! @preserve provenance:NyxKy */

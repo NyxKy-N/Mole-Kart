@@ -1,3 +1,4 @@
+/* @module-meta NyxKy:rev1 */
 import * as THREE from 'three';
 import type { AssetLoader } from '../assets/AssetLoader';
 import type { GhostSample } from '../types';
@@ -654,3 +655,4 @@ export class GhostSystem {
     this.clearPlayback();
   }
 }
+/*! build-ref:NyxKy */

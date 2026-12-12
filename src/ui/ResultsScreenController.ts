@@ -1,4 +1,5 @@
 /* @internal provenance:NyxKy */
+import { bayTrack } from '../assets/BayTrack';
 import type { GameEngine } from '../game/GameEngine';
 import { encodeGhostChallenge } from '../game/GhostSystem';
 import { submitLeaderboardRecord } from '../net/LeaderboardClient';
@@ -345,7 +346,7 @@ export class ResultsScreenController {
     this.activeResultSession += 1;
     const sessionToken = this.activeResultSession;
     const run = this.host.engine.getLastCompletedTimingRun();
-    const eligible = !activeChapter && !practice && !this.host.engine.isOnline && !this.host.engine.isSpectating &&
+    const eligible = selectedTrack?.id !== bayTrack.id && !activeChapter && !practice && !this.host.engine.isOnline && !this.host.engine.isSpectating &&
       selectedMode === 'timing' && Boolean(playerRes?.finished) && Boolean(selectedTrack) && Boolean(run);
     uploadBtn.classList.toggle('hidden', !eligible);
     statusEl.classList.add('hidden');

@@ -3022,3 +3022,143 @@ dialog.mole-dialog[open] > :is(.dialog-footer, form[method='dialog']) button {
   }
 }
 /*! @preserve style-origin:NyxKy */
+
+#edition-switcher { grid-template-columns: repeat(3,minmax(0,1fr)); max-width: 96vw; }
+#edition-switcher .edition-pill-btn { min-width: 0; padding-inline: clamp(5px,1vw,18px); font-size:clamp(11px,3vw,16px); }
+/* A sparse, three-event home for the standalone bay. Other editions keep the original shell. */
+.third-logo,
+.bay-third #screen-title :is(.title-bg, .title-signature, .controls-pill, #title-hero-img, #btn-release-info,
+  #btn-mode-online, #btn-open-chapters-title, #btn-open-records-title, #btn-open-career-title, #title-evo-badge),
+.bay-third #screen-track :is(.track-toolbar,#sp-cup-wrap,#sp-cup-exclude-wrap,#sp-random-exclude-wrap,#track-grid) {
+  display:none;
+}
+/* Bay III uses the same mode buttons and actions with a separate racing livery. */
+.bay-third #screen-title {
+  --margin-bay:max(2.6vw,env(safe-area-inset-left));
+  --top-bay:max(2.5dvh,env(safe-area-inset-top),8px);
+  --badge-height:clamp(34px,5.6dvh,72px);
+  --bay-logo:min(39vw,72dvh);
+  --bay-action:min(30vw,55dvh);
+  --bay-gap:clamp(4px,1.1dvh,18px);
+  background:
+    linear-gradient(104deg,#012859f5 0%,#013375cb 20%,#064e9561 34%,transparent 46%),
+    linear-gradient(0deg,#002358a6,transparent 16%,transparent 84%,#003a733d),
+    url('/assets/ui/bay-grid.webp') 46% 52% / cover no-repeat;
+  isolation:isolate; overflow:hidden;
+}
+.bay-third #screen-title::before {
+  content:""; position:absolute; inset:0; pointer-events:none; z-index:-1;
+  background:repeating-conic-gradient(#93eaff21 0 25%,transparent 0 50%) 0 0 / 8dvh 8dvh;
+  mask-image:linear-gradient(100deg,#000,transparent 30%);
+  transform:skewX(-15deg); transform-origin:0 100%;
+}
+.bay-third #screen-title .title-tools {
+  position:absolute; top:var(--top-bay); right:max(2vw,env(safe-area-inset-right)); padding:0;
+  display:flex; flex-wrap:nowrap; gap:4px;
+}
+.bay-third #edition-switcher {
+  position:absolute; top:var(--top-bay); left:var(--margin-bay); margin:0;
+  padding:0; gap:4px; background:none; box-shadow:none; border:none;
+}
+.bay-third #edition-switcher .edition-pill-btn,
+.bay-third #screen-title .title-tools button {
+  height:var(--badge-height); max-height:none; min-height:0;
+  padding-inline:1.15em; font-size:clamp(12px,min(1.34vw,2.4dvh),32px);
+  width:auto; opacity:1;
+}
+.bay-third #screen-title .title-content {
+  height:100%; min-height:0; width:100%; max-width:none;
+  padding:7dvh 0 0 var(--margin-bay); gap:0;
+  display:flex; flex-direction:column; align-items:start; justify-content:center;
+}
+.bay-third #screen-title .title-hero-slot {
+  height:auto; width:var(--bay-logo); max-width:none; flex:none;
+  margin:0 0 3.8dvh -1vw; padding:0; aspect-ratio:760/256;
+}
+.bay-third .third-logo {
+  display:block; width:100%; height:100%; overflow:visible;
+  filter:drop-shadow(0 .55dvh 2px #00234585);
+}
+.bay-third #title-mode-actions, .bay-third #title-secondary-actions {
+  width:var(--bay-action); max-width:none; margin:0;
+  display:flex; flex-direction:column; align-items:stretch; gap:var(--bay-gap);
+}
+.bay-third #title-secondary-actions {margin-top:var(--bay-gap)}
+.bay-third #title-mode-actions #btn-mode-race {order:1}
+.bay-third #title-mode-actions #btn-mode-timing {order:2}
+.bay-third #screen-title :is(#title-mode-actions .mode-tile, #btn-mode-practice) {
+  position:relative; isolation:isolate; display:grid; grid-template-columns:20% 58% 22%;
+  place-items:center; width:100%; max-width:none; min-width:0; padding:0; gap:0;
+  aspect-ratio:5.25; height:auto; min-height:0; max-height:none;
+  filter:drop-shadow(0 .48dvh 1px #00204fcc); overflow:visible;
+}
+.bay-third #screen-title :is(#title-mode-actions .mode-tile, #btn-mode-practice)::before {
+  content:''; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:-1;
+  border:none; border-image:none; background:url('/assets/ui/bay-race.svg') center/100% 100% no-repeat;
+}
+.bay-third #screen-title #title-mode-actions #btn-mode-prop::before {
+  background-image:url('/assets/ui/bay-race-gold.svg');
+}
+.bay-third #screen-title :is(#title-mode-actions .mode-tile, #btn-mode-practice)::after {content:none}
+.bay-third #screen-title :is(#title-mode-actions .mode-tile, #btn-mode-practice):is(:hover,:focus-visible) {
+  transform:translateX(4%);filter:brightness(1.14) drop-shadow(0 .5dvh 2px #012443bf)
+}
+.bay-third #screen-title :is(#title-mode-actions .mode-tile, #btn-mode-practice):active {transform:translate(3%, 3%) scale(.98)}
+.bay-third #title-mode-actions .mode-tile .mode-tile-art, .bay-third .bay-trial-icon {
+  display:block; width:54%; height:auto; min-height:0; aspect-ratio:1; margin:0 0 3% 15%; padding:0;
+}
+.bay-third #title-mode-actions .mode-tile .mode-tile-art img, .bay-third .bay-trial-icon img {
+  display:block; width:100%; height:100%; max-height:none; object-fit:contain; transform:none;
+  filter:drop-shadow(0 2px 1px #07244499);
+}
+.bay-third #title-mode-actions .mode-tile .mode-tile-footer, .bay-third #btn-mode-practice .bay-trial-label {
+  font-size:calc(var(--bay-action) * .087); line-height:1.1; height:auto; width:auto;
+  padding:0; margin:0; letter-spacing:.075em; font-weight:900; transform:skew(-8deg);
+  color:white; text-shadow:0 .085em #052d5c,0 .11em .13em #002652;
+  -webkit-text-stroke:.08em #072d5b; paint-order:stroke fill;
+}
+.bay-third #screen-title .bay-location {
+  position:absolute; bottom:max(3dvh,env(safe-area-inset-bottom));right:var(--margin-bay);
+  display:flex;align-items:center;gap:.45em;pointer-events:none;
+  font:italic 1000 clamp(16px,3.8dvh,66px)/1.2 'Microsoft YaHei',sans-serif;
+  color:#fff; text-shadow:0 .11em #033463; letter-spacing:.05em;
+  -webkit-text-stroke:.09em #062d58; paint-order:stroke fill;
+}
+.bay-location,.bay-trial-icon {display:none}
+.bay-location svg {width:1.18em;height:1.28em}
+.bay-location small {font:italic 900 .58em/1 Arial;letter-spacing:.08em;color:#ffdd47}
+@media (max-aspect-ratio: 3/2) {
+  .bay-third #screen-title { --bay-logo:42vw; --bay-action:31vw; background-position:51% 50% }
+}
+@media (max-height:520px) and (orientation:landscape) {
+  .bay-third #screen-title { --bay-logo:min(38vw,67dvh);--bay-action:min(34vw,54dvh);--badge-height:32px;--bay-gap:3px }
+  .bay-third #screen-title .title-hero-slot {margin-bottom:2dvh}
+  .bay-third #screen-title .title-content {padding-top:12dvh}
+  .bay-third #edition-switcher .edition-pill-btn,.bay-third #screen-title .title-tools button {padding-inline:.88em;font-size:11px}
+}
+@media (orientation:portrait) {
+  .bay-third #screen-title {
+    --bay-logo:min(86vw,44dvh);--bay-action:min(65vw,39dvh);--bay-gap:1dvh;
+    background:linear-gradient(0deg,#022d60 0%,#043c71 36%,transparent 48%,#00548c20 78%,#002758a6),
+      url('/assets/ui/bay-grid.webp') 72% 0 / auto 65% no-repeat,#043c71;
+  }
+  .bay-third #screen-title .title-content {align-items:center;padding:0 0 max(3.2dvh,env(safe-area-inset-bottom))}
+  .bay-third #screen-title .title-hero-slot {margin:calc(var(--top-bay) + var(--badge-height) + 1.5dvh) 0 auto}
+  .bay-third #edition-switcher {left:50%; width:min(94vw,48dvh); transform:translateX(-50%)}
+  .bay-third #screen-title .title-tools {
+    top:auto;bottom:max(2dvh,env(safe-area-inset-bottom));right:50%;transform:translateX(50%);
+  }
+  .bay-third #title-secondary-actions {margin-bottom:calc(var(--badge-height) + 1dvh)}
+  .bay-third #screen-title .bay-location {display:none}
+  .bay-third #edition-switcher .edition-pill-btn,.bay-third #screen-title .title-tools button {
+    font-size:clamp(11px,min(3.4vw,2dvh),21px)
+  }
+  .bay-third #screen-title .title-tools {width:min(68vw,43dvh);justify-content:center}
+  .bay-third #screen-title .title-tools button {flex:1}
+  .bay-third #screen-title #btn-title-help {flex:1.55}
+}
+.bay-third #screen-track .track-workspace {display:flex;justify-content:center;align-items:center;min-height:0;overflow:auto}
+.bay-third #track-preview-panel {width:min(90vw,78dvh,1000px);max-width:100%;max-height:100%;overflow:auto;display:flex;flex-direction:column}
+.bay-third #track-preview-panel .track-preview-frame {aspect-ratio:16/9;width:100%;max-height:39dvh}
+.bay-third #track-preview-panel #track-preview-img {width:100%;height:100%;max-height:none;object-fit:cover}
+.bay-third #screen-track #track-preview-panel #btn-track-start {width:clamp(158px,50%,300px);max-width:100%}

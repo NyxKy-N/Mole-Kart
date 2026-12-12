@@ -1,3 +1,4 @@
+import { bayTrack } from '../assets/BayTrack';
 // nk-trace: NyxKy
 import { applyCarAccessories, getKartComparison } from '../game/KartPhysics';
 import { getItemPoolEntries } from '../game/ItemSystem';
@@ -147,6 +148,11 @@ export class UIManager {
   private cupState: CupState | null = null;
   private offlineCupTier: 'bronze' | 'silver' | 'gold' | null = null;
   private previousOnlineAi = new Set<number>();
+  private thirdMenu = false;
+  private soloTracks() {
+    if (!this.thirdMenu) return this.trackChoices(this.trackCategory);
+    return [bayTrack];
+  }
   private randomRace = false;
   private randomExcludeCustom: boolean;
   private cupExcludeCustom: boolean;
@@ -530,7 +536,7 @@ export class UIManager {
       this.theme.setMenuTheme(this.trackCategory === 'mk1' ? 'mk1' : 'mk2');
     } else if (name === 'title') {
       this.theme.setMenuTheme(this.currentEdition);
-      this.engine.scheduleShowcasePreload(this.selectedChar?.key, this.selectedCar?.key);
+      if (!this.thirdMenu) this.engine.scheduleShowcasePreload(this.selectedChar?.key, this.selectedCar?.key);
     }
     const needWakeLock = name === 'race' || (name === 'lobby' && this.mp.isConnected);
     this.engine.setWakeLockActive(needWakeLock);
@@ -601,8 +607,8 @@ export class UIManager {
       this.storage.updatePreferences({ edition });
     }
 
-    document.getElementById('btn-edition-mk1')?.setAttribute('aria-pressed', String(edition === 'mk1'));
-    document.getElementById('btn-edition-mk2')?.setAttribute('aria-pressed', String(edition === 'mk2'));
+    document.getElementById('btn-edition-mk1')?.setAttribute('aria-pressed', String(!this.thirdMenu && edition === 'mk1'));
+    document.getElementById('btn-edition-mk2')?.setAttribute('aria-pressed', String(!this.thirdMenu && edition === 'mk2'));
 
     const hero = document.getElementById('title-hero-img') as HTMLImageElement | null;
     if (hero) {
@@ -611,10 +617,12 @@ export class UIManager {
     const chapters = document.getElementById('btn-open-chapters-title')!;
     const race = document.getElementById('btn-mode-race')!;
     chapters.querySelector('.mode-tile-footer')!.textContent = edition === 'mk1' ? '奖章巡回' : '进化剧情';
-    const [mainMode, secondaryMode] = edition === 'mk1' ? [race, chapters] : [chapters, race];
+    const [mainMode, secondaryMode] = edition === 'mk1' || this.thirdMenu ? [race, chapters] : [chapters, race];
     mainMode.className = 'mode-tile';
     secondaryMode.className = 'btn-mole-pill';
-    document.getElementById('title-mode-actions')!.append(mainMode);
+    const modes = document.getElementById('title-mode-actions')!;
+    if (this.thirdMenu) modes.insertBefore(race, document.getElementById('btn-mode-timing'));
+    else modes.append(mainMode);
     document.getElementById('title-secondary-actions')!.prepend(secondaryMode);
 
     const g1 = document.getElementById('guide-img-1') as HTMLImageElement | null;
@@ -737,13 +745,30 @@ export class UIManager {
   }
 
   private bindTitleEvents(): void {
+    const bayButton = document.getElementById('btn-edition-mk3')!;
+    const selectBay = (active: boolean) => {
+      this.thirdMenu = active;
+      if (active) this.engine.cancelShowcasePreload();
+      this.randomRace = false;
+      bayButton.setAttribute('aria-pressed', String(active));
+      document.body.classList.toggle('bay-third', active);
+      if (active) {
+        this.trackCategory = 'mk2';
+        this.selectedTrack = bayTrack;
+        this.applyEdition('mk2', false);
+      }
+    };
+    bayButton.addEventListener('click', () => selectBay(true));
     document.getElementById('btn-edition-mk1')?.addEventListener('click', () => {
+      selectBay(false);
       this.applyEdition('mk1', true);
     });
     document.getElementById('btn-edition-mk2')?.addEventListener('click', () => {
+      selectBay(false);
       this.applyEdition('mk2', true);
     });
     const warmShowcase = () => {
+      if (this.thirdMenu) return;
       this.engine.prefetchShowcaseBackdrop(this.selectedChar?.key, this.selectedCar?.key);
     };
     for (const id of ['btn-mode-prop', 'btn-mode-timing', 'btn-mode-race', 'btn-mode-practice', 'btn-mode-online']) {
@@ -2541,7 +2566,7 @@ export class UIManager {
 
     if (this.screens.character.classList.contains('active')) {
       void this.engine.showShowcaseCharacter(c, car, this.storage.getPreferences().livery, this.characterShowcaseViewport(), {
-        worldBackdrop: true,
+        worldBackdrop: !this.thirdMenu,
         fullScreen: true,
       });
     }
@@ -2695,6 +2720,7 @@ export class UIManager {
   }
 
   private selectedOfflineCup(): UIManager['offlineCupTier'] {
+    if (this.thirdMenu) return null;
     const value = (document.getElementById('sp-cup') as HTMLSelectElement).value;
     return this.selectedMode === 'prop' && (value === 'bronze' || value === 'silver' || value === 'gold') ? value : null;
   }
@@ -2800,7 +2826,7 @@ export class UIManager {
   }
 
   private refreshTrackRecords(): void {
-    const tracks = this.trackChoices(this.trackCategory);
+    const tracks = this.soloTracks();
     document.querySelectorAll<HTMLButtonElement>('#track-grid .track-card').forEach(button => {
       const track = tracks.find(candidate => candidate.id === button.dataset.trackId);
       const label = button.querySelector('.track-record');
@@ -2981,7 +3007,7 @@ export class UIManager {
     }
     document.getElementById('btn-tracks-mk1')?.setAttribute('aria-pressed', String(this.trackCategory === 'mk1'));
     document.getElementById('btn-tracks-mk2')?.setAttribute('aria-pressed', String(this.trackCategory === 'mk2'));
-    const tracks = this.trackChoices(this.trackCategory);
+    const tracks = this.soloTracks();
     if (!this.selectedTrack || !tracks.some((x) => x.id === this.selectedTrack.id)) {
       this.selectedTrack = tracks[0] ?? this.engine.loader.config.tracks[0];
     }

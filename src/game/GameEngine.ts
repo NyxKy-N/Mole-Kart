@@ -1,3 +1,4 @@
+import { BayIII } from './BayIII';
 /* @internal nk-ref:NyxKy */
 import { expandStartingGrid, shuffled } from './RaceStartingGrid';
 import { drawAiRoster, raceLaps } from './RaceDraw';
@@ -156,6 +157,17 @@ const AI_PERFECT_START_CHANCE: Record<AiDifficulty, number> = {
 };
 
 export class GameEngine {
+
+  private bayVisual?: BayIII;
+  private mountBay() {
+    if (this.activeTrack?.meta.id === 'mk3_port' && !this.bayVisual) {
+      this.bayVisual = new BayIII(
+        this.scene, this.activeTrack.visualScene, this.isMirroredTrack,
+        () => this.qualityLevel === 'ultra' ? (this.ultraOptions.waterReflections ? 640 : 0)
+          : this.qualityLevel === 'high' ? 448 : 0,
+      );
+    }
+  }
   public renderer: THREE.WebGLRenderer;
   public scene = new THREE.Scene();
   public camera: THREE.PerspectiveCamera;
@@ -671,6 +683,7 @@ export class GameEngine {
   }
 
   public setQuality(level: QualityLevel, options = this.ultraOptions): void {
+    const bayMaterials = (this.qualityLevel === 'ultra') !== (level === 'ultra') ? this.bayVisual : undefined;
     this.qualityLevel = level;
     this.ultraOptions = options;
     const nativeDpr = window.devicePixelRatio || 1;
@@ -683,7 +696,9 @@ export class GameEngine {
     this.raceWeather?.setQuality(level);
     this.hazards.setLowQuality(level === 'low');
     const showcaseMode = this.isShowcase && this.showcaseWorldMode;
+    bayMaterials?.releaseMaterials();
     this.ultraRenderer.configure(this.activeTrack ?? this.showcaseTrack, level === 'ultra', options, showcaseMode);
+    bayMaterials?.bindMaterials();
     if (showcaseMode && this.showcaseAssembled) {
       this.applyShowcaseShadowFlags(this.showcaseAssembled, level === 'ultra' && options.shadows);
     }
@@ -2539,6 +2554,7 @@ export class GameEngine {
   }
 
   private async prewarmBeforeRaceStart(hero: KartEntity | undefined, loadToken: number): Promise<void> {
+    this.mountBay();
     this.audio.prewarmRaceCues();
     await this.audio.preloadCountdown();
     if (loadToken !== this.raceLoadToken) return;
@@ -3308,6 +3324,8 @@ export class GameEngine {
   }
 
   public cleanupRace(): void {
+    this.bayVisual?.dispose();
+    this.bayVisual = undefined;
     this.raceLoadToken++;
     this.loadingRaceToken = null;
     for (const abort of [...this.activeRaceLoadAborts]) abort();
@@ -3632,6 +3650,7 @@ export class GameEngine {
       const rawDt = Math.min(0.05, Math.max(0.001, presentationDt));
       this.lastFrameMs = nowMs;
       this.totalElapsed += rawDt;
+      this.bayVisual?.update(rawDt);
 
       this.fpsFrames += 1;
       this.fpsTimer += rawDt;
@@ -4782,12 +4801,14 @@ export class GameEngine {
     this.contextLost = false;
     this.consecutiveRenderErrors = 0;
     this.handleResize();
+    this.bayVisual?.releaseMaterials();
     this.ultraRenderer.resetAfterContextRestore(
       this.activeTrack ?? this.showcaseTrack,
       this.qualityLevel === 'ultra',
       this.ultraOptions,
       this.isShowcase && this.showcaseWorldMode,
     );
+    this.bayVisual?.bindMaterials();
   };
 
   dispose(): void {

@@ -32,6 +32,7 @@ function track(landmark: string, landmarkObject: RegExp, details: MaterialDetail
 }
 
 export const RACE_PRESENTATION: Readonly<Record<string, RacePresentationProfile>> = {
+  mk3_port: track('港口灯塔与海滨街市', /bay-cobble|bay-plank/, 'stone', daylight, 42, [27, -6, 9, 24, 58, 2.1], [116, 5, 6, 18, 54, 1.8]),
   mk1_port: track('港口拱门与石板街', /arch|port_sta.ship/, 'stone', daylight, 36, [19, 9, 12, 16, 57, 2.0], [66, -8, 6, 11, 55, 1.8]),
   mk1_farm: track('风车与牧场围栏', /wmil|hous2r/, 'earth', pasture, 58, [25, -10, 12, 17, 57, 2.1], [92, 7, 7, 13, 61, 1.65]),
   mogu: track('巨型蘑菇与木桥', /mogu.*(?:wood|bridge)|mush/, 'wood', pasture, 106, [26, 13, 15, 20, 57, 2.15], [78, 9, 9, 15, 59, 1.7]),

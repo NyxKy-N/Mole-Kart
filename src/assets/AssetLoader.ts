@@ -10,6 +10,7 @@ import { applyTrackPlacementLayout, parseTrackPlacementLayout, stripLegacyTrackP
 import { cacheTrackMeshSources, makePlacementModel } from './TrackPlacementModels';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { DriverAnimator } from '../game/DriverAnimator';
+import { bayTrack } from './BayTrack';
 import { reverseTrackMeta } from '../game/RaceGraph';
 import * as THREE from 'three';
 import { MeshBVH, acceleratedRaycast } from 'three-mesh-bvh';
@@ -659,11 +660,15 @@ export class AssetLoader {
     }
   }
 
+  private trackInfo(id: string) {
+    return id === bayTrack.id ? bayTrack : this.config.tracks.find(track => track.id === id);
+  }
+
   private readRaceTrackSource(trackId: string, reversed: boolean, query: string) {
     const key = `${trackId}:${Number(reversed)}`;
     const cached = this.raceTrackSources.get(key);
     if (cached) return cached;
-    const file = this.config.tracks.find(track => track.id === trackId)?.placementLayouts?.[reversed ? 'reverse' : 'forward'];
+    const file = this.trackInfo(trackId)?.placementLayouts?.[reversed ? 'reverse' : 'forward'];
     const request = (async () => {
       if (file && !/^[\w-]+\.json$/.test(file)) throw new Error('Invalid approved layout file');
       const [metaText, layoutText] = await Promise.all([
@@ -697,14 +702,14 @@ export class AssetLoader {
   }
 
   async getRaceTrackVersion(trackId: string, reversed = false, mirrored = false): Promise<string> {
-    const track = this.config.tracks.find(entry => entry.id === trackId);
+    const track = this.trackInfo(trackId);
     if (!track) throw new Error('Unknown race track');
     const { digest } = await this.readRaceTrackSource(trackId, reversed, this.trackAssetQuery(track.assetRevision));
     return `${trackId}:${Number(reversed)}:${Number(mirrored)}:${digest}`;
   }
 
   async getApprovedTrackLayout(trackId: string, reversed: boolean): Promise<TrackPlacementLayout | undefined> {
-    const track = this.config.tracks.find(entry => entry.id === trackId);
+    const track = this.trackInfo(trackId);
     if (!track?.placementLayouts?.[reversed ? 'reverse' : 'forward']) return undefined;
     const { layout } = await this.readRaceTrackSource(trackId, reversed, this.trackAssetQuery(track.assetRevision));
     return layout ? structuredClone(layout) : undefined;
@@ -868,12 +873,15 @@ export class AssetLoader {
     const loadTask = (async (): Promise<LoadedTrack> => {
 
     onProgress?.(0.05);
-    const configTrack = this.config.tracks.find(track => track.id === trackId);
+    const configTrack = this.trackInfo(trackId);
     const query = this.trackAssetQuery(configTrack?.assetRevision);
     const approved = !placements ? await this.readRaceTrackSource(trackId, reversed, query) : undefined;
     placements ??= approved?.layout;
     const rawMeta = approved ? structuredClone(approved.meta)
       : await fetchAsset<TrackMeta>(this.asset(`assets/tracks/${trackId}/meta.json?track-data=${TRACK_DATA_VERSION}`), res => res.json(), 'no-cache');
+    // Both transformations mutate the metadata. Build the island once in native coordinates.
+    const island = trackId === bayTrack.id
+      ? (await import('../game/BayCourse')).createBayCourse(rawMeta) : undefined;
     const meta = mirrored ? this.mirrorTrackMeta(rawMeta) : rawMeta;
     if (reversed) reverseTrackMeta(meta);
     const raceDirection = reversed ? 'reverse' : 'forward';
@@ -882,7 +890,7 @@ export class AssetLoader {
     meta.bouncePads = meta.bouncePads.filter(pad => !pad.direction || pad.direction === raceDirection);
     onProgress?.(0.18);
 
-    const [visGltf, colGltf] = await Promise.all([
+    const [visGltf, colGltf] = island ?? await Promise.all([
       this.loadGLTF(`assets/tracks/${trackId}/visual.glb${query}`),
       this.loadGLTF(`assets/tracks/${trackId}/collision.glb${query}`),
     ]);

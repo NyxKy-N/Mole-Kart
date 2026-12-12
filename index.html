@@ -55,8 +55,52 @@
           <button id="btn-edition-mk2" class="edition-pill-btn" data-edition="mk2" type="button" aria-pressed="true">
             <span>摩尔卡丁车 2</span>
           </button>
+          <button id="btn-edition-mk3" class="edition-pill-btn" type="button" aria-pressed="false"><span>摩尔卡丁车 3</span></button>
         </div>
         <div class="title-hero-slot">
+          <svg class="third-logo" viewBox="0 0 760 256" role="img" aria-label="摩尔卡丁车3">
+            <defs>
+              <linearGradient id="bay-chrome" x2="0" y2="1">
+                <stop stop-color="#fff"/><stop offset=".46" stop-color="#d0eeff"/><stop offset=".49" stop-color="#73a5c1"/>
+                <stop offset=".87" stop-color="#fafcfc"/><stop offset="1" stop-color="#7391a8"/>
+              </linearGradient>
+              <linearGradient id="bay-gold" x2="0" y2="1">
+                <stop stop-color="#ffffdf"/><stop offset=".4" stop-color="#ffec6e"/><stop offset=".44" stop-color="#ffcb22"/><stop offset="1" stop-color="#ff8411"/>
+              </linearGradient>
+              <linearGradient id="bay-red" x2="0" y2="1">
+                <stop stop-color="#ffce3c"/><stop offset=".39" stop-color="#ff7638"/><stop offset=".42" stop-color="#ff4d21"/><stop offset="1" stop-color="#df1022"/>
+              </linearGradient>
+              <pattern id="bay-flag" width="32" height="32" patternUnits="userSpaceOnUse" patternTransform="rotate(12) skewX(-5)">
+                <rect width="32" height="32" fill="#fcfcf7"/><path fill="#142d47" d="M0 0H16V16H0ZM16 16H32V32H16Z"/>
+              </pattern>
+              <path id="bay-star" d="M0 -17L4 -4L16 0L4 4L0 17L-4 4L-16 0L-4 -4Z" fill="#fffbed"/>
+              <g id="bay-word">
+                <text x="48" y="158" textLength="213" lengthAdjust="spacingAndGlyphs" transform="rotate(-5 157 110)">摩尔</text>
+                <text x="262" y="158" textLength="322" lengthAdjust="spacingAndGlyphs">卡丁车</text>
+              </g>
+              <path id="bay-no" d="M579 84 Q598 21 667 21 Q734 21 722 73 Q718 95 691 108 Q718 118 705 154 Q688 204 617 204 Q550 204 562 146 L611 146 Q607 166 630 166 Q649 166 654 150 Q660 130 631 130 L617 130 L626 96 Q657 97 666 79 Q673 60 654 60 Q636 60 630 84Z"/>
+            </defs>
+            <g stroke-linejoin="round" transform="rotate(-4 380 128)">
+              <path d="M22 75L320 89L724 51L696 167L469 207L89 194Z" fill="#052c59" stroke="#092542" stroke-width="17"/>
+              <path d="M17 79L48 172L204 170L129 95Z" fill="url(#bay-flag)" stroke="#fff9cd" stroke-width="5"/>
+              <path d="M114 159L634 139L560 199L183 208L60 181Z" fill="#0065ab" stroke="url(#bay-chrome)" stroke-width="8"/>
+              <path d="M103 182L533 176L476 190L220 198Z" fill="#49dffc"/>
+              <path d="M460 47L630 38L555 85H405L519 63Z" fill="#ffb919" stroke="#10274c" stroke-width="7"/>
+              <g transform="skewX(-9) translate(26 0)" font-family="'Microsoft YaHei','PingFang SC',sans-serif" font-weight="1000" font-size="108">
+                <use href="#bay-word" stroke="#071d44" stroke-width="28" y="8"/>
+                <use href="#bay-word" stroke="url(#bay-chrome)" stroke-width="22"/>
+                <use href="#bay-word" stroke="#632610" stroke-width="14" y="3"/>
+                <use href="#bay-word" stroke="#973913" stroke-width="10"/>
+                <use href="#bay-word" fill="url(#bay-gold)" stroke="url(#bay-gold)" stroke-width="2"/>
+              </g>
+              <use href="#bay-no" stroke="#092442" stroke-width="27" y="6"/>
+              <use href="#bay-no" stroke="url(#bay-chrome)" stroke-width="19"/>
+              <use href="#bay-no" stroke="#7d210f" stroke-width="9" fill="url(#bay-red)"/>
+              <use href="#bay-star" x="125" y="66"/><use href="#bay-star" x="689" y="32"/><use href="#bay-star" x="495" y="175"/>
+              <path d="M217 185H497L467 224H247Z" stroke="#092b50" stroke-width="6" fill="#073c79"/>
+              <text x="359" y="214" font-family="Arial,sans-serif" font-size="26" text-anchor="middle" fill="#fff9d6" font-style="italic" font-weight="1000" letter-spacing="5">MOLE KART</text>
+            </g>
+          </svg>
           <img id="title-hero-img" class="title-hero" src="assets/ui/mk2/logo_evo.png" alt="摩尔卡丁车" />
         </div>
         <div class="title-actions" id="title-mode-actions">
@@ -90,10 +134,21 @@
             <span class="mode-tile-art"><img class="tile-normal" src="assets/ui/metal-v1/flag.png" alt="" /></span>
             <span class="mode-tile-footer">普通竞速</span>
           </button>
-          <button id="btn-mode-practice" class="btn-mole-pill" type="button">自由练习</button>
+          <button id="btn-mode-practice" class="btn-mole-pill" type="button">
+            <span class="bay-trial-icon"><img src="assets/ui/metal-v1/track.png" alt="" /></span>
+            <span class="bay-trial-label">自由练习</span>
+          </button>
           <button id="btn-open-records-title" class="btn-mole-pill" type="button">赛道纪录</button>
           <button id="btn-open-career-title" class="btn-mole-pill" type="button">个人生涯</button>
           <span id="title-evo-badge" class="evo-progress-pill" aria-label="剧情星级进度">0/210</span>
+        </div>
+        <div class="bay-location">
+          <svg viewBox="0 0 42 46" aria-hidden="true">
+            <path d="M21 44C19 40 4 28 4 19A17 17 0 0 1 38 19C38 28 23 40 21 44Z" fill="#ffcc25" stroke="#052a55" stroke-width="3"/>
+            <circle cx="21" cy="19" r="11" fill="#0b589c"/>
+            <path d="M20 10L13 21H20ZM22 12V21H28ZM12 23H30L26 26H16Z" fill="#fff"/>
+          </svg>
+          摩尔海湾 <small>MOLE BAY</small>
         </div>
         <div class="controls-pill">
           <span>方向键 / WASD 驾驶</span>
@@ -242,7 +297,7 @@
             </select>
           </label>
         </div>
-        <div class="track-rule-group" role="group" aria-label="随机选图范围">
+        <div id="sp-random-exclude-wrap" class="track-rule-group" role="group" aria-label="随机选图范围">
           <label class="rule-pill rule-check">
             <input id="sp-random-exclude-custom" type="checkbox" />
             <span>随机排除自定义</span>

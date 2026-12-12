@@ -14,7 +14,7 @@ const ash: WeatherProfile = ['dust', 0x918688, 1.3, 3.5, 0.57, 0.42];
 const bubbles: WeatherProfile = ['bubbles', 0xa2e9ff, -2.1, 0.7, 0.57, 0.45];
 const leaves: WeatherProfile = ['leaves', 0xffffff, 3.1, 2.4, 0.86, 0.67];
 const profiles: Readonly<Record<string, readonly WeatherProfile[]>> = {
-  novice: [rain, mist], port: [mist, rain], farm: [dust, rain], mogu: [mist, rain],
+  mk3_port: [mist, rain], novice: [rain, mist], port: [mist, rain], farm: [dust, rain], mogu: [mist, rain],
   sky: [mist, rain], volcano: [embers, ash], manor: [dust, mist], maple: [leaves, rain],
   factory: [ash, embers], remains: [mist, dust], pirate_ship: [rain, mist], cavern: [dust, mist], abyss: [bubbles, mist],
 };

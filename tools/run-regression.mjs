@@ -41,7 +41,11 @@ if (stage === 'all' || stage === 'startup') {
     const url = server => `http://127.0.0.1:${server.address().port}`;
     await run(python, ['tools/test-startup.py', '--dev', url(dev.httpServer),
       '--preview', url(production.httpServer), ...browserArgs]);
-    if (stage === 'all') await run(python, ['tools/test-track-jumps.py', '--url', url(dev.httpServer), ...browserArgs]);
+    if (stage === 'all') {
+      for (const test of ['tools/test-track-jumps.py', 'tools/test-bay-third.py']) {
+        await run(python, [test, '--url', url(dev.httpServer), ...browserArgs]);
+      }
+    }
   } finally {
     if (prevLbMode === undefined) delete process.env.KART_LOCAL_LEADERBOARD_MODE;
     else process.env.KART_LOCAL_LEADERBOARD_MODE = prevLbMode;
